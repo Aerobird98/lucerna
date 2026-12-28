@@ -12,30 +12,28 @@ def READY = ["½", palette.yellow4];
 
 // The commands of the map, each once: its name (texts under "command"
 // by its id, with a `short` one where that is too long for a button and
-// what the help says of it), whether the sidebar of the desk has a button
-// for it (`side`) and the column of the hand (`hand`), and its picture
-// among the icons of the sheet. What is pressed for it is the layout's
+// what the help says of it), and its picture among the icons of the sheet
+// if it has a button in the sidebar of the desk; some have one in the
+// column of the `hand` too. What is pressed for it is the layout's
 // (bindings.nox). The buttons and the help come from here: a new command
 // is a line here, its press there and what it does in screens.ON_MAP.
 def COMMANDS = [
-  [id = "auto", side = true, icon = "»", hand = true],
-  [id = "explore", side = true, icon = "÷", hand = true],
-  [id = "stairs", side = true, icon = ">", hand = true],
-  [id = "rest", side = true, icon = "@", hand = true],
-  [id = "pack", side = true, icon = ["⌡", palette.orange2], hand = true],
-  [id = "throw", side = true, icon = "σ", hand = false],
-  [id = "moves", side = true, icon = READY, hand = true],
-  [id = "move1", side = false, hand = false],
-  [id = "move2", side = false, hand = false],
-  [id = "act", side = false, hand = false],
-  [id = "look", side = true, icon = "!", hand = true],
-  [id = "next", side = false, hand = false],
-  [id = "messages", side = true, icon = "ä", hand = false],
-  [id = "sheet", side = false, hand = false],
-  [id = "known", side = false, hand = false],
-  [id = "help", side = false, hand = false],
-  [id = "menu", side = true, icon = "≡", hand = true]
+  [id = "auto", icon = "»", hand = true],
+  [id = "explore", icon = "÷", hand = true],
+  [id = "stairs", icon = ">", hand = true],
+  [id = "rest", icon = "@", hand = true],
+  [id = "pack", icon = ["⌡", palette.orange2], hand = true],
+  [id = "throw", icon = "σ"],
+  [id = "moves", icon = READY, hand = true],
+  [id = "move1"], [id = "move2"], [id = "act"],
+  [id = "look", icon = "!", hand = true],
+  [id = "next"],
+  [id = "messages", icon = "ä"],
+  [id = "sheet"], [id = "known"], [id = "help"],
+  [id = "menu", icon = "≡", hand = true]
 ];
+// Those that have a button for a finger, or at the desk.
+fun buttons(touch) { for command in COMMANDS if (if touch { command.hand } else { command.icon }) != nil { command } }
 
 // How the screen is laid out is two questions. What it is played with
 // (`INPUTS`): keys and a mouse, or a finger, which wants lines to choose
@@ -96,7 +94,7 @@ fun needs(name, kind, per) {
   if name != "commands" { return ROWS[name]; }
   // (The moves kept ready have rows of their own: see sideCommands.)
   var rows = 0;
-  for count in [#(for command in COMMANDS if (if kind.touch { command.hand } else { command.side }) { command }), rules.moves.slots] {
+  for count in [#buttons(kind.touch), rules.moves.slots] {
     rows += (count + per - 1) \ per * kind.press;
   }
   return [rows, rows];
@@ -147,19 +145,13 @@ fun least(input) {
   return [math.min(wide.cols, upright.cols), math.min(wide.rows, upright.rows)];
 }
 
-// The layout of an input on a grid: the wide shape where the grid is
-// wider than tall and has room for it, else the upright one if it has
-// room for that; the wide one if for neither. Its tracks have their
-// fewest cells and their share of what the grid has over.
+// The layout of an input on a grid: the upright shape where that has room for
+// it, but the wide one if the grid is wider than tall and has room for that
+// too, and if it has room for neither. Its tracks have their fewest cells and
+// their share of what the grid has over.
 fun laidOut(input, cols, rows) {
   var kind = INPUTS[input];
-  var shape = if hasRoom(input, "wide", cols, rows) and (cols > rows or not hasRoom(input, "upright", cols, rows)) {
-    "wide"
-  } else if hasRoom(input, "upright", cols, rows) {
-    "upright"
-  } else {
-    "wide"
-  };
+  var shape = if hasRoom(input, "upright", cols, rows) and not (cols > rows and hasRoom(input, "wide", cols, rows)) { "upright" } else { "wide" };
   var place = kind[shape];
   var needed = measured(input, shape);
   var spareCols = math.max(0, cols - needed.cols);
@@ -218,4 +210,4 @@ var playedWith = "keys";
 fun setDevice(what) { playedWith = what; }
 fun device() { playedWith }
 
-return [= lay, room, FRAME, LOG, arrange, arranged, INPUTS, hasRoom, setDevice, device, LISTED, least, COMMANDS, READY, needs];
+return [= lay, room, FRAME, LOG, arrange, arranged, INPUTS, hasRoom, setDevice, device, LISTED, least, COMMANDS, buttons, READY, needs];

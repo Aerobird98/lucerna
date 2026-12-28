@@ -3,7 +3,6 @@
 // target), that gives back how it went (lib/turn.nox). name: what the item
 // was called before the use, which may tell what it is.
 import core.senses;
-import math;
 import turn;
 import core.bolts;
 import core.items;
@@ -11,10 +10,12 @@ import core.stats;
 import core.rules;
 import core.texts;
 
-// Something has gone to its place on the actor.
-fun worn(game, actor, item, key, name) {
+// What has a place of its own on an actor goes there (items.placeOf).
+fun putOn(game, actor, item, name, target) {
+  var place = items.placeOf(item.kind);
+  actor[place] = item;
   stats.refresh(actor);
-  game->told(actor, key, [= name]);
+  game->told(actor, "message.item.putOn.%(place)", [= name]);
   game->wear(actor, item);
   return turn.succeed();
 }
@@ -24,6 +25,7 @@ fun worn(game, actor, item, key, name) {
 fun letOut(game, actor, item, name, target) {
   var kind = item.kind;
   var sort = items.CATEGORIES[kind.category];
+  if sort.charges { items.spend(item); }
   var news = senses.witnessItem(game, actor, item, actor.x, actor.y);
   var known = if news { texts.line("message.item.isKnown", [item = item->called(game.lore, false)]) };
   game->told(actor, "message.item.use", [= verb = texts.line("verb.%(sort.verb)"), name], known);
@@ -44,29 +46,11 @@ fun letOut(game, actor, item, name, target) {
 def USES = [
   potion = letOut,
   scroll = letOut,
-  staff = fun(game, actor, item, name, target) {
-    // It begins to get the charge back.
-    if item.charges == item.enchant { item.wait = rules.items.recharge \ math.max(1, item.enchant); }
-    item.charges -= 1;
-    return letOut(game, actor, item, name, target);
-  },
-  wand = fun(game, actor, item, name, target) {
-    item.charges -= 1;
-    return letOut(game, actor, item, name, target);
-  },
-  weapon = fun(game, actor, item, name, target) {
-    // What shoots goes to its own place, not the hand.
-    if item.kind.shoots != nil {
-      actor.ranged = item;
-      return worn(game, actor, item, "message.item.ready", name);
-    }
-    actor.weapon = item;
-    return worn(game, actor, item, "message.item.wield", name);
-  },
-  armour = fun(game, actor, item, name, target) {
-    actor.armour = item;
-    return worn(game, actor, item, "message.item.wear", name);
-  },
+  staff = letOut,
+  wand = letOut,
+  weapon = putOn,
+  armour = putOn,
+  ammo = putOn,
   ring = fun(game, actor, item, name, target) {
     // No finger free: the ring goes on in place of the one named
     // (`target`), or of the only one there is room for.
@@ -79,12 +63,7 @@ def USES = [
     var news = senses.witnessItem(game, actor, item, actor.x, actor.y);
     item.revealed = true;
     var known = if news { texts.line("message.item.isKnown", [item = item->named(game.lore)]) };
-    game->told(actor, "message.item.putOn", [= name], known);
-    return turn.succeed();
-  },
-  ammo = fun(game, actor, item, name, target) {
-    actor.quiver = item;
-    game->told(actor, "message.item.quiver", [= name]);
+    game->told(actor, "message.item.putOn.ring", [= name], known);
     return turn.succeed();
   },
   food = fun(game, actor, item, name, target) {

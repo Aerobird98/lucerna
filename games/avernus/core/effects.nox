@@ -6,7 +6,6 @@
 import math;
 import core.choices;
 import core.items;
-import core.level;
 import core.stats;
 import core.caution;
 import core.rules;
@@ -17,25 +16,17 @@ import rl;
 def EFFECTS = [
   teleport = fun(game, actor, item, target) {
     // The farthest of a few places picked by chance.
-    var best = nil;
-    var most = 0;
-    for attempt in range(rules.items.teleport) {
-      var at = level.within(game.dice, game.dice->pick(game.level.rooms));
-      var [x, y] = at;
-      var gap = rl.steps(actor.x, actor.y, x, y);
-      // (Never into what a machine keeps to itself: a vault has no way out.)
-      if gap <= most or not game.level->passable(x, y) or game->actorAt(x, y) != nil or caution.harmful(game.level, actor, x, y) { continue; }
-      if game.level.claimed->get(x, y) != 0 or game.level->trap(x, y) != nil { continue; }
-      most = gap;
-      best = at;
-    }
-    if best != nil {
+    var map = game.level;
+    var to = (for i in range(rules.items.teleport) { map->anywhere(game.dice) })->most(fun([x, y]) {
+      if game->vacant(x, y) and map->common(x, y) and map->trap(x, y) == nil and not caution.harmful(map, actor, x, y) { rl.steps(actor.x, actor.y, x, y) }
+    });
+    if to != nil {
       if not actor->heroic() {
         game->told(actor, "message.magic.gone");
         actor->forget();
       }
       var from = [actor.x, actor.y];
-      game->shift(actor, ..best);
+      game->shift(actor, ..to);
       game->happen("teleported", actor, [= from]);
       game->told(actor, "message.magic.appears");
     }
@@ -43,18 +34,9 @@ def EFFECTS = [
   recharging = fun(game, actor, item, target) {
     // A staff is full again; a wand, which nothing else fills, gets a
     // charge.
-    var filled = 0;
-    for staff in actor.backpack {
-      if staff.kind.category == "staff" {
-        staff.charges = math.max(staff.charges, staff.enchant);
-        filled += 1;
-      }
-      if staff.kind.category == "wand" {
-        staff.charges += rules.items.wand.recharged;
-        filled += 1;
-      }
-    }
-    game->told(actor, if filled > 0 { "message.magic.recharge" } else { "message.magic.nothing" });
+    var those = for one in actor.backpack if items.charges(one.kind) { one };
+    for one in those { one.charges = if one.kind.category == "staff" { math.max(one.charges, one.enchant) } else { one.charges + rules.items.wand.recharged }; }
+    game->told(actor, if #those > 0 { "message.magic.recharge" } else { "message.magic.nothing" });
   },
   descent = fun(game, actor, item, target) {
     game->told(actor, "message.magic.sink");

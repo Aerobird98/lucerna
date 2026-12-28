@@ -3,6 +3,7 @@
 // that none of them knows of files (the layout, the size of the cells,
 // the sounds, the language).
 import outputs.files;
+import core.texts;
 
 def FILE = "avernus.settings";
 
@@ -28,8 +29,16 @@ fun set(name, value) {
   files.write(FILE, choices);
 }
 
+// The language chosen is spoken, English until one is; and the next one there is
+// is chosen.
+fun speak() { texts.use(get("language") or "en"); }
+fun speakNext() {
+  set("language", texts.following());
+  speak();
+}
+
 // Reads the choices again from the store when next asked: for whoever
 // changed its files by hand (the tests).
 fun renew() { kept = nil; }
 
-return [= FILE, get, set, renew];
+return [= FILE, get, set, speak, speakNext, renew];

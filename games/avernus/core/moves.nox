@@ -28,7 +28,7 @@ fun lungeThrough(game, actor, x, y) {
   var my = actor.y + (y - actor.y) \ 2;
   if math.abs(x - actor.x) == 1 { mx = actor.x; }
   if math.abs(y - actor.y) == 1 { my = actor.y; }
-  if not game.level->passable(mx, my) or game->actorAt(mx, my) != nil { return nil; }
+  if not game->vacant(mx, my) { return nil; }
   if not game.level->clear(actor.x, actor.y, mx, my, "walk") or not game.level->clear(mx, my, x, y, "walk") { return nil; }
   return [mx, my];
 }
@@ -289,16 +289,12 @@ class Slot {
 // is free; when none is, the worst it uses comes out first if the other
 // is worth more. What is worth nothing never goes in, and comes out.
 fun better(actor) {
-  var best = nil;
-  for key in actor.moves if key not in actor.slots and MOVES[key].worth > 0 and (best == nil or MOVES[key].worth > MOVES[best].worth) {
-    best = key;
-  }
-  var worst = nil;
-  for key in actor.slots if worst == nil or MOVES[key].worth < MOVES[worst].worth { worst = key; }
-  if worst != nil and MOVES[worst].worth <= 0 { return worst; }
-  if best == nil { return nil; }
-  if #actor.slots < SLOTS { return best; }
-  return if MOVES[best].worth > MOVES[worst].worth { worst };
+  var worth = fun(key) { MOVES[key].worth };
+  var best = actor.moves->most(fun(key) { if key not in actor.slots and worth(key) > 0 { worth(key) } });
+  var worst = actor.slots->least(worth);
+  if worst != nil and worth(worst) <= 0 { return worst; }
+  if best == nil or #actor.slots < SLOTS { return best; }
+  return if worth(best) > worth(worst) { worst };
 }
 
 // Everyone who sees a move made counts it; seen often enough, it is
@@ -376,7 +372,7 @@ fun choose(game, actor, enemy, dice) {
 // there is nothing to take. A monster that has stolen runs with it
 // (Monster.loot).
 fun steal(game, attacker, target) {
-  var loose = for item in target.backpack if not items.inUse(target, item) and item.kind.category != "key" { item };
+  var loose = for item in items.loose(target) if item.kind.category != "key" { item };
   if #loose == 0 { return false; }
   var item = game->part(target, game.dice->pick(loose));
   game->give(attacker, item);

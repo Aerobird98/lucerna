@@ -176,10 +176,8 @@ fun toward(dx, dy) {
 // varies by the cell is told by them, so it is the same there whenever it is
 // asked, and in no pattern.
 def SHEET = 64;
-def THROWN = (fun() {
-  var dice = rl.rng(1);
-  return for i in range(SHEET * SHEET) { dice->int(0, 1 << 30) };
-})();
+def DICE = rl.rng(1);
+def THROWN = for i in range(SHEET * SHEET) { DICE->int(0, 1 << 30) };
 // What is told so, each by numbers of its own; `gathers` by one for every side,
 // and `bears` by one for every thing.
 def WHAT = [model = 0, way = 1, hue = 2, late = 3, faces = 4, gathers = 5, bears = 9, heave = 13];
@@ -422,7 +420,7 @@ fun top(one) { HEADS[looksOf(one)][2] }
 // floats, and the back of one that is flat shows.
 fun swims(one) {
   if one.kind == "item" { return AFLOAT; }
-  return if one.breed in DEEPLINGS { SUNK } else { math.max(-top(one), math.min(SUNK, NECK - top(one))) };
+  return if one.breed in DEEPLINGS { SUNK } else { math.clamp(NECK - top(one), -top(one), SUNK) };
 }
 // What shows a condition on someone: [model, x, y, z], beside its cell by
 // parts of it and over its foot, for one that looks to a side; nil for one not

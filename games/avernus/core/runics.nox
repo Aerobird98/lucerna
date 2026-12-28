@@ -7,7 +7,6 @@
 import math;
 import core.texts;
 import turn;
-import core.items;
 import core.magic;
 import core.stats;
 import core.rules;
@@ -35,6 +34,13 @@ fun chance(item) {
   return 1 - (1 - p) ** (enchant * m);
 }
 
+// The one struck dies of it, whatever the blow did.
+fun slays(game, attacker, target, said) {
+  game->told(target, said);
+  target->hurt(game, target.hp, attacker);
+  return true;
+}
+
 // What the runics of a weapon do when its blow lands that is more than
 // a condition or fire (those are in their data, magic.SUFFIXES, as is the
 // `chance` of those that have one): one function for each, by its key there
@@ -47,17 +53,8 @@ def HITS = [
     game->told(attacker, "message.runic.speed");
     return true;
   },
-  quietus = fun(game, item, attacker, target) {
-    game->told(target, "message.runic.slay");
-    target->hurt(game, target.hp, attacker);
-    return true;
-  },
-  slaying = fun(game, item, attacker, target) {
-    if target.breed.key != item.slays { return false; }
-    game->told(target, "message.runic.slain");
-    target->hurt(game, target.hp, attacker);
-    return true;
-  },
+  quietus = fun(game, item, attacker, target) { slays(game, attacker, target, "message.runic.slay") },
+  slaying = fun(game, item, attacker, target) { target.breed.key == item.slays and slays(game, attacker, target, "message.runic.slain") },
   mercy = fun(game, item, attacker, target) {
     if not game.dice->chance(BAD_CHANCE) { return false; }
     game->befall(target, [heal = math.floor(target.maxHp * rules.items.mercy)]);
@@ -151,7 +148,7 @@ fun hurt(game, defender, attacker, damage) {
 
 // What an actor has on with a runic that works as it is hurt, nil for
 // nothing.
-fun wearing(actor, suffix) { items.first(runicsOf(actor, "hurt"), fun(item) { item.suffix == suffix }) }
+fun wearing(actor, suffix) { runicsOf(actor, "hurt")->first(fun(item) { item.suffix == suffix }) }
 
 // Whether every blow at an actor hits.
 fun exposed(actor) { wearing(actor, "vulnerability") != nil }

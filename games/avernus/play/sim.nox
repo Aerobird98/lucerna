@@ -32,10 +32,9 @@ fun record(run, game) {
   var hero = game.hero;
   var end = if game.won { "won" } else if game.over { "died" } else { "given up" };
   // Of a game given up, one the pilot was stuck in, what that was about.
-  var by = if end == "died" {
-    texts.say(game->killedBy())
-  } else if end == "given up" {
-    if hero.pilot != nil and hero.pilot.doing != nil { hero.pilot.doing } else { "nothing" }
+  var by = match end {
+    "died" { texts.say(game->killedBy()) }
+    "given up" { (hero.pilot and hero.pilot.doing) or "nothing" }
   };
   run.played->push([=
     seed = game.seed, end, by, depth = game.level.depth, mood = game.level.mood, turns = hero.turns,
@@ -59,16 +58,9 @@ fun frame(run, session, actions) {
       if done(run) { return true; }
       game = session->unwatched(seed(run), run.start);
     }
-    if game.hero.pilot == nil { game->auto(); }
-    game->step(10, true);
+    game->playOn();
   }
   return false;
-}
-
-fun padded(text, width) {
-  text = "%(text)";
-  for #text < width { text ..= " "; }
-  return text;
 }
 
 // The turn a game that was played came to a depth, or `never`.
@@ -108,20 +100,14 @@ fun summary(run) {
 fun report(run) {
   var all = summary(run);
   var lines = ["Avernus: %(all.games) games by the auto pilot, seeds %(run.seed) to %(run.seed + all.games - 1), %(all.turns) turns a game", ""];
-  for end, count in all.ends { lines->push("%(padded(end, 12)) %(count)"); }
+  for end, count in all.ends { lines->push("%(end:-12) %(count)"); }
   lines ..= ["", "depth  reached  died there  turns there"];
-  for row in all.depths { lines->push("%(padded(row.depth, 6)) %(padded(row.reached, 8)) %(padded(row.died, 11)) %(row.turns)"); }
+  for row in all.depths { lines->push("%(row.depth:-6) %(row.reached:-8) %(row.died:-11) %(row.turns)"); }
   lines ..= ["", "killed by"];
-  var sorted = fun(counts) {
-    var keys = counts->keys();
-    keys->sort(fun(a, b) { if counts[a] != counts[b] { counts[a] > counts[b] } else { a < b } });
-    return keys;
-  };
-  for name in sorted(all.killers) { lines->push("  %(padded(name, 28)) %(all.killers[name])"); }
+  // (By how many, and of equals by name.)
+  for name in all.killers->keys()->sort()->sort(fun(a, b) { all.killers[a] > all.killers[b] }) { lines->push("  %(name:-28) %(all.killers[name])"); }
   lines ..= ["", "how often, in all games (a game on average)"];
-  var names = all.tally->keys();
-  names->sort(fun(a, b) { a < b });
-  for name in names { lines->push("  %(padded(name, 36)) %(padded(all.tally[name], 7)) %(math.round(all.tally[name] / all.games * 100) / 100)"); }
+  for name in all.tally->keys()->sort() { lines->push("  %(name:-36) %(all.tally[name]:-7) %(all.tally[name] / all.games:.2)"); }
   return lines->join("\n") .. "\n";
 }
 

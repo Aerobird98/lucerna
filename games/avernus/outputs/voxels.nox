@@ -38,7 +38,7 @@ var most = 2;             // and at the nearest.
 var wideness = 2 * SPAN;  // How many cells of the grid a cell of the level is wide.
 fun pixels() {
   var own = settings.get("zoom");
-  return math.max(1, math.min(most, suits + if own is "number" { math.floor(own) } else { 0 }));
+  return math.clamp(suits + if own is "number" { math.floor(own) } else { 0 }, 1, most);
 }
 // Finds them for a part of the grid of so many cells.
 fun measure(width, height) {
@@ -47,7 +47,7 @@ fun measure(width, height) {
   most = math.max(1, width * cell \ (2 * SPAN * LEAST));
   wideness = pixels() * 2 * SPAN / cell;
 }
-fun nearer(by) { settings.set("zoom", math.max(1, math.min(most, pixels() + by)) - suits); }
+fun nearer(by) { settings.set("zoom", math.clamp(pixels() + by, 1, most) - suits); }
 
 // The place of the level it looks at: where the eye is (eye.nox), which goes
 // with the hero as it steps, and stays where it is while it strikes.
@@ -70,9 +70,7 @@ fun onLevel(world, x, y) {
   var at = for [cx, cy, id] in voxel.seen(x, y) { if id < laid { [x = cx, y = cy] } else { whose[id - laid] } };
   var ground = voxel.under(x, y);
   if ground != nil { at->push([x = ground[0], y = ground[1]]); }
-  return for one in at if one != nil and one.kind != "hero" and one.x >= 0 and one.y >= 0 and one.x < world.width and one.y < world.height {
-    [x = one.x, y = one.y]
-  };
+  return for one in at if one != nil and one.kind != "hero" and 0 <= one.x < world.width and 0 <= one.y < world.height { [x = one.x, y = one.y] };
 }
 // A cell stands out in a colour.
 fun mark(world, x, y, color) { voxel.mark(x, y, color); }

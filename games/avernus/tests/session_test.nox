@@ -151,12 +151,7 @@ fun testAGameLeftIsGoneOnWithAtOnce() {
     act(later, "walk", [dx, dy, false]);
   }
   later.game->save();
-  var last = session.Session();
-  last->resume();
-  for i in range(200) {
-    if last->mine() { break; }
-    last->advance(0.016);
-  }
+  var last = resumed();
   assert(#last.game.record == 5 and state(last.game) == state(later.game), "%(state(last.game)) / %(state(later.game))");
 }
 
@@ -353,5 +348,5 @@ fun testGamesPlayedUnwatchedAreNoted() {
   assert(same(for one in all.each { one.seed }, [7, 8, 9]), "the seeds are not in a row");
   var killers = all.killers->keys();
   assert(#killers == 3 and all.killers["a fall"] == 1, "the killers are %(killers)");
-  assert(sim.report(run)->find("a fall") != nil, "the report does not say what killed the hero");
+  assert("a fall" in sim.report(run), "the report does not say what killed the hero");
 }

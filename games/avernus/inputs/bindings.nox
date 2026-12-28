@@ -88,17 +88,15 @@ var from = nil;  // and the player's changes they were put together of.
 
 // The device a press comes from.
 fun device(name) {
-  if name->find("pad") == 0 { return "pad"; }
-  return if name->find("mouse_") == 0 { "mouse" } else { "keys" };
+  if name->starts("pad") { return "pad"; }
+  return if name->starts("mouse_") { "mouse" } else { "keys" };
 }
 
 // A stick of a controller, and the D-pad, which the engine names as the
 // stick: they stay what they are, and so does the press of the right
 // stick, which puts the focus on the buttons of the screen.
 fun fixed(press) {
-  if press == nil { return false; }
-  for stick in ["pad_up", "pad_down", "pad_left", "pad_right", "pad2_", "pad_rs"] if press->find(stick) == 0 { return true; }
-  return false;
+  press != nil and ["pad_up", "pad_down", "pad_left", "pad_right", "pad2_", "pad_rs"]->first(fun(stick) { press->starts(stick) }) != nil
 }
 
 // A press as it is kept: a key by its place.
@@ -191,11 +189,11 @@ fun keep(name, context, command, at) {
 // in a screen), "taken" (the two cannot change places: the other would
 // meet a third with that press).
 fun take(context, command, name) {
-  for held in HELD if name->find(held) == 0 { return "held"; }
+  for held in HELD if name->starts(held) { return "held"; }
   if fixed(name) { return "fixed"; }
   var from = device(name);
   if not free(from, context, command) { return "fixed"; }
-  if context == "screen" and from == "keys" and #name == 1 and LABELS->find(name) != nil { return "label"; }
+  if context == "screen" and from == "keys" and #name == 1 and name in LABELS { return "label"; }
   var at = placed(name);
   var before = press(from, context, command);
   if before == at { return nil; }

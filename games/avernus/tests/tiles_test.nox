@@ -1,6 +1,5 @@
 // The tile view (outputs/tiles.nox): what the hero knows of a level, by signs.
 import core.level;
-import core.percept;
 import outputs.looks;
 import outputs.tiles;
 import screen;
@@ -10,7 +9,7 @@ import tests.scene;
 fun signs(world, time = 0) {
   screen.clear();
   tiles.draw(world, 0, 0, screen.cols(), screen.rows(), time);
-  return (for y in range(screen.rows()) { (for x in range(screen.cols()) { screen.get(x, y) })->join() })->join("\n");
+  return scene.written();
 }
 
 // One who sees things, or sees through the water, sees the same signs, in other
@@ -20,9 +19,9 @@ fun testADreamAndTheWaterChangeTheColoursAlone() {
   var hero = game.hero;
   game.level->setTile(hero.x + 2, hero.y, level.GRASS);
   scene.put(game, "rat", hero.x + 1, hero.y + 1);
-  var world = percept.Percept(game.level.width, game.level.height)->update(game);
+  var world = scene.seen(game);
   var plain = signs(world);
-  assert(plain->find("@") != nil and plain->find("r") != nil, "the hero and the rat do not show: %(plain)");
+  assert("@" in plain and "r" in plain, "the hero and the rat do not show: %(plain)");
   for fact in ["dreaming", "swimming"] {
     world.facts[fact] = true;
     assert(signs(world, 1) == plain, "%(fact), the hero sees other signs");

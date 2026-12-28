@@ -17,16 +17,6 @@ import core.texts;
 import tests.scene;
 import rl;
 
-// Plays a game unwatched for so many frames, or to its end.
-fun played(game, frames) {
-  for i in range(frames) {
-    if game->ended() { break; }
-    if game.hero.pilot == nil { game->auto(); }
-    game->step(10, true);
-  }
-  return game;
-}
-
 // What tells two games apart.
 fun state(game) {
   var hero = game.hero;
@@ -34,15 +24,15 @@ fun state(game) {
 }
 
 fun testTheSameSeedPlaysTheSameGame() {
-  var one = played(play.unwatched(11, nil), 400);
-  var two = played(play.unwatched(11, nil), 400);
+  var one = scene.played(play.unwatched(11, nil), 400);
+  var two = scene.played(play.unwatched(11, nil), 400);
   assert(#one.record > 20, "the autopilot hardly played: %(state(one))");
   assert(state(one) == state(two), "%(state(one)) / %(state(two))");
 }
 
 fun testTheActionsMakeTheGameAgain() {
   // Long enough to go down the stairs once.
-  var first = played(play.unwatched(23, nil), 5000);
+  var first = scene.played(play.unwatched(23, nil), 5000);
   assert(first.level.depth > 1, "the game stayed on the first level: %(state(first))");
   var again = play.again(23, nil, first.record);
   assert(state(again) == state(first), "replayed %(state(again)), played %(state(first))");
@@ -379,8 +369,7 @@ fun testAGameFromASnapshotHasItsActionsAndNoneToPlayAgain() {
   var first = play.unwatched(3, nil);
   for i in range(400) {
     if #first.record >= 30 and first.loop->waiting() { break; }
-    if first.hero.pilot == nil { first->auto(); }
-    first->step(10, true);
+    first->playOn();
   }
   var game = play.unwatched(3, nil);
   game.replay = first.record;
@@ -460,7 +449,7 @@ fun testTheFrightenedFlinchAndAnEelGoesUnder() {
   var hero = game.hero;
   var rat = scene.put(game, "rat", hero.x + 1, hero.y);
   stats.afflict(hero, "frightened", 5);
-  assert(actions.Attack(rat)->perform(game, hero).ok and rat.hp == rat.maxHp and game.log.lines[-1].line.key->find("message.flinch") == 0, "the frightened strikes");
+  assert(actions.Attack(rat)->perform(game, hero).ok and rat.hp == rat.maxHp and game.log.lines[-1].line.key->starts("message.flinch"), "the frightened strikes");
   scene.clear(game);
   game.level->setTile(rat.x, rat.y, level.DEEP);
   var eel = scene.put(game, "eel", rat.x, rat.y);
@@ -543,7 +532,7 @@ fun testNoLineSaidCarriesWords() {
   for seed in [3, 5, 8] {
     var game = play.unwatched(seed, nil);
     game->listen(fun(told, what, actor, about) { if what == "says" { said->push(about.line); } });
-    played(game, 4000);
+    scene.played(game, 4000);
     var titles = for key, look in game.lore.looks { look };
     for line in said {
       keys[line.key] = true;
@@ -606,8 +595,8 @@ fun testAThingOfSlayingNamesItsBreed() {
   blade.suffix = "slaying";
   blade.slays = "archer";
   blade.revealed = true;
-  assert(blade->name(game.lore)->find("goblin archer slaying") != nil, "the blade is called %(blade->name(game.lore))");
-  assert(texts.say(blade->describe(game.lore, 12))->find("a goblin archer") != nil, "the blade is said to be: %(texts.say(blade->describe(game.lore, 12)))");
+  assert("goblin archer slaying" in blade->name(game.lore), "the blade is called %(blade->name(game.lore))");
+  assert("a goblin archer" in texts.say(blade->describe(game.lore, 12)), "the blade is said to be: %(texts.say(blade->describe(game.lore, 12)))");
 }
 
 // A step into what stands there: not taken, with the reason, or another
@@ -724,7 +713,7 @@ fun testWhoComesToAThingTakesIt() {
     game->enter(depth);
     var said = scene.said(game)[before:];
     assert(game->itemAt(hero.x, hero.y) == nil, "what lies where the hero sets out is left at depth %(depth)");
-    var picked = for i, key in said if key->find("message.pickUp") == 0 { i };
+    var picked = for i, key in said if key->starts("message.pickUp") { i };
     assert(#picked == 0 or picked[0] > said->find("message.game.descend"), "it is said before the way down: %(said)");
     taken += #picked;
   }
@@ -785,7 +774,7 @@ fun testAThingOfImmunityNamesItsBreed() {
   mail.suffix = "immunity";
   mail.slays = "eel";
   mail.revealed = true;
-  assert(texts.say(mail->describe(game.lore, 12))->find("An eel cannot hurt you.") != nil, "the mail is said to be: %(texts.say(mail->describe(game.lore, 12)))");
+  assert("An eel cannot hurt you." in texts.say(mail->describe(game.lore, 12)), "the mail is said to be: %(texts.say(mail->describe(game.lore, 12)))");
 }
 
 // Who is off its guard (asleep, not aware of an enemy, paralysed) is

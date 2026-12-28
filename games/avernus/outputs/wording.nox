@@ -30,7 +30,7 @@ fun burden(world) {
 
 // A thing of the pack in a line: its name and how it is in use.
 fun packLine(item) {
-  texts.sentences([item.name, if item.using == nil { "" } else { texts.get("pack.%(item.using)") }])
+  texts.sentences([item.name, if item.using != nil { texts.get("pack.using.%(item.using)") }])
 }
 
 // A move as a line of their list: its name, and whether it is kept
@@ -82,22 +82,22 @@ fun place(world) {
 fun hero(world) {
   var hero = fact(world, "self");
   var has = fact(world, "sheet");
-  var lines = [texts.fill("sheet.health", [hp = hero.hp, most = hero.maxHp])];
-  lines->push(texts.fill("side.weapon", [name = has.weapon or texts.get("side.bareHands"), least = has.damage[0], most = has.damage[1]]));
-  if has.ranged != nil { lines->push(texts.fill("side.weapon", [name = has.ranged.name, least = has.ranged.damage[0], most = has.ranged.damage[1]])); }
-  if has.quiver != nil { lines->push(has.quiver); }
-  lines->push(texts.fill("side.armour", [armour = has.armour]));
-  lines->push(texts.fill("sheet.strength", [strength = has.strength]));
-  lines->push(texts.fill("side.stealth", [noise = has.noise]));
-  lines->push(burden(world).line);
-  return for line in lines .. has.rings { texts.capital(line) };
+  var arm = fun(name, [least, most]) { texts.fill("side.weapon", [= name, least, most]) };
+  var lines = [
+    texts.fill("sheet.health", [hp = hero.hp, most = hero.maxHp]),
+    arm(has.weapon or texts.get("side.bareHands"), has.damage),
+    if has.ranged != nil { arm(has.ranged.name, has.ranged.damage) },
+    has.quiver,
+    texts.fill("side.armour", [armour = has.armour]),
+    texts.fill("sheet.strength", [strength = has.strength]),
+    texts.fill("side.stealth", [noise = has.noise]),
+    burden(world).line
+  ];
+  return for line in lines .. has.rings if line != nil { texts.capital(line) };
 }
 // The one of the moves the hero knows of that is so by name: of this `key`,
 // or in this `slot`; nil if none is.
-fun move(world, name, value) {
-  for one in fact(world, "moves").all if one[name] == value { return one; }
-  return nil;
-}
+fun move(world, name, value) { fact(world, "moves").all->first(fun(one) { one[name] == value }) }
 // The moves it keeps ready, in a line, or nil with none.
 fun ready(world) {
   var kept = for one in fact(world, "moves").all if one.slot != nil { one.name };
@@ -112,11 +112,11 @@ fun logLine(line, label) {
 }
 
 // How a deed stands in the game at hand (`mine`, its entry of the
-// world's deeds, or nil with no game): done in it, how far, or nothing.
+// world's deeds, or nil with no game): done in it, how far, or nil.
 fun deedState(mine) {
-  if mine == nil { return ""; }
+  if mine == nil { return nil; }
   if mine.now { return texts.get("deeds.now"); }
-  return if mine.progress != nil and mine.progress.count > 0 { texts.fill("deeds.progress", [count = mine.progress.count, of = mine.progress.of]) } else { "" };
+  return if mine.progress != nil and mine.progress.count > 0 { texts.fill("deeds.progress", [count = mine.progress.count, of = mine.progress.of]) };
 }
 // The games to watch again as lines of their list: the one that was left,
 // if any, and those gone by (saver.past), how each went.
@@ -127,7 +127,10 @@ fun replays(left, gone) {
 }
 
 // A deed as a line of their list: its name, and how it stands.
-fun deedLine(deed, mine) { texts.sentences([deed.name, if deedState(mine) == "" { "" } else { "(" .. deedState(mine) .. ")" }]) }
+fun deedLine(deed, mine) {
+  var state = deedState(mine);
+  return texts.sentences([deed.name, if state != nil { "(%(state))" }]);
+}
 // What is said of one deed: what it is, whether it was ever done (left
 // out of one done in the game at hand), and how it stands in that game;
 // each [text, bright], bright where it is done.
@@ -135,7 +138,8 @@ fun deedSays(deed, mine) {
   var now = mine != nil and mine.now;
   var parts = [[deed.about, nil]];
   if not now { parts->push([texts.get(if deed.done { "deeds.done" } else { "deeds.not" }), deed.done]); }
-  if deedState(mine) != "" { parts->push([texts.capital(deedState(mine)) .. ".", now]); }
+  var state = deedState(mine);
+  if state != nil { parts->push([texts.capital(state) .. ".", now]); }
   return parts;
 }
 // How many of the deeds were ever done, in a line.
@@ -181,19 +185,14 @@ fun lasts(condition) {
 // place in either are all of this one.
 fun foes(world) {
   read(world, "foes", fun(known) {
-    var from = nil;
-    var seen = [];
-    for thing in things(known) {
-      if thing.kind == "hero" { from = thing; }
-      if thing.kind == "monster" and thing.seen { seen->push(thing); }
-    }
+    var from = known.facts.self;
+    var seen = for thing in things(known) if thing.kind == "monster" and thing.seen { thing };
     if from == nil { return seen; }
     var steps = fun(to) { rl.steps(from.x, from.y, to.x, to.y) };
-    seen->sort(fun(a, b) {
+    return seen->sort(fun(a, b) {
       for last in ["neutral", "asleep"] if a[last] != b[last] { return b[last]; }
       return steps(a) < steps(b);
     });
-    return seen;
   })
 }
 

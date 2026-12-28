@@ -18,6 +18,8 @@ def ROUND = ["ö", "ő", "ü", "ű"];
 def LONG = [a = "á", e = "é"];
 // The consonants written with two letters, and each doubled.
 def DOUBLED = [cs = "ccs", dz = "ddz", gy = "ggy", ly = "lly", ny = "nny", sz = "ssz", ty = "tty", zs = "zzs"];
+// Those that take the j of an ending, or a vowel before its sz.
+def HISSING = ["s", "sz", "z", "dz"];
 // After these a -t needs no vowel before it (sakál -> sakált).
 def SMOOTH = ["j", "l", "ly", "n", "ny", "r", "s", "sz", "z", "zs"];
 
@@ -92,7 +94,7 @@ def READ = [
   ["nulla", "egy", "kettő", "három", "négy", "öt", "hat", "hét", "nyolc", "kilenc"],
   ["nulla", "tíz", "húsz", "harminc", "negyven", "ötven", "hatvan", "hetven", "nyolcvan", "kilencven"]
 ];
-fun numeral(word) { #word > 0 and DIGITS->find(word[-1]) != nil }
+fun numeral(word) { #word > 0 and word[-1] in DIGITS }
 fun read(number) {
   var noughts = 0;
   for noughts < #number - 1 and number[-1 - noughts] == "0" { noughts += 1; }
@@ -104,14 +106,18 @@ fun read(number) {
 fun harmony(word) {
   if numeral(word) { word = read(word); }
   if word->lower() in BACK_WORDS { return "back"; }
-  var sounds = letters(word);
   // The last vowel that is not i or í says it; those alone are front.
-  for n in range(#sounds) {
-    var sound = sounds[#sounds - 1 - n];
-    if sound not in VOWELS or sound == "i" or sound == "í" { continue; }
-    return if sound in BACK { "back" } else if sound in ROUND { "round" } else { "front" };
-  }
-  return "front";
+  var says = letters(word)->reverse()->first(fun(sound) { sound in VOWELS and sound not in ["i", "í"] });
+  return if says in BACK { "back" } else if says in ROUND { "round" } else { "front" };
+}
+// The vowel that joins an ending to a word that needs one (kardot, tekercset,
+// gyümölcsöt).
+fun joint(word) { match harmony(word) { "back" { "o" } "round" { "ö" } } else { "e" } }
+
+// A word with its last consonant twice.
+fun doubled(word) {
+  var last = letters(word)[-1];
+  return word[:#word - #last] .. (DOUBLED[last] or (last .. last));
 }
 
 // A word with a final a or e grown long, as before most endings.
@@ -141,13 +147,11 @@ fun plain(form, back, front) {
   ending(form, fun(word) { grown(word) .. (if numeral(word) { "-" } else { "" }) .. (if harmony(word) == "back" { back } else { front }) })
 }
 
-// -t: after a vowel and after the smooth consonants as it is, else
-// with the vowel of the word's kind before it (kardot, tekercset,
-// gyümölcsöt).
+// -t: after a vowel and after the smooth consonants as it is.
 fun accusative(word) {
   var last = letters(word)[-1];
   if last in VOWELS or last in SMOOTH { return grown(word) .. "t"; }
-  return word .. match harmony(word) { "back" { "ot" } "round" { "öt" } } else { "et" };
+  return word .. joint(word) .. "t";
 }
 
 // -val/-vel: its v becomes the consonant before it.
@@ -158,15 +162,13 @@ fun instrumental(word) {
   if last in VOWELS { return grown(word) .. "v" .. vowel .. "l"; }
   // A consonant already doubled is not written a third time (troll ->
   // trollal).
-  if #sounds > 1 and sounds[-2] == last { return word .. vowel .. "l"; }
-  var doubled = DOUBLED[last] or (last .. last);
-  return word[:#word - #last] .. doubled .. vowel .. "l";
+  return (if #sounds > 1 and sounds[-2] == last { word } else { doubled(word) }) .. vowel .. "l";
 }
 
 // -on/-en/-ön: after a vowel only its n.
 fun upon(word) {
   if letters(word)[-1] in VOWELS { return grown(word) .. "n"; }
-  return word .. match harmony(word) { "back" { "on" } "round" { "ön" } } else { "en" };
+  return word .. joint(word) .. "n";
 }
 
 // "a" or "az": by the sound a name begins with, a number as it is read
@@ -174,7 +176,7 @@ fun upon(word) {
 fun article(name) {
   var first = utf8.sub(name->lower(), 0, 1);
   var digits = 0;
-  for digits < #name and DIGITS->find(name[digits]) != nil { digits += 1; }
+  for digits < #name and name[digits] in DIGITS { digits += 1; }
   // egy, öt (ötven, ötszáz), ezer, egymillió.
   var az = first in VOWELS or first == "5" or (first == "1" and digits % 3 == 1);
   return (if az { "az " } else { "a " }) .. name;
@@ -185,9 +187,7 @@ fun article(name) {
 // zúzza), -i after the front ones.
 fun definite(word) {
   if harmony(word) != "back" { return word .. "i"; }
-  var last = letters(word)[-1];
-  if last in ["s", "sz", "z", "dz"] { return word[:#word - #last] .. (DOUBLED[last] or (last .. last)) .. "a"; }
-  return word .. "ja";
+  return if letters(word)[-1] in HISSING { doubled(word) .. "a" } else { word .. "ja" };
 }
 
 // What you do to something not known before ("megiszol egy italt"):
@@ -196,10 +196,9 @@ fun definite(word) {
 fun yours(word) {
   var sounds = letters(word);
   var last = sounds[-1];
-  var kind = harmony(word);
-  if last in ["s", "sz", "z", "dz"] { return word .. match kind { "back" { "ol" } "round" { "öl" } } else { "el" }; }
+  if last in HISSING { return word .. joint(word) .. "l"; }
   var crowded = #sounds > 1 and last not in VOWELS and (sounds[-2] not in VOWELS or (last == "t" and sounds[-2] == "í"));
-  return word .. (if crowded { if kind == "back" { "asz" } else { "esz" } } else { "sz" });
+  return word .. (if crowded { if harmony(word) == "back" { "asz" } else { "esz" } } else { "sz" });
 }
 
 // A form of a verb: of its first word, where more follow it.
@@ -1038,11 +1037,7 @@ def HU = [
   ],
   pack = [
     place = "{letter}, {page}. oldal",
-    inHand = "(kézben)",
-    worn = "(viselve)",
-    onFinger = "(ujjon)",
-    toShoot = "(lövéshez)",
-    inQuiver = "(tegezben)",
+    using = [armour = "(viselve)", quiver = "(tegezben)", ranged = "(lövéshez)", ring = "(ujjon)", weapon = "(kézben)"],
     drink = "megiszod",
     eat = "megeszed",
     read = "elolvasod",
@@ -1354,11 +1349,15 @@ def HU = [
       noCharge = "A botban még nincs töltet.",
       noRoom = "Itt nincs hely, ahová bármit letehetnél.",
       noShot = "Arra nincs szabad útja.",
-      putOn = [it = "{Actor} felhúz {acc name}.", you = "Felhúzol {acc name}."],
-      quiver = [it = "{Actor} készenlétbe tesz {acc name}.", you = "A tegezedbe teszel {acc name}."],
+      putOn = [
+        armour = [it = "{Actor} felvesz {acc name}.", you = "Felveszel {acc name}."],
+        quiver = [it = "{Actor} készenlétbe tesz {acc name}.", you = "A tegezedbe teszel {acc name}."],
+        ranged = [it = "{Actor} készenlétbe tesz {acc name}.", you = "Készenlétbe teszel {acc name}."],
+        ring = [it = "{Actor} felhúz {acc name}.", you = "Felhúzol {acc name}."],
+        weapon = [it = "{Actor} kézbe vesz {acc name}.", you = "Kézbe veszel {acc name}."]
+      ],
       eat = [it = "{Actor} megeszik egy húsdarabot.", you = "Megeszel egy húsdarabot. Jót tesz."],
       whole = "Nincs sebed, amire ennél.",
-      ready = [it = "{Actor} készenlétbe tesz {acc name}.", you = "Készenlétbe teszel {acc name}."],
       revealed = "Ez {item}.",
       shoot = [it = "{Actor} kilő {acc name}.", you = "Kilősz {acc name}."],
       spent = "A pálca kimerült.",
@@ -1370,9 +1369,7 @@ def HU = [
       turned = [it = "{Actor} eltérít {acc name}.", you = "Eltérítesz {acc name}."],
       twoRings = "Már két gyűrűt viselsz. Az egyiket le kell venned.",
       use = [it = "{Actor} {verb} {acc name}.", you = "{you Verb} {acc name}."],
-      wasKnown = "Ez {item} volt.",
-      wear = [it = "{Actor} felvesz {acc name}.", you = "Felveszel {acc name}."],
-      wield = [it = "{Actor} kézbe vesz {acc name}.", you = "Kézbe veszel {acc name}."]
+      wasKnown = "Ez {item} volt."
     ],
     look = [
       remember = "Erre emlékszel: {name}.",
@@ -1429,12 +1426,9 @@ def HU = [
       altar = "Az oltárán hagyod ezt: {name}. Lépj rá magad, ha el akarod venni.",
       burdened = "Túl vagy terhelve.",
       heavy = "Ezt már nem bírod el: {name}. Túl nehéz.",
-      hold = "Kézbe veszed.",
       it = "{Actor} felvesz {acc name}.",
-      quiver = "A tegezedbe kerül.",
-      shoot = "Készenlétbe teszed.",
+      ready = [armour = "Felveszed.", quiver = "A tegezedbe kerül.", ranged = "Készenlétbe teszed.", weapon = "Kézbe veszed."],
       slow = "Otthagyod, mert lelassítana: {name}.",
-      wear = "Felveszed.",
       you = "Mostantól nálad van: {item} ({place})."
     ],
     pilot = [

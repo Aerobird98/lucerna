@@ -4,6 +4,11 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.262.0 (2026-12-28)
+
+- A screen with more text than the grid has room for fills its pages, where a long paragraph went to the next one whole.
+- A line cut for its place ends in three dots on every screen, where those of a list ended in two.
+
 ## 0.261.0 (2026-12-28)
 
 - The sheet of a creature shows on the map where it stands, and the view goes there if that is off the screen.

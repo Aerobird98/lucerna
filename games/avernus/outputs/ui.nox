@@ -1,4 +1,5 @@
-// The screens over the map: every one a box of lines.
+// The screens over the map: every one a box of lines. `at` is where one goes
+// (layout.room).
 import outputs.palette;
 import screen;
 import math;
@@ -13,13 +14,13 @@ import outputs.wording;
 // The pack's screens: its list, one item (menu.slot) with what can be
 // done with it, or the list of what a scroll (menu.scroll, a slot too)
 // can work on. All of it is what the world says of the pack.
-fun pack(world, menu, x, y, width) {
+fun pack(world, menu, at) {
   var carried = wording.fact(world, "pack");
   if menu.mode == "item" {
     var item = carried[menu.slot];
     // What it is, and what is in its place now, to read against it.
     var parts = [[item.about, palette.grey2]] .. (if item.beside != nil { [[item.beside, palette.grey3]] } else { [] });
-    widgets.card(menu, x, y, width, wording.packLine(item), parts, [[texts.get("pack.%(item.use)"), "u"], [texts.get("pack.throw"), "t"], [texts.get("pack.drop"), "d"]]);
+    widgets.card(menu, at, wording.packLine(item), parts, [[texts.get("pack.%(item.use)"), "u"], [texts.get("pack.throw"), "t"], [texts.get("pack.drop"), "d"]]);
     return;
   }
   var title = match menu.mode {
@@ -32,27 +33,27 @@ fun pack(world, menu, x, y, width) {
   var under = [weight.line, if weight.burdened { palette.gold3 } else { palette.indigo2 }];
   // One to choose for another works with it (fits, of the world).
   var entries = for slot, item in carried { [wording.packLine(item), menu.scroll == nil or slot in carried[menu.scroll].fits] };
-  widgets.list(menu, x, y, width, title, under, entries, texts.get("pack.empty"));
+  widgets.list(menu, at, title, under, entries, texts.get("pack.empty"));
 }
 
 // What the hero knows of them: the kinds, those known bright;
 // or one of them (menu.kind, its place among them) and what it does, if
 // that is known.
-fun known(world, menu, x, y, width) {
+fun known(world, menu, at) {
   var all = wording.fact(world, "kinds");
   if menu.mode == "kind" {
     var one = all[menu.kind];
-    widgets.card(menu, x, y, width, texts.capital(one.name), [[wording.kindSays(one), palette.grey2]], []);
+    widgets.card(menu, at, texts.capital(one.name), [[wording.kindSays(one), palette.grey2]], []);
     return;
   }
-  widgets.list(menu, x, y, width, wording.kindsKnown(world), nil, for one in all { [one.name, one.known] });
+  widgets.list(menu, at, wording.kindsKnown(world), nil, for one in all { [one.name, one.known] });
 }
 
 // The moves' screens, as the pack's are: their list (those kept ready
 // first, then the others the hero knows, then those only seen, dim), one
 // of them (menu.move, its key) with what can be done with it, or the list
 // of those a move can go in the place of ("instead").
-fun moves(world, menu, x, y, width) {
+fun moves(world, menu, at) {
   var known = wording.fact(world, "moves");
   if menu.mode == "move" {
     var one = wording.move(world, "key", menu.move);
@@ -62,13 +63,13 @@ fun moves(world, menu, x, y, width) {
       if one.slot != nil and one.active { actions->push([texts.get("moves.make"), "u"]); }
       actions->push([if one.slot != nil { texts.get("moves.away") } else { texts.get("moves.keep") }, "r"]);
     }
-    widgets.card(menu, x, y, width, wording.moveLine(one), parts, actions);
+    widgets.card(menu, at, wording.moveLine(one), parts, actions);
     return;
   }
   var title = if menu.mode == "instead" { texts.get("moves.insteadOf") } else { texts.get("moves.title") };
   var under = [wording.moveSlots(world), palette.indigo2];
   var entries = for one in known.all { [wording.moveLine(one), if menu.mode == "instead" { one.slot != nil } else { one.known }] };
-  widgets.list(menu, x, y, width, title, under, entries, texts.get("moves.none"));
+  widgets.list(menu, at, title, under, entries, texts.get("moves.none"));
 }
 
 // The title of the game, as Hauberk draws its own: letters outlined
@@ -102,15 +103,15 @@ fun title(menu, cols, rows, entries) {
   for i, row in TITLE {
     for j in range(#row) {
       var sign = row[j];
-      if sign != " " { screen.put(left + j, top + i, sign, if ".:x"->find(sign) != nil { TITLE_FILL[i] } else { TITLE_LINE }); }
+      if sign != " " { screen.put(left + j, top + i, sign, if sign in ".:x" { TITLE_FILL[i] } else { TITLE_LINE }); }
     }
   }
-  widgets.box(math.max(1, (cols - width) \ 2), top + tall + 2, width, lines, menu, false);
+  widgets.box([= top = top + tall + 2, width], lines, menu, false);
 }
 
 // The games to watch again.
 fun replays(menu, cols, saved, gone) {
-  widgets.list(menu, nil, nil, math.min(cols - 4, 60), texts.get("title.replays"), nil, for line in wording.replays(saved, gone) { [line, true] });
+  widgets.list(menu, [width = math.min(cols - 4, 60)], texts.get("title.replays"), nil, for line in wording.replays(saved, gone) { [line, true] });
 }
 
 // The deeds' screens, as the pack's are: their list, and one of them
@@ -119,17 +120,16 @@ fun replays(menu, cols, saved, gone) {
 // `mine`, of a game at hand, the same deeds as that game has them (the
 // world's facts.deeds: done in it, and how far one of some number is),
 // or nil where there is no game.
-fun deeds(menu, x, y, width, feats, mine) {
-  var at = fun(i) { if mine != nil { mine[i] } };
+fun deeds(menu, at, feats, mine) {
+  var now = fun(i) { if mine != nil { mine[i] } };
   if menu.mode == "deed" {
     var deed = feats[menu.deed];
-    var parts = for [line, done] in wording.deedSays(deed, at(menu.deed)) { [line, if done == nil { palette.grey2 } else if done { palette.gold3 } else { palette.grey3 }] };
-    widgets.card(menu, x, y, width, texts.capital(deed.name), parts, []);
+    var parts = for [line, done] in wording.deedSays(deed, now(menu.deed)) { [line, if done == nil { palette.grey2 } else if done { palette.gold3 } else { palette.grey3 }] };
+    widgets.card(menu, at, texts.capital(deed.name), parts, []);
     return;
   }
-  var entries = [];
-  for i, deed in feats { entries->push([wording.deedLine(deed, at(i)), deed.done or (mine != nil and mine[i].now)]); }
-  widgets.list(menu, x, y, width, wording.deedsDone(feats), nil, entries);
+  var entries = for i, deed in feats { [wording.deedLine(deed, now(i)), deed.done or (mine != nil and mine[i].now)] };
+  widgets.list(menu, at, wording.deedsDone(feats), nil, entries);
 }
 
 // Numbers: `groups` of rows (numbers.groups): first the groups, a line
@@ -140,28 +140,20 @@ fun deeds(menu, x, y, width, feats, mine) {
 // name stands at the left and its numbers at the right edge, in
 // columns; a name too long for the room left of them goes on under
 // itself, a cell in, so a row reads the same on every grid.
-fun numbers(menu, x, y, width, groups, game) {
+fun numbers(menu, at, groups, game) {
   if menu.group == nil {
-    widgets.list(menu, x, y, width, texts.get("numbers.title"), nil, for group in groups { [texts.say(group.title), true] });
+    widgets.list(menu, at, texts.get("numbers.title"), nil, for group in groups { [texts.say(group.title), true] });
     return;
   }
-  var padded = fun(text, room) {
-    for texts.wide(text) < room { text = " " .. text; }
-    return text;
-  };
   var shown = fun(value) { if value == nil { "" } else { "%(value)" } };
   var now = if game { math.max(5, texts.wide(texts.get("numbers.now")) + 1) } else { 0 };
   var all = math.max(6, texts.wide(texts.get("numbers.all")) + 1);
-  var room = width - now - all;
+  var room = at.width - now - all;
   var lines = [];
   var row = fun(name, first, second, color) {
     var parts = if name == "" { [""] } else { widgets.wrap(name, room - 1) };
     for i, part in parts {
-      var text = if i == 0 { part } else { " " .. part };
-      if i == 0 {
-        for texts.wide(text) < room { text ..= " "; }
-        text ..= (if game { padded(shown(first), now) } else { "" }) .. padded(shown(second), all);
-      }
+      var text = if i > 0 { " " .. part } else { texts.pad(part, -room) .. texts.pad(if game { shown(first) } else { "" }, now) .. texts.pad(shown(second), all) };
       lines->push([text, color]);
     }
   };
@@ -170,7 +162,7 @@ fun numbers(menu, x, y, width, groups, game) {
   row("", texts.get("numbers.now"), texts.get("numbers.all"), palette.grey2);
   lines->push(["", nil]);
   for one in group.rows { row(texts.capital(texts.say(one.name)), one.now, one.all, palette.grey4); }
-  widgets.box(x, y, width, lines, menu);
+  widgets.box(at, lines, menu);
 }
 
 // A new game: its seed, typed or tapped, if it is to be a dungeon known
@@ -183,7 +175,7 @@ fun seed(menu, cols, rows) {
   var wide = if tall > 1 { 4 } else { 2 };
   var keys = for i in range(#DIGITS) { [DIGITS[i], DIGITS[i]] };
   keys->push(["←", "backspace"]);
-  var per = math.max(1, math.min(#keys, (cols - 2) \ wide));
+  var per = math.clamp((cols - 2) \ wide, 1, #keys);
   var lines = (#keys + per - 1) \ per;
   var width = math.min(cols - 2, math.max(28, per * wide));
   var x = (cols - width) \ 2;
@@ -197,7 +189,7 @@ fun seed(menu, cols, rows) {
     for row in range(tall) { widgets.area(kx, ky + row, wide, key); }
     screen.print(kx, ky + (tall - 1) \ 2, sign, if widgets.over(kx, ky, wide, tall) { palette.white } else { palette.grey4 });
   }
-  widgets.box(x, y + 5 + lines * tall, width, [
+  widgets.box([= left = x, top = y + 5 + lines * tall, width], [
     [texts.get("title.begin"), palette.grey4, widgets.does("confirm"), widgets.hinted("screen", "confirm")],
     ["", nil],
     [texts.get("common.back"), palette.indigo2, widgets.does("back"), widgets.hinted("screen", "back")]
@@ -206,27 +198,27 @@ fun seed(menu, cols, rows) {
 
 // How the lines of a screen begin: what it is of, and a blank one.
 fun headed(text) { [[text, palette.white], ["", nil]] }
+// Of a screen with short lines: so many cells wide, about the middle of its place.
+def NARROW = 24;
+fun narrow(at) { [left = at.middle - NARROW \ 2, width = NARROW] }
 
 // The menu of the game itself: its lines (`entries`: see offered).
-fun pause(menu, x, width, entries) {
-  var lines = headed(texts.get("menu.title")) .. widgets.offered(entries, palette.grey4);
-  widgets.box(x, nil, width, lines, menu);
-}
+fun pause(menu, at, entries) { widgets.box(narrow(at), headed(texts.get("menu.title")) .. widgets.offered(entries, palette.grey4), menu); }
 
 // How loud the game is: each group of sounds in percent (`loud`, see
 // sounds.LOUD). A line has a letter, as a list's.
-fun sound(menu, x, width, loud) {
+fun sound(menu, at, loud) {
   var lines = headed(texts.get("sound.title"));
   for group, percent in loud {
     var state = if percent > 0 { texts.fill("sound.percent", [= percent]) } else { texts.get("common.off") };
     lines->push([texts.fill("sound.%(group)", [= state]), palette.grey4, widgets.LETTER, nil, true]);
   }
-  widgets.box(x, nil, width, lines, menu);
+  widgets.box(narrow(at), lines, menu);
 }
 
 // The help: how to play, then every command, each a line that can be
 // chosen to do it.
-fun helpScreen(menu, x, y, width) {
+fun helpScreen(menu, at) {
   var lines = headed(texts.get("help.title"));
   // How to play names the keys that walk and choose, as the keyboard has
   // them now.
@@ -242,7 +234,7 @@ fun helpScreen(menu, x, y, width) {
   for command in layout.COMMANDS {
     lines->push([texts.fill("help.line", [name = side.commandShort(command), about = side.commandAbout(command)]), palette.grey4, widgets.does(command.id), widgets.hinted("map", command.id)]);
   }
-  widgets.box(x, y, width, lines, menu);
+  widgets.box(at, lines, menu);
 }
 
 // The name of a command of a context: the map's and the replay's have
@@ -260,12 +252,12 @@ fun commandName(context, command) {
 // context and command is its key, and CONTROL alone that of the line
 // that brings back the layout as it came.
 def CONTROL = "control:";
-fun controls(menu, x, y, width) {
+fun controls(menu, at) {
   var with = if layout.device() == "pad" { "pad" } else { "keys" };
   if menu.taking != nil {
     var lines = [[texts.fill("controls.press", [name = commandName(..menu.taking)]), palette.white]];
     if menu.why != nil { lines ..= [["", nil], [texts.get("controls.why.%(menu.why)"), palette.orange2]]; }
-    widgets.box(x, y, width, lines, menu);
+    widgets.box(at, lines, menu);
     return;
   }
   // Where a press comes: a line each, and one of them opened is the list
@@ -274,7 +266,7 @@ fun controls(menu, x, y, width) {
     var lines = headed(texts.get("controls.title"));
     for context, commands in bindings.DEFAULTS.keys { lines->push([texts.get("controls.%(context).title"), palette.grey4, CONTROL .. context, ["", nil, nil], true]); }
     lines ..= [["", nil], [texts.get("controls.reset"), palette.grey4, CONTROL, ["", nil, nil]]];
-    widgets.box(x, y, width, lines, menu);
+    widgets.box(at, lines, menu);
     return;
   }
   var context = menu.context;
@@ -285,7 +277,7 @@ fun controls(menu, x, y, width) {
     if mouse != nil and with == "keys" { name = texts.fill("controls.also", [= name, press = texts.get("controls.%(mouse)")]); }
     lines->push([name, palette.grey4, "%(CONTROL)%(context).%(command)", widgets.hinted(context, command), true]);
   }
-  widgets.box(x, y, width, lines, menu);
+  widgets.box(at, lines, menu);
 }
 
 // The commands while the hero aims or looks around, in the place of those of
@@ -301,14 +293,9 @@ fun aiming(world, menu, seen) {
 }
 
 // The whole message log, newest first, in pages (see box).
-fun messages(world, menu, x, y, width) {
-  var log = wording.fact(world, "said");
-  var lines = headed(texts.get("log.title"));
-  for i in range(#log) {
-    var line = log[#log - 1 - i];
-    for part in widgets.wrap(side.said(line), width) { lines->push([part, side.TONES[line.kind or "plain"][1]]); }
-  }
-  widgets.box(x, y, width, lines, menu);
+fun messages(world, menu, at) {
+  var said = for line in wording.fact(world, "said")[:]->reverse() { [side.said(line), side.TONES[line.kind or "plain"][1]] };
+  widgets.box(at, headed(texts.get("log.title")) .. said, menu);
 }
 
 // What a wait is for, over the middle of a stretch `width` wide that begins
@@ -316,8 +303,7 @@ fun messages(world, menu, x, y, width) {
 // that width asks, the last of them at y - 1.
 fun waiting(text, x, y, width, done, all) {
   var lines = widgets.wrap(text, width - 2);
-  var wide = 0;
-  for line in lines { wide = math.max(wide, texts.wide(line)); }
+  var wide = texts.widest(lines);
   var left = x + (width - wide) \ 2;
   for i, line in lines {
     screen.fill(left, y - #lines + i, wide, 1, " ", nil, palette.slate0);
@@ -330,36 +316,30 @@ fun waiting(text, x, y, width, done, all) {
 // in sight (its place among those the world lists): what it is, and all
 // that the sidebar has no room for. A monster's has a line that fights
 // it. With no one, the sheet of the level.
-fun sheet(world, menu, x, y, width) {
+fun sheet(world, menu, at) {
   var who = menu.who;
   var lines = [];
   if who == nil {
     // The level: where it is, what it is like, and what is known of it.
     var where = wording.place(world);
-    lines ..= headed(where.depth);
-    for line in widgets.wrap(where.about, width) { lines->push([line, palette.grey2]); }
-    lines ..= [["", nil], [where.stairs, palette.grey4], [where.traps, palette.grey4]];
+    lines = headed(where.depth) .. [[where.about, palette.grey2], ["", nil], [where.stairs, palette.grey4], [where.traps, palette.grey4]];
   } else if who == "hero" {
     var hero = wording.fact(world, "self");
-    lines ..= headed(texts.get("side.you"));
-    for line in widgets.wrap(texts.get("sheet.hero"), width) { lines->push([line, palette.grey2]); }
-    lines->push(["", nil]);
+    lines = headed(texts.get("side.you")) .. [[texts.get("sheet.hero"), palette.grey2], ["", nil]];
     for line in wording.hero(world) { lines->push([line, palette.grey4]); }
     for condition in hero.conditions {
-      lines->push([texts.capital(wording.lasts(condition)), looks.condition(condition.key)]);
+      lines->push([texts.capital(wording.lasts(condition)), looks.CONDITIONS[condition.key]]);
     }
     if wording.ready(world) != nil { lines->push([wording.ready(world), palette.grey4]); }
   } else {
     var seen = wording.foes(world);
     if who < #seen {
       var one = seen[who];
-      lines ..= headed(texts.capital(one.name));
-      for line in widgets.wrap(one.about, width) { lines->push([line, palette.grey2]); }
-      lines ..= [["", nil], [texts.fill("sheet.health", [hp = one.hp, most = one.maxHp]), palette.grey4]];
+      lines = headed(texts.capital(one.name)) .. [[one.about, palette.grey2], ["", nil], [texts.fill("sheet.health", [hp = one.hp, most = one.maxHp]), palette.grey4]];
       if world.commands.fight.open { lines ..= [["", nil], [texts.get("sheet.fight"), palette.indigo2, "f"]]; }
     }
   }
-  widgets.box(x, y, width, lines, menu);
+  widgets.box(at, lines, menu);
 }
 
 // The end of a game, won or lost, as the world says it ended: in the middle of
@@ -378,9 +358,7 @@ fun ending(world, menu) {
       for part in widgets.wrap(line, math.min(frame.width - 2, 44)) { lines->push([part, palette.grey2]); }
     }
   }
-  var width = 0;
-  for line in lines { width = math.max(width, texts.wide(line[0])); }
-  widgets.box(nil, nil, width, lines, menu, false, [left = frame.sidebar, top = frame.top, width = frame.width, height = frame.height]);
+  widgets.box([width = texts.widest(for line in lines { line[0] })], lines, menu, false, [left = frame.sidebar, top = frame.top, width = frame.width, height = frame.height]);
 }
 
 return [= aimCommands, moves, pause, sound, title, replays, seed, CONTROL, controls, helpScreen, waiting, pack, aiming, messages, ending, sheet, deeds, numbers, known];

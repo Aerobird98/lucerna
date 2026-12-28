@@ -23,6 +23,15 @@ fun wrap(text, width) {
   return lines;
 }
 
+// The same in as many lines as there are rows for: the last ends in CUT if there
+// was more.
+def CUT = "...";
+fun fitted(text, width, rows) {
+  var lines = wrap(text, width);
+  if #lines <= rows or rows == 0 { return lines[:rows]; }
+  return lines[:rows - 1] .. [texts.cut(lines[rows - 1], width - #CUT) .. CUT];
+}
+
 // The icon of a command is a sign of the font: a string, or with its
 // colour a list of the two.
 fun sign(icon) {
@@ -78,9 +87,7 @@ fun hintColumn(hints) {
     return 0;
   }
   if layout.device() == "pad" { return 2; }
-  var most = 1;
-  for hint in hints { most = math.max(most, texts.wide(hint[0])); }
-  return most + 2;
+  return math.max(1, texts.widest(for hint in hints { hint[0] })) + 2;
 }
 fun drawHint(x, y, [key, button, icon], color) {
   if layout.device() == "keys" {
@@ -133,10 +140,7 @@ fun over(x, y, width, rows = 1) {
 fun area(x, y, width, key) { clicks.areas->push([= x, y, width, key]); }
 
 fun areaAt(x, y) {
-  for i in range(#clicks.areas - 1, -1, -1) {
-    var a = clicks.areas[i];
-    if y == a.y and a.x <= x < a.x + a.width { return a.key; }
-  }
+  for a in clicks.areas[:]->reverse() if y == a.y and a.x <= x < a.x + a.width { return a.key; }
   return nil;
 }
 
@@ -155,8 +159,7 @@ var focus = nil;
 fun targets() {
   var out = [];
   for a in clicks.areas if a.key != "none" {
-    var known = nil;
-    for t in out if t.key == a.key and t.x == a.x and t.width == a.width and t.top - 1 <= a.y <= t.bottom + 1 { known = t; }
+    var known = out->first(fun(t) { t.key == a.key and t.x == a.x and t.width == a.width and t.top - 1 <= a.y <= t.bottom + 1 });
     if known == nil {
       out->push([key = a.key, x = a.x, width = a.width, top = a.y, bottom = a.y]);
     } else {
@@ -170,8 +173,7 @@ fun targets() {
 
 fun inFocus() {
   if focus == nil or focus.x == nil { return nil; }
-  for t in targets() if t.x <= focus.x < t.x + t.width and t.top <= focus.y <= t.bottom { return t; }
-  return nil;
+  return targets()->first(fun(t) { t.x <= focus.x < t.x + t.width and t.top <= focus.y <= t.bottom });
 }
 
 fun focused() { focus != nil }
@@ -183,26 +185,20 @@ fun focusKey() {
   return if t != nil { t.key };
 }
 
-// A step of the focus: to the nearest button that way.
+// A step of the focus: to the nearest button that way, what it is off to the
+// side counted three times.
 fun focusMove(dx, dy) {
   var from = inFocus();
   if from == nil { return; }
   var cx = from.x + from.width / 2;
   var cy = (from.top + from.bottom) / 2;
-  var best = nil;
-  var least = nil;
-  for t in targets() {
+  var next = targets()->least(fun(t) {
     var x = t.x + t.width / 2 - cx;
     var y = (t.top + t.bottom) / 2 - cy;
     var along = x * dx + y * dy;
-    if along <= 0 { continue; }
-    var score = along + 3 * math.abs(x * dy) + 3 * math.abs(y * dx);
-    if least == nil or score < least {
-      least = score;
-      best = t;
-    }
-  }
-  if best != nil { focus = [x = best.x, y = best.top]; }
+    return if along > 0 { along + 3 * math.abs(x * dy + y * dx) };
+  });
+  if next != nil { focus = [x = next.x, y = next.top]; }
 }
 
 // After all is drawn: the button in focus, lit.
@@ -210,9 +206,7 @@ fun focusDraw() {
   if focus == nil { return; }
   if focus.want != nil {
     var all = targets();
-    var found = nil;
-    for t in all if found == nil and (focus.want == true or t.key == focus.want) { found = t; }
-    if found == nil and #all > 0 { found = all[0]; }
+    var found = all->first(fun(t) { t.key == focus.want }) or all->first();
     if found == nil { return; }
     focus = [x = found.x, y = found.top];
   }
@@ -249,11 +243,18 @@ fun lights(command, x, y, width, rows) {
   return command[6];
 }
 
+// A row of cells of which so many are filled.
+fun gauge(x, y, width, filled, color, empty) {
+  screen.fill(x, y, width, 1, " ", nil, empty);
+  screen.fill(x, y, filled, 1, " ", nil, color);
+}
+
+// How far something has got.
+fun progress(x, y, width, done, all) { gauge(x, y, width, if all > 0 { math.round(width * done / all) } else { width }, palette.slate1, palette.slate0); }
+
 // A bar Brogue style: the label on a background filled in proportion.
 fun bar(x, y, width, label, value, most, color, empty) {
-  var filled = if most > 0 { width * value \ most } else { 0 };
-  screen.fill(x, y, width, 1, " ", nil, empty);
-  if filled > 0 { screen.fill(x, y, filled, 1, " ", nil, color); }
+  gauge(x, y, width, if most > 0 { width * value \ most } else { 0 }, color, empty);
   var text = texts.fill("side.bar", [= label, value, most]);
   if texts.wide(text) > width { text = texts.fill("side.barShort", [= value, most]); }
   screen.print(x + (width - texts.wide(text)) \ 2, y, text, palette.white);
@@ -281,9 +282,6 @@ fun buttons(x, y, width, tall, per, commands) {
   }
 }
 
-// What ends a line that was cut short.
-def CUT = "..";
-
 // A line of a box that is only a gap.
 fun empty(line) { line[0] == "" and #line < 3 }
 
@@ -297,28 +295,31 @@ fun pager(page, pages) {
   [["", nil], [texts.fill("screen.next", [= page = page + 1, pages]), palette.indigo2, does("following"), hinted("screen", "following")]]
 }
 
-// How the lines of a box are set: in its width, with a column before a
-// choice for its hint.
+// How the lines of a box are set: in its width, a choice with a column before it
+// for its hint.
 class Setting {
   var width, column;
   fun init(self, width, lines) {
     self.width = width;
     self.column = hintColumn(for line in lines if hintOf(line) != nil { hintOf(line) });
   }
-  // The rows of a line's text. One of a list keeps to its place: what
-  // does not fit there is cut, so that a page is as tall whatever is on
-  // it.
-  fun parted(self, line) {
-    if line[0] == "" { return [""]; }
-    var room = if #line > 2 { self.width - self.column } else { self.width };
-    var tall = layout.arranged().tall;
-    var parts = wrap(line[0], room);
-    if #line > 4 and line[4] and #parts > tall { parts = parts[:tall - 1] .. [texts.cut(parts[tall - 1], room - #CUT) .. CUT]; }
-    return parts;
+  // What is no choice goes by rows: each of its text is a line, so a page may end
+  // between any two.
+  fun split(self, lines) {
+    var out = [];
+    for line in lines {
+      if #line > 2 or line[0] == "" { out->push(line); } else { for part in wrap(line[0], self.width) { out->push([part, line[1]]); } }
+    }
+    return out;
   }
-  // A line to choose is as tall as the layout has it, or as its text if
-  // that is more.
-  fun high(self, line) { if #line > 2 { math.max(layout.arranged().tall, #self->parted(line)) } else { #self->parted(line) } }
+  // The rows of a choice's text. One of a list keeps to its place: what does not
+  // fit there is cut, so that a page is as tall whatever is on it.
+  fun parted(self, line) {
+    var room = self.width - self.column;
+    return if #line > 4 and line[4] { fitted(line[0], room, layout.arranged().tall) } else { wrap(line[0], room) };
+  }
+  // A choice is as tall as the layout has it, or as its text if that is more.
+  fun high(self, line) { if #line > 2 { math.max(layout.arranged().tall, #self->parted(line)) } else { 1 } }
   // The rows of some lines, [text, colour, key, which choice, hint]; what
   // can be chosen of them is noted.
   fun rows(self, lines) {
@@ -326,15 +327,15 @@ class Setting {
     var last = nil;
     for line in lines {
       var key = if #line > 2 { line[2] };
-      var parts = self->parted(line);
       if key != nil and key != last { clicks.choices->push(key); }
       last = key;
-      // Its text is in the middle of a line to choose.
+      // The text of a choice is in the middle of its rows.
+      var parts = if key == nil { [line[0]] } else { for part in self->parted(line) { BLANK[:self.column] .. part } };
       var tall = self->high(line);
       var above = (tall - #parts) \ 2;
-      for i in range(above) { rows->push(["", line[1], key, #clicks.choices - 1, nil]); }
-      for i, part in parts { rows->push([if key == nil { part } else { BLANK[:self.column] .. part }, line[1], key, #clicks.choices - 1, if i == 0 { hintOf(line) }]); }
-      for i in range(tall - #parts - above) { rows->push(["", line[1], key, #clicks.choices - 1, nil]); }
+      for i in range(-above, tall - above) {
+        rows->push([if 0 <= i < #parts { parts[i] } else { "" }, line[1], key, #clicks.choices - 1, if i == 0 { hintOf(line) }]);
+      }
     }
     return rows;
   }
@@ -407,13 +408,13 @@ fun around(rows, room, menu) {
       break;
     }
   }
-  var first = math.max(0, math.min(#rows - room, chosen - room \ 2));
+  var first = math.clamp(chosen - room \ 2, 0, #rows - room);
   return rows[first:first + room];
 }
 
 // Where a box of so many cells begins in a stretch of the grid, its edges
 // within it too: at `at`, or in the middle (nil).
-fun placed(at, cells, from, all) { math.max(from + 1, math.min(at or from + (all - cells) \ 2, from + all - 1 - cells)) }
+fun placed(at, cells, from, all) { math.clamp(at or from + (all - cells) \ 2, from + 1, from + all - 1 - cells) }
 
 // Draws the rows of a box.
 fun show(x, y, width, rows, menu) {
@@ -439,35 +440,36 @@ fun show(x, y, width, rows, menu) {
 // (`tall`), so that a finger hits it. A fifth, true, is one of a list:
 // [text, colour, key, nil, true] is cut to its place if it is longer.
 //
+// Where it goes is `at`: `left`, `top` and `width`, as layout.room gives them.
 // No box leaves the grid, or the part of it that it is `within` ([left, top,
-// width, height]): it is no wider, and moved into it, or in its middle where x
-// or y is nil. What it is too low for goes on by pages
+// width, height]): it is no wider, and moved into it, or in its middle where it
+// has no `left` or no `top`. What it is too low for goes on by pages
 // (menu.page), every screen the same way. What stands above the first
 // empty line is the heading, there on every page, as the foot is; a
 // line between them says which page it is and turns to the next, the
 // last to the first (right, or left back, page up and down).
-fun box(x, y, width, lines, menu = nil, back = true, within = nil) {
+fun box(at, lines, menu = nil, back = true, within = nil) {
   if within == nil { within = [left = 0, top = 0, width = layout.FRAME.cols, height = layout.FRAME.rows]; }
-  width = math.min(width, within.width - 2);
+  var width = math.min(at.width, within.width - 2);
   var room = within.height - 2;
   var foot = if menu != nil and back { [["", nil], [texts.get("common.back"), palette.indigo2, does("back"), hinted("screen", "back")]] } else { [] };
   var setting = Setting(width, lines .. pager(0, 1) .. foot);
-  var [head, body] = headed(lines);
+  var [head, body] = headed(setting->split(lines));
   // The lines that turn the page are counted in, so a page holds the same
   // whether there are more or not.
   var left = room;
   for line in head .. pager(0, 1) .. foot { left -= setting->high(line); }
   var pages = paginate(body, left, setting);
-  var at = if menu == nil { 0 } else { (menu.page or 0) % #pages };
+  var page = if menu == nil { 0 } else { (menu.page or 0) % #pages };
   clicks.pages = if menu == nil { 1 } else { #pages };
-  letter(pages, at);
-  lines = head .. pages[at];
+  letter(pages, page);
+  lines = head .. pages[page];
   for #lines > 0 and empty(lines[-1]) { lines = lines[:-1]; }
-  if clicks.pages > 1 { lines ..= pager(at, #pages); }
+  if clicks.pages > 1 { lines ..= pager(page, #pages); }
   var rows = setting->rows(lines .. foot);
-  if menu != nil { menu.cursor = math.max(0, math.min(#clicks.choices - 1, menu.cursor or 0)); }
+  if menu != nil { menu.cursor = math.clamp(menu.cursor or 0, 0, #clicks.choices - 1); }
   rows = around(rows, room, menu);
-  show(placed(x, width, within.left, within.width), placed(y, #rows, within.top, within.height), width, rows, menu);
+  show(placed(at.left, width, within.left, within.width), placed(at.top, #rows, within.top, within.height), width, rows, menu);
 }
 
 // How many pages the box drawn last goes by (see box): 1 if it fits.
@@ -494,33 +496,23 @@ fun bare() { clicks.areas = for a in clicks.areas if a.key != "none" { a }; }
 // A list: what it is called, a line `under` that ([text, colour]) or
 // none, and its `entries`, each [its line, whether it can be chosen now]:
 // a line with a letter, bright or dim. `none` is what an empty one says.
-fun list(menu, x, y, width, title, under, entries, none = nil) {
+fun list(menu, at, title, under, entries, none = nil) {
   var lines = [[title, palette.white]];
   if under != nil { lines->push(under); }
   lines->push(["", nil]);
   for [text, open] in entries { lines->push([text, if open { palette.grey4 } else { palette.grey2 }, LETTER, nil, true]); }
   if #entries == 0 and none != nil { lines->push([none, palette.grey2]); }
-  box(x, y, width, lines, menu);
+  box(at, lines, menu);
 }
 // A card: what it is, what there is to read of it (`parts`, each [text,
 // colour], a blank line before each), and what can be done with it
 // (`actions`, each [text, key]).
-fun card(menu, x, y, width, title, parts, actions) {
+fun card(menu, at, title, parts, actions) {
   var lines = [[title, palette.white]];
-  for [text, color] in parts {
-    lines->push(["", nil]);
-    for line in wrap(text, width) { lines->push([line, color]); }
-  }
+  for part in parts { lines ..= [["", nil], part]; }
   if #actions > 0 { lines->push(["", nil]); }
   for [text, key] in actions { lines->push([text, palette.indigo2, key]); }
-  box(x, y, width, lines, menu);
+  box(at, lines, menu);
 }
 
-// A bar of how far something has got.
-fun progress(x, y, width, done, all) {
-  var filled = if all > 0 { math.round(width * done / all) } else { width };
-  screen.fill(x, y, width, 1, " ", nil, palette.slate0);
-  if filled > 0 { screen.fill(x, y, filled, 1, " ", nil, palette.slate1); }
-}
-
-return [= focused, focusOn, focusOff, focusKey, focusMove, focusDraw, ground, kind, DO, bare, choice, choices, choiceAt, lights, asCommands, line, scrolled, paged, picked, targets, begin, areaAt, BLANK, LETTER, area, bar, box, buttons, card, does, drawHint, hintColumn, hinted, label, list, offered, over, progress, wrap];
+return [= focused, focusOn, focusOff, focusKey, focusMove, focusDraw, ground, kind, DO, bare, choice, choices, choiceAt, lights, asCommands, line, scrolled, paged, picked, targets, begin, areaAt, BLANK, LETTER, area, bar, box, buttons, card, does, drawHint, hintColumn, hinted, label, list, offered, over, progress, wrap, fitted];

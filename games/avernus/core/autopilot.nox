@@ -311,7 +311,7 @@ fun escape(game, enemies) {
     if hero->at(map.stairs) { return actions.Descend(); }
     var path = rl.path(map->knownWay(hero), hero.x, hero.y, ..map.stairs);
     var next = tactics.next(game, hero, path);
-    if next != nil and #(for enemy in enemies if rl.steps(..next, enemy.x, enemy.y) <= 1 { enemy }) == 0 { return stepTo(hero, ..next); }
+    if next != nil and enemies->first(fun(enemy) { rl.steps(..next, enemy.x, enemy.y) <= 1 }) == nil { return stepTo(hero, ..next); }
   }
   var from = rl.dijkstra(map->knownWay(hero), for enemy in enemies { [enemy.x, enemy.y] });
   return tactics.downhill(game, hero, tactics.safety(map->knownWay(hero), from), nil);
@@ -324,11 +324,8 @@ fun ambush(auto, game, cost) {
   var weak = for monster in senses.visible(game) if monster.asleep and monster.hp <= hero.damage[0] * rules.combat.unguarded { monster };
   if #weak == 0 { return nil; }
   var reach = rl.dijkstra(cost, [[hero.x, hero.y]]);
-  var easy = nil;
-  for monster in weak if reach->get(monster.x, monster.y) < (if easy == nil { math.inf } else { reach->get(easy.x, easy.y) }) {
-    easy = monster;
-  }
-  if easy == nil { return nil; }
+  var easy = weak->least(fun(monster) { reach->get(monster.x, monster.y) });
+  if reach->get(easy.x, easy.y) == math.inf { return nil; }
   // (And goes on to it should a corner hide it on the way: see follow.)
   auto.here.quarry = [easy.x, easy.y];
   return toward(cost, hero, easy.x, easy.y);
@@ -359,7 +356,7 @@ fun lookOver(auto, game, cost) {
 fun brink(game) {
   var hero = game.hero;
   var map = game.level;
-  var hole = fun(x, y) { items.first(for [dx, dy] in level.SIDES { [x + dx, y + dy] }, fun(at) { map->tile(..at) == level.CHASM and map->known(..at) }) };
+  var hole = fun(x, y) { level.sides(x, y)->first(fun(at) { map->tile(..at) == level.CHASM and map->known(..at) }) };
   var edge = level.nearest(rl.dijkstra(map->knownWay(hero), [[hero.x, hero.y]]), fun(x, y) { map->passable(x, y) and hole(x, y) != nil });
   return if edge != nil { edge .. hole(..edge) };
 }
@@ -442,7 +439,7 @@ fun foes(game, cost) {
   };
   if #awake == 0 { return awake; }
   var reach = rl.dijkstra(cost, [[hero.x, hero.y]]);
-  return for monster in awake if (reach->get(monster.x, monster.y) or math.inf) != math.inf or beside(game.level, hero, monster) {
+  return for monster in awake if reach->get(monster.x, monster.y) != math.inf or beside(game.level, hero, monster) {
     monster
   };
 }
@@ -460,10 +457,7 @@ fun unwell(auto, hero) {
 fun shed(auto, game, cost) {
   var hero = game.hero;
   if not items.immobile(hero) { return nil; }
-  var heaviest = nil;
-  for item in hero.backpack if not items.inUse(hero, item) and (heaviest == nil or items.weightOf(item) > items.weightOf(heaviest)) {
-    heaviest = item;
-  }
+  var heaviest = items.loose(hero)->most(items.weightOf);
   return if heaviest != nil { actions.Drop(heaviest) } else { actions.Rest() };
 }
 
@@ -551,7 +545,7 @@ fun follow(auto, game, cost) {
   if held == nil { return nil; }
   var next = ahead(cost, game.hero, ..held);
   // (Not into deep water, nor into one that hides there.)
-  if next != nil and game.level->passable(..next) and game->actorAt(..next) == nil { return stepTo(game.hero, ..next); }
+  if next != nil and game->vacant(..next) { return stepTo(game.hero, ..next); }
   auto.here.quarry = nil;
   return nil;
 }
@@ -568,14 +562,10 @@ fun pursued(auto, game, threats, steps, nearest) {
   var hero = game.hero;
   var held = auto.here.quarry;
   if held != nil {
-    for other in threats if (steps->get(other.x, other.y) or math.inf) != math.inf and rl.steps(other.x, other.y, ..held) <= rules.pilot.aim {
-      nearest = other;
-      break;
-    }
+    nearest = threats->first(fun(other) { steps->get(other.x, other.y) != math.inf and rl.steps(other.x, other.y, ..held) <= rules.pilot.aim }) or nearest;
     var kept = rl.steps(nearest.x, nearest.y, ..held) <= rules.pilot.aim;
     if kept and rl.steps(hero.x, hero.y, ..held) > rules.pilot.aim { return nearest; }
-    var left = steps->get(..held) or math.inf;
-    if not kept and 0 < left < (steps->get(nearest.x, nearest.y) or math.inf) { return nil; }
+    if not kept and 0 < steps->get(..held) < steps->get(nearest.x, nearest.y) { return nil; }
   }
   auto.here.quarry = [nearest.x, nearest.y];
   return nearest;
@@ -610,16 +600,9 @@ fun fight(auto, game, cost) {
   // The nearest by the steps to it, not as the crow flies: one around a
   // corner cannot be struck, and one next to it can.
   var steps = rl.dijkstra(map->knownWay(hero), [[hero.x, hero.y]]);
-  var target = threats[0];
-  var least = math.inf;
-  for other in threats {
-    var away = steps->get(other.x, other.y);
-    if away != nil and away < least {
-      target = other;
-      least = away;
-    }
-  }
-  var near = least <= 1;
+  var target = threats->least(fun(other) { steps->get(other.x, other.y) });
+  var away = steps->get(target.x, target.y);
+  var near = away <= 1;
   if near {
     auto.here.quarry = [target.x, target.y];
     auto.waited = 0;
@@ -636,7 +619,7 @@ fun fight(auto, game, cost) {
   }
   // One next to it that no way leads to (it flounders in deep water) is
   // struck where it is, or the two would stand there for ever.
-  if least == math.inf and beside(map, hero, target) { return stepTo(hero, target.x, target.y); }
+  if away == math.inf and beside(map, hero, target) { return stepTo(hero, target.x, target.y); }
   // A blow at one next to it is no step: gas or fire under the enemy
   // does not hold it back.
   var toTarget = rl.dijkstra(if near { map->knownWay(hero) } else { cost }, [auto.here.quarry]);

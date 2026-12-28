@@ -42,59 +42,28 @@ def DEPTHS = rules.levels.depths;
 def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or armour is known.
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.261.0";                    // A game saved by another version is not
+def VERSION = "0.262.0";                    // A game saved by another version is not
 // played again, as the same actions may not do
 // the same there: it goes on from its last copy
 // (saver.carried).
 def SAVE_EVERY = rules.pace.saveEvery;  // Actions between two saves, besides on quitting.
 def SPILL = rules.terrain.spill;        // How much gas a potion lets out.
 
-// The game's static data: the tables that a game's objects point into,
-// by name. A copy of a game shares them and what they hold (as
-// `items.KINDS.sword`) rather than copies them (see clone and serial): a
-// monster in a snapshot still points at its breed itself. A table added
-// to a module goes here too; the round-trip test finds one left out.
-def TABLES = [
-  "actions.READS" = actions.READS,
-  "architect.MARKS" = architect.MARKS,
-  "architect.MOODS" = architect.MOODS,
-  "architect.STYLES" = architect.STYLES,
-  "effects.EFFECTS" = effects.EFFECTS,
-  "elements.GASES" = elements.GASES,
-  "events.COUNTS" = events.COUNTS,
-  "items.BOLTS" = items.BOLTS,
-  "items.CATEGORIES" = items.CATEGORIES,
-  "items.COLOURS" = items.COLOURS,
-  "items.GEMS" = items.GEMS,
-  "items.KINDS" = items.KINDS,
-  "items.METALS" = items.METALS,
-  "items.WOODS" = items.WOODS,
-  "level.DECOR" = level.DECOR,
-  "level.HERBS" = level.HERBS,
-  "level.SIDES" = level.SIDES,
-  "level.STEPS" = level.STEPS,
-  "level.TILES" = level.TILES,
-  "magic.PREFIXES" = magic.PREFIXES,
-  "magic.SUFFIXES" = magic.SUFFIXES,
-  "monsters.BREEDS" = monsters.BREEDS,
-  "monsters.FOES" = monsters.FOES,
-  "moves.MOVES" = moves.MOVES,
-  "moves.READS" = moves.READS,
-  "player.KINDS" = player.KINDS,
-  "stats.CONDITIONS" = stats.CONDITIONS,
-  "terrain.CASKS" = terrain.CASKS,
-  "terrain.TRAPS" = terrain.TRAPS,
-];
-
-fun known() {
+// The game's static data by name: the tables that the modules of the rules
+// give out, and what each holds (`items.KINDS.sword`). A copy of a game
+// shares them rather than copies them (see clone and serial): a monster in
+// a snapshot still points at its breed itself.
+fun known(modules) {
   var found = [=];
-  for name, table in TABLES {
-    found[name] = table;
-    for inner, held in table if type(held) in ["list", "map", "object"] { found["%(name).%(inner)"] = held; }
+  for name, module in modules {
+    for key, table in module if key == key->upper() and type(table) in ["list", "map"] {
+      found["%(name).%(key)"] = table;
+      for inner, held in table if type(held) in ["list", "map", "object"] { found["%(name).%(key).%(inner)"] = held; }
+    }
   }
   return found;
 }
-def KNOWN = known();
+def KNOWN = known([= actions, architect, effects, elements, events, items, level, magic, monsters, moves, player, stats, terrain]);
 
 // Whether a potion holds what it lets out where it is opened (gas, fire,
 // a storm), not what it gives whoever drinks it (Game.release).
@@ -164,7 +133,7 @@ class Game {
     self.depths = DEPTHS;
     self.log = log.Log();
     self.lore = items.Lore(self.dice);
-    var depth = if start != nil and start.depth is "number" { math.max(1, math.min(DEPTHS, math.floor(start.depth))) } else { 1 };
+    var depth = if start != nil and start.depth is "number" { math.clamp(math.floor(start.depth), 1, DEPTHS) } else { 1 };
     // A game may have no hero (start.hero is false): its creatures live
     // by themselves then.
     if start == nil or start.hero != false { self->people(start); }
@@ -371,28 +340,15 @@ class Game {
     return item;
   }
 
-  // A thing in an actor's pack goes to its place if that is empty: the
-  // hand ("hold"), the body ("wear"), what one shoots with ("shoot"), the
-  // quiver ("quiver"). Says which, or nil if to none. (A ring is put on
-  // by choice.)
+  // A thing in an actor's pack goes to its place (items.placeOf) if that is
+  // empty. Says which, or nil if to none: a ring is put on by choice, what is
+  // made to be thrown is not held, nor in the quiver what does not fit the bow.
   fun ready(self, actor, held) {
-    var place = nil;
-    if held.kind.shoots != nil {
-      if actor.ranged == nil {
-        actor.ranged = held;
-        place = "shoot";
-      }
-    } else if held.kind.category == "weapon" and held.kind.thrown == nil and actor.weapon == nil {
-      actor.weapon = held;
-      place = "hold";
-    } else if held.kind.category == "armour" and actor.armour == nil {
-      actor.armour = held;
-      place = "wear";
-    } else if held.kind.category == "ammo" and actor.quiver == nil and (actor.ranged == nil or items.fits(held, actor.ranged)) {
-      actor.quiver = held;
-      place = "quiver";
-    }
-    if place != nil { stats.refresh(actor); }
+    var place = items.placeOf(held.kind);
+    if place == nil or actor[place] != nil or held.kind.thrown != nil { return nil; }
+    if place == "quiver" and actor.ranged != nil and not items.fits(held, actor.ranged) { return nil; }
+    actor[place] = held;
+    stats.refresh(actor);
     return place;
   }
 
@@ -414,14 +370,9 @@ class Game {
     self->free(actor, item);
   }
 
-  // An item out of whatever place an actor has it in use in (items.using):
-  // a hand (the hands are bare then: stats.refresh), the body, a finger,
-  // what it shoots with and the quiver.
+  // An item out of whatever place an actor has it in use in (items.using).
   fun free(self, actor, item) {
-    if item == actor.weapon { actor.weapon = nil; }
-    if item == actor.armour { actor.armour = nil; }
-    if item == actor.ranged { actor.ranged = nil; }
-    if item == actor.quiver { actor.quiver = nil; }
+    for place in items.PLACES if actor[place] == item { actor[place] = nil; }
     actor.rings = for ring in actor.rings if ring != item { ring };
     stats.refresh(actor);
   }
@@ -500,12 +451,7 @@ class Game {
   // What lies where an actor has come to goes into its backpack. For the
   // hero it does not stop the autopilot, which went there for it.
   fun pickUp(self, actor, careful) {
-    // Should two things lie on one cell, a careful step takes the one
-    // that does not slow the actor down.
-    var item = nil;
-    for other in self.items if other.x == actor.x and other.y == actor.y {
-      if item == nil or (careful and items.burdens(actor, item) and not items.burdens(actor, other)) { item = other; }
-    }
+    var item = self->itemAt(actor.x, actor.y);
     if item == nil { return; }
     var name = item->named(self.lore);
     // What lies on an altar is taken by a step of one's own, never in
@@ -528,7 +474,7 @@ class Game {
     var held = self->give(actor, item);
     self->lift(item);
     var place = self->ready(actor, held);
-    var ready = if place != nil { texts.line("message.pickUp.%(place)") };
+    var ready = if place != nil { texts.line("message.pickUp.ready.%(place)") };
     if place != nil { self->wear(actor, held); }
     if actor == self.hero {
       var burdened = if actor.load > actor.strength { texts.line("message.pickUp.burdened") };
@@ -862,16 +808,11 @@ class Game {
   // Another monster like this one, next to it and of its pack (a weapon of
   // plenty does it); false if there is no room.
   fun clone(self, monster) {
-    for [dx, dy] in [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]] {
-      var x = monster.x + dx;
-      var y = monster.y + dy;
-      if self.level->passable(x, y) and self->actorAt(x, y) == nil {
-        self->add(self->kin(monster, monster.breed, x, y));
-        self->told(monster, "message.magic.another", [name = texts.name(monster.breed)]);
-        return true;
-      }
-    }
-    return false;
+    var at = rl.around(monster.x, monster.y, 1, false)->first(fun(at) { self->vacant(..at) });
+    if at == nil { return false; }
+    self->add(self->kin(monster, monster.breed, ..at));
+    self->told(monster, "message.magic.another", [name = texts.name(monster.breed)]);
+    return true;
   }
 
   // Whether two are of one side: the heroes, those that are neutral and all
@@ -1142,7 +1083,7 @@ class Game {
     // (What was in a wall stands before it, if it cannot be there.)
     var map = self.level;
     var at = [monster.x, monster.y];
-    if map->tile(..at) == level.WALL and breed.lives != level.WALL { at = self->out(..at, fun(x, y) { map->passable(x, y) and self->actorAt(x, y) == nil }) or at; }
+    if map->tile(..at) == level.WALL and breed.lives != level.WALL { at = self->out(..at, fun(x, y) { self->vacant(x, y) }) or at; }
     var other = self->kin(monster, breed, ..at);
     if breed.carries {
       other.backpack = monster.backpack;
@@ -1314,6 +1255,9 @@ class Game {
     return nil;
   }
 
+  // Whether a cell takes one more, one that goes this `way` (Actor.way).
+  fun vacant(self, x, y, way = "walk") { self.level->open(x, y, way) and self->actorAt(x, y) == nil }
+
   // The hero learns what kind an item is. Gives whether it is news.
   fun identify(self, item) {
     if self.lore->knows(item.key) { return false; }
@@ -1351,7 +1295,7 @@ class Game {
     if actor->under("gilled") { self->happen("dives", actor); }
     // The water takes nothing from one that swims.
     if actor->swims() { return; }
-    var loose = for item in actor.backpack if not items.inUse(actor, item) { item };
+    var loose = items.loose(actor);
     if #loose == 0 or not self.dice->chance(rules.terrain.swept) { return; }
     var item = self->part(actor, self.dice->pick(loose));
     if self->place(item, actor.x, actor.y) {
@@ -1603,6 +1547,12 @@ class Game {
 
   // Plays on its own until a key or a click (see autopilot.Auto).
   fun auto(self) { self->leave(autopilot.Auto()); }
+  // A frame of a game that no one plays: so long that its effects are over at
+  // once.
+  fun playOn(self) {
+    if self.hero.pilot == nil { self->auto(); }
+    self->step(10, true);
+  }
 
   // Takes a command (see COMMANDS): the hero's next action, or what
   // sets it to act by itself. False if it does not fit the game.
@@ -1742,6 +1692,6 @@ fun again(seed, start, actions) {
 }
 
 return [=
-  Game, cameOver, begun, unwatched, again, fromSnapshot, KNOWN, TABLES,
+  Game, cameOver, begun, unwatched, again, fromSnapshot, KNOWN,
   VERSION
 ];

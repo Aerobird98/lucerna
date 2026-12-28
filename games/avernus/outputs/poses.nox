@@ -45,7 +45,7 @@ fun round(what, first, count, since, to = nil, pose = 0) {
 fun left(way) {
   if way == nil or way.seconds <= 0 { return 0; }
   var part = 1 - (moments.now() - way.since) / way.seconds;
-  return math.ceil(math.max(0, math.min(1, part)) * way.steps * 16) / 16;
+  return math.ceil(math.clamp(part, 0, 1) * way.steps * 16) / 16;
 }
 // Someone is seen where it is now. From where it was it walks there, or walks on; one
 // asleep, thrown, or who struck since the last look slides over as it is.

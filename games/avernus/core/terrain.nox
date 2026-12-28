@@ -34,10 +34,14 @@ def TRAPS = [
 // and again whenever the language changes.
 texts.dress(TRAPS, "trap");
 
-// Lays the traps of a level in its floor, more of them the deeper it is:
-// each in the open (floor all around it, so there is always a way round
-// one that is found), away from other traps, from where the hero comes
-// in and from what a machine keeps to itself.
+// Whether a cell is one for a trap: in the open (floor all around it, so there
+// is always a way round one that is found), away from other traps, from where
+// the hero comes in and from what a machine keeps to itself.
+fun open(map, x, y) {
+  return rl.steps(..map.start, x, y) >= rules.levels.trapFar and map.tiles->count(x, y, 1, level.FLOOR) == 9 and map.claimed->count(x, y, 1, 0) == 9 and rl.around(x, y, 2)->first(fun(at) { map->trap(..at) != nil }) == nil;
+}
+
+// Lays the traps of a level in its floor, more of them the deeper it is.
 fun lay(game) {
   var map = game.level;
   var [least, most] = rules.levels.traps;
@@ -47,17 +51,8 @@ fun lay(game) {
     kinds[key] = trap;
   }
   for n in range(count) {
-    for attempt in range(rules.levels.trapTries) {
-      var x = game.dice->int(1, map.width - 2);
-      var y = game.dice->int(1, map.height - 2);
-      if rl.steps(..map.start, x, y) < rules.levels.trapFar { continue; }
-      var open = true;
-      for at in rl.around(x, y, 1) if map->tile(..at) != level.FLOOR or map.claimed->get(..at) != 0 { open = false; }
-      for at in rl.around(x, y, 2) if map->trap(..at) != nil { open = false; }
-      if not open { continue; }
-      map.traps[map->index(x, y)] = chance.pick(game.dice, kinds);
-      break;
-    }
+    var at = chance.tried(rules.levels.trapTries, fun() { [game.dice->int(1, map.width - 2), game.dice->int(1, map.height - 2)] }, fun(at) { open(map, ..at) });
+    if at != nil { map.traps[map->index(..at)] = chance.pick(game.dice, kinds); }
   }
 }
 

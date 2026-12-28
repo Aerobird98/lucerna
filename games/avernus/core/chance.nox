@@ -1,5 +1,5 @@
-// What comes up by chance out of a table: a kind of thing, a trap, a
-// mood, a style.
+// What comes up by chance: out of a table, a kind of thing, a trap, a mood, a
+// style; or a place that fits.
 
 // The key of one of `kinds` (a map or a list), each as likely as its
 // `frequency` says beside the others', or as `weigh`, a fun(key, kind),
@@ -16,4 +16,14 @@ fun pick(dice, kinds, weigh = fun(key, kind) { kind.frequency }) {
 // A whole number of a range [least, most], each as likely.
 fun within(dice, span) { dice->int(..span) }
 
-return [= pick, within];
+// The first that `fits`, a fun(one), of what `pick`, a fun(), gives in so many
+// tries; nil if none does.
+fun tried(tries, pick, fits) {
+  for attempt in range(tries) {
+    var one = pick();
+    if fits(one) { return one; }
+  }
+  return nil;
+}
+
+return [= pick, within, tried];

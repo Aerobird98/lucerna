@@ -2,6 +2,7 @@
 // gases, those who live on it and what lies on its floor. The order is
 // part of the game: all of it is thrown with the game's dice.
 import core.architect;
+import core.chance;
 import core.machines;
 import core.terrain;
 import core.monsters;
@@ -15,33 +16,23 @@ fun bare(game, x, y) { game.level->tile(x, y) == level.FLOOR and game->itemAt(x,
 // Whoever went down ahead of the hero is here, awake, in a room of their
 // own choosing.
 fun receive(game) {
-  var map = game.level;
   for monster in game.exiles {
-    for attempt in range(rules.levels.spawnTries * 4) {
-      var [x, y] = level.within(game.dice, game.dice->pick(map.rooms));
-      if not map->passable(x, y) or game->actorAt(x, y) != nil or (x == game.hero.x and y == game.hero.y) { continue; }
-      // (Not into what a machine keeps to itself: a vault has no way out.)
-      if map.claimed->get(x, y) != 0 { continue; }
-      monster.x = x;
-      monster.y = y;
-      monster.away = false;
-      monster.asleep = false;
-      monster.submerged = false;  // (On dry land.)
-      game->add(monster);
-      break;
-    }
+    var at = chance.tried(rules.levels.spawnTries * 4, fun() { game.level->anywhere(game.dice) }, fun(at) { game->vacant(..at) and game.level->common(..at) });
+    if at == nil { continue; }
+    monster.x = at[0];
+    monster.y = at[1];
+    monster.away = false;
+    monster.asleep = false;
+    monster.submerged = false;  // (On dry land.)
+    game->add(monster);
   }
   game.exiles = [];
 }
 
 // Lays an item somewhere in a room, wherever the floor is bare.
 fun lose(game, item) {
-  for attempt in range(rules.levels.itemTries) {
-    var at = level.within(game.dice, game.dice->pick(game.level.rooms));
-    if not bare(game, ..at) { continue; }
-    game->lay(item, ..at);
-    return;
-  }
+  var at = chance.tried(rules.levels.itemTries, fun() { game.level->anywhere(game.dice) }, fun(at) { bare(game, ..at) });
+  if at != nil { game->lay(item, ..at); }
 }
 
 // What lies about for whoever comes by.

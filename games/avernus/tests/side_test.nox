@@ -204,8 +204,8 @@ fun testAMoveMovesNoCommand() {
       played.game.loop.acts += 1;
       screens.draw(0, nil);
       var out = [commands = [], moves = []];
-      for one in widgets.targets() if one.key->find(widgets.DO) == 0 and one.key->find("%(widgets.DO)sheet") != 0 {
-        out[if one.key->find("%(widgets.DO)move") == 0 and one.key != "%(widgets.DO)moves" { "moves" } else { "commands" }]->push("%(one.key) at %(one.x), %(one.top)");
+      for one in widgets.targets() if one.key->starts(widgets.DO) and not one.key->starts("%(widgets.DO)sheet") {
+        out[if one.key->starts("%(widgets.DO)move") and one.key != "%(widgets.DO)moves" { "moves" } else { "commands" }]->push("%(one.key) at %(one.x), %(one.top)");
       }
       return out;
     }
@@ -223,10 +223,10 @@ fun testAMoveMovesNoCommand() {
 // button, or a shorter one is, in every language. In a column of lines all begin
 // under each other.
 fun testTheNameOnAButtonIsWhole() {
-  var all = for key, move in moves.MOVES { key };
+  var all = moves.MOVES->keys();
   everywhere(fun(played, name) {
     // (Around the map both views are the same.)
-    if name->find("tiles") != 0 { return; }
+    if not name->starts("tiles") { return; }
     var hero = played.game.hero;
     for language in texts.LANGUAGES {
       texts.use(language);
@@ -235,13 +235,13 @@ fun testTheNameOnAButtonIsWhole() {
         hero.slots = hero.moves;
         played.game.loop.acts += 1;
         screens.draw(0, nil);
-        var rows = for y in range(layout.FRAME.rows) { " " .. (for x in range(layout.FRAME.cols) { screen.get(x, y) or " " })->join() .. " " };
+        var rows = for row in scene.written()->split("\n") { " %(row) " };
         var from = [=];
         for block in side.sideCommands(played->world()) {
           for command in block {
             var called = [" %(command[0]) ", " %(command[3]) "];
             // (The lowest: the log above may have the word too.)
-            var found = for row in rows if row->find(called[0]) != nil or row->find(called[1]) != nil { texts.wide(row[:row->find(called[0]) or row->find(called[1])]) };
+            var found = for row in rows if called[0] in row or called[1] in row { texts.wide(row[:row->find(called[0]) or row->find(called[1])]) };
             assert(#found > 0, "%(name) in %(language): neither of %(called) is in sight");
             from[found[-1]] = called;
           }
@@ -269,8 +269,7 @@ fun testWhatTheHeroIsAtIsSaid() {
         screens.draw(0, nil);
         var path = "side.pilot.%(pilot.name)";
         assert(texts.has(path), "%(language) has no word for %(pilot.name)");
-        var all = (for y in range(layout.FRAME.rows) { (for x in range(layout.FRAME.cols) { screen.get(x, y) or " " })->join() })->join("|");
-        assert(all->find(texts.get(path)) != nil, "%(name) in %(language): %(texts.get(path)) is not in sight");
+        assert(texts.get(path) in scene.written("|"), "%(name) in %(language): %(texts.get(path)) is not in sight");
       }
     }
     texts.use("en");
@@ -284,8 +283,8 @@ fun testWhatIsLookedAtIsToldWhole() {
     var at = played.game.monsters[-1];
     screens.show(pointing.look(played, at.x, at.y));
     screens.draw(0, nil);
-    var seen = (for y in range(layout.FRAME.rows) { (for x in range(layout.FRAME.cols) { screen.get(x, y) or " " })->join() })->join(" ");
-    var missing = for word in texts.say(played->describe(at.x, at.y))->split(" ") if seen->find(word) == nil { word };
+    var seen = scene.written(" ");
+    var missing = for word in texts.say(played->describe(at.x, at.y))->split(" ") if word not in seen { word };
     assert(#missing == 0, "%(name): not told are %(missing)");
     screens.show(nil);
   });
@@ -329,7 +328,7 @@ fun testTheCommandsOfAReplayAreSeen() {
     screens.draw(0, nil);
     var seen = for one in widgets.targets() { one.key };
     for command in side.replayCommands()[0] { assert(command[1] in seen, "%(name): %(command[0]) is not"); }
-    var bar = for x in range(layout.FRAME.cols) if (widgets.areaAt(x, layout.FRAME.rows - 1) or "")->find("seek:") == 0 { x };
+    var bar = for x in range(layout.FRAME.cols) if (widgets.areaAt(x, layout.FRAME.rows - 1) or "")->starts("seek:") { x };
     assert(#bar >= 8, "%(name): the bar has %(#bar) cells");
   });
 }
@@ -346,8 +345,8 @@ fun testAMonsterIsNamedWhole() {
       one.breed = monsters.BREEDS[key];
       played.game.loop.acts += 1;
       screens.draw(0, nil);
-      var seen = (for y in range(layout.FRAME.rows) { (for x in range(layout.FRAME.cols) { screen.get(x, y) or " " })->join() })->join(" ");
-      var missing = for word in texts.capital(texts.say(texts.name(one.breed)))->split(" ") .. [texts.capital(texts.get("side.asleep"))] if seen->find(word) == nil { word };
+      var seen = scene.written(" ");
+      var missing = for word in texts.capital(texts.say(texts.name(one.breed)))->split(" ") .. [texts.capital(texts.get("side.asleep"))] if word not in seen { word };
       assert(#missing == 0, "%(name): not in sight are %(missing)");
     }
     played.game.monsters = all;
@@ -391,7 +390,7 @@ fun testTheLogShowsWholeMessages() {
       rows = for row in rows if row != "" { row };
       var last = rows->join(" ");
       if last[-3:] == "..." {
-        assert(#rows == layout.LOG and told[-1]->find(last[:-5]) == 0, "%(name): %(rows) for %(told[-1])");
+        assert(#rows == layout.LOG and told[-1]->starts(last[:-5]), "%(name): %(rows) for %(told[-1])");
         continue;
       }
       var whole = for n in range(1, #told + 1) if told[-n:]->join(" ") == last { n };

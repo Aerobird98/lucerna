@@ -139,16 +139,16 @@ fun get(path) {
 // ("The goblin", "You"). A name the values lack stays as it is written.
 fun fill(path, values) {
   var text = get(path);
-  if text->find("{") == nil { return text; }
+  if "{" not in text { return text; }
   var parts = text->split("{");
   var out = parts[0];
-  for i in range(1, #parts) {
-    var close = parts[i]->find("}");
+  for part in parts[1:] {
+    var close = part->find("}");
     if close == nil {
-      out ..= "{" .. parts[i];
+      out ..= "{" .. part;
       continue;
     }
-    var words = parts[i][:close]->split(" ");
+    var words = part[:close]->split(" ");
     var name = words[-1];
     var value = values[name];
     var begins = false;
@@ -158,7 +158,7 @@ fun fill(path, values) {
       begins = value != nil and lower != name;
     }
     if value == nil {
-      out ..= "{" .. parts[i];
+      out ..= "{" .. part;
       continue;
     }
     var said = if value is "number" { form("%(value)", "number") } else { "%(value)" };
@@ -166,8 +166,8 @@ fun fill(path, values) {
       said = fill(value.key, value.values);
       if value.form != nil { said = form(said, value.form); }
     }
-    for n in range(#words - 1) { said = form(said, words[#words - 2 - n]); }
-    out ..= (if begins { capital(said) } else { said }) .. parts[i][close + 1:];
+    for way in words[:-1]->reverse() { said = form(said, way); }
+    out ..= (if begins { capital(said) } else { said }) .. part[close + 1:];
   }
   return out;
 }
@@ -177,13 +177,13 @@ fun fill(path, values) {
 // lays texts out counts and cuts with these.
 fun wide(text) { utf8.len(text) }
 fun cut(text, width) { utf8.sub(text, 0, math.max(0, width)) }
+fun widest(all) { math.max(0, ..for text in all { wide(text) }) }
+// A text so wide, with spaces before it (after it, for a width below 0).
+fun pad(text, width) { text->pad(width + if width < 0 { wide(text) - #text } else { #text - wide(text) }) }
 
 // Sentences one after another, as one text; the empty ones are left
 // out. How they are joined is a matter of the language too.
-fun sentences(list) {
-  var said = for one in list if one != nil and one != "" { one };
-  return said->join(" ");
-}
+fun sentences(list) { (for one in list if one != nil and one != "" { one })->join(" ") }
 
 // A line to say: a text by its path and the values that go into it,
 // and the line said after it in the same breath, if any (`then`). The
@@ -210,14 +210,13 @@ fun does(said) { formed(said, "does") }
 // The lines one after another as one (those that are nil are left out).
 fun chain(lines) {
   var said = for one in lines if one != nil { one };
-  if #said == 0 { return nil; }
-  for i in range(#said - 1) {
+  var last = said->first();
+  for one in said[1:] {
     // (After the last of it, where it is a few lines already.)
-    var last = said[i];
     for last.then != nil { last = last.then; }
-    last.then = said[i + 1];
+    last.then = one;
   }
-  return said[0];
+  return said->first();
 }
 
 // A line in words.
@@ -253,4 +252,4 @@ fun tone(line) {
   return if text is "string" and #text > 0 and text[-1] == "!" { "danger" };
 }
 
-return [= wide, cut, capital, bare, form, sentences, ORDER, LANGUAGES = (for name, table in LANGUAGES { name }), following, use, language, has, either, get, fill, dress, line, chain, say, words, tone, name, word, a, the, many, does];
+return [= wide, cut, widest, pad, capital, bare, form, sentences, ORDER, LANGUAGES = LANGUAGES->keys(), following, use, language, has, either, get, fill, dress, line, chain, say, words, tone, name, word, a, the, many, does];

@@ -64,23 +64,18 @@ def COUNTS = [
 def BETWEEN = "/";
 
 // The counts in a tally of an event, each of its own parts, of those only
-// whose parts are as `wanted` says ([who = "hero"]; nil: of all); and how
-// many there are in all.
-fun counts(tally, what, wanted = nil) {
-  var parts = COUNTS[what];
-  var out = [];
-  for key, count in tally {
-    var values = key->split(BETWEEN);
-    if values[0] != what { continue; }
-    var fits = true;
-    if wanted != nil {
-      for at, part in parts if wanted[part] != nil and wanted[part] != values[at + 1] { fits = false; }
-    }
-    if fits { out->push(count); }
-  }
-  return out;
+// whose parts are as `wanted` says ([who = "hero"]); and how many there are in
+// all.
+fun counts(tally, what, wanted = [=]) {
+  var asked = [what] .. for part in COUNTS[what] { wanted[part] };
+  var fits = fun(values) {
+    for at, value in asked if value != nil and value != values[at] { return false; }
+    return true;
+  };
+  // (Most are of another event, and that shows at once.)
+  return for key, count in tally if key->starts(what) and fits(key->split(BETWEEN)) { count };
 }
-fun counted(tally, what, wanted = nil) {
+fun counted(tally, what, wanted = [=]) {
   var all = 0;
   for count in counts(tally, what, wanted) { all += count; }
   return all;

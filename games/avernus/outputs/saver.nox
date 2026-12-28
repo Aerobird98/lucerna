@@ -102,8 +102,7 @@ fun carried(kept) {
     var shown = percept.Percept(rules.levels.width, rules.levels.height);
     for i in range(TRIED) {
       shown->update(tried);
-      if tried.hero.pilot == nil { tried->auto(); }
-      tried->step(10, true);
+      tried->playOn();
     }
     save(game);
     return true;
@@ -125,12 +124,16 @@ fun forget() {
   store.remove(SNAPSHOT);
 }
 
+// What a file holds that is a list: nothing, if it is lost.
+fun listed(name) {
+  var list = files.read(name);
+  return if list is "list" { list } else { [] };
+}
+
 // The games gone by that this version can play again, newest first: each
 // [id, version, what, turns], its actions in a file of its own.
 fun past() {
-  var list = files.read(GAMES);
-  if list is not "list" { return []; }
-  return for one in list if one is "map" and one.version == VERSION and one.id is "number" { one };
+  return for one in listed(GAMES) if one is "map" and one.version == VERSION and one.id is "number" { one };
 }
 
 // One of them as its file has it, or nil if the file is lost.
@@ -143,25 +146,20 @@ fun gone(id) {
 // `what` says how it went. The oldest go, and those of other versions.
 fun archive(seed, start, actions, what, turns) {
   var list = past();
-  var all = files.read(GAMES);
-  var id = 1;
-  for one in list { id = math.max(id, one.id + 1); }
+  var all = listed(GAMES);
+  var id = math.max(1, ..for one in list { one.id + 1 });
   if not files.write(GAME .. id, [= version = VERSION, seed, start, actions]) { return; }
   var kept = [[= id, version = VERSION, what, turns]] .. list[:KEPT - 1];
   for one in list[KEPT - 1:] { store.remove(GAME .. one.id); }
   // A file of another version is of no use to anyone.
-  if all is "list" {
-    for one in all if one is "map" and one.id is "number" and one.version != VERSION { store.remove(GAME .. one.id); }
-  }
+  for one in all if one is "map" and one.id is "number" and one.version != VERSION { store.remove(GAME .. one.id); }
   files.write(GAMES, kept);
 }
 
 // The deeds ever done, in any game, which the title's list of deeds
 // reads.
 fun done() {
-  var list = files.read(DEEDS);
-  if list is not "list" { return []; }
-  return for key in list if feats.DEEDS[key] != nil { key };
+  return for key in listed(DEEDS) if feats.DEEDS[key] != nil { key };
 }
 // Every deed there is, in their order, for whoever lists them: [key,
 // name, about, done].

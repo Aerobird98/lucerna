@@ -621,10 +621,7 @@ class Monster is stats.Actor {
   }
 
   // The first of its pack alive, whose way the others go.
-  fun leader(self) {
-    for mate in self.pack if mate->alive() { return mate; }
-    return self;
-  }
+  fun leader(self) { self.pack->first(fun(mate) { mate->alive() }) or self }
 
   // Hunting: it fights whom it is after and sees; one it does not see it looks
   // for where it saw it last, and goes by the hero's scent wherever that is
@@ -758,21 +755,18 @@ fun spawn(game, breed, cells, asleep, size = nil) {
   var pack = [];
   if #cells == 0 { return pack; }
   if size == nil { size = breed.group; }
+  var way = breed.way or if "gilled" in breed.innate { "swim" } else { "walk" };
   for j in range(chance.within(dice, size)) {
-    // A few tries at a free cell.
-    for attempt in range(rules.levels.spawnTries) {
-      var [x, y] = dice->pick(cells);
-      if not game.level->open(x, y, breed.way or if "gilled" in breed.innate { "swim" } else { "walk" }) or game->actorAt(x, y) != nil { continue; }
-      var monster = born(game, breed, x, y, pack);
-      monster.submerged = game.level->tile(x, y) == breed.hides;
-      // What its breed starts with, ready to shoot (Game.outfit).
-      if breed.starts != nil { game->outfit(monster, breed.starts); }
-      // Some start with an item of their own.
-      if breed.carries and dice->chance(rules.levels.carries) { game->give(monster, game->found()); }
-      monster.asleep = asleep;
-      game->add(monster);
-      break;
-    }
+    var at = chance.tried(rules.levels.spawnTries, fun() { dice->pick(cells) }, fun(at) { game->vacant(..at, way) });
+    if at == nil { continue; }
+    var monster = born(game, breed, ..at, pack);
+    monster.submerged = game.level->tile(..at) == breed.hides;
+    // What its breed starts with, ready to shoot (Game.outfit).
+    if breed.starts != nil { game->outfit(monster, breed.starts); }
+    // Some start with an item of their own.
+    if breed.carries and dice->chance(rules.levels.carries) { game->give(monster, game->found()); }
+    monster.asleep = asleep;
+    game->add(monster);
   }
   return pack;
 }
@@ -787,7 +781,7 @@ fun stock(game, breed, deep) {
 // The cells of a level where one that `haunts` a tile may live.
 fun haunted(map, breed) {
   var haunts = breed.haunts;
-  return for at in map.tiles->cells(haunts.tile) if map->home(breed, ..at) and map.claimed->get(..at) == 0 and (breed.way == nil or map->open(..at, breed.way)) and
+  return for at in map.tiles->cells(haunts.tile) if map->home(breed, ..at) and map->common(..at) and (breed.way == nil or map->open(..at, breed.way)) and
       (haunts.beside == nil or map.tiles->count(..at, 1, haunts.beside) > 0) { at };
 }
 
@@ -816,7 +810,7 @@ fun populate(game) {
     if level.inside(room, ..map.start) { continue; }
     // A machine that keeps its place to itself has its own, if any; and no one
     // settles where they would not tread (cobwebs, pods, mud).
-    var cells = for at in map->floorOf(room) if map.claimed->get(..at) == 0 and map.cost->get(..at) == 1 { at };
+    var cells = for at in map->floorOf(room) if map->common(..at) and map.cost->get(..at) == 1 { at };
     spawn(game, breed, cells, dice->chance(breed.asleep));
   }
   // In deep water that is wide enough there is, now and then, something that

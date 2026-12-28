@@ -173,7 +173,7 @@ fun testAGameSaysTheSameInHungarian() {
     var said = texts.say(line);
     // Nothing of it is left unfilled (but the place in the pack, which a
     // reader fills: Game.put), and no text is named in place of its words.
-    assert(said->replace("{place}", "")->find("{") == nil, "unfilled: %(said)");
+    assert("{" not in said->replace("{place}", ""), "unfilled: %(said)");
     for word in said->split(" ") {
       var dot = word->find(".");
       assert(dot == nil or dot == #word - 1 or dot == #word - 2, "a text has no words in Hungarian: %(said)");

@@ -6,7 +6,6 @@ import core.invariants;
 import core.items;
 import core.level;
 import core.monsters;
-import core.percept;
 import core.play;
 import core.elements;
 import core.terrain;
@@ -138,7 +137,7 @@ fun testADoorOutOfSightDoesNotTellWhoGoesThrough() {
   var game = made.game;
   var hero = game.hero;
   var tile = fun() {
-    var world = percept.Percept(game.level.width, game.level.height)->update(game);
+    var world = scene.seen(game);
     return [world->name(world->layer("tile")->get(made.x, made.y)), world->layer("solid")->get(made.x, made.y)];
   };
   var goblin = scene.put(game, "goblin", made.x + 1, made.y);

@@ -136,7 +136,7 @@ class Session {
     var restored = nil;
     if kept != nil {
       restored = play.fromSnapshot(kept.game, saved.actions, self->ears());
-      self.course.snapshots["%(kept.at)"] = kept.game;
+      self.course.snapshots[kept.at] = kept.game;
     } else {
       // (What a game says as it is made was said when it began: it is
       // not heard again of one that is taken up.)
@@ -309,7 +309,7 @@ class Session {
   }
   // The commands are open while the game is the player's to play: said
   // anew with every frame shown.
-  fun offer(self) { self.known.world->open(if self->mine() { for name, params in player.COMMANDS { name } } else { [] }); }
+  fun offer(self) { self.known.world->open(if self->mine() { player.COMMANDS->keys() } else { [] }); }
   // The game takes the commands sent since its last update: once it is the
   // hero's turn, as what they ask for goes by how the level is then. (One that
   // goes by itself is stopped at once, and one that is dead does nothing.)

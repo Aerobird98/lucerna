@@ -16,7 +16,111 @@ import outputs.views;
 
 def PACE = rules.pace.sight;
 
-var SIGHTS = nil;
+// One sight for each event that shows itself.
+def SIGHTS = [
+  // A new level: what played on the old one is gone.
+  level = fun(sights, about) { sights->clear(); },
+  // A thing in flight, the same for whatever flies (thrown, shot or
+  // cast): its sign goes along the cells of a path, one every
+  // rules.pace.flight seconds.
+  flies = fun(sights, about) {
+    var look = looks.flight(about);
+    sights->show(stage.Missile(about.path, ..look, rules.pace.flight));
+  },
+  // Cells light up in a colour where the hero sees them: a blow, a bolt
+  // and where it bursts, lightning, a flask that shatters. [cells, what they
+  // are of: bolt, item or flash, and wait: the seconds until then, if any].
+  flashes = fun(sights, about) {
+    var color = looks.flash(about);
+    for cell in about.cells if sights->seen(..cell) { sights->flash(..cell, color, about.wait); }
+  },
+  // A monster notices the hero: "!" above it.
+  notices = fun(sights, about) {
+    if about.who != nil { sights->above(about.who, "!", palette.white); }
+  },
+  // A condition comes over someone: "‼" above it in its colour, the
+  // first turn only.
+  afflicted = fun(sights, about) {
+    if about.fresh and about.who != nil { sights->above(about.who, "‼", looks.CONDITIONS[about.condition]); }
+  },
+  // Someone takes something up: its sign rises from above it.
+  pickup = fun(sights, about) {
+    var at = about.at;
+    if at == nil or not sights->shown(at.x, at.y - 2) { return; }
+    var look = looks.kind(about.item.key, about.item.category, about.item.seems);
+    sights->show(stage.Missile([[at.x, at.y - 1], [at.x, at.y - 2]], ..look, PACE.sign / 2));
+  },
+  // Someone goes into deep water or comes out, or under it or up: a ring
+  // of ripples.
+  splashes = fun(sights, about) {
+    var at = about.at;
+    if at == nil { return; }
+    for cell in rl.around(at.x, at.y, 1, false) { sights->sign(..cell, "~", palette.blue3); }
+  },
+  // A trap goes off: its sign flashes where it was, or above whoever
+  // stands there.
+  trap = fun(sights, about) {
+    if about.x == nil or not sights->seen(about.x, about.y) { return; }
+    var color = looks.TILES.trap[1];
+    var at = about.at;
+    if at != nil and at.x == about.x and at.y == about.y { sights->above(at, "^", color); } else { sights->sign(about.x, about.y, "^", color); }
+  },
+  // A pod bursts: drops in its colour.
+  pod = fun(sights, about) {
+    if about.at != nil { sights->drops(about.at.x, about.at.y, looks.TILES[about.pod][1]); }
+  },
+  // Swamp gas explodes: the cells it burns in flash in the colours of
+  // fire.
+  explode = fun(sights, about) {
+    for cell in about.cells { sights->flash(..cell, looks.flame(sights.sparks)); }
+  },
+  // A monster dies in sight: drops fly apart, red from one of flesh, its
+  // own colour from another.
+  dies = fun(sights, about) {
+    var who = about.who;
+    if who == nil { return; }
+    var bleeds = who.breed == nil or who.flesh;
+    sights->drops(who.x, who.y, if bleeds { palette.red2 } else { looks.BREEDS[who.breed][1] });
+  },
+  // Someone is healed: green lines around it.
+  heals = fun(sights, about) {
+    var who = about.who;
+    if who == nil { return; }
+    for [dx, dy, sign] in [[-1, 0, "-"], [1, 0, "-"], [0, -1, "|"], [0, 1, "|"]] { sights->sign(who.x + dx, who.y + dy, sign, palette.green3); }
+  },
+  // Someone the hero knows of is elsewhere at once: drops fly from
+  // where it was to where it is, one after the other.
+  teleported = fun(sights, about) {
+    var who = about.who;
+    if who == nil { return; }
+    var from = about.from;
+    var path = for cell in rl.line(..from, who.x, who.y)[1:] if sights->shown(..cell) { cell };
+    if #path == 0 { return; }
+    var colors = [palette.sky3, palette.blue3, palette.violet3, palette.grey4];
+    for i, color in colors {
+      var drop = stage.Missile(path, "•", color, PACE.flight / #path);
+      drop.wait = i * PACE.flight / 8;
+      sights->show(drop);
+    }
+  },
+  // A map is read: what it shows comes to be seen outward from the hero.
+  mapped = fun(sights, about) {
+    var at = about.at;
+    var cells = for [x, y] in about.cells if sights->shown(x, y) { [x, y, math.min(PACE.map, rl.steps(x, y, at.x, at.y) * PACE.mapStep)] };
+    if #cells > 0 { sights->show(stage.Curtain(cells)); }
+  },
+  // A cry: "!" above where it comes from, ">" and "<" beside.
+  makes = fun(sights, about) {
+    var who = about.who;
+    if not about.cry or who == nil { return; }
+    sights->above(who, "!", palette.sky3);
+    sights->rings(who.x, who.y, palette.sky3);
+  },
+  // A bell rings: the same in gold, where it was set off.
+  alarm = fun(sights, about) {
+    if about.x != nil and sights->seen(about.x, about.y) { sights->rings(about.x, about.y, palette.gold3); }
+  }
+];
 
 // Sights hear the events of a world (lib/world.nox, the Observer
 // pattern) and read nothing of the game: an event says what the hero
@@ -71,25 +175,27 @@ class Sights {
   fun seen(self, x, y) { self.world->layer("seen")->get(x, y) == 1 }
   fun shown(self, x, y) { views.now().shown(self.world, x, y) != nil }
 
-  // A sign on a cell of the level for a while, after a wait; nothing where
-  // the cell is not on the screen.
-  fun sign(self, x, y, glyph, color, wait, seconds) {
-    if not self->shown(x, y) { return; }
-    var one = stage.Missile([[x, y]], glyph, color, seconds);
-    one.wait = wait;
-    self->show(one);
+  // A sign on a cell of the level for a while; nothing where the cell is not
+  // on the screen.
+  fun sign(self, x, y, glyph, color) {
+    if self->shown(x, y) { self->show(stage.Missile([[x, y]], glyph, color, PACE.sign)); }
+  }
+  // Something is loud at a cell: ">" and "<" beside it.
+  fun rings(self, x, y, color) {
+    self->sign(x - 1, y, ">", color);
+    self->sign(x + 1, y, "<", color);
   }
 
   // A sign about someone at a cell: on the cell above, so as not to hide
   // it (on its own cell only where the one above is off the screen).
   fun above(self, at, glyph, color) {
-    self->sign(at.x, if self->shown(at.x, at.y - 1) { at.y - 1 } else { at.y }, glyph, color, 0, PACE.sign);
+    self->sign(at.x, if self->shown(at.x, at.y - 1) { at.y - 1 } else { at.y }, glyph, color);
   }
 
-  // A cell lights up in a colour for a moment, after a wait.
-  fun flash(self, x, y, color, wait) {
+  // A cell lights up in a colour for a moment, after a wait if there is one.
+  fun flash(self, x, y, color, wait = nil) {
     var one = stage.Flash(x, y, color, rules.pace.flash);
-    one.wait = wait;
+    one.wait = wait or 0;
     self->show(one);
   }
 
@@ -124,121 +230,5 @@ class Sights {
     }
   }
 }
-
-// The Observer pattern: one sight for each event that shows itself.
-SIGHTS = [
-  // A new level: what played on the old one is gone.
-  level = fun(sights, about) { sights->clear(); },
-  // A thing in flight, the same for whatever flies (thrown, shot or
-  // cast): its sign goes along the cells of a path, one every
-  // rules.pace.flight seconds.
-  flies = fun(sights, about) {
-    var look = looks.flight(about);
-    sights->show(stage.Missile(about.path, ..look, rules.pace.flight));
-  },
-  // Cells light up in a colour where the hero sees them: a blow, a bolt
-  // and where it bursts, lightning, a flask that shatters. [cells, what they
-  // are of: bolt, item or flash, and wait: the seconds until then, if any].
-  flashes = fun(sights, about) {
-    var color = looks.flash(about);
-    for cell in about.cells if sights->seen(..cell) { sights->flash(..cell, color, about.wait or 0); }
-  },
-  // A monster notices the hero: "!" above it.
-  notices = fun(sights, about) {
-    if about.who != nil { sights->above(about.who, "!", palette.white); }
-  },
-  // A condition comes over someone: "‼" above it in its colour, the
-  // first turn only.
-  afflicted = fun(sights, about) {
-    if about.fresh and about.who != nil { sights->above(about.who, "‼", looks.condition(about.condition)); }
-  },
-  // Someone takes something up: its sign rises from above it.
-  pickup = fun(sights, about) {
-    var at = about.at;
-    if at == nil or not sights->shown(at.x, at.y - 2) { return; }
-    var look = looks.kind(about.item.key, about.item.category, about.item.seems);
-    sights->show(stage.Missile([[at.x, at.y - 1], [at.x, at.y - 2]], ..look, PACE.sign / 2));
-  },
-  // Someone goes into deep water or comes out, or under it or up: a ring
-  // of ripples.
-  splashes = fun(sights, about) {
-    var at = about.at;
-    if at == nil { return; }
-    for dy in range(-1, 2) {
-      for dx in range(-1, 2) if dx != 0 or dy != 0 { sights->sign(at.x + dx, at.y + dy, "~", palette.blue3, 0, PACE.sign); }
-    }
-  },
-  // A trap goes off: its sign flashes where it was, or above whoever
-  // stands there.
-  trap = fun(sights, about) {
-    if about.x == nil or not sights->seen(about.x, about.y) { return; }
-    var color = looks.tile("trap")[1];
-    var at = about.at;
-    if at != nil and at.x == about.x and at.y == about.y { sights->above(at, "^", color); } else { sights->sign(about.x, about.y, "^", color, 0, PACE.sign); }
-  },
-  // A pod bursts: drops in its colour.
-  pod = fun(sights, about) {
-    if about.at != nil { sights->drops(about.at.x, about.at.y, looks.tile(about.pod)[1]); }
-  },
-  // Swamp gas explodes: the cells it burns in flash in the colours of
-  // fire.
-  explode = fun(sights, about) {
-    for cell in about.cells { sights->flash(..cell, looks.flame(sights.sparks), 0); }
-  },
-  // A monster dies in sight: drops fly apart, red from one of flesh, its
-  // own colour from another.
-  dies = fun(sights, about) {
-    var who = about.who;
-    if who == nil { return; }
-    var bleeds = who.breed == nil or who.flesh;
-    sights->drops(who.x, who.y, if bleeds { palette.red2 } else { looks.breed(who.breed)[1] });
-  },
-  // Someone is healed: green lines around it.
-  heals = fun(sights, about) {
-    var who = about.who;
-    if who == nil { return; }
-    for [dx, dy, sign] in [[-1, 0, "-"], [1, 0, "-"], [0, -1, "|"], [0, 1, "|"]] {
-      sights->sign(who.x + dx, who.y + dy, sign, palette.green3, 0, PACE.sign);
-    }
-  },
-  // Someone the hero knows of is elsewhere at once: drops fly from
-  // where it was to where it is, one after the other.
-  teleported = fun(sights, about) {
-    var who = about.who;
-    if who == nil { return; }
-    var from = about.from;
-    var path = for cell in rl.line(..from, who.x, who.y)[1:] if sights->shown(..cell) { cell };
-    if #path == 0 { return; }
-    var colors = [palette.sky3, palette.blue3, palette.violet3, palette.grey4];
-    for i, color in colors {
-      var drop = stage.Missile(path, "•", color, PACE.flight / #path);
-      drop.wait = i * PACE.flight / 8;
-      sights->show(drop);
-    }
-  },
-  // A map is read: what it shows comes to be seen outward from the hero.
-  mapped = fun(sights, about) {
-    var at = about.at;
-    var cells = [];
-    for [x, y] in about.cells if sights->shown(x, y) {
-      var far = rl.steps(x, y, at.x, at.y);
-      cells->push([x, y, math.min(PACE.map, far * PACE.mapStep)]);
-    }
-    if #cells > 0 { sights->show(stage.Curtain(cells)); }
-  },
-  // A cry: "!" above where it comes from, ">" and "<" beside.
-  makes = fun(sights, about) {
-    var who = about.who;
-    if not about.cry or who == nil { return; }
-    sights->above(who, "!", palette.sky3);
-    sights->sign(who.x - 1, who.y, ">", palette.sky3, 0, PACE.sign);
-    sights->sign(who.x + 1, who.y, "<", palette.sky3, 0, PACE.sign);
-  },
-  // A bell rings: the same in gold, where it was set off.
-  alarm = fun(sights, about) {
-    if about.x == nil or not sights->seen(about.x, about.y) { return; }
-    for [dx, sign] in [[-1, ">"], [1, "<"]] { sights->sign(about.x + dx, about.y, sign, palette.gold3, 0, PACE.sign); }
-  }
-];
 
 return [= Sights, SIGHTS];

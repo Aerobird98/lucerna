@@ -40,10 +40,10 @@ def CATEGORIES = [
   ring = [use = "putOn", looks = GEMS, own = true],
   staff = [use = "cast", verb = "raise", sound = "zap", looks = WOODS, charges = true],
   wand = [use = "cast", verb = "point", sound = "zap", looks = METALS, charges = true],
-  weapon = [use = "wield", own = true],
-  armour = [use = "wear", own = true],
+  weapon = [use = "wield", place = "weapon", own = true],
+  armour = [use = "wear", place = "armour", own = true],
   key = [use = "use"],
-  ammo = [use = "quiver", stacks = true],
+  ammo = [use = "quiver", place = "quiver", stacks = true],
   food = [use = "eat", spent = true, stacks = true, burns = true]
 ];
 
@@ -488,30 +488,30 @@ fun canCarry(actor, item) { actor.load + weightOf(item) < actor.strength * IMMOB
 fun burdens(actor, item) { actor.load + weightOf(item) > actor.strength }
 fun immobile(actor) { actor.load >= actor.strength * IMMOBILE }
 
-// The first of some things that `fits`, a fun(item), if given; or nil.
-fun first(things, fits = nil) {
-  for item in things if fits == nil or fits(item) { return item; }
-  return nil;
-}
-
 // The key an actor carries, if any.
-fun keyOf(actor) { first(actor.backpack, fun(item) { item.kind.category == "key" }) }
+fun keyOf(actor) { actor.backpack->first(fun(item) { item.kind.category == "key" }) }
 
 // What an actor carries that breaks a barricade down (`clears`), or nil:
 // it need not be in hand.
-fun breakerOf(actor) { first(actor.backpack, fun(item) { item.kind.clears }) }
+fun breakerOf(actor) { actor.backpack->first(fun(item) { item.kind.clears }) }
 
-// How an actor has an item in use, by the word the pack has for it (a text
-// of `pack`), or nil: every place there is for one.
+// The places an actor has for what is in use, each a field of it that
+// takes one thing. (Rings go on fingers: actor.rings.)
+def PLACES = ["weapon", "armour", "ranged", "quiver"];
+
+// The one a kind of item goes to, or nil if there is none for it. What
+// shoots has its own, not the hand.
+fun placeOf(kind) { if kind.shoots != nil { "ranged" } else { CATEGORIES[kind.category].place } }
+
+// Where an actor has an item in use: one of PLACES, "ring", or nil.
 fun using(actor, item) {
-  if item == actor.weapon { return "inHand"; }
-  if item == actor.armour { return "worn"; }
-  if item in actor.rings { return "onFinger"; }
-  if item == actor.ranged { return "toShoot"; }
-  if item == actor.quiver { return "inQuiver"; }
+  if item in actor.rings { return "ring"; }
+  for place in PLACES if actor[place] == item { return place; }
   return nil;
 }
 fun inUse(actor, item) { using(actor, item) != nil }
+// What an actor carries and has not in use.
+fun loose(actor) { for item in actor.backpack if not inUse(actor, item) { item } }
 
 // Whether something is shot from a weapon.
 fun fits(ammo, weapon) {
@@ -519,9 +519,7 @@ fun fits(ammo, weapon) {
 }
 
 // What an actor shoots with, and what: [weapon, ammo], or nil if it has
-// not both. Each has a place of its own, as the weapon in the hand has:
-// `ranged`, what it shoots with, and `quiver`, what it shoots. Using
-// one from the backpack puts it there.
+// not both.
 fun loaded(actor) {
   if actor.ranged == nil or actor.quiver == nil or not fits(actor.quiver, actor.ranged) { return nil; }
   return [actor.ranged, actor.quiver];
@@ -704,14 +702,20 @@ fun flies(actor, item) { if actor.lore->knows(item.key) { boltOf(item) } else { 
 // charge, a wand one of its count; anything else always.
 fun charged(item) { not charges(item.kind) or item.charges > 0 }
 
-// A turn of the world goes by for a staff: a charge it lacks comes back
-// after rules.items.recharge turns divided by its level.
+// A charge it lacks comes back to a staff after so many turns, the fewer the
+// higher its level. It begins to come back once one of them is used up, and
+// `recharge` is a turn of the world that goes by for it.
+fun returns(staff) { rules.items.recharge \ math.max(1, staff.enchant) }
+fun spend(item) {
+  if item.kind.category == "staff" and item.charges == item.enchant { item.wait = returns(item); }
+  item.charges -= 1;
+}
 fun recharge(item) {
   if item.kind.category != "staff" or item.charges >= item.enchant { return; }
   item.wait -= 1;
   if item.wait <= 0 {
     item.charges += 1;
-    item.wait = rules.items.recharge \ math.max(1, item.enchant);
+    item.wait = returns(item);
   }
 }
 
@@ -724,7 +728,7 @@ fun shotWorth(item, strength) { worthOf(item, strength, shotOf(item, strength)) 
 // An item that is never for the worse (what a vault or a locked chest
 // keeps): neither its enchantment nor what it carries.
 fun purify(item) {
-  if item.enchant < 0 { item.enchant = -item.enchant; }
+  item.enchant = math.abs(item.enchant);
   if item.suffix != nil and magic.SUFFIXES[item.suffix].good == false {
     item.suffix = nil;
     item.slays = nil;
@@ -770,7 +774,7 @@ fun random(dice, depth, kinds, only = nil) {
 
 return [=
   CATEGORIES, KINDS, BOLTS, COLOURS, GEMS, WOODS, METALS, Item, Lore, about, random, purify,
-  first, keyOf, breakerOf, using, inUse, stacks, charges, tried, charged, recharge,
+  keyOf, breakerOf, PLACES, placeOf, using, inUse, loose, stacks, charges, tried, charged, spend, recharge,
   weightOf, carried, canCarry, burdens, immobile,
   fits, loaded, boltOf, flies, against, worth, shotWorth, shotOf, thrownOf, damageOf, accuracyOf, armourOf
 ];
