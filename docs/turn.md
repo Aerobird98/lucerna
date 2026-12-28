@@ -10,6 +10,7 @@ It is the game loop of Bob Nystrom's roguelike Hauberk ([A Turn-Based Game Loop]
 import turn;
 
 class Rat is turn.Actor {
+  speed = turn.NORMAL \ 2;                   // half as fast as others
   fun nextAction(self, game) { Walk(...) }   // nil: wait
 }
 

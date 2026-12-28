@@ -224,6 +224,7 @@ Its speed is half the hero's, so it moves every second turn.
 
 A class with no `init` of its own takes a value for every field left open.
 So `Walk(..step)` is a step that way: `..` hands over the values of a list one by one.
+A rat takes a place and no more, as `glyph = "r";` and the lines after it say what every rat starts with.
 
 ```nox
 // tests/tutorial/5_turns.nox
@@ -267,13 +268,9 @@ class Hero is Creature {
 
 // A rat is slow, and comes down the Dijkstra map towards the hero.
 class Rat is Creature {
-  fun init(self, x, y) {
-    self.x = x;
-    self.y = y;
-    self.glyph = "r";
-    self.colour = "#b08a6a";
-    self.speed = turn.NORMAL \ 2;
-  }
+  glyph = "r";
+  colour = "#b08a6a";
+  speed = turn.NORMAL \ 2;
 
   fun nextAction(self, game) {
     var toHero = rl.dijkstra(cost, [[game.hero.x, game.hero.y]]);
