@@ -199,13 +199,9 @@ class Explore is Pilot {
 class Run is Pilot {
   var name = "running";
   var dx, dy;
-  var around;  // Which neighbours were open at the step before.
+  var around = nil;  // Which neighbours were open at the step before.
   var steps = 0;
   var there = false;  // It has stepped onto what it stops at.
-  fun init(self, dx, dy) {
-    self.dx = dx;
-    self.dy = dy;
-  }
   fun next(self, game) {
     if self.there { return nil; }
     var map = game.level;
@@ -262,15 +258,10 @@ fun beside(map, a, b) { rl.steps(b.x, b.y, a.x, a.y) <= 1 and map->clear(a.x, a.
 // the monster, or cannot get at it; a key or a click stops it as well.
 class Fight is Pilot {
   var name = "fighting";
+  steady = true;
   var target;
-  var known;  // The monsters in view when it started, and since.
-  var last;   // Where the target was seen last.
-  fun init(self, target, known) {
-    self.steady = true;
-    self.target = target;
-    self.known = known;
-    self.last = [target.x, target.y];
-  }
+  var known;                                  // The monsters in view when it started, and since.
+  var last = [self.target.x, self.target.y];  // Where the target was seen last.
   fun next(self, game) {
     var hero = game.hero;
     var target = self.target;
@@ -781,17 +772,15 @@ class Here {
 // Nothing stops it but a key or a click, death or the way out.
 class Auto is Pilot {
   var name = "auto";
+  steady = true;
+  plays = true;
   var resting = false;
   var waited = 0;     // Turns it has waited in a narrow place for its enemies,
   var chased = 0;     // and gone after those in sight with none next to it.
   var doing = "";     // What it is about, for those who measure (sim.nox).
   var here = Here();  // What it keeps of the level,
-  var depth;          // and which level that is.
+  var depth = nil;    // and which level that is.
 
-  fun init(self) {
-    self.steady = true;
-    self.plays = true;
-  }
   fun next(self, game) {
     if self.depth != game.level.depth {
       self.depth = game.level.depth;

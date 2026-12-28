@@ -5,6 +5,10 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.265.0 (2026-12-28)
+
+- Scripts run in Nox 0.119.0, where a class can start a field that it inherits as something else, `speed = 6;`, with no `init` ([its changelog](https://github.com/Aerobird98/nox/blob/master/CHANGELOG.md)).
+
 ## 0.262.0 (2026-12-28)
 
 - Scripts run in Nox 0.118.0, where `list.first`, `list.least` and `list.most` find one of a list ([its changelog](https://github.com/Aerobird98/nox/blob/master/CHANGELOG.md)).
