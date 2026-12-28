@@ -140,10 +140,11 @@ fun look(game) {
   var hero = game.hero;
   if hero == nil { return oversee(game); }
   var sight = math.max(1, math.ceil(hero.sight));
-  // Word of a darkness walked into, once each time.
-  var gloomy = game.level.dark->get(hero.x, hero.y) == 1;
-  if gloomy and not game.gloomy { game->mention("message.gloom"); }
-  game.gloomy = gloomy;
+  // Word of a darkness walked into, once on a level.
+  if not game.level.gloomy and game.level.dark->get(hero.x, hero.y) == 1 {
+    game.level.gloomy = true;
+    game->mention("message.gloom");
+  }
   game.light = lighting(game);
   game.view = rl.fov(game.level.opaque, hero.x, hero.y, FAR);
   game.seen = rl.fov(game.level.opaque, hero.x, hero.y, sight, game.light.brightness, LIT, math.max(1, hero.darkvision));

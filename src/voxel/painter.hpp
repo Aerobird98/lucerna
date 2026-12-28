@@ -130,11 +130,12 @@ class Painter {
         std::uint64_t sum;
     };
 
-    // And what water does: how much of each colour it keeps there; and how high its
-    // face is.
+    // And what water does: how much of each colour it keeps there; how high its face
+    // is; and in what light, nullptr for one that is only remembered.
     struct Water {
         std::array<std::uint32_t, kFlat> keeps{};
         int face = 0;
+        const Shade *shade = nullptr;
         std::uint64_t sum = 0;
     };
 

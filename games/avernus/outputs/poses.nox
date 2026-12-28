@@ -110,14 +110,20 @@ fun goes() {
   }
   return changed;
 }
-// Where a figure is as it goes: on its cell, or on the way to it, by two voxels
-// at a time.
-fun walks(one) {
+// Where a figure is with so much of its last step still to go.
+fun before(one, part) {
   var slide = slides[named(one)];
-  if slide == nil or slide[3] <= 0 { return [one.x, one.y]; }
-  var left = math.ceil((1 - (moments.now() - slide[2]) / slide[3]) * 16) / 16;
-  return [one.x + slide[0] * left, one.y + slide[1] * left];
+  return if slide == nil { [one.x, one.y] } else { [one.x + slide[0] * part, one.y + slide[1] * part] };
 }
+// How much of that it has now, in sixteenths: two voxels.
+fun left(one) {
+  var slide = slides[named(one)];
+  return if slide == nil or slide[3] <= 0 { 0 } else { math.ceil((1 - (moments.now() - slide[2]) / slide[3]) * 16) / 16 };
+}
+// Where it is as it goes: on its cell, or on the way to it; and the cell it is
+// over then: from half way on its own.
+fun walks(one) { return before(one, left(one)); }
+fun over(one) { return before(one, if left(one) > 0.5 { 1 } else { 0 }); }
 // Where it is seen: there, or off it as it strikes or trembles.
 fun stands(one) {
   var at = walks(one);
@@ -132,9 +138,7 @@ fun stands(one) {
 fun brings(world) {
   for lamp in world.facts.lamps {
     for one in world.things {
-      if one.x != lamp[0] or one.y != lamp[1] { continue; }
-      var at = stands(one);
-      if math.round(at[0]) != one.x or math.round(at[1]) != one.y { return true; }
+      if one.x == lamp[0] and one.y == lamp[1] and left(one) > 0.5 { return true; }
     }
   }
   return false;
@@ -158,4 +162,4 @@ fun forget() {
 }
 moments.keeps(goes, forget);
 
-return [SLIDE = SLIDE, TREMOR = TREMOR, named = named, facing = facing, strikes = strikes, makes = makes, hits = hits, sees = sees, walks = walks, stands = stands, brings = brings, posed = posed];
+return [SLIDE = SLIDE, TREMOR = TREMOR, named = named, facing = facing, strikes = strikes, makes = makes, hits = hits, sees = sees, walks = walks, over = over, stands = stands, brings = brings, posed = posed];

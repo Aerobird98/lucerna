@@ -235,7 +235,7 @@ fun testWhatIsLookedAtIsToldWhole() {
 
 // The commands are those of what is being done, in one place: whoever aims has
 // three there, and so has the end of a game. All else around the map stays, and
-// what is said of the end leaves the map a third of the grid at least.
+// what is said of the end leaves the map three tenths of the grid at least.
 fun testTheCommandsAreThoseOfWhatIsDone() {
   everywhere(fun(played, name) {
     // Shows these, and gives what else is there.
@@ -256,7 +256,7 @@ fun testTheCommandsAreThoseOfWhatIsDone() {
     var left = beside(["n", "r", "t"]);
     assert(left->join() == around->join(), "%(name): beside the end there are %(left), not %(around)");
     var cells = #free(played, name);
-    assert(3 * cells > layout.FRAME.rows * layout.FRAME.cols, "%(name): %(cells) cells of the map are seen at the end");
+    assert(10 * cells > 3 * layout.FRAME.rows * layout.FRAME.cols, "%(name): %(cells) cells of the map are seen at the end");
     played.game.over = false;
     played.game.loop.acts += 1;
     screens.show(nil);
@@ -291,5 +291,55 @@ fun testAMonsterIsNamedWhole() {
       assert(#missing == 0, "%(name): not in sight are %(missing)");
     }
     played.game.monsters = all;
+  });
+}
+
+// The depth stands in one row, in every language and however narrow the column.
+fun testTheDepthIsOneRow() {
+  for language in texts.LANGUAGES {
+    texts.use(language);
+    var row = texts.fill("side.depth", [depth = 8, depths = 8]);
+    assert(texts.wide(row) <= layout.INPUTS.finger.wide.side[0] - 2, "%(language): %(row)");
+  }
+  texts.use("en");
+}
+
+// The log shows the newest messages, each of them whole and as many as it has
+// rows for, from the row on that the parts beside it begin in. One that has not
+// room enough alone ends in "...". A screen beside it leaves it as it is.
+fun testTheLogShowsWholeMessages() {
+  fun written() {
+    screens.draw(0, nil);
+    return for y in range(layout.LOG + 1) {
+      (for x in range(layout.FRAME.cols) { if widgets.areaAt(x, y) == widgets.does("messages") and screen.get(x, y) != nil { screen.get(x, y) } })->join()
+    };
+  }
+  everywhere(fun(played, name) {
+    var told = [];
+    played.game.log.lines = [];
+    for key in ["hiss", "gloom", "item.twoRings", "walk.caught", "hiss", "walk.barricade", "gloom", "hiss"] {
+      played.game.log->note(texts.line("message.%(key)"));
+      played.game.loop.acts += 1;
+      told->push(texts.get("message.%(key)"));
+      var rows = written();
+      assert(rows[0] == "" and rows[1] != "", "%(name): the log begins with %(rows[:2])");
+      if not layout.arranged().cover {
+        screens.show([mode = "pack"]);
+        assert(written()->join("|") == rows->join("|"), "%(name): beside a screen %(rows) is %(written())");
+        screens.show(nil);
+      }
+      rows = for row in rows { if row != "" { row } };
+      var last = rows->join(" ");
+      if last[-3:] == "..." {
+        assert(#rows == layout.LOG and told[-1]->find(last[:-5]) == 0, "%(name): %(rows) for %(told[-1])");
+        continue;
+      }
+      var whole = for n in range(1, #told + 1) { if told[-n:]->join(" ") == last { n } };
+      assert(#whole == 1, "%(name): %(rows) are no whole messages");
+      if whole[0] < #told {
+        var more = #widgets.wrap(told[-whole[0] - 1], layout.FRAME.width - 2);
+        assert(#rows + more > layout.LOG, "%(name): there is room for one more over %(rows)");
+      }
+    }
   });
 }

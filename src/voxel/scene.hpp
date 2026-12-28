@@ -39,6 +39,10 @@ struct Placed {
     std::optional<Color> tint = std::nullopt;  // What colours it, each part as bright as it is.
     int stain = -1;                            // The model whose colours lie on it, seen from above, below 0 for none,
     int stainTurn = 0;                         // and how that is turned.
+
+    // How many voxels nearer to the eye it shows than it stands: what is only felt
+    // shows through all that is before it.
+    int nearer() const { return look == Look::kFelt ? 1 << 18 : 0; }
 };
 
 // A cell of the level that stands out in a colour.

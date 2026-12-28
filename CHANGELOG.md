@@ -5,6 +5,12 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.251.1 (2026-12-28)
+
+- In the voxel view whoever takes a lamp along casts no shade in its light half way of a step aslant either: it flashed up there.
+- What is only `"felt"` shows through walls and water, where they hid it.
+- A ring on water that is only remembered takes no light from whoever stands in it.
+
 ## 0.251.0 (2026-12-28)
 
 - `screen.lay` draws a map's field of numbers over a rectangle of cells, each number by the look that a map has for it, in one call.

@@ -43,7 +43,11 @@ def OTHERWISE = [
   from = ["te" = "tőled"],
   off = ["te" = "rólad"],
   it = ["megiszik" = "megissza", "kilő" = "kilövi"],
-  you = ["megiszik" = "megiszol"]
+  you = ["megiszik" = "megiszol"],
+  are = [
+    "lángol" = "lángolsz", "ragyog" = "ragyogsz", "gyógyul" = "gyógyulsz", "lebeg" = "lebegsz", "káprázik" = "káprázik a szemed",
+    "megfogott" = "fog semmi"
+  ]
 ];
 
 // A name as [what is before its last word, the last word, what is
@@ -212,7 +216,10 @@ def GRAMMAR = [
   // something not known before.
   does = verb("it", definite),
   it = verb("it", definite),
-  you = verb("you", yours)
+  you = verb("you", yours),
+  // What you are, by the name of a condition: some are verbs ("vagy vizes",
+  // "lángolsz").
+  are = ending("are", fun(word) { return "vagy " .. word; })
 ];
 
 def HU = [
@@ -1120,7 +1127,7 @@ def HU = [
     done = "Ezt már megtetted.", not = "Ezt még nem tetted meg."
   ],
   side = [
-    depth = "Mélység {depth} / {depths}",
+    depth = "Mélység {depth}/{depths}",
     you = "Te",
     health = "Élet",
     bar = "{label} {value}/{most}",
@@ -1255,7 +1262,7 @@ def HU = [
     ],
     heal = [it = "{Actor} egészségesebbnek látszik.", you = "A sebeid összezárulnak."],
     herb = [
-      burst = [it = "{Actor} kipukkaszt egy termést: {herb}.", you = "{the Herb} termése kipukkan a lábad alatt."],
+      burst = [it = "{Actor} kipukkasztja {the herb} termését.", you = "{the Herb} termése kipukkan a lábad alatt."],
       heal = [it = "{Actor} jobban néz ki.", you = "A nedve egy kicsit összezárja a sebeidet."]
     ],
     barrel = [
@@ -1313,6 +1320,7 @@ def HU = [
     gloom = "Az itteni sötétség elnyeli a fényedet.",
     hiss = "Sziszegést hallasz.",
     identified = "{Before}: {item}.",
+    hidesNothing = "{Item} nem rejt semmit.",
     item = [
       drop = [it = "{Actor} letesz {acc item}.", you = "Leteszel {acc item}."],
       familiar = "Most már jól ismered: {item}.",
@@ -1352,13 +1360,13 @@ def HU = [
       unseen = "Azt még nem láttad."
     ],
     magic = [
-      another = [it = "Megjelenik még egy: {name}!", you = ""],
+      another = [it = "Megjelenik még egy {name}!", you = ""],
       appears = [it = "{Actor} megjelenik a semmiből.", you = "Máshol vagy."],
       banished = [it = "{Actor} átsüllyed a padlón.", you = "A padló enged alattad."],
       blinks = [it = "{Actor} elszökken.", you = "Máshol vagy."],
       cleanse = [it = "{Actor} állapotai elmúltak.", you = "Az állapotaid elmúltak."],
       dread = [it = "Rettegés hulláma árad szét {from actor}.", you = "Rettegés hulláma árad szét belőled."],
-      enchant = [it = "{Actor} felszerelése felizzik: {name}.", you = "Egy pillanatra felizzik nálad: {name}."],
+      enchant = [it = "{Actor} felszerelése felizzik: {name}.", you = "Egy pillanatra felizzik {the name}."],
       gone = [it = "{Actor} eltűnt.", you = ""],
       map = "A szint képe kirajzolódik az elmédben.",
       pull = [it = "{Actor} közelebb rándul.", you = "Lerántanak a lábadról."],
@@ -1395,7 +1403,7 @@ def HU = [
       steal = [it = "Elcsensz {acc name} {from actor}.", you = "{Attacker} kikap {acc name} a zsákodból!"],
       unknown = "Azt a fogást nem ismered."
     ],
-    mustBe = [its = "{Owner} tárgya ({kind}) csak ez lehet: {item}.", yours = "A te tárgyad ({kind}) csak ez lehet: {item}."],
+    mustBe = [its = "{Owner} tárgya ({kind}) csak ez lehet: {item}.", yours = "{the Kind} csak ez lehet: {item}."],
     pickUp = [
       altar = "Az oltárán hagyod ezt: {name}. Lépj rá magad, ha el akarod venni.",
       burdened = "Túl vagy terhelve.",
@@ -1419,7 +1427,7 @@ def HU = [
       mine = [it = "{acc Actor} megszúrják a tüskéid.", you = ""],
       you = "{Target} páncéljának tüskéi megszúrnak."
     ],
-    recovered = [it = "{Actor} állapota elmúlt: {name}.", you = "Elmúlt az állapotod: {name}."],
+    recovered = [it = "{Actor} már nem {name}.", you = "Már nem {are name}."],
     runic = [
       burden = [it = "", you = "Nehezebbnek érzed ezt: {name}."],
       burn = [it = "{Actor} felszerelése lángra lobban: {name}!", you = "Lángra lobban rajtad: {name}!"],
@@ -1437,7 +1445,7 @@ def HU = [
         foot = [heard = "Csengőszót hallasz.", it = "{Actor} csapdába lép. Megszólal egy csengő!", you = "Kattanás a lábad alatt. Megszólal egy csengő!"],
         lock = [heard = "Csengőszót hallasz.", it = "Kattanás a zárban. Megszólal egy csengő!", you = "Kattanás a zárban. Megszólal egy csengő!"]
       ],
-      fall = [it = "Megnyílik a padló ez alatt: {actor}!", you = "Megnyílik a padló a lábad alatt!"],
+      fall = [it = "Megnyílik a padló {actor} alatt!", you = "Megnyílik a padló a lábad alatt!"],
       fire = [
         foot = [it = "{Actor} csapdába lép. Lángok csapnak ki!", you = "Kattanás a lábad alatt. Lángok csapnak ki!"],
         lock = [it = "Kattanás a zárban. Lángok csapnak ki!", you = "Kattanás a zárban. Lángok csapnak ki!"]
@@ -1469,7 +1477,7 @@ def HU = [
       statue = "Szobor van az útban.",
       shrub = "Bokor van az útban.",
       stirs = [deep = "Valami megmozdul a víz alatt.", grass = "Valami megmozdul a fűben.", wall = "Valami kapar a sziklában."],
-      herb = "Az útban áll egy növény: {herb}.",
+      herb = "{Herb} áll az útban.",
       table = "Asztal van az útban.",
       trap = "Ott csapda van. Lépj újra arra, ha rá akarsz lépni.",
       pod = "Az ottani termés ártana neked. Lépj újra arra, ha mégis rálépnél.",
@@ -1493,10 +1501,10 @@ def HU = [
     ],
     mud = [
       covers = [it = "{Actor} belesüpped a sárba.", you = "Belesüppedsz a sárba. Lelassít, és rád ragad."],
-      douse = [it = "A sár eloltja {acc actor}.", you = "A sár elolt téged."]
+      douse = [it = "A sár eloltja {acc actor}.", you = "A sár eloltja rajtad a tüzet."]
     ],
     water = [
-      douse = [it = "A víz eloltja {acc actor}.", you = "A víz elolt téged."],
+      douse = [it = "A víz eloltja {acc actor}.", you = "A víz eloltja rajtad a tüzet."],
       rinse = [it = "A víz lemossa a savat {off actor}.", you = "A víz lemossa rólad a savat."],
       drown = [it = "{Actor} elmerül a vízben!", you = "Elmerülsz a vízben!"],
       flounder = [it = "{Actor} kapálózik a vízben.", you = "Úszol."],

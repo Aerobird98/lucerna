@@ -164,6 +164,18 @@ def SCENES = [
   }]
 ];
 
+// What is written in the cells at the edge of the grid. (The level goes on to
+// the edge; the parts and the screens keep a cell off it.)
+fun atTheEdge() {
+  var out = [];
+  for y in range(layout.FRAME.rows) {
+    for x in if y in [0, layout.FRAME.rows - 1] { range(layout.FRAME.cols) } else { [0, layout.FRAME.cols - 1] } {
+      if widgets.areaAt(x, y) != nil and (screen.get(x, y) or " ") != " " { out->push("%(screen.get(x, y)) on %(x), %(y)"); }
+    }
+  }
+  return out;
+}
+
 // Every scene on every grid, drawn with the check of the grid on: what
 // does not fit fails.
 fun everyScreen() {
@@ -184,6 +196,7 @@ fun everyScreen() {
         try { screens.draw(0, nil); } else e { fault = e; }
         assert(fault == nil, "%(name): %(fault)");
         assert(not widgets.scrolled(), "%(name): a page of the list is taller than the grid");
+        assert(#atTheEdge() == 0, "%(name): at the edge are %(atTheEdge())");
         drawn += 1;
       }
     }
@@ -473,11 +486,11 @@ fun testEveryScreenFitsEveryGridInEveryLanguage() {
 
 // A button of the hand shows its command's short name whole, in every
 // language: the narrowest is the column beside the map of a phone held
-// on its side, less the picture before the name.
+// on its side, less the picture before the name and a cell of air after it.
 fun testEveryCommandOfTheHandHasANameThatFitsItsButton() {
   var played = table();
   layout.lay("finger", GRIDS.finger[0][0], GRIDS.finger[0][1]);
-  var room = layout.INPUTS.finger.wide.edge - 3;
+  var room = layout.INPUTS.finger.wide.edge - 4;
   for name in texts.LANGUAGES {
     texts.use(name);
     var names = for command in side.sideCommands(played->world())[0] .. side.replayCommands()[0] { command[3] };

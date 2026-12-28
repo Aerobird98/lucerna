@@ -21,7 +21,7 @@ def EN = [
       cages = "Cages come down over the other altars.",
       fire = "A click under the altar. Flames burst out by the door!",
       floor = "The floor around the altar cracks and falls in!",
-      gas = "A click under the altar. {Gas} hisses out by the door!",
+      gas = "A click under the altar. A cloud of {gas} hisses out by the door!",
       grave = "Smoke pours out from under the statues, and something in it moves!"
     ],
     archive = [
@@ -37,7 +37,7 @@ def EN = [
     ],
     barrel = [
       empty = [it = "{Actor} breaks a barrel open. It is empty.", you = "You break the barrel open. It is empty."],
-      gas = [it = "{Actor} breaks a barrel open. {Gas} hisses out!", you = "You break the barrel open. {Gas} hisses out!"],
+      gas = [it = "{Actor} breaks a barrel open. A cloud of {gas} hisses out!", you = "You break the barrel open. A cloud of {gas} hisses out!"],
       item = [it = "{Actor} breaks a barrel open. Something was kept in it.", you = "You break the barrel open. Something was kept in it."],
       rolls = "The barrel rolls away.",
       water = [it = "{Actor} breaks a barrel open. Water pours out over the floor.", you = "You break the barrel open. Water pours out over the floor."]
@@ -92,7 +92,8 @@ def EN = [
     gasCloud = "A cloud of {gas} billows out.",
     gloom = "The darkness here swallows your light.",
     hiss = "You hear a hiss.",
-    identified = "{Before} is {item}.",
+    identified = "{are Before} {item}.",
+    hidesNothing = "You find nothing hidden in {item}.",
     item = [
       drop = [it = "{Actor} drops {item}.", you = "You drop {item}."],
       familiar = "You know your {name} well now: {item}.",
@@ -177,14 +178,14 @@ def EN = [
     ],
     mustBe = [its = "{Owner}'s {kind} must be {item}.", yours = "Your {kind} must be {item}."],
     pickUp = [
-      altar = "You leave {name} on its altar. Step on it yourself to take it.",
+      altar = "You leave {name} on the altar. Only a step of your own takes what lies there.",
       burdened = "You are burdened.",
-      heavy = "You cannot carry {name} as well. It is too heavy.",
+      heavy = "You cannot carry {name} as well. {it Name} would be too heavy.",
       hold = "You wield it.",
       it = "{Actor} picks up {name}.",
-      quiver = "It goes in your quiver.",
+      quiver = "That goes in your quiver.",
       shoot = "You ready it.",
-      slow = "You leave {name}. It would slow you down.",
+      slow = "You leave {name}. {it Name} would slow you down.",
       wear = "You wear it.",
       you = "You now have {item} ({place})."
     ],
@@ -223,8 +224,8 @@ def EN = [
         lock = [it = "A click in the lock. Flames burst out!", you = "A click in the lock. Flames burst out!"]
       ],
       gas = [
-        foot = [it = "{Actor} steps on a trap. {Gas} hisses out!", you = "A click under your foot. {Gas} hisses out!"],
-        lock = [it = "A click in the lock. {Gas} hisses out!", you = "A click in the lock. {Gas} hisses out!"]
+        foot = [it = "{Actor} steps on a trap. A cloud of {gas} hisses out!", you = "A click under your foot. A cloud of {gas} hisses out!"],
+        lock = [it = "A click in the lock. A cloud of {gas} hisses out!", you = "A click in the lock. A cloud of {gas} hisses out!"]
       ]
     ],
     turnsInto = "{Monster} turns into {breed}.",
@@ -1481,14 +1482,25 @@ def EN = [
   ]
 ];
 
+// The words whose plural is not made with an s.
+def PLURALS = [thief = "thieves", crayfish = "crayfish"];
+
+// Whether a name speaks of more than one: it begins with how many.
+fun several(name) { return name[0] in ["1", "2", "3", "4", "5", "6", "7", "8", "9"]; }
+
 def GRAMMAR = [
   a = fun(name) { return (if name[0] in ["a", "e", "i", "o", "u"] { "an " } else { "a " }) .. name; },
   the = fun(name) { return "the " .. name; },
   // (Schools of fish.)
   many = fun(name) {
     var of = name->find(" of ");
-    return if of == nil { name .. "s" } else { name[:of] .. "s" .. name[of:] };
+    var head = if of == nil { name } else { name[:of] };
+    var last = head->split(" ")[-1];
+    return head[:#head - #last] .. (PLURALS[last] or (last .. "s")) .. name[#head:];
   },
+  // ("An arrow is", "2 arrows are"; "it", "they".)
+  are = fun(name) { return name .. (if several(name) { " are" } else { " is" }); },
+  it = fun(name) { return if several(name) { "they" } else { "it" }; },
   does = fun(verb) {
     var space = verb->find(" ");
     return if space == nil { verb .. "s" } else { verb[:space] .. "s" .. verb[space:] };
