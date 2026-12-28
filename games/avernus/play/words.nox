@@ -115,8 +115,7 @@ def ASKED = [
   },
   help = nil,
   language = fun(told, current, rest, view) {
-    texts.use(texts.following());
-    settings.set("language", texts.language());
+    settings.speakNext();
     return nil;
   }
 ];
@@ -313,7 +312,7 @@ class Telling {
     // Nothing said is the last command said again; a replay goes on.
     if line == "" and self.last != nil and self.playing and not watching { line = self.last; }
     var words = if line == nil { [] } else { for word in line->split(" ") if word != "" { word } };
-    var asked = if #words != 0 { prose.meant(words[0], "ask", ["quit"] .. (for name, answer in ASKED { name })) };
+    var asked = if #words != 0 { prose.meant(words[0], "ask", ["quit"] .. ASKED->keys()) };
     if line == nil or asked == "quit" {
       if self.playing { leave(self.current); }
       return nil;
@@ -350,7 +349,7 @@ fun play(current, hear, say) {
 fun vocabulary() {
   var all = [];
   for group in ["command", "way", "ask", "word", "watch"] {
-    for name, word in texts.get("prose.%(group)") if word is "string" and word->find(" ") == nil {
+    for name, word in texts.get("prose.%(group)") if word is "string" and " " not in word {
       // (What says how a group is typed is a sentence, no word of it.)
       all->push(word);
     }

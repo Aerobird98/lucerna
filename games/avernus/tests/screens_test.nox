@@ -218,10 +218,10 @@ fun testTheTitleShowsInSignsInEitherView() {
   for view in ["tiles", "voxels"] {
     settings.set("view", view);
     screens.draw(0, nil);
-    shown->push((for y in range(grid[1]) { (for x in range(grid[0]) { screen.get(x, y) or " " })->join() })->join("\n"));
+    shown->push(scene.written());
   }
   settings.set("view", nil);
-  assert(looks.tile("wall")[0] in shown[0] and shown[0] == shown[1], "in tiles\n%(shown[0])\nand in voxels\n%(shown[1])");
+  assert(looks.TILES.wall[0] in shown[0] and shown[0] == shown[1], "in tiles\n%(shown[0])\nand in voxels\n%(shown[1])");
 }
 
 // A press while the hero goes by itself stops it and does no more: the
@@ -511,8 +511,7 @@ fun testWhatIsToldTakesTheRoomThereIs() {
   for i in range(200) { told ..= "word %(i) "; }
   screen.clear();
   side.parts(played->now(), told, false, side.sideCommands(played->world()));
-  var shown = "";
-  for y in range(grid[1]) { for x in range(grid[0]) { shown ..= screen.get(x, y) or " "; } }
+  var shown = scene.written();
   assert("word 0" in shown and "..." in shown and "word 199" not in shown, "the words do not end where the room does");
 }
 
@@ -528,10 +527,7 @@ fun testWhatIsPressedIsToldWhole() {
     for context, commands in bindings.DEFAULTS.keys {
       screens.show([mode = "controls", context = context]);
       screens.draw(0, nil);
-      for y in range(layout.FRAME.rows) {
-        var row = (for x in range(layout.FRAME.cols) { screen.get(x, y) or " " })->join();
-        assert(row->find("..") == nil, "%(context) in %(language) has a line cut: %(row)");
-      }
+      for row in scene.written()->split("\n") { assert(".." not in row, "%(context) in %(language) has a line cut: %(row)"); }
     }
   }
   texts.use("en");
@@ -596,7 +592,7 @@ fun testNumbersStandInColumnsOnEveryGrid() {
         for y in range(frame.rows) {
           var last = nil;
           for x in range(at.left, at.left + at.width) if (screen.get(x, y) or " ") != " " { last = x; }
-          if last == nil or "0123456789"->find(screen.get(last, y)) == nil { continue; }
+          if last == nil or screen.get(last, y) not in "0123456789" { continue; }
           rows += 1;
           if edge == nil { edge = last; }
           assert(last == edge, "in %(name) for %(input) on %(size): row %(y) ends at %(last), others at %(edge)");

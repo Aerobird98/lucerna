@@ -185,8 +185,7 @@ fun testItSwimsAcrossWhenItCannotWalkOn() {
   var fromX = hero.x;
   var fromY = hero.y;
   for i in range(400) {
-    if hero.pilot == nil { game->auto(); }
-    game->step(10, true);
+    game->playOn();
     if rl.steps(fromX, fromY, hero.x, hero.y) == 4 { return; }
   }
   assert(false, "it stays on its bank: %(hero.pilot.doing) at %(hero.x - fromX), %(hero.y - fromY)");
@@ -226,8 +225,7 @@ fun plays(game, turns) {
   var until = game.hero.turns + turns;
   for i in range(turns * 4) {
     if game.over or game.hero.turns >= until { return; }
-    if game.hero.pilot == nil { game->auto(); }
-    game->step(10, true);
+    game->playOn();
   }
 }
 
@@ -495,8 +493,7 @@ fun testItGoesOnPastOneThatIsCalm() {
   game.loop.actors = [hero];
   game.loop.current = 0;
   for turn in range(120) {
-    if hero.pilot == nil { game->auto(); }
-    game->step(10, true);
+    game->playOn();
     if hero.x > 32 { return; }
   }
   assert(false, "it is at %(hero.x), %(hero.y) still, %(hero.pilot.doing)");
@@ -524,8 +521,7 @@ fun testItDoesNotGoToAndFroBetweenTwo() {
   }
   map->reveal();
   for i in range(120) {
-    if hero.pilot == nil { game->auto(); }
-    game->step(10, true);
+    game->playOn();
   }
   assert(#game.monsters == 0, "it goes to and fro: it is at %([hero.x, hero.y]), %(hero.pilot.doing)");
 }

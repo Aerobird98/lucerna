@@ -5,6 +5,10 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.262.0 (2026-12-28)
+
+- Scripts run in Nox 0.118.0, where `list.first`, `list.least` and `list.most` find one of a list ([its changelog](https://github.com/Aerobird98/nox/blob/master/CHANGELOG.md)).
+
 ## 0.260.0 (2026-12-28)
 
 - An error of the engine's functions names the function and the argument, as Nox's own do: `Bad argument #3 to 'screen.put' (not one character)`.

@@ -163,7 +163,7 @@ int fieldSave(NoxVM *vm, int) {
 
 int fieldLoad(NoxVM *vm, int) {
     auto wrong = [&] { return nox_error_argument(vm, 1, "not what field.save gave"); };
-    if (!typeArg(vm, 1, NOX_TYPE_LIST)) return 0;
+    if (!nox_check_type(vm, 1, NOX_TYPE_LIST)) return 0;
     const Point size{itemAt<int>(vm, 1, 0).value_or(0), itemAt<int>(vm, 1, 1).value_or(0)};
     if (!canHold(size)) return wrong();
     std::span<double> left = push(vm, Field(size.x, size.y))->all();

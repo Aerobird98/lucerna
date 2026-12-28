@@ -6,6 +6,7 @@ import outputs.ui;
 import core.numbers;
 import math;
 import screen;
+import tests.scene;
 
 // No shape fits a grid narrower or lower than the least.
 fun testNothingFitsUnderTheLeastGrid() {
@@ -55,7 +56,7 @@ fun testABoxKeepsToItsPartOfTheGrid() {
   var drawn = fun(x, y, width, count, menu, within) {
     widgets.begin(nil);
     screen.clear();
-    widgets.box(x, y, width, for i in range(count) { ["line", 7] }, menu, false, within);
+    widgets.box([= left = x, top = y, width], for i in range(count) { ["line", 7] }, menu, false, within);
     var on = [80, -1, 34, -1];
     for y in range(34) {
       for x in range(80) if widgets.areaAt(x, y) != nil {
@@ -81,10 +82,8 @@ fun testALineOfAListIsCutBetweenLetters() {
   screen.open([cols = 80, rows = 34]);
   for width in range(10, 24) {
     screen.clear();
-    widgets.box(0, 0, width, [["ő éő űáé öüóőú íűáőéúöü óüő a b", 7, "it", ["", nil, nil], true]]);
-    var shown = "";
-    for y in range(34) { for x in range(80) { shown ..= screen.get(x, y) or " "; } }
-    assert(shown->find("..") != nil, "at %(width) it is %(shown->trim())");
+    widgets.box([= left = 0, top = 0, width], [["ő éő űáé öüóőú íűáőéúöü óüő a b", 7, "it", ["", nil, nil], true]]);
+    assert(".." in scene.written(), "at %(width) it is %(scene.written()->trim())");
   }
 }
 
@@ -97,10 +96,7 @@ fun testTheNumbersNameWhatEndedMostGames() {
   var jackal = [key = "monster.jackal.name", values = [=], form = "a"];
   var eel = [key = "monster.eel.name", values = [=], form = "a"];
   var ended = [games = 3, won = 0, deepest = 2, causes = ["monster.jackal.name" = [count = 2, by = jackal], "monster.eel.name" = [count = 1, by = eel]]];
-  ui.numbers([mode = "numbers", group = 0, page = 0], 2, 1, frame.cols - 4, numbers.groups(nil, [=], ended), false);
-  var shown = "";
-  for y in range(frame.rows) {
-    for x in range(frame.cols) { shown ..= screen.get(x, y) or " "; }
-  }
-  assert(shown->find("jackal") != nil and shown->find("eel") == nil, "the numbers do not name what ended most games");
+  ui.numbers([mode = "numbers", group = 0, page = 0], [left = 2, top = 1, width = frame.cols - 4], numbers.groups(nil, [=], ended), false);
+  var shown = scene.written();
+  assert("jackal" in shown and "eel" not in shown, "the numbers do not name what ended most games");
 }

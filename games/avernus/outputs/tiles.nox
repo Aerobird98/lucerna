@@ -24,8 +24,8 @@ fun centre(world) {
   var at = eye.at(world);
   if eye.away(world) { return at; }
   return [
-    x = math.max(part.width \ 2, math.min(world.width - part.width + part.width \ 2, at.x)),
-    y = math.max(part.height \ 2, math.min(world.height - part.height + part.height \ 2, at.y))
+    x = math.clamp(at.x, part.width \ 2, world.width - part.width + part.width \ 2),
+    y = math.clamp(at.y, part.height \ 2, world.height - part.height + part.height \ 2)
   ];
 }
 // How far on the level it is so many cells across the grid and down, or parts of
@@ -72,25 +72,34 @@ fun mark(world, x, y, color) {
 // world would need no change to the game (the Ports and Adapters
 // pattern).
 
-// What shows by a sign, layer by layer of a world, each over those before it: what
-// gives the look of a name there, [sign, colour, ground?], nil for no sign.
-def SIGNS = [tile = looks.tile, trap = looks.trap, decor = looks.decor];
+// What shows by a sign, layer by layer of a world, each over those before it: the
+// looks of the names there, each [sign, colour, ground?].
+def SIGNS = [tile = looks.TILES, trap = looks.TRAPS, decor = looks.DECOR];
 
 // The looks of those layers by the numbers in them, as screen.lay takes them: `seen`
 // as they are, and `known`, what is remembered: the same, darker and grey.
 fun signs(world) {
   var made = [=];
-  for layer, look in SIGNS {
+  for layer, all in SIGNS {
     var ways = [seen = [=], known = [=]];
     for number, name in world.names {
-      var sign = look(name);
+      var sign = all[name];
       if sign == nil { continue; }
       ways.seen[number] = sign;
-      ways.known[number] = [sign[0], palette.memory] .. if #sign > 2 and sign[2] != nil { [palette.shade] } else { [] };
+      ways.known[number] = [sign[0], palette.memory] .. if #sign > 2 { [palette.shade] } else { [] };
     }
     made[layer] = ways;
   }
   return made;
+}
+
+// The colour a thing shows in: its own, but for what is out of sight (remembered
+// grey, or felt from afar), what is seen in a dream, and who is asleep.
+fun tint(thing, color, dreaming, beat) {
+  if thing.kind == "hero" { return color; }
+  if not thing.seen { return if thing.kind == "item" { palette.grey1 } else { palette.magenta2 }; }
+  if dreaming { return looks.rainbow(thing.x, thing.y, beat); }
+  return if thing.asleep { palette.grey1 } else { color };
 }
 
 // Draws a world (as percept.nox fills it) over the whole grid, so that what
@@ -126,33 +135,11 @@ fun draw(world, left, top, width, height, time) {
     var x = thing.x;
     var y = thing.y;
     if x < from.x or y < from.y or x >= from.x + cols or y >= from.y + rows { continue; }
-    var look, color;
-    if thing.kind == "item" {
-      look = looks.kind(thing.key, thing.category, thing.seems);
-      color = if not thing.seen {
-        palette.grey1
-      } else if dreaming {
-        looks.rainbow(x, y, beat)
-      } else {
-        look[1]
-      };
-    } else if thing.kind == "monster" {
-      look = looks.breed(thing.breed);
-      // One only felt from afar shows in a colour of its own.
-      color = if not thing.seen {
-        palette.magenta2
-      } else if dreaming {
-        looks.rainbow(x, y, beat)
-      } else if thing.asleep {
-        palette.grey1
-      } else {
-        look[1]
-      };
-    } else {
-      look = looks.hero(thing);
-      color = look[1];
-    }
-    screen.put(x - from.x, y - from.y, look[0], color);
+    var look = match thing.kind {
+      "item" { looks.kind(thing.key, thing.category, thing.seems) }
+      "monster" { looks.BREEDS[thing.breed] }
+    } else { looks.hero(thing) };
+    screen.put(x - from.x, y - from.y, look[0], tint(thing, look[1], dreaming, beat));
   }
   // The light falls on what is in sight; memory stays grey.
   screen.shade(0, 0, cols, rows, [red = world->layer("red"), green = world->layer("green"), blue = world->layer("blue")], from.x, from.y, world->layer("seen"), DARK);

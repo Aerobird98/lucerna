@@ -30,8 +30,8 @@ var since = 0;
 // a finger), or smaller where the fewest would not fit else.
 fun lay() {
   var display = screen.display();
-  var liked = math.max(1, math.floor(display.density * (if display.touch { 3 } else { 2 }) + 0.5));
-  var scale = math.max(1, math.min(liked, display.width \ (UNIT * LEAST)));
+  var liked = math.round(display.density * (if display.touch { 3 } else { 2 }));
+  var scale = math.clamp(liked, 1, display.width \ (UNIT * LEAST));
   cols = math.max(LEAST, display.width \ (UNIT * scale));
   rows = math.max(12, display.height \ (UNIT * scale));
   tall = if display.touch { 3 } else { 1 };
@@ -41,7 +41,7 @@ fun lay() {
 def TOP = 4;  // The row of the first game.
 fun room() { math.max(1, (rows - TOP - 2) \ tall) }
 // The first game shown, so that the chosen one is in the room there is.
-fun first() { math.max(0, math.min(cursor - room() \ 2, #list - room())) }
+fun first() { math.clamp(cursor - room() \ 2, 0, #list - room()) }
 // The game of a row of the grid, or nil.
 fun at(y) {
   if y == nil or y < TOP { return nil; }
@@ -49,26 +49,30 @@ fun at(y) {
   return if index < #list and (y - TOP) \ tall < room() { index };
 }
 
-fun run(index) {
-  if index == nil or index >= #list { return; }
-  if list[index].file == nil { games.add(); } else { games.run(list[index].file); }
+// Chooses a line, or the nearest to it there is.
+fun choose(index) { cursor = math.clamp(index, 0, #list - 1); }
+
+// Runs the line chosen.
+fun run() {
+  var file = list[cursor].file;
+  if file == nil { games.add(); } else { games.run(file); }
 }
 
 lay();
 screen.run([
   key = fun(name) {
     match name {
-      "up", "k" { cursor = math.max(0, cursor - 1); }
-      "down", "j" { cursor = math.min(math.max(0, #list - 1), cursor + 1); }
-      "enter", "space" { run(cursor); }
+      "up", "k" { choose(cursor - 1); }
+      "down", "j" { choose(cursor + 1); }
+      "enter", "space" { run(); }
       "escape", "q" { screen.quit(); }
     }
   },
   click = fun(x, y, button) {
     var index = at(y);
     if index != nil {
-      cursor = index;
-      run(index);
+      choose(index);
+      run();
     }
   },
   hover = fun(x, y) { over = at(y); },
@@ -77,10 +81,10 @@ screen.run([
     if since >= AGAIN {
       since = 0;
       list = listed();
-      cursor = math.max(0, math.min(cursor, #list - 1));
+      choose(cursor);
     }
   },
-  resize = fun() { lay(); },
+  resize = lay,
   draw = fun() {
     screen.clear();
     screen.print(2, 1, "Lucerna", "#ffd579");

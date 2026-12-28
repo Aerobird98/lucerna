@@ -23,7 +23,7 @@ fun commandAbout(command) { texts.get("command.%(command.id).about") }
 // while it is not ready; one that works by itself is only shown). So no
 // command gives way to a move that comes, in the middle of a fight.
 fun sideCommands(world) {
-  var commands = for command in layout.COMMANDS if (if layout.arranged().touch { command.hand } else { command.side }) {
+  var commands = for command in layout.buttons(layout.arranged().touch) {
     [commandLabel(command), widgets.does(command.id), command.icon, commandShort(command), widgets.hinted("map", command.id), false]
   };
   var ready = [];
@@ -67,23 +67,13 @@ def TONES = [
 // said with it, and a place in the pack is called by its letter.
 fun said(line) { wording.logLine(line, widgets.label) }
 
-// Text in as many lines of a width as there are rows for: what does not fit
-// ends in "...".
-fun fitted(text, width, rows) {
-  var lines = widgets.wrap(text, width);
-  if #lines <= rows or rows == 0 { return lines[:rows]; }
-  return lines[:rows - 1] .. [texts.cut(lines[rows - 1], width - 3) .. "..."];
-}
-
 // The newest messages of a log, broken into lines of the width: as many as the
 // log has rows for, each whole, on a ground no longer than they are. A click on
 // them shows them all.
 fun latest(world, x, width) {
-  var newest = wording.latest(world, layout.LOG);
   var rows = [];
-  for i in range(#newest - 1, -1, -1) {
-    var line = newest[i];
-    var lines = fitted(said(line), width, layout.LOG);
+  for line in wording.latest(world, layout.LOG)[:]->reverse() {
+    var lines = widgets.fitted(said(line), width, layout.LOG);
     if #lines + #rows > layout.LOG { break; }
     var [fresh, recent, older] = TONES[line.kind or "plain"];
     var bright = if line.age == 0 { fresh } else if line.age < 3 { recent } else { older };
@@ -140,10 +130,7 @@ fun entry(pen, look, name, lines, hp, most, fill, empty, key) {
 // unless it is a plain one, and the style of this part of it.
 fun place(world) {
   var where = wording.fact(world, "place");
-  var words = [];
-  if where.mood != "plain" { words->push(texts.get("mood.%(where.mood).name")); }
-  if where.style != nil { words->push(texts.get("style.%(where.style).name")); }
-  return words->join(" ");
+  return texts.sentences([if where.mood != "plain" { texts.get("mood.%(where.mood).name") }, if where.style != nil { texts.get("style.%(where.style).name") }]);
 }
 
 // Where the hero is: the depth, and what the place is like. A click on
@@ -164,7 +151,7 @@ fun heroPart(world, pen) {
   var health = looks.health(hero);
   entry(pen, looks.hero(hero), texts.get("side.you"), 1, hero.hp, hero.maxHp, health[2], health[3], widgets.does("sheet"));
   for condition in hero.conditions {
-    say(pen, texts.capital(wording.lasts(condition)), looks.condition(condition.key));
+    say(pen, texts.capital(wording.lasts(condition)), looks.CONDITIONS[condition.key]);
   }
   if hero.burdened { say(pen, texts.get("side.burdened"), palette.gold3); }
   if wording.fact(world, "swimming") { say(pen, texts.get("side.swimming"), palette.blue2); }
@@ -178,10 +165,10 @@ fun sighted(world, pen, under) {
   for i, monster in wording.foes(world)[:layout.LISTED] {
     var lines = under - pen.y - 2;
     if lines < 1 { break; }
-    entry(pen, looks.breed(monster.breed), texts.capital(monster.name), lines, monster.hp, monster.maxHp, palette.orange1, palette.orange0, widgets.does("sheet:%(i)"));
+    entry(pen, looks.BREEDS[monster.breed], texts.capital(monster.name), lines, monster.hp, monster.maxHp, palette.orange1, palette.orange0, widgets.does("sheet:%(i)"));
     var state = if monster.asleep { "side.asleep" } else if monster.fleeing { "common.fleeing" };
     var how = if state == nil { [] } else { [[texts.get(state), palette.grey2]] };
-    for condition in monster.conditions { how->push([condition.name, looks.condition(condition.key)]); }
+    for condition in monster.conditions { how->push([condition.name, looks.CONDITIONS[condition.key]]); }
     if #how > 0 { ground(pen, 1); }
     var x = pen.x;
     for [text, color] in how {
@@ -194,9 +181,8 @@ fun sighted(world, pen, under) {
   }
 }
 
-// What is under the pointer, wrapped to the rows above `under`; what
-// does not fit ends in "...". Where nothing is over it (`alone`), it stands
-// right above that row.
+// What is under the pointer, in the rows above `under` (widgets.fitted).
+// Where nothing is over it (`alone`), it stands right above that row.
 //
 // What is looked at is told `whole`, on as much more of the map as that needs:
 // from a track of its own up, and out of a column that has too few rows left
@@ -205,7 +191,7 @@ fun told(describe, pen, under, alone, whole) {
   if alone and whole { pen.y = layout.FRAME.top; }
   var room = math.max(0, under - pen.y);
   for whole and #widgets.wrap(describe, pen.inner) > room and pen.x + pen.inner + 1 < layout.FRAME.cols - layout.FRAME.right { pen.inner += 1; }
-  var lines = fitted(describe, pen.inner, room);
+  var lines = widgets.fitted(describe, pen.inner, room);
   if alone and #lines > 0 {
     pen.y = under - #lines;
     pen.ground = pen.y - 1;

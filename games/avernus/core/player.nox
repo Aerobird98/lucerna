@@ -7,7 +7,6 @@ import turn;
 import core.actions;
 import core.autopilot;
 import core.choices;
-import core.items;
 import core.level;
 import core.lights;
 import core.moves;
@@ -151,13 +150,14 @@ fun atHand(game) {
   var map = game.level;
   if map->tile(hero.x, hero.y) == level.STAIRS { return ["descend"]; }
   var seen = senses.visible(game);
-  seen->sort(fun(a, b) { rl.steps(hero.x, hero.y, a.x, a.y) < rl.steps(hero.x, hero.y, b.x, b.y) });
-  var awake = items.first(seen, fun(monster) { not monster.asleep });
+  var far = fun(monster) { rl.steps(hero.x, hero.y, monster.x, monster.y) };
+  var awake = seen->least(fun(monster) { if not monster.asleep { far(monster) } });
   if awake != nil { return ["fight", awake.x, awake.y]; }
   var does = fun(x, y) { actions.does(hero, map->tile(x, y)) or (map->tile(x, y) == level.ALTAR and game->itemAt(x, y) != nil) };
   var beside = for at in rl.around(hero.x, hero.y, 1, false) if map->known(..at) and game->actorAt(..at) == nil and does(..at) { at };
   if #beside == 1 { return pointed(game, ..beside[0]); }
-  if #beside == 0 and #seen > 0 { return ["fight", seen[0].x, seen[0].y]; }
+  var asleep = seen->least(far);
+  if #beside == 0 and asleep != nil { return ["fight", asleep.x, asleep.y]; }
   game->say(if #beside > 0 { "message.command.which" } else { "message.command.nothing" });
   return nil;
 }

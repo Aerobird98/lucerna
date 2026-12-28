@@ -40,8 +40,7 @@ fun played(seed, at) {
     if game.loop->waiting() and #game.record in at and #snapshots < #at and #game.record > (if #snapshots > 0 { snapshots[-1].next } else { -1 }) {
       snapshots->push(game->snapshot());
     }
-    if game.hero.pilot == nil { game->auto(); }
-    game->step(10, true);
+    game->playOn();
   }
   return [= game, snapshots];
 }
@@ -98,7 +97,7 @@ fun difference(one, other, path, met, shared) {
     }
     return nil;
   }
-  for key, value in one if not (kind == "object" and key->find("_") == 0) {
+  for key, value in one if not (kind == "object" and key->starts("_")) {
     // A private field is the object's own business (see Loop).
     var found = difference(value, other[key], "%(path).%(key)", met, shared);
     if found != nil { return found; }
@@ -147,12 +146,12 @@ fun testAGameLeavesTheStaticDataAsItWas() {
 }
 
 // Every table of a module (a list or map named in capitals) is static
-// data, and play.TABLES names each, or a copy of a game would copy it.
+// data, and play.KNOWN has each, or a copy of a game would copy it.
 // (The outputs are not among them: a game holds nothing of theirs.)
 fun testEveryTableIsKnown() {
   for name, module in [= level, log, actions, autopilot, tactics, monsters, machines, items, effects, stats, magic, runics, elements, terrain, moves, rules, events] {
     for key, value in module if key == key->upper() and type(value) in ["list", "map"] {
-      assert(play.TABLES["%(name).%(key)"] == value, "play.TABLES leaves out %(name).%(key)");
+      assert(play.KNOWN["%(name).%(key)"] == value, "play.KNOWN leaves out %(name).%(key)");
     }
   }
 }
@@ -182,5 +181,5 @@ fun testTheComparisonSeesADifference() {
   assert(difference(whole(one), whole(other), "", [=], STATIC) == nil, "two new games of one seed differ");
   other.hero.backpack[0].count += 1;
   var found = difference(whole(one), whole(other), "", [=], STATIC);
-  assert(found != nil and found->find("count: 1 / 2") != nil, "found %(found)");
+  assert(found != nil and "count: 1 / 2" in found, "found %(found)");
 }

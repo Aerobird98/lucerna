@@ -21,7 +21,7 @@ fun moves(world, x, y, lent = false) {
   var from = home(world);
   moved = [=
     world, home = [x = from.x, y = from.y], lent,
-    x = math.max(0, math.min(world.width - 1, x)), y = math.max(0, math.min(world.height - 1, y))
+    x = math.clamp(x, 0, world.width - 1), y = math.clamp(y, 0, world.height - 1)
   ];
 }
 // What a view shows is moved by so many cells of the grid, or parts of them.
@@ -41,7 +41,7 @@ fun follows(world, view, cursor, seen) {
   }
   if seen(cursor.x, cursor.y) { return; }
   var from = view.centre(world);
-  var step = fun(from, to) { from + math.max(-1, math.min(1, to - from)) };
+  var step = fun(from, to) { from + math.clamp(to - from, -1, 1) };
   moves(world, step(from.x, cursor.x), step(from.y, cursor.y), true);
 }
 

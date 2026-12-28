@@ -22,8 +22,6 @@ namespace lucerna {
 // Whether argument [arg] is given: there, and not nil. (To be asked before
 // anything is pushed onto the stack.)
 bool given(NoxVM *vm, int arg);
-// Whether argument [arg] is of a type, which it must be.
-bool typeArg(NoxVM *vm, int arg, NoxType type);
 
 // The text at [index], which stays while it is on the stack; empty for
 // what is no text.
@@ -114,7 +112,7 @@ bool readList(NoxVM *vm, int index, Read read) {
 // what [wants] says, if it says no. False with the error raised.
 template <typename Read>
 bool listArg(NoxVM *vm, int arg, const char *wants, Read read) {
-    return typeArg(vm, arg, NOX_TYPE_LIST) && readList(vm, arg, [&](int i, int at) {
+    return nox_check_type(vm, arg, NOX_TYPE_LIST) && readList(vm, arg, [&](int i, int at) {
                const bool fine = read(at);
                if (!fine) nox_error_argument(vm, arg, "item %d is not %s", i, wants);
                return fine;
@@ -162,7 +160,7 @@ class ByNumber {
 class OptionMap {
    public:
     // All of argument [arg], which must be a map.
-    OptionMap(NoxVM *vm, int arg) : OptionMap(vm, arg, arg, "") { typeArg(vm, arg, NOX_TYPE_MAP); }
+    OptionMap(NoxVM *vm, int arg) : OptionMap(vm, arg, arg, "") { nox_check_type(vm, arg, NOX_TYPE_MAP); }
 
     // One of any kind, if it is there: read(at) says whether what is at [at] of
     // the stack is what [wants] says.

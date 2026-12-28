@@ -307,7 +307,7 @@ fun testNoBreedTellsItsMoves() {
     for key, breed in monsters.BREEDS {
       for move in breed.moves or [] {
         var said = texts.say(texts.word(moves.MOVES[move], "about"));
-        assert(texts.say(texts.word(breed, "about"))->find(said) == nil, "%(language): %(key) tells what %(move) does");
+        assert(said not in texts.say(texts.word(breed, "about")), "%(language): %(key) tells what %(move) does");
       }
     }
   }

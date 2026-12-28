@@ -77,7 +77,7 @@ var loud = clone(LOUD);
 // How loud a group is from now on.
 fun setVolume(group, percent) {
   if LOUD[group] == nil or percent is not "number" { return; }
-  loud[group] = math.max(0, math.min(100, math.round(percent)));
+  loud[group] = math.clamp(math.round(percent), 0, 100);
   if group == "all" { sound.volume(loud.all / 100); }
 }
 // The next choice of a group: a step quieter, and after off, full again.

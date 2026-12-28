@@ -221,14 +221,14 @@ fun hang(map, dice) {
       var size = chokes->get(x, y);
       if map.quarter->get(x, y) != n or not (doors.size[0] <= size <= doors.size[1]) or map.inRoom->get(x, y) == 1 { continue; }
       // (Between two walls, and open before it and behind.)
-      var [east, west, south, north] = for [dx, dy] in level.SIDES { map->tile(x + dx, y + dy) == level.WALL };
+      var [east, west, south, north] = for at in level.sides(x, y) { map->tile(..at) == level.WALL };
       if east == west and south == north and east != south { narrows->push(cell); }
     }
     var most = #map.quarter->cells(n) \ doors.many;
     var hung = [];
     for cell in dice->shuffle(narrows) {
       if #hung >= most { break; }
-      if #(for door in hung if rl.steps(..door, ..cell) < doors.apart { door }) > 0 { continue; }
+      if hung->first(fun(door) { rl.steps(..door, ..cell) < doors.apart }) != nil { continue; }
       hung->push(cell);
       map->setTile(..cell, level.DOOR);
     }
@@ -291,7 +291,7 @@ fun hide(map, dice) {
 fun dry(map, pool) {
   var kept = rl.field(map.width, map.height, 1);
   kept->fill([(level.WALL) = 0, (level.FLOOR) = 0], map.tiles);
-  for [x, y] in kept->cells(1) if map->tile(x, y) != pool.by { for [dx, dy] in level.SIDES { kept->set(x + dx, y + dy, 1); } }
+  for [x, y] in kept->cells(1) if map->tile(x, y) != pool.by { for at in level.sides(x, y) { kept->set(..at, 1); } }
   kept->set(..map.start, 1);
   return kept;
 }
@@ -305,10 +305,9 @@ fun spill(map, dice, pool, kept) {
   var blob = rl.blob(w, h, dice);
   // Over a room, give or take: a pool in the rock is no pool.
   var [midX, midY] = if pool.by == nil { level.middle(dice->pick(map.rooms)) } else { dice->pick(map.tiles->cells(pool.by)) };
-  var ox = midX - w \ 2 + dice->int(-rules.levels.poolShift, rules.levels.poolShift);
-  var oy = midY - h \ 2 + dice->int(-rules.levels.poolShift, rules.levels.poolShift);
-  ox = math.max(1, math.min(map.width - w - 1, ox));
-  oy = math.max(1, math.min(map.height - h - 1, oy));
+  var shift = rules.levels.poolShift;
+  var ox = math.clamp(midX - w \ 2 + dice->int(-shift, shift), 1, map.width - w - 1);
+  var oy = math.clamp(midY - h \ 2 + dice->int(-shift, shift), 1, map.height - h - 1);
   var tiles = map.tiles->copy();
   var floor = 0;
   for [cx, cy] in blob->cells(1) {
@@ -417,7 +416,7 @@ fun flood(map, dice, like, last) {
 // Whether a thing may stand on a cell as `what` (a line of STREWN)
 // wants it; with `claimed` also where a machine keeps the cell.
 fun nook(map, x, y, what) {
-  if map->tile(x, y) != (what.on or level.FLOOR) or (map.claimed->get(x, y) != 0 and not what.claimed) or same([x, y], map.start) { return false; }
+  if map->tile(x, y) != (what.on or level.FLOOR) or (not map->common(x, y) and not what.claimed) or same([x, y], map.start) { return false; }
   if what.walls != nil { return map.tiles->count(x, y, 1, level.WALL) >= what.walls; }
   if what.corner {
     // Two walls that meet, and floor in all that they leave.
@@ -451,7 +450,7 @@ fun sweep(map) {
     var sides = for at in rl.around(x, y, 1, false) if cost->get(..at) > 0 { at };
     if #sides == 0 { continue; }
     var far = rl.dijkstra(cost, [sides[0]]);
-    if #(for at in sides if far->get(..at) == math.inf { at }) == 0 { continue; }
+    if sides->first(fun(at) { far->get(..at) == math.inf }) == nil { continue; }
     cost->set(x, y, 1);
     map->setTile(x, y, level.FLOOR);
   }
@@ -464,7 +463,7 @@ fun sprout(map, dice, x, y, herb, taken) {
   var free = for at in rl.around(x, y, 1, false) if map->tile(..at) == level.FLOOR and not taken(..at) { at };
   for at in dice->shuffle(free)[:herb.pods] { map->setTile(..at, herb.pod); }
   if herb.fungus { return; }
-  for [cx, cy] in rl.around(x, y, TUFT.reach) if map->tile(cx, cy) == level.FLOOR and map.claimed->get(cx, cy) == 0 {
+  for [cx, cy] in rl.around(x, y, TUFT.reach) if map->tile(cx, cy) == level.FLOOR and map->common(cx, cy) {
     if rl.steps(cx, cy, x, y) <= 1 or dice->chance(TUFT.thin) { map->setTile(cx, cy, level.GRASS); }
   }
 }
@@ -510,8 +509,7 @@ fun weather(map) {
     var tile = map->tile(x, y);
     var rocks = STYLES[map->styleAt(x, y)].rocks;
     if rocks == nil or map->mark(x, y) != nil { continue; }
-    var beside = for [dx, dy] in level.SIDES { [x + dx, y + dy] };
-    var holds = for one in beside if level.opaque(map->tile(..one)) and free[map->index(..one)] == nil { one };
+    var holds = for one in level.sides(x, y) if level.opaque(map->tile(..one)) and free[map->index(..one)] == nil { one };
     if #holds > 1 or (#holds == 1 and map->tile(..holds[0]) not in ROCK) { continue; }
     for rock in rocks if tile in level.DECOR[rock.mark].on and not (rock.beside != nil and map.tiles->count(x, y, 1, rock.beside) == 0) {
       map->setMark(x, y, rock.mark);

@@ -18,7 +18,7 @@ fun go(session, x, y) {
 fun aim(session, does, what = nil) {
   var world = session->now();
   var targets = wording.foes(world);
-  var first = if #targets > 0 { targets[0] } else { session->place().facts.hero };
+  var first = targets->first() or session->place().facts.hero;
   var held = if what is "number" { #world.facts.pack };
   return [= mode = "target", does, what, held, turn = world.facts.sheet.turns, targets, next = 1, x = first.x, y = first.y];
 }

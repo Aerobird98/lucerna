@@ -65,11 +65,11 @@ class World {
   // -- Names. A cell of a layer holds a number, so every name a game
   // puts in a layer has one, from the first time it is used on.
   fun number(self, name) {
-    var known = self.numbers[name];
-    if known != nil { return known; }
-    self.names->push(name);
-    self.numbers[name] = #self.names - 1;
-    return #self.names - 1;
+    if self.numbers[name] == nil {
+      self.numbers[name] = #self.names;
+      self.names->push(name);
+    }
+    return self.numbers[name];
   }
   fun name(self, number) { if number != nil and number != 0 { self.names[number] } }
 

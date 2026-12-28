@@ -105,6 +105,12 @@ fun lighting(game) {
   return light;
 }
 
+// What one sees from where it stands by the light there is (Game.light): what
+// is lit, as far as its sight, and all in its darkvision.
+fun seenBy(game, one) {
+  return rl.fov(game.level.opaque, one.x, one.y, math.max(1, math.ceil(one.sight)), game.light.brightness, LIT, math.max(1, one.darkvision));
+}
+
 // A game with no hero is seen through all its creatures at once: in
 // sight is what any of them that is awake sees, each by its own eyes
 // and the light there is, and what any of them has seen is remembered.
@@ -113,11 +119,7 @@ fun oversee(game) {
   game.light = lighting(game);
   game.seen = rl.field(map.width, map.height, 0);
   game.view = game.seen;
-  for one in game.monsters if one->alive() and not one.asleep {
-    var sight = math.max(1, math.ceil(one.sight));
-    var sees = rl.fov(map.opaque, one.x, one.y, sight, game.light.brightness, LIT, math.max(1, one.darkvision));
-    game.seen->fill(1, sees, 1);
-  }
+  for one in game.monsters if one->alive() and not one.asleep { game.seen->fill(1, seenBy(game, one), 1); }
   map->see(game.seen);
   for item in game.items if game->shows(item.x, item.y) { item.seen = true; }
 }
@@ -130,7 +132,6 @@ fun oversee(game) {
 fun look(game) {
   var hero = game.hero;
   if hero == nil { return oversee(game); }
-  var sight = math.max(1, math.ceil(hero.sight));
   // Word of a darkness walked into, once on a level.
   if not game.level.gloomy and game.level.dark->get(hero.x, hero.y) == 1 {
     game.level.gloomy = true;
@@ -138,7 +139,7 @@ fun look(game) {
   }
   game.light = lighting(game);
   game.view = rl.fov(game.level.opaque, hero.x, hero.y, FAR);
-  game.seen = rl.fov(game.level.opaque, hero.x, hero.y, sight, game.light.brightness, LIT, math.max(1, hero.darkvision));
+  game.seen = seenBy(game, hero);
   game.level->see(game.seen);
   for item in game.items if game->shows(item.x, item.y) and not item.seen {
     item.seen = true;

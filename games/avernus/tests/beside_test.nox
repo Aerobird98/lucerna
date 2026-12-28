@@ -35,6 +35,13 @@ fun drawn(rows, things = []) {
   beside.begin(drawn, things);
   return drawn;
 }
+// One that is all built in a style.
+fun styled(rows, style) {
+  var place = drawn(rows);
+  for at in place->layer("tile")->cells() { place->put("style", ..at, style); }
+  beside.begin(place, []);
+  return place;
+}
 // The turn of a model that lies on a cell, nil if it does not.
 fun turn(place, x, y, name) {
   for one in beside.lies(place, x, y) if one[0] == voxel.model("voxels/%(name).vox") { return one[1]; }
@@ -540,9 +547,7 @@ fun testBaysFollowOneAnother() {
   // Where one lies in a row of a place whose first has `mark` at `x`.
   var built = fun(mark, x, y) {
     var row = fun(mark) { (for i in range(wide) { mark })->join("") };
-    var place = drawn([row("#")[: x] .. mark .. row("#")[x + 1 :], row("."), row("#"), row(".")]);
-    for at in place->layer("tile")->cells() { place->put("style", ..at, "crypt"); }
-    beside.begin(place, []);
+    var place = styled([row("#")[: x] .. mark .. row("#")[x + 1 :], row("."), row("#"), row(".")], "crypt");
     return for u in range(wide) if halves[beside.lies(place, u, y)[0][0]] != nil { u };
   };
   var whole = built("#", 0, 0);
@@ -684,17 +689,11 @@ fun testAWallLooksDownOnADoor() {
 // what stands in one is as deep as the wall.
 fun testABayHasTheBackOfAnyWall() {
   var rows = ["         ", "#########", "######T##", "........."];
-  var crypt = fun() {
-    var place = drawn(rows);
-    for at in place->layer("tile")->cells() { place->put("style", ..at, "crypt"); }
-    beside.begin(place, []);
-    return place;
-  };
   var bay = fun(thin, x) { forms.bay("crypt", 1, thin, x, 2) };
-  var place = crypt();
+  var place = styled(rows, "crypt");
   for x in [2, 3] { assert(bay(false, x)[0] != bay(true, x)[0] and lays(place, bay(false, x), x, 2), "a thing in a bay"); }
   rows[0] = " .   . ..";
-  place = crypt();
+  place = styled(rows, "crypt");
   for x in [1, 2] {
     assert(lays(place, forms.quarters(bay(true, x), [0, 1]), x, 2), "the front of it at %(x)");
     for corner in [2, 3] { assert(lays(place, forms.quarters(forms.sided("wall", [3], x, 2, "crypt"), [corner]), x, 2), "and the back"); }
@@ -775,9 +774,7 @@ fun testTheTopsOfWallsMeet() {
     for kind in ["#", "T", "+"] .. if style == "cave" { ["c", "o"] } else { [] } {
       for known in [true, false] {
         var rows = for y in range(WIDE) { (for x in range(WIDE) { laid(kind, known, x, y) })->join("") };
-        var place = drawn(rows);
-        for at in place->layer("tile")->cells() { place->put("style", ..at, style); }
-        beside.begin(place, []);
+        var place = styled(rows, style);
         var tops = [=];
         for y in range(WIDE) {
           for x in range(WIDE) if rows[y][x] not in [".", "~", " "] { tops[y * WIDE + x] = top(beside.lies(place, x, y)); }
@@ -847,9 +844,7 @@ fun testATorchStandsRightOnWhatBearsIt() {
     "............"
   ];
   for style in architect.STYLES->keys() {
-    var place = drawn(rows);
-    for at in place->layer("tile")->cells() { place->put("style", ..at, style); }
-    beside.begin(place, []);
+    var place = styled(rows, style);
     for at in [[1, 1], [5, 1], [9, 1], [1, 3], [5, 3]] {
       var where = "%(rows[at[1]][at[0]]) at %(at->join(" ")) in the %(style)";
       var burns = [];

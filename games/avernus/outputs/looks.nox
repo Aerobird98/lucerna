@@ -9,65 +9,65 @@
 import outputs.palette;
 import math;
 
-// The tiles, by their keys (level.TILES): [sign, colour, ground]. The
+// The tiles, by their keys (level.TILES): [sign, colour, ground?]. The
 // signs are those the font has, after Hauberk's, in our colours. The vent,
 // the fungus and the herbs but the bloodwort are signs of our own, which
 // art/tiles.py draws into the font. A herb's pods have its colour. What
 // stands on the floor has no ground of its own.
 def TILES = [
   wall = ["▒", palette.stone2, palette.stone0],
-  floor = ["·", palette.grey1, nil],
-  door = ["◙", palette.orange1, nil],
-  openDoor = ["○", palette.orange1, nil],
-  stairs = [">", palette.white, nil],
+  floor = ["·", palette.grey1],
+  door = ["◙", palette.orange1],
+  openDoor = ["○", palette.orange1],
+  stairs = [">", palette.white],
   secretDoor = ["▒", palette.stone2, palette.stone0],
   torch = ["≤", palette.gold4, palette.stone0],
-  fungus = ["│", palette.teal3, nil],
-  grass = ["░", palette.lime2, nil],
-  vent = ["α", palette.stone2, nil],
-  locked = ["♀", palette.slate4, nil],
-  altar = ["╥", palette.stone3, nil],
-  cage = ["#", palette.slate2, nil],
-  barricade = ["♪", palette.orange1, nil],
-  water = ["≈", palette.blue3, nil],
+  fungus = ["│", palette.teal3],
+  grass = ["░", palette.lime2],
+  vent = ["α", palette.stone2],
+  locked = ["♀", palette.slate4],
+  altar = ["╥", palette.stone3],
+  cage = ["#", palette.slate2],
+  barricade = ["♪", palette.orange1],
+  water = ["≈", palette.blue3],
   deep = ["≈", palette.blue2, palette.blue0],
   mud = ["└", palette.gold1, palette.stone0],
-  chasm = ["▓", palette.slate1, nil],
-  bridge = ["≡", palette.orange1, nil],
-  trap = ["▲", palette.red2, nil],
-  barrel = ["°", palette.orange1, nil],
-  broken = ["∙", palette.orange1, nil],
-  web = ["÷", palette.grey2, nil],
-  chest = ["⌡", palette.orange1, nil],
-  lockedChest = ["⌡", palette.slate4, nil],
-  openChest = ["⌠", palette.orange1, nil],
-  statue = ["P", palette.stone3, nil],
-  table = ["╤", palette.orange1, nil],
-  chair = ["π", palette.orange1, nil],
+  chasm = ["▓", palette.slate1],
+  bridge = ["≡", palette.orange1],
+  trap = ["▲", palette.red2],
+  barrel = ["°", palette.orange1],
+  broken = ["∙", palette.orange1],
+  web = ["÷", palette.grey2],
+  chest = ["⌡", palette.orange1],
+  lockedChest = ["⌡", palette.slate4],
+  openChest = ["⌠", palette.orange1],
+  statue = ["P", palette.stone3],
+  table = ["╤", palette.orange1],
+  chair = ["π", palette.orange1],
   stones = ["•", palette.grey3, palette.blue0],
-  bloodwort = ["♣", palette.magenta2, nil],
-  pods = ["*", palette.magenta2, nil],
-  gillwort = ["┤", palette.teal3, nil],
-  gillpods = ["*", palette.teal3, nil],
-  floatcap = ["╡", palette.violet3, nil],
-  floatpods = ["*", palette.violet3, nil],
-  puffball = ["╢", palette.gold3, nil],
-  puffpods = ["*", palette.gold3, nil],
-  hemlock = ["╖", palette.green3, nil],
-  hempods = ["*", palette.green3, nil],
-  shrub = ["♠", palette.green2, nil],
-  shadewort = ["╕", palette.indigo3, nil],
-  shadepods = ["*", palette.indigo3, nil],
-  glowcap = ["╣", palette.yellow4, nil],
-  glowpods = ["*", palette.yellow4, nil],
-  nettle = ["║", palette.lime3, nil],
-  nettlepods = ["*", palette.lime3, nil],
-  sleepcap = ["╗", palette.pink3, nil],
-  sleeppods = ["*", palette.pink3, nil],
-  swiftroot = ["╝", palette.sky3, nil],
-  swiftpods = ["*", palette.sky3, nil],
-  leadroot = ["╜", palette.slate3, nil],
-  leadpods = ["*", palette.slate3, nil]
+  bloodwort = ["♣", palette.magenta2],
+  pods = ["*", palette.magenta2],
+  gillwort = ["┤", palette.teal3],
+  gillpods = ["*", palette.teal3],
+  floatcap = ["╡", palette.violet3],
+  floatpods = ["*", palette.violet3],
+  puffball = ["╢", palette.gold3],
+  puffpods = ["*", palette.gold3],
+  hemlock = ["╖", palette.green3],
+  hempods = ["*", palette.green3],
+  shrub = ["♠", palette.green2],
+  shadewort = ["╕", palette.indigo3],
+  shadepods = ["*", palette.indigo3],
+  glowcap = ["╣", palette.yellow4],
+  glowpods = ["*", palette.yellow4],
+  nettle = ["║", palette.lime3],
+  nettlepods = ["*", palette.lime3],
+  sleepcap = ["╗", palette.pink3],
+  sleeppods = ["*", palette.pink3],
+  swiftroot = ["╝", palette.sky3],
+  swiftpods = ["*", palette.sky3],
+  leadroot = ["╜", palette.slate3],
+  leadpods = ["*", palette.slate3]
 ];
 // A cell on fire: the sign over its tile, in one of the colours of flames.
 def FIRE = "Æ";
@@ -288,19 +288,12 @@ def SCROLLS = ["â", "ä", "à", "å"];
 def SCROLL = palette.stone4;  // The colour of every scroll.
 def PLAIN = palette.grey4;    // The colour of an item with no other.
 
-// [sign, colour, ground] of a tile, by the tile's key.
-fun tile(key) { TILES[key] }
-// [sign, colour] of what lies there only to be seen, of a trap found (nil
-// if it has no sign), of a breed and of the hero.
-fun decor(key) { DECOR[key] }
-fun trap(key) { TRAPS[key] }
-fun breed(key) { BREEDS[key] }
+// How the hero looks, by how much of its health is left, and its [sign, colour].
 fun health(hero) {
   for look in HEALTH if hero.hp > hero.maxHp * look[0] { return look; }
   return HEALTH[-1];
 }
 fun hero(hero) { ["@", health(hero)[1]] }
-fun condition(key) { CONDITIONS[key] }
 fun flame(dice) { dice->pick(FLAMES) }
 // A colour of the rainbow, for one who sees things: another at every beat.
 fun rainbow(x, y, beat) { RAINBOW[(x * 31 + y * 17 + beat) % #RAINBOW] }
@@ -364,6 +357,6 @@ fun flight(about) {
 
 return [=
   TILES, FIRE, LETTERS, DECOR, TRAPS, GASES, BREEDS, CONDITIONS, ITEMS,
-  CATEGORIES, TINTS, SEEMS, tile, decor, trap, breed, health, hero,
-  condition, flame, rainbow, sway, between, gas, item, kind, BOLTS, FLASHES, flash, flight
+  CATEGORIES, TINTS, SEEMS, health, hero,
+  flame, rainbow, sway, between, gas, item, kind, BOLTS, FLASHES, flash, flight
 ];

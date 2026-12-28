@@ -5,7 +5,6 @@ import core.actions;
 import core.autopilot;
 import core.items;
 import core.level;
-import core.percept;
 import core.player;
 import core.stats;
 import core.terrain;
@@ -24,8 +23,7 @@ import play.session;
 import tests.scene;
 
 fun table() {
-  var frame = layout.lay("keys", 80, 34);
-  screen.open([cols = frame.cols, rows = frame.rows]);
+  scene.desk();
   var played = session.Session();
   played->begin(7);
   screens.begin(played, sights.Sights(played->place()), [=], false);
@@ -391,21 +389,21 @@ fun testWhatIsOnACellIsSeen() {
   // The sign of the cell beside the hero.
   var sign = fun() {
     game->look();
-    var world = percept.Percept(map.width, map.height)->update(game);
+    var world = scene.seen(game);
     screen.clear();
     var frame = layout.FRAME;
     tiles.draw(world, frame.sidebar, frame.top, frame.width, frame.height, 0);
     var at = tiles.shown(world, hero.x - 1, hero.y);
     return screen.get(..at);
   };
-  for key, trap in terrain.TRAPS if looks.trap(key) != nil {
+  for key, trap in terrain.TRAPS if looks.TRAPS[key] != nil {
     map->setTile(hero.x - 1, hero.y, level.TRAP);
     map.traps[beside] = key;
-    assert(sign() == looks.trap(key)[0], "no sign of %(key)");
+    assert(sign() == looks.TRAPS[key][0], "no sign of %(key)");
   }
   map->setTile(hero.x - 1, hero.y, level.FUNGUS);
   map.gas[beside] = [kind = "confusion", volume = 8];
-  assert(sign() == looks.tile("fungus")[0], "the gas hides what it is over: %(sign())");
+  assert(sign() == looks.TILES.fungus[0], "the gas hides what it is over: %(sign())");
   map.fire[beside] = 3;
   assert(sign() == looks.FIRE, "no sign of the fire: %(sign())");
 }

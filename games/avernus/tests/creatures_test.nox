@@ -242,7 +242,7 @@ fun testMonstersStrikeBackAtANeutralOne() {
   bear.accuracy = 200;
   for i in range(9) if goblins[0].hp == 500 { scene.rests(game, 1); }
   assert(bear.prey == goblins[0] and "%(for one in goblins { one.prey == bear })" == "[true, true]", "the bear is %(bear->state())");
-  assert(texts.say(bear->describe())->find("goblin") != nil and not bear->stalks(), texts.say(bear->describe()));
+  assert("goblin" in texts.say(bear->describe()) and not bear->stalks(), texts.say(bear->describe()));
   for i in range(200) if bear->alive() { scene.rests(game, 1); }
   assert(not bear->alive(), "the bear has %(bear.hp) left");
   scene.rests(game, 1);
@@ -354,7 +354,7 @@ fun testCrowsTellThatSomeoneComes() {
     var x = hero.x + 11;
     var y = hero.y;
     // (In the light of a torch the hero sees them from there.)
-    if wanted == nil or wanted->find(".it") != nil { game->lay(items.Item("torch"), x, y); }
+    if wanted == nil or ".it" in wanted { game->lay(items.Item("torch"), x, y); }
     var crows = scene.put(game, "crows", x, y);
     crows.darkvision = 5;
     scene.rests(game, 3);
@@ -363,7 +363,7 @@ fun testCrowsTellThatSomeoneComes() {
     if wanted == nil { move(game, x - 4, y); } else { goblin = scene.put(game, "goblin", x + 5, y); }
     scene.rests(game, 1);
     assert(crows->state() == "fleeing", "%(wanted): the crows are %(crows->state())");
-    var said = for key in scene.said(game) if key->find("message.startled") != nil { key };
+    var said = for key in scene.said(game) if "message.startled" in key { key };
     assert(same(said, if wanted == nil { [] } else { [wanted] }), "%(wanted): %(said)");
     if goblin != nil {
       assert(same(goblin->leader().goal, [x, y]), "the goblin goes to %(goblin->leader().goal)");

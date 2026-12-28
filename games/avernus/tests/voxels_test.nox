@@ -1,7 +1,6 @@
 // Whatever the content names has a model in the voxel view (forms.nox): a
 // thing added to the content with none fails here. All that is missing is
 // told at once, for whoever makes the models.
-import screen;
 import voxel;
 import inputs.bindings;
 import math;
@@ -11,7 +10,6 @@ import play.screens;
 import play.session;
 import outputs.figures;
 import outputs.forms;
-import outputs.layout;
 import outputs.sights;
 import outputs.voxels;
 import outputs.poses;
@@ -43,6 +41,19 @@ fun every(what, keys, ask) {
     try { ask(key); } else e { missing->push("%(key): %(e.message)"); }
   }
   assert(#missing == 0, "no model in the folder voxels for the %(what) %(missing)");
+}
+
+// The first thing of a kind there is in a world.
+fun oneOf(world, kind) { world.things->first(fun(one) { one.kind == kind }) }
+
+// One that stands on a cell as the clock comes to `now`, and has stood there.
+fun stood(breed, now) {
+  var one = [= kind = "monster", id = 0, breed, x = 5, y = 7];
+  moments.forget();
+  moments.goes(now - 1);
+  poses.sees([one]);
+  moments.goes(now);
+  return one;
 }
 
 // On every cell of a square, so that all models of each are asked for.
@@ -345,7 +356,7 @@ fun testALevelShows() {
   elements.release(g, "caustic", hero.x, hero.y - 1, 60);
   g->lay(items.Item("dagger"), hero.x - 1, hero.y);
   g->look();
-  var world = percept.Percept(g.level.width, g.level.height)->update(g);
+  var world = scene.seen(g);
   world->layer("fire")->set(hero.x + 1, hero.y, 1);
   world->layer("blood")->set(hero.x, hero.y + 1, 1);
   // One only felt from afar, as the telepathic know it.
@@ -437,7 +448,7 @@ fun testWhoFallsIsSeenToGoDown() {
     made.shows(6);
     var models = voxel.count();
     rat.x += 1;
-    var who = (for one in made.world.things if one.kind == "monster" { one })[0];
+    var who = oneOf(made.world, "monster");
     who.x += 1;
     voxels.happens(made.world, event, [= who]);
     scene.clear(made.game);
@@ -464,7 +475,7 @@ fun testWhoDiesFliesApartOnce() {
   made.shows(5);
   made.shows(6);
   var models = voxel.count();
-  voxels.happens(made.world, "dies", [who = (for one in made.world.things if one.kind == "monster" { one })[0]]);
+  voxels.happens(made.world, "dies", [who = oneOf(made.world, "monster")]);
   scene.clear(made.game);
   var most = 0;
   for part in range(1, 10) {
@@ -507,11 +518,7 @@ fun testWhoSleepsIsMovedAsItLies() {
 // and is over every cell of it, but for one that was put there or was out of sight.
 fun testWhoIsQuickGoesAllTheWay() {
   var goes = fun(to) {
-    var bat = [kind = "monster", id = 0, breed = "bat", x = 5, y = 7];
-    moments.forget();
-    moments.goes(25);
-    poses.sees([bat]);
-    moments.goes(26);
+    var bat = stood("bat", 26);
     bat.x = to;
     bat.y = 8;
     assert(#poses.sees([bat]) == 1, "it has not come to another cell");
@@ -532,11 +539,7 @@ fun testWhoIsQuickGoesAllTheWay() {
   assert(goes(6) == "5 7, 6 8", goes(6));
   assert(goes(7) == "5 7, 6 8, 7 8", goes(7));
   var there = fun(to, does) {
-    var bat = [kind = "monster", id = 0, breed = "bat", x = 5, y = 7];
-    moments.forget();
-    moments.goes(25);
-    poses.sees([bat]);
-    moments.goes(26);
+    var bat = stood("bat", 26);
     does(bat, fun() { bat.x = to; });
     poses.sees([bat]);
     return poses.walks(bat)[0] == to;
@@ -565,11 +568,7 @@ fun testWhoIsQuickGoesAllTheWay() {
 // that comes sooner than the last is over is no jump.
 fun testAWayGoesOnFromWhereItIsSeen() {
   for later in [0, 0.1] {
-    var rat = [kind = "monster", id = 0, breed = "rat", x = 5, y = 7];
-    moments.forget();
-    moments.goes(30);
-    poses.sees([rat]);
-    moments.goes(31);
+    var rat = stood("rat", 31);
     rat.x = 6;
     if later == 0 { assert(math.abs(poses.arrives(rat) - poses.SLIDE) < 0.001, "it is there in %(poses.arrives(rat))"); }
     var last = 5;
@@ -587,11 +586,7 @@ fun testAWayGoesOnFromWhereItIsSeen() {
     assert(last == 7);
   }
   // (Back in the same moment it has not gone.)
-  var rat = [kind = "monster", id = 0, breed = "rat", x = 5, y = 7];
-  moments.forget();
-  moments.goes(30);
-  poses.sees([rat]);
-  moments.goes(31);
+  var rat = stood("rat", 31);
   rat.x = 6;
   poses.arrives(rat);
   rat.x = 5;
@@ -604,11 +599,7 @@ fun testAWayGoesOnFromWhereItIsSeen() {
 // felt as it arrives; one that strikes and goes does so as it strikes.
 fun testWhoComesAndStrikesDoesBoth() {
   for before in [true, false] {
-    var rat = [kind = "monster", id = 0, breed = "rat", x = 5, y = 7];
-    moments.forget();
-    moments.goes(30);
-    poses.sees([rat]);
-    moments.goes(31);
+    var rat = stood("rat", 31);
     if before { rat.x = 6; }
     poses.strikes(rat, rat.x + 1, 7);
     var felt = poses.hits(rat);
@@ -629,11 +620,7 @@ fun testWhoComesAndStrikesDoesBoth() {
   }
   // (Whoever goes on before that lets go of the blow, and of one it has begun.)
   for later, shown in ["0" = "move idle", "0.11" = "strike move idle"] {
-    var rat = [kind = "monster", id = 0, breed = "rat", x = 5, y = 7];
-    moments.forget();
-    moments.goes(30);
-    poses.sees([rat]);
-    moments.goes(31);
+    var rat = stood("rat", 31);
     if later == "0" { rat.x = 6; }
     poses.strikes(rat, rat.x + 1, 7);
     poses.sees([rat]);
@@ -738,11 +725,7 @@ fun testOnItsWayOneIsOverNoThirdCell() {
   for way in range(9) {
     var dx = way % 3 - 1;
     var dy = way \ 3 - 1;
-    var rat = [kind = "monster", id = 0, breed = "rat", x = 5, y = 7];
-    moments.forget();
-    moments.goes(40);
-    poses.sees([rat]);
-    moments.goes(41);
+    var rat = stood("rat", 41);
     rat.x += dx;
     rat.y += dy;
     poses.sees([rat]);
@@ -812,7 +795,7 @@ fun testARunIsEven() {
 fun testLightOnItsWayStaysAsItIs() {
   var g = scene.alone(6);
   var x = g.hero.x;
-  var eye = percept.Percept(g.level.width, g.level.height);
+  var eye = scene.eye(g);
   var light = beside.light(eye->update(g));
   var fields = light.fields->values() .. [light.stops];
   var were = for field in fields { field->copy() };
@@ -847,11 +830,10 @@ fun testBlowsInARowAreOneMotion() {
 // in those of the strike; then the figure stands again.
 fun testStepsAndBlowsAreMadeInPoses() {
   var g = play.unwatched(3, nil);
-  var known = percept.Percept(g.level.width, g.level.height);
+  var known = scene.eye(g);
   g->look();
   var world = known->update(g);
-  var hero = nil;
-  for one in world.things if one.kind == "hero" { hero = one; }
+  var hero = oneOf(world, "hero");
   var model = fun(what) { forms.figure("hero", what) };
   var time = 0;
   var drawn = fun(seconds) {
@@ -919,8 +901,7 @@ fun testAMoveIsMadeInPosesOfItsOwn() {
 // How a level looks has no say in how it is played: a press asks the game
 // for the same, and moves the cursor the same way, in both views.
 fun testAPressDoesTheSameInBothViews() {
-  var frame = layout.lay("keys", 80, 34);
-  screen.open([cols = frame.cols, rows = frame.rows]);
+  scene.desk();
   var asked = [];
   for view in ["tiles", "voxels"] {
     settings.set("view", view);
@@ -951,8 +932,7 @@ fun testAPressDoesTheSameInBothViews() {
 // What flies is in every picture until what comes of it is, however many there
 // are in a second, and is no longer aimed.
 fun testWhatFliesShowsUntilItIsThere() {
-  var frame = layout.lay("keys", 80, 34);
-  screen.open([cols = frame.cols, rows = frame.rows]);
+  scene.desk();
   settings.set("view", "voxels");
   var time = 0;
   for i in range(18) {
@@ -994,8 +974,7 @@ fun testWhatFliesShowsUntilItIsThere() {
 // the hand, a cursor brings what it is on into sight, and both are back at the
 // hero in the end.
 fun testTheViewIsMoved() {
-  var frame = layout.lay("keys", 80, 34);
-  screen.open([cols = frame.cols, rows = frame.rows]);
+  scene.desk();
   for name in ["tiles", "voxels"] {
     settings.set("view", name);
     var played = session.Session();
@@ -1030,7 +1009,7 @@ fun testTheViewIsMoved() {
 fun testTheVoxelsAreSeenNearer() {
   var world = play.unwatched(3, nil);
   world->look();
-  var known = percept.Percept(world.level.width, world.level.height)->update(world);
+  var known = scene.seen(world);
   var hero = known.facts.hero;
   var apart = fun() {
     voxels.draw(known, 0, 0, 80, 34, 0);
@@ -1081,9 +1060,8 @@ fun testWhoLivesInDeepWaterIsMadeForIt() {
 fun happening() {
   var g = play.unwatched(3, nil);
   g->look();
-  var world = percept.Percept(g.level.width, g.level.height)->update(g);
-  var hero = nil;
-  for one in world.things if one.kind == "hero" { hero = one; }
+  var world = scene.seen(g);
+  var hero = oneOf(world, "hero");
   var x = hero.x;
   var y = hero.y;
   var item = [key = "healing", category = "potion", seems = "crimson"];
@@ -1137,7 +1115,7 @@ fun row(keys) {
     for tile, kind in level.TILES if kind.key == key or (mark != nil and mark.on[0] == tile) { g.level->setTile(hero.x + 1 + i, hero.y, tile); }
     if mark != nil { g.level.marks[g.level->index(hero.x + 1 + i, hero.y)] = key; }
   }
-  var eye = percept.Percept(g.level.width, g.level.height);
+  var eye = scene.eye(g);
   var shows = fun(time) {
     g->look();
     voxels.draw(eye->update(g), 10, 0, 60, 34, time);
@@ -1540,9 +1518,8 @@ fun testBothViewsHoldTheTurnsAsLong() {
     settings.set("view", name);
     var g = play.unwatched(3, nil);
     g->look();
-    var world = percept.Percept(g.level.width, g.level.height)->update(g);
-    var hero = nil;
-    for one in world.things if one.kind == "hero" { hero = one; }
+    var world = scene.seen(g);
+    var hero = oneOf(world, "hero");
     views.now().draw(world, 10, 0, 60, 34, 0);
     var shown = sights.Sights(world);
     var steps = [];

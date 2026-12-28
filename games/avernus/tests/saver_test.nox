@@ -10,8 +10,7 @@ import tests.scene;
 fun played(seed, actions) {
   var game = play.Game(seed, nil, [saver.heard]);
   for game.next < actions and not game->ended() {
-    if game.hero.pilot == nil { game->auto(); }
-    game->step(10, true);
+    game->playOn();
   }
   return game;
 }
@@ -59,7 +58,7 @@ fun testAGameOfAnOlderVersionGoesOn() {
   for one in on.monsters { assert(one.den != nil, "a monster has no den"); }
   // The next version takes it over too, and keeps no copy in the copy.
   leftIn(saver.SINCE, on);
-  assert(saver.saved().start.copy->find("\"copy\"") == nil, "the first copy is in the second");
+  assert("\"copy\"" not in saver.saved().start.copy, "the first copy is in the second");
 }
 
 // A game this version makes no sense of is of no use, and one of a version

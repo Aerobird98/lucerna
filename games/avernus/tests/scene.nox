@@ -1,11 +1,15 @@
 // What the tests that play build their scenes of: a level with no one and
 // nothing on it, ground of their own about the hero, and one creature at a
-// time, where they want it.
+// time, where they want it. And how they look at them: the world as the hero
+// knows it, and the screen of a desk.
 import core.level;
 import core.monsters;
+import core.percept;
 import core.play;
 import core.rules;
+import outputs.layout;
 import rl;
+import screen;
 import store;
 
 // Takes everyone but the hero, and everything, off a game's level.
@@ -52,6 +56,24 @@ fun put(game, breed, x, y, asleep = false) {
   return one;
 }
 
+// A game that plays by itself for so many frames, or to its end.
+fun played(game, frames) {
+  for i in range(frames) if not game->ended() { game->playOn(); }
+  return game;
+}
+
+// An eye on a game, and the world as its hero knows it to one that is new.
+fun eye(game) { percept.Percept(game.level.width, game.level.height) }
+fun seen(game) { eye(game)->update(game) }
+
+// The screen of a desk, as large as it is laid out for.
+fun desk() {
+  var frame = layout.lay("keys", 80, 34);
+  screen.open([cols = frame.cols, rows = frame.rows]);
+}
+// All that stands on the screen, its rows joined by `gap`.
+fun written(gap = "\n") { (for y in range(screen.rows()) { (for x in range(screen.cols()) { screen.get(x, y) or " " })->join() })->join(gap) }
+
 // The hero rests for so many turns.
 fun rests(game, turns) {
   for i in range(turns) {
@@ -84,4 +106,4 @@ fun aged(version, was = [=]) {
   }
 }
 
-return [= clear, ground, alone, put, rests, went, said, aged];
+return [= clear, ground, alone, put, played, eye, seen, desk, written, rests, went, said, aged];

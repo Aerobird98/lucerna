@@ -107,11 +107,16 @@ def EN = [
       noCharge = "The staff has no charge yet.",
       noRoom = "There is no room here to drop anything.",
       noShot = "There is no room for it to fly there.",
-      putOn = [it = "{Actor} puts on {name}.", you = "You put on {name}."],
-      quiver = [it = "{Actor} readies {name}.", you = "You put {name} in your quiver."],
+      // By the place where it is in use then (items.using).
+      putOn = [
+        armour = [it = "{Actor} wears {name}.", you = "You wear {name}."],
+        quiver = [it = "{Actor} readies {name}.", you = "You put {name} in your quiver."],
+        ranged = [it = "{Actor} readies {name}.", you = "You ready {name}."],
+        ring = [it = "{Actor} puts on {name}.", you = "You put on {name}."],
+        weapon = [it = "{Actor} wields {name}.", you = "You wield {name}."]
+      ],
       eat = [it = "{Actor} eats a piece of meat.", you = "You eat a piece of meat. It does you good."],
       whole = "You have no wound to eat for.",
-      ready = [it = "{Actor} readies {name}.", you = "You ready {name}."],
       revealed = "It is {item}.",
       shoot = [it = "{Actor} shoots {name}.", you = "You shoot {name}."],
       spent = "The wand is spent.",
@@ -123,9 +128,7 @@ def EN = [
       turned = [it = "{Actor} turns {name} away.", you = "You turn {name} away."],
       twoRings = "You already wear two rings. One has to come off.",
       use = [it = "{Actor} {verbs} {name}.", you = "You {verb} {name}."],
-      wasKnown = "It was {item}.",
-      wear = [it = "{Actor} wears {name}.", you = "You wear {name}."],
-      wield = [it = "{Actor} wields {name}.", you = "You wield {name}."]
+      wasKnown = "It was {item}."
     ],
     look = [
       remember = "You remember {name}.",
@@ -182,12 +185,9 @@ def EN = [
       altar = "You leave {name} on the altar. Only a step of your own takes what lies there.",
       burdened = "You are burdened.",
       heavy = "You cannot carry {name} as well. {it Name} would be too heavy.",
-      hold = "You wield it.",
       it = "{Actor} picks up {name}.",
-      quiver = "That goes in your quiver.",
-      shoot = "You ready it.",
+      ready = [armour = "You wear it.", quiver = "That goes in your quiver.", ranged = "You ready it.", weapon = "You wield it."],
       slow = "You leave {name}. {it Name} would slow you down.",
-      wear = "You wear it.",
       you = "You now have {item} ({place})."
     ],
     pilot = [
@@ -1198,11 +1198,7 @@ def EN = [
   // The pack and what is done with an item.
   pack = [
     place = "{letter} on page {page}",
-    inHand = "(in hand)",
-    worn = "(worn)",
-    onFinger = "(on finger)",
-    toShoot = "(to shoot with)",
-    inQuiver = "(in quiver)",
+    using = [armour = "(worn)", quiver = "(in quiver)", ranged = "(to shoot with)", ring = "(on finger)", weapon = "(in hand)"],
     drink = "drink",
     eat = "eat",
     read = "read",
@@ -1507,7 +1503,7 @@ def GRAMMAR = [
     var last = head->split(" ")[-1];
     return head[:#head - #last] .. (PLURALS[last] or (last .. "s")) .. name[#head:];
   },
-  on = fun(name) { (if #(for word in name->split(" ") if word in WITHIN { word }) > 0 { "in " } else { "on " }) .. name },
+  on = fun(name) { (if name->split(" ")->first(fun(word) { word in WITHIN }) != nil { "in " } else { "on " }) .. name },
   // ("An arrow is", "2 arrows are"; "it", "they".)
   are = fun(name) { name .. (if several(name) { " are" } else { " is" }) },
   it = fun(name) { if several(name) { "they" } else { "it" } },

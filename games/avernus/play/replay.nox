@@ -22,31 +22,27 @@ class Course {
   // last one (see Session.resume) instead of being played again from its
   // start.
   fun keep(self, game, at) {
-    if at == 0 or at % SNAPSHOT_EVERY != 0 or self.snapshots["%(at)"] != nil { return nil; }
-    self.snapshots["%(at)"] = game->snapshot();
-    return self.snapshots["%(at)"];
+    if at == 0 or at % SNAPSHOT_EVERY != 0 or self.snapshots[at] != nil { return nil; }
+    self.snapshots[at] = game->snapshot();
+    return self.snapshots[at];
   }
 
   // The action of the last snapshot kept at or before an action, of the
   // actions of the course, or 0.
-  fun before(self, actions, action) {
-    var at = 0;
-    for key in self.snapshots->keys() if num(key) <= action and num(key) > at and num(key) <= #actions { at = num(key); }
-    return at;
-  }
+  fun before(self, actions, action) { math.max(0, ..for at in self.snapshots->keys() if at <= math.min(action, #actions) { at }) }
 
   // The game of a seed and its actions again, from the snapshot nearest
   // before an action, to go on from there by the actions.
   fun again(self, seed, start, actions, action) {
     var at = self->before(actions, action);
-    var game = if at > 0 { play.fromSnapshot(self.snapshots["%(at)"], actions, self.ears) } else { play.begun(seed, start, self.ears) };
+    var game = if at > 0 { play.fromSnapshot(self.snapshots[at], actions, self.ears) } else { play.begun(seed, start, self.ears) };
     game.replay = actions;
     return game;
   }
 
   // The course ends after so many actions: the game may go on otherwise.
   fun cut(self, count) {
-    for key in self.snapshots->keys() if num(key) > count { self.snapshots[key] = nil; }
+    for at in self.snapshots->keys() if at > count { self.snapshots[at] = nil; }
   }
 }
 
@@ -85,7 +81,7 @@ class Replay {
   // nearer, or else from the start of the game.
   fun seekTo(self, action) {
     var game = self.game;
-    action = math.max(0, math.min(#game.replay, action));
+    action = math.clamp(action, 0, #game.replay);
     if action < game.next or self.course->before(game.replay, action) > game.next { self->show(self.course->again(game.seed, game.start, game.replay, action)); }
     self->run(action);
   }
@@ -94,7 +90,7 @@ class Replay {
     self.game.hero.ready = false;
   }
   // Faster (1) or slower (-1).
-  fun pace(self, by) { self.speed = math.max(0, math.min(#WATCH_STEPS - 1, self.speed + by)); }
+  fun pace(self, by) { self.speed = math.clamp(self.speed + by, 0, #WATCH_STEPS - 1); }
   // On to the next level.
   fun deeper(self) { self->run(#self.game.replay, self.game.level.depth + 1); }
   // To the start of this level, or of the one before when already there.

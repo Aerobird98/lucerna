@@ -76,7 +76,7 @@ fun harms(map, actor, turns = 0) {
   if #alight == 0 { return found; }
   var when = rl.field(map.width, map.height, NEVER);
   when->fill(TINDER, map.tiles);
-  for i, there in map.gas if elements.volatile(there) { when->set(map->cell(i)[0], map->cell(i)[1], 1); }
+  for i, there in map.gas if elements.volatile(there) { when->set(..map->cell(i), 1); }
   when = rl.dijkstra(when, alight);
   found.soon = [];
   for turn in range(turns + 1) { found.soon ..= when->cells(turn); }

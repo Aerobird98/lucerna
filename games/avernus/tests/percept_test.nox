@@ -8,7 +8,6 @@ import core.items;
 import core.level;
 import core.lights;
 import core.moves;
-import core.percept;
 import core.play;
 import core.deeds;
 import core.texts;
@@ -26,7 +25,6 @@ fun unseen(g) {
     for x in range(g.level.width) if g.seen->get(x, y) != 1 and not g.level->known(x, y) { return [x, y]; }
   }
 }
-fun eye(g) { percept.Percept(g.level.width, g.level.height) }
 // A kind of thing to learn of, as the world lists it.
 fun kind(w, key) {
   for one in w.facts.kinds if one.key == key { return one; }
@@ -35,7 +33,7 @@ fun things(w, kind) { for thing in w.things if thing.kind == kind { thing } }
 
 fun testACellNeverSeenIsEmpty() {
   var g = scene.alone(3);
-  var w = eye(g)->update(g);
+  var w = scene.seen(g);
   var far = unseen(g);
   assert(w->at("tile", ..far) == nil, "a cell never seen has a tile");
   assert(w->at("tile", g.hero.x + 1, g.hero.y) == "floor", "the floor beside the hero is not known");
@@ -50,7 +48,7 @@ fun testACellNeverSeenIsEmpty() {
 
 fun testTheHeroIsAThingWhileAlive() {
   var g = scene.alone(3);
-  var one = eye(g);
+  var one = scene.eye(g);
   var heroes = things(one->update(g), "hero");
   assert(#heroes == 1 and heroes[0].x == g.hero.x and heroes[0].y == g.hero.y, "the hero is not where it is");
   assert(heroes[0].hp == g.hero.hp and heroes[0].maxHp == g.hero.maxHp, "the hero's health is not told");
@@ -63,7 +61,7 @@ fun testTheHeroIsAThingWhileAlive() {
 fun testALevelWithNoHeroIsKnown() {
   var g = play.Game(3, [hero = false], []);
   g->look();
-  var w = eye(g)->update(g);
+  var w = scene.seen(g);
   assert(#things(w, "hero") == 0 and w.facts.self == nil and #things(w, "monster") > 0, "what shows of it: %(#w.things)");
 }
 
@@ -72,7 +70,7 @@ fun testACreatureOutOfSightIsNotThere() {
   var far = unseen(g);
   scene.put(g, "jackal", ..far);
   scene.put(g, "rat", g.hero.x + 2, g.hero.y);
-  var seen = things(eye(g)->update(g), "monster");
+  var seen = things(scene.seen(g), "monster");
   assert(#seen == 1 and seen[0].breed == "rat" and seen[0].seen, "not the one creature in sight is known");
 }
 
@@ -82,7 +80,7 @@ fun testACreatureFeltFromAfarIsThereUnseen() {
   scene.put(g, "jackal", ..far);
   stats.afflict(g.hero, "telepathic", 10);
   g->look();
-  var felt = things(eye(g)->update(g), "monster");
+  var felt = things(scene.seen(g), "monster");
   assert(#felt == 1 and felt[0].breed == "jackal" and not felt[0].seen, "the creature felt is not known as felt");
 }
 
@@ -90,7 +88,7 @@ fun testACreatureInAnothersShapeIsThatOther() {
   var g = scene.alone(3);
   var one = scene.put(g, "rat", g.hero.x + 2, g.hero.y);
   one->disguise("jackal");
-  var seen = things(eye(g)->update(g), "monster");
+  var seen = things(scene.seen(g), "monster");
   assert(seen[0].breed == "jackal", "the world tells what the creature is under its shape");
 }
 
@@ -102,7 +100,7 @@ fun testAnItemIsKnownOnceSeenAndByWhatItSeems() {
   var near = items.Item("healing");
   g->place(near, g.hero.x + 1, g.hero.y);
   g->look();
-  var known = things(eye(g)->update(g), "item");
+  var known = things(scene.seen(g), "item");
   assert(#known == 1 and known[0].x == g.hero.x + 1, "not the one item seen is known");
   assert(known[0].key == "healing" and known[0].category == "potion", "the item's kind is not told");
   assert(known[0].seems == g.lore.looks.healing and known[0].seen, "what the item seems made of is not told");
@@ -110,7 +108,7 @@ fun testAnItemIsKnownOnceSeenAndByWhatItSeems() {
 
 fun testTheWorldIsMadeAnewOnlyWhenTheGameChanged() {
   var g = scene.alone(3);
-  var one = eye(g);
+  var one = scene.eye(g);
   var w = one->update(g);
   var made = w.changes;
   one->update(g);
@@ -131,7 +129,7 @@ fun testTheWorldIsMadeAnewOnlyWhenTheGameChanged() {
 
 // What a listener of the world hears when the game tells of something.
 fun heard(g, what, actor, about) {
-  var one = eye(g);
+  var one = scene.eye(g);
   one->update(g);
   var events = [];
   one.world->listen(fun(name, told) { events->push([= name, told]); });
@@ -150,7 +148,7 @@ fun testTheLampsAreThoseTheLightIsOf() {
   map.fire[(hero.y + 2) * map.width + hero.x - 2] = 3;
   g->lay(items.Item("torch"), hero.x - 3, hero.y);
   g->look();
-  var w = eye(g)->update(g);
+  var w = scene.seen(g);
   var at = for lamp in w.facts.lamps { "%(lamp[0] - hero.x) %(lamp[1] - hero.y)" };
   assert(#at == 4 and "0 0" in at and "3 -2" in at and "-2 2" in at and "-3 0" in at, "the lamps are %(at)");
   var lit = rl.light(map.opaque, w.facts.lamps, lights.AMBIENT);
@@ -199,7 +197,7 @@ fun testAnItemOfAnEventIsWhatItSeemsAndAnActorOnlyIfKnown() {
 
 fun testTheHeroIsLocatedAtOnce() {
   var g = scene.alone(3);
-  var one = eye(g);
+  var one = scene.eye(g);
   one->update(g);
   g.hero.x += 1;
   one->tell(g, "heals", g.hero, nil);
@@ -212,7 +210,7 @@ fun testTheWorldSaysWhatTheSidebarShows() {
   g->afflict(hero, "hasted", 7);
   var near = scene.put(g, "rat", hero.x + 2, hero.y);
   near.hp = 1;
-  var w = percept.Percept(g.level.width, g.level.height)->update(g);
+  var w = scene.seen(g);
   assert(w.facts.place.depth == g.level.depth and w.facts.place.depths == g.depths, "the depth is not said");
   var self = w.facts.self;
   assert(self.hp == hero.hp and self.maxHp == hero.maxHp and not self.burdened and self.pilot == nil, "the hero is not as it is");
@@ -225,7 +223,7 @@ fun testTheWorldSaysWhatThePackHolds() {
   var g = scene.alone(3);
   var hero = g.hero;
   var scroll = g->give(hero, items.Item("enchanting"));
-  var w = percept.Percept(g.level.width, g.level.height)->update(g);
+  var w = scene.seen(g);
   var pack = w.facts.pack;
   assert(#pack == #hero.backpack, "not every thing of the pack is said");
   for slot, item in hero.backpack {
@@ -233,14 +231,14 @@ fun testTheWorldSaysWhatThePackHolds() {
     assert((pack[slot].using != nil) == items.inUse(hero, item), "%(pack[slot].name) is in use otherwise");
   }
   var hand = pack[hero.backpack->find(hero.weapon)];
-  assert(hand.using == "inHand" and hand.use == "takeOff", "the weapon in hand is not said to be");
+  assert(hand.using == "weapon" and hand.use == "takeOff", "the weapon in hand is not said to be");
   var read = pack[hero.backpack->find(scroll)];
   assert(read.asks == "enchanting" and read.use == "read", "the scroll does not ask what to enchant");
   assert(w.facts.load.strength == hero.strength and w.facts.load.load == hero.load, "the load is not said");
   assert(not kind(w, "enchanting").known and kind(w, "enchanting").about == nil, "a kind is known untried");
   g.lore->learn("enchanting");
   g.loop.acts += 1;
-  var learned = kind(percept.Percept(g.level.width, g.level.height)->update(g), "enchanting");
+  var learned = kind(scene.seen(g), "enchanting");
   assert(learned.known and texts.say(learned.about) == items.KINDS.enchanting.about and #texts.say(learned.name) > 0, "a kind learned is not known");
 }
 
@@ -254,17 +252,17 @@ fun testEveryUseOfAThingIsSaid() {
   g.lore->learn("firestaff");
   var read = g->give(hero, items.Item("identify"));
   g.lore->learn("identify");
-  var pack = percept.Percept(g.level.width, g.level.height)->update(g).facts.pack;
+  var pack = scene.seen(g).facts.pack;
   var said = fun(item) { pack[hero.backpack->find(item)] };
-  assert(said(hero.ranged).using == "toShoot" and said(hero.ranged).use == "takeOff", "the bow is not ready to shoot");
-  assert(said(hero.quiver).using == "inQuiver", "the arrows are not in the quiver");
-  assert(said(hero.armour).using == "worn", "the armour is not worn");
-  assert(said(ring).using == "onFinger", "the ring is not on a finger");
+  assert(said(hero.ranged).using == "ranged" and said(hero.ranged).use == "takeOff", "the bow is not ready to shoot");
+  assert(said(hero.quiver).using == "quiver", "the arrows are not in the quiver");
+  assert(said(hero.armour).using == "armour", "the armour is not worn");
+  assert(said(ring).using == "ring", "the ring is not on a finger");
   assert(said(staff).asks == "cell" and said(staff).use == "cast", "the staff asks no cell to aim at");
   // One not known yet asks for a cell as well, or it would tell what it is not.
   var unknown = for key in ["blinkstaff", "slowwand"] { g->give(hero, items.Item(key)) };
   for item in unknown { item.charges = 1; }
-  pack = percept.Percept(g.level.width, g.level.height)->update(g).facts.pack;
+  pack = scene.seen(g).facts.pack;
   for item in unknown { assert(said(item).asks == "cell", "%(item.key) asks no cell to aim at"); }
   assert(said(read).asks == "identify", "the scroll does not ask what to identify");
 }
@@ -288,7 +286,7 @@ fun testAThingThatAsksForAnotherSaysWhichItWorksOn() {
     worn->push(ring);
   }
   var spare = g->give(hero, items.Item("awareness"));
-  var pack = percept.Percept(g.level.width, g.level.height)->update(g).facts.pack;
+  var pack = scene.seen(g).facts.pack;
   var at = fun(item) { hero.backpack->find(item) };
   var said = fun(item) { pack[at(item)] };
   // Enchanting works on what has a level or charges (a ring too, worn or
@@ -308,7 +306,7 @@ fun testACreatureInAGuiseShowsTheHealthOfWhatItSeems() {
   var one = scene.put(g, "rat", g.hero.x + 2, g.hero.y);
   one.hp = one.maxHp \ 2;
   one->disguise("troll");
-  var w = percept.Percept(g.level.width, g.level.height)->update(g);
+  var w = scene.seen(g);
   var seen = for thing in w.things if thing.kind == "monster" { thing };
   assert(#seen == 1 and seen[0].breed == "troll" and seen[0].maxHp == monsters.BREEDS.troll.hp, "the rat does not seem a troll: %(seen)");
   assert(0 < seen[0].hp <= seen[0].maxHp \ 2 + 1, "its health is not on the troll's scale: %(seen[0].hp)");
@@ -327,7 +325,7 @@ fun testTheWorldSaysWhatTheSheetsShow() {
   hero.watched = [=];
   for key, move in moves.MOVES if key != first { hero.watched[key] = 2; }
   g->say("message.hiss");
-  var w = percept.Percept(g.level.width, g.level.height)->update(g);
+  var w = scene.seen(g);
   var sheet = w.facts.sheet;
   assert(texts.say(sheet.weapon) == hero.weapon->name(g.lore) and sheet.damage[1] == hero.damage[1], "the weapon is not said");
   assert(texts.say(sheet.ranged.name) == hero.ranged->name(g.lore) and texts.say(sheet.quiver) == hero.quiver->name(g.lore), "the bow and its arrows are not said");
@@ -350,7 +348,7 @@ fun testTheWorldSaysWhatTheSheetsShow() {
   hero.killer = hero;
   g.over = true;
   g.deeds->push(deeds.ORDER[0]);
-  var after = percept.Percept(g.level.width, g.level.height)->update(g);
+  var after = scene.seen(g);
   assert(after.facts.sheet.weapon == nil and after.facts.sheet.ranged != nil, "bare hands hold something");
   assert(after.facts.end != nil and not after.facts.end.won and #after.facts.end.by > 0, "the end is not said");
   var deed = after.facts.deeds[0];
@@ -372,7 +370,7 @@ fun testACellIsDescribedAsTheHeroKnowsIt() {
   var g = scene.alone(3);
   var hero = g.hero;
   var map = g.level;
-  var one = eye(g);
+  var one = scene.eye(g);
   var x = hero.x + 1;
   var y = hero.y;
   var i = y * map.width + x;
@@ -412,7 +410,7 @@ fun testKnownHarmIsSaidBeforeAStep() {
   var g = scene.alone(3);
   var hero = g.hero;
   var map = g.level;
-  var one = eye(g);
+  var one = scene.eye(g);
   assert(one->harm(g, hero.x + 1, hero.y) == nil and one->harm(g, -1, 0) == nil, "bare floor or no cell harms");
   map->setTile(hero.x - 1, hero.y, level.TRAP);
   map.traps[hero.y * map.width + hero.x - 1] = "fire";
@@ -438,7 +436,7 @@ fun testAStepIsHarmOnlyToWhomItHarms() {
   var g = scene.alone(3);
   var hero = g.hero;
   var map = g.level;
-  var one = eye(g);
+  var one = scene.eye(g);
   var x = hero.x + 1;
   var warned = fun() {
     var line = one->harm(g, x, hero.y);
@@ -479,7 +477,7 @@ fun testTheWayOfWhatIsAimedIsHowItFlies() {
   var map = g.level;
   for dx in range(1, 13) { for dy in [-1, 0, 1] { map->setTile(hero.x + dx, hero.y + dy, level.FLOOR); } }
   g->look();
-  var one = eye(g);
+  var one = scene.eye(g);
   var shot = fun(dx, does = "throw", what = 0) { one->shot(g, hero.x + dx, hero.y, does, what) };
   var far = rules.combat.throwRange;
   assert(#shot(12).cells == 12 and shot(12).reached == far and shot(3).reached == 3 and shot(3).fits, "a throw does not go as far as one does");
@@ -508,7 +506,7 @@ fun testTheWayOfWhatIsAimedIsHowItFlies() {
 fun testTheWayGoesAsFarAsTheHeroKnows() {
   var g = scene.alone(3);
   var hero = g.hero;
-  var one = eye(g);
+  var one = scene.eye(g);
   var near = one->way(g, hero.x + 2, hero.y);
   assert(near != nil and near[-1][0] == hero.x + 2 and near[-1][1] == hero.y, "no way to a cell in sight");
   var [x, y] = unseen(g);
@@ -538,7 +536,7 @@ fun testAWayKeepsToTheGroundTheHeroKnows() {
     map->remember(2, y);
     map->remember(16, y);
   }
-  var one = eye(g);
+  var one = scene.eye(g);
   var path = one->way(g, 16, 4);
   assert(path != nil and same(path[-1], [16, 4]), "no way by known ground: %(path)");
   for at in path { assert(map->known(..at), "the way leads over %(at), never seen"); }
@@ -562,7 +560,7 @@ fun testWhatIsNearIsHeardByItsSteps() {
   var g = scene.alone(3);
   var hero = g.hero;
   var map = g.level;
-  var one = eye(g);
+  var one = scene.eye(g);
   var near = one->update(g).facts.near;
   assert(near.fire == nil, "fire is heard where none burns");
   map.fire[hero.y * map.width + hero.x + 2] = 3;

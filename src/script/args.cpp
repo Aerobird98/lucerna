@@ -6,12 +6,6 @@ namespace lucerna {
 
 bool given(NoxVM *vm, int arg) { return nox_type(vm, arg) > NOX_TYPE_NIL; }
 
-bool typeArg(NoxVM *vm, int arg, NoxType type) {
-    const NoxType is = nox_type(vm, arg);
-    if (is != type) nox_error_argument(vm, arg, "%s expected, got %s", nox_type_name(type), nox_type_name(is));
-    return is == type;
-}
-
 std::string_view textAt(NoxVM *vm, int index) {
     size_t length = 0;
     const char *text = nox_to_string(vm, index, &length);

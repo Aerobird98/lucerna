@@ -96,13 +96,7 @@ fun stand(game, actor, enemies, cost) {
 
 // Whether the actor stands on, or right beside, something that burns:
 // no place to loose fire from, since the fire would come back to it.
-fun tinder(game, actor) {
-  for at in rl.around(actor.x, actor.y, 1) {
-    var tile = game.level->tile(..at);
-    if tile != nil and elements.burns(tile) { return true; }
-  }
-  return false;
-}
+fun tinder(game, actor) { rl.around(actor.x, actor.y, 1)->first(fun(at) { elements.burns(game.level->tile(..at)) }) != nil }
 
 // A throw or a bolt of an item at an enemy, or nil if it does not reach
 // that far or would come back on the actor or on a friend.
@@ -147,7 +141,7 @@ fun reaches(game, actor, enemy) { (choices.missile(actor) or choices.untried(act
 // not mean to be there (hurled in), or nil if there is none it gets to.
 fun ashore(game, actor) {
   var map = game.level;
-  var dry = level.nearest(rl.dijkstra(map.swum, [[actor.x, actor.y]]), fun(x, y) { map->passable(x, y) and game->actorAt(x, y) == nil });
+  var dry = level.nearest(rl.dijkstra(map.swum, [[actor.x, actor.y]]), fun(x, y) { game->vacant(x, y) });
   var step = if dry != nil { stepOn(game, actor, map.swum, dry) };
   if step != nil { step.careful = true; }
   return step;
@@ -163,18 +157,12 @@ fun usedToSlip(game, actor, enemy, item) {
   if item.kind.bolt == nil { return actions.Use(item); }
   var gap = fun(x, y) { rl.steps(enemy.x, enemy.y, x, y) };
   if items.BOLTS[item.kind.bolt].blinks {
-    var best = nil;
-    var most = gap(actor.x, actor.y) + rules.pilot.blink;
-    for [dx, dy] in level.STEPS {
-      var x = actor.x + dx * rules.combat.throwRange;
-      var y = actor.y + dy * rules.combat.throwRange;
-      var path = game->flight(actor, x, y, items.BOLTS.blink).path;
-      if #path > 0 and gap(..path[-1]) >= most {
-        most = gap(..path[-1]) + 1;
-        best = [x, y];
-      }
-    }
-    return if best != nil { actions.Use(item, best) };
+    var far = rules.combat.throwRange;
+    var to = (for [dx, dy] in level.STEPS { [actor.x + dx * far, actor.y + dy * far] })->most(fun(at) {
+      var path = game->flight(actor, ..at, items.BOLTS.blink).path;
+      return if #path > 0 and gap(..path[-1]) >= gap(actor.x, actor.y) + rules.pilot.blink { gap(..path[-1]) };
+    });
+    return if to != nil { actions.Use(item, to) };
   }
   if enemy->under("darkened") or gap(actor.x, actor.y) < 2 or not game->clearShot(actor, enemy.x, enemy.y) { return nil; }
   return actions.Use(item, [enemy.x, enemy.y]);

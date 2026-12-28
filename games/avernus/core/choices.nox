@@ -22,7 +22,7 @@ fun target(actor, scroll) {
     "enchanting" { return actor.weapon or actor.armour; }
     "identify" {
       var unknown = for item in actor.backpack if item != scroll and not item->known(actor.lore) { item };
-      return items.first(unknown, fun(item) { items.tried(item.kind) }) or items.first(unknown, fun(item) { not items.inUse(actor, item) }) or items.first(unknown);
+      return unknown->first(fun(item) { items.tried(item.kind) }) or unknown->first(fun(item) { not items.inUse(actor, item) }) or unknown->first();
     }
   }
   return nil;
@@ -40,7 +40,7 @@ def WANTS = [
   // What shoots has its own place, and the best goes there. (What is made
   // to be thrown stays in the pack.)
   weapon = fun(actor, item) {
-    if item.kind.shoots != nil { return item != actor.ranged and better(actor, item, actor.ranged, items.shotWorth); }
+    if item.kind.shoots != nil { return better(actor, item, actor.ranged, items.shotWorth); }
     return item.kind.thrown == nil and better(actor, item, actor.weapon, items.worth);
   },
   // Something to shoot goes in the quiver when what is there is gone, or
@@ -60,7 +60,7 @@ def WANTS = [
     if not ready(actor, item) { return false; }
     return match item.key {
       "identify" { target(actor, item) != nil }
-      "recharging" { items.first(actor.backpack, fun(other) { not items.charged(other) }) != nil }
+      "recharging" { actor.backpack->first(fun(other) { not items.charged(other) }) != nil }
     } else { false };
   }
 ];
@@ -72,7 +72,7 @@ def WANTS = [
 // when it has something to learn about.
 // Gives the item to use (see target for what on), or nil.
 fun choose(actor) {
-  items.first(actor.backpack, fun(item) {
+  actor.backpack->first(fun(item) {
     var wants = WANTS[item.kind.category];
     return wants != nil and wants(actor, item);
   })
@@ -83,44 +83,35 @@ fun choose(actor) {
 // first of the others.
 fun prize(actor, choices) {
   var values = rules.pilot.prize;
-  var best = nil;
-  var most = 0;
-  for item in choices {
+  return choices->most(fun(item) {
     var kind = item.kind.category;
-    var value = match kind {
+    return match kind {
       "weapon", "armour" { if WANTS[kind](actor, item) { values.better } else { values.worse } }
       "ring" { values.ring }
     } else { values.other };
-    if value > most {
-      most = value;
-      best = item;
-    }
-  }
-  return best;
+  });
 }
 
 // What an actor that runs may get away with (a kind's `away`), of what it
 // knows and can use now, the best first. How each is used is
 // tactics.slip's.
 fun getaways(actor) {
-  var all = for item in actor.backpack if item.kind.away != nil and ready(actor, item) { item };
-  all->sort(fun(a, b) { a.kind.away > b.kind.away });
-  return all;
+  return (for item in actor.backpack if item.kind.away != nil and ready(actor, item) { item })->sort(fun(a, b) { a.kind.away > b.kind.away });
 }
 
 // What an actor knows it had best use at once (a kind's `once`), or nil.
-fun timely(actor) { items.first(actor.backpack, fun(item) { item.kind.once and ready(actor, item) }) }
+fun timely(actor) { actor.backpack->first(fun(item) { item.kind.once and ready(actor, item) }) }
 
 // What makes an actor stronger for a fight (a kind's `fights`), if it
 // knows it has such a thing and is not under it already; or nil.
 fun booster(actor) {
-  items.first(actor.backpack, fun(item) { item.kind.fights and ready(actor, item) and not actor->under(item.kind.gives) })
+  actor.backpack->first(fun(item) { item.kind.fights and ready(actor, item) and not actor->under(item.kind.gives) })
 }
 
 // What an actor knows it has to set something afar alight with, or nil: a
 // potion of fire, or what casts it.
 fun kindler(actor) {
-  items.first(actor.backpack, fun(item) {
+  actor.backpack->first(fun(item) {
     var bolt = items.boltOf(item);
     return ready(actor, item) and if bolt != nil { bolt.fire and not item.kind.around } else { item.kind.category == "potion" and item.kind.fire };
   })
@@ -130,7 +121,7 @@ fun kindler(actor) {
 // not on the air.
 fun untried(actor) {
   if actor.curiosity <= 0 { return nil; }
-  return items.first(actor.backpack, fun(item) { items.charges(item.kind) and items.charged(item) and not actor.lore->knows(item.key) });
+  return actor.backpack->first(fun(item) { items.charges(item.kind) and items.charged(item) and not actor.lore->knows(item.key) });
 }
 
 // What does harm to an enemy afar, as an actor knows: what it may throw or
@@ -142,14 +133,14 @@ fun harmful(actor) { for item in actor.backpack if item.kind.harmful and ready(a
 // hold.
 fun missile(actor) {
   var spare = for item in actor.backpack if item.kind.category == "weapon" and item != actor.weapon and item.kind.shoots == nil { item };
-  return items.first(harmful(actor)) or items.first(spare, fun(item) { item.kind.thrown != nil }) or items.first(spare);
+  return harmful(actor)->first() or spare->first(fun(item) { item.kind.thrown != nil }) or spare->first();
 }
 
 // The staff an actor forces a bolt out of (the move overcharge): the
 // first it carries that harms, or else the first; nil with none.
 fun staff(actor) {
   var staffs = for item in actor.backpack if item.kind.category == "staff" { item };
-  return items.first(staffs, fun(item) { item.kind.harmful }) or items.first(staffs);
+  return staffs->first(fun(item) { item.kind.harmful }) or staffs->first();
 }
 
 // The rules for what an actor does not know, the same for all, and only
@@ -165,7 +156,7 @@ fun gamble(actor, danger, calm, dice) {
   };
   if #unknown == 0 { return nil; }
   if danger and actor.hp * rules.pilot.fleeAt <= actor.maxHp {
-    var potion = items.first(unknown, fun(item) { item.kind.category == "potion" });
+    var potion = unknown->first(fun(item) { item.kind.category == "potion" });
     if potion != nil { return potion; }
   }
   if calm and not danger and actor.hp == actor.maxHp and dice->chance(actor.curiosity / rules.pilot.gamble) { return unknown[0]; }
