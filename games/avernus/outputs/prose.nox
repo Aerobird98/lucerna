@@ -214,6 +214,8 @@ class Prose {
     self.world = world;
     world->listen(fun(name, about) {
       if name in HEARD and not about.unknown { self.said->push([texts.get("prose.heard.%(name).%(if about.who.kind == "hero" { "you" } else { "it" })"), "plain"]); }
+      // (That it died was said: that it is out of sight is no news.)
+      if name == "dies" and about.who != nil and self.last != nil { self.last.named = for one in self.last.named if one.key != "monster %(about.who.id)" { one }; }
       if name == "says" { self.said->push([if about.place == nil { texts.say(about.line) } else { texts.say(about.line)->replace("{place}", placed(about.place)) }, about.kind or "plain"]); }
     });
   }
@@ -413,12 +415,15 @@ class Prose {
     var how = [];
     if thing.kind == "monster" {
       how->push(texts.fill("prose.life", [hp = thing.hp, maxHp = thing.maxHp]));
+      if thing.hunts { how->push(texts.get("prose.hunts")); }
       if thing.fleeing { how->push(texts.get("common.fleeing")); }
       how ..= for condition in thing.conditions { wording.lasts(condition) };
     }
     var more = if #how == 0 { "" } else { " " .. texts.fill("prose.more", [details = how->join(", ")]) };
-    var where = whereabouts(thing.x - hero.x, thing.y - hero.y);
-    return texts.fill("prose.numbered", [number = one.number, line = texts.line(if thing.asleep { "prose.sleeps" } else { "prose.thing" }, [= name = one.name, where, more])]);
+    return self->numbered(one, whereabouts(thing.x - hero.x, thing.y - hero.y), more);
+  }
+  fun numbered(self, one, where, more = "") {
+    texts.fill("prose.numbered", [number = one.number, line = texts.line(if one.thing.asleep { "prose.sleeps" } else { "prose.thing" }, [= name = one.name, where, more])])
   }
 
   // How far each way is free, in words: the ways with an end known, and
@@ -460,9 +465,9 @@ class Prose {
 
   // Where the hero is and what it knows of around it, as it is to be
   // told: how deep and how it is (`here`), what else there is to say of
-  // it and the place (`notes`), what there is to go to, each with its number (`named`: [key,
-  // line, moves], the key what it is and where, by which it is known
-  // again), and how far each way is free (`ways`). Nil with no hero.
+  // it and the place (`notes`), what there is to go to, each with its number (`named`: as
+  // in `nameable`, with its line, whether it moves, and how far it is),
+  // and how far each way is free (`ways`). Nil with no hero.
   fun around(self) {
     var hero = self->hero();
     if hero == nil { return nil; }
@@ -474,11 +479,12 @@ class Prose {
     self->number(listed);
     listed->sort(fun(a, b) { a.number < b.number });
     var named = for one in listed {
-      [key = one.key, line = self->lineOf(one, hero), moves = one.thing.kind == "monster", steps = far(one.thing.x - hero.x, one.thing.y - hero.y)]
+      one .. [line = self->lineOf(one, hero), moves = one.thing.kind == "monster", steps = far(one.thing.x - hero.x, one.thing.y - hero.y)]
     };
     var below = for one in all if under(one) { texts.words(texts.line("prose.under", [name = one.name])) };
     var reaches = self->reaches(hero);
     return [
+      depth = place.depth,
       here = texts.fill("prose.here", [depth = place.depth, depths = place.depths, hp = hero.hp, maxHp = hero.maxHp]),
       notes = self->notes(hero) .. (for line in below { [= key = line, line] }),
       // The creatures first, then the rest, each by its number.
@@ -497,7 +503,7 @@ class Prose {
   // (by this), which is all of it the first time. The numbers stand for
   // what they were last said to: where what there is to go to is not the
   // same, all of it is told anew; where it is, only the creatures that
-  // are elsewhere now. A look names the creatures and the NEAR nearest
+  // are elsewhere now, or out of sight. A look names the creatures and the NEAR nearest
   // of the rest, and says how many more there are; with `all`, every one.
   // (Each keeps its number, said or not.)
   fun sight(self, whole, all) {
@@ -511,6 +517,8 @@ class Prose {
     for note in now.notes if note.key not in noted { lines->push([note.line, "note"]); }
     var told = [=];
     for one in if was == nil { [] } else { was.named } { told[one.key] = one.line; }
+    var here = for one in now.named { one.key };
+    for one in if was == nil or was.depth != now.depth { [] } else { was.named } if one.moves and one.key not in here { lines->push([self->numbered(one, texts.get("prose.gone")), "thing"]); }
     var still = for one in now.named if not one.moves { one.steps };
     still->sort(fun(a, b) { a < b });
     var reach = if whole and not all and #still > NEAR { still[NEAR - 1] };

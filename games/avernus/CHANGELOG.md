@@ -4,6 +4,15 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.259.0 (2026-12-28)
+
+- The log says of a creature in sight that dies of no blow what killed it, such as fire, poison or a fall.
+- Whoever the lightning of a flask that a fire burst kills is told so at the end, where it was killed by something.
+- The game in words says who hunts you, and who has gone out of sight.
+- A look says that a thing lies in water or grass and not on it, and what is under your feet, also as you swim or float.
+- A lake under glow-worms is said to be deep water.
+- In Hungarian the names of the ground have the right endings, and whom a creature hunts is said right.
+
 ## 0.258.0 (2026-12-28)
 
 - What the hero that goes on by itself is at, such as `(exploring)`, is told in Hungarian too.

@@ -364,10 +364,10 @@ fun testTheWorldSaysWhatTheSheetsShow() {
 
 // What a percept says of a cell and of its ground, in words.
 fun told(one, g, x, y) { texts.say(one->describe(g, x, y)) }
-fun laid(one, g, x, y) { texts.say(one->ground(g, x, y)) }
 
-// A cell is called what the hero knows of it: the ground with what is
-// over it and on it, a creature in sight, or nothing where it never saw.
+// A cell is called what the hero knows of it: the ground with what lies on
+// it, the blood there and what is over it, a creature in sight, or nothing
+// where it never saw.
 fun testACellIsDescribedAsTheHeroKnowsIt() {
   var g = scene.alone(3);
   var hero = g.hero;
@@ -379,25 +379,24 @@ fun testACellIsDescribedAsTheHeroKnowsIt() {
   var floor = texts.get("tile.%(level.TILES[level.FLOOR].key)");
   var far = unseen(g);
   assert(told(one, g, ..far) == texts.get("message.look.unseen"), "a cell never seen is described");
-  assert(told(one, g, hero.x, hero.y) == texts.fill("message.look.standing", [ground = floor]), "the hero's own cell is not where it stands");
-  assert(told(one, g, x, y) == texts.fill("message.look.see", [name = floor]), "bare floor is not floor");
+  assert(told(one, g, hero.x, hero.y) == "Under your feet: %(floor).", "the hero's own cell is %(told(one, g, hero.x, hero.y))");
+  assert(told(one, g, x, y) == "You see %(floor).", "bare floor is %(told(one, g, x, y))");
   map.marks[i] = "bones";
-  assert(laid(one, g, x, y) == level.DECOR.bones.name, "what lies on the floor is not named");
+  assert(told(one, g, x, y) == "You see %(level.DECOR.bones.name).", "bones are %(told(one, g, x, y))");
   map.marks[i] = nil;
   map->stain(x, y, false, g.rounds);
-  assert(laid(one, g, x, y) == texts.fill("describe.bleeding", [ground = floor]), "fresh blood is not said");
+  assert(told(one, g, x, y) == "You see %(floor) wet with fresh blood.", "fresh blood is %(told(one, g, x, y))");
   map->stain(x, y, false, g.rounds - rules.terrain.blood.fresh - 1);
-  assert(laid(one, g, x, y) == texts.fill("describe.stained", [ground = floor]), "old blood is not said");
-  map.stains[i] = nil;
   // Fire over it and a thing on it; then only remembered.
   map.fire[i] = 3;
   var dagger = items.Item("dagger");
   g->place(dagger, x, y);
   g->look();
-  var name = dagger->name(g.lore);
-  assert(told(one, g, x, y) == texts.fill("message.look.see", [name = name .. " on fire over " .. floor]), "the fire and the thing are not said");
+  var lies = "%(dagger->name(g.lore)) on %(floor)";
+  var burning = told(one, g, x, y);
+  assert(burning == "You see fire over %(lies) stained with blood.", "a thing in the fire is %(burning)");
   g.seen->set(x, y, 0);
-  assert(told(one, g, x, y) == texts.fill("message.look.remember", [name = name .. " on " .. floor]), "a cell out of sight is not remembered without its fire");
+  assert(told(one, g, x, y) == "You remember %(lies).", "a cell out of sight is %(told(one, g, x, y))");
   g->look();
   map.fire[i] = nil;
   // A creature in sight is described itself; a trap found has its name.
@@ -405,7 +404,7 @@ fun testACellIsDescribedAsTheHeroKnowsIt() {
   assert(told(one, g, rat.x, rat.y) == texts.say(rat->describe()), "a creature in sight is not described");
   map->setTile(hero.x - 1, hero.y, level.TRAP);
   map.traps[hero.y * map.width + hero.x - 1] = "fire";
-  assert(laid(one, g, hero.x - 1, hero.y) == terrain.TRAPS.fire.name, "a trap found is not named");
+  assert(told(one, g, hero.x - 1, hero.y) == "You see %(terrain.TRAPS.fire.name).", "a trap found is not named");
 }
 
 // The hero is warned of harm it knows before it steps in by hand.

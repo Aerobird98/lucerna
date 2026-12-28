@@ -106,14 +106,17 @@ def HURTS = [
     others = others[:math.max(0, item.enchant)];
     if #others == 0 or damage <= 1 { return nil; }
     var share = damage \ (#others + 1);
-    for other in others { other->hurt(game, share, defender); }
+    for other in others {
+      other->hurt(game, share, defender);
+      if not other->alive() { game->told(other, "message.runic.slain"); }
+    }
     return if share > 0 { damage - share * #others };
   },
   reprisal = fun(game, item, defender, attacker, damage) {
     var enchant = math.max(0, item.enchant);
     if enchant <= 0 or rl.steps(defender.x, defender.y, attacker.x, attacker.y) > 1 { return nil; }
     attacker->hurt(game, math.max(1, math.round(damage * enchant / rules.items.thorns)), defender);
-    game->told(attacker, "message.runic.reflect");
+    game->told(attacker, if attacker->alive() { "message.runic.reflect" } else { "message.runic.slain" });
     return damage;
   },
   vulnerability = fun(game, item, defender, attacker, damage) { damage },  // See exposed.

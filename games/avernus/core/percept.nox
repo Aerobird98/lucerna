@@ -272,36 +272,37 @@ class Percept {
   }
 
   // What the hero calls a cell of the level, a line: its tile, or the
-  // kind of its trap; with the blood on it where the hero sees it, as on
-  // the map.
+  // kind of its trap.
   fun ground(self, game, x, y) {
     var map = game.level;
     var tile = shown(game, x, y);
     if tile == level.TRAP { return texts.name(terrain.TRAPS[map->trap(x, y)]); }
     var mark = map->mark(x, y);
-    var name = if mark != nil { texts.name(mark) } else { texts.line("tile.%(level.TILES[tile].key)") };
-    var blood = if game->shows(x, y) { map->blood(x, y) };
-    if blood != nil and game.rounds - blood[1] <= rules.terrain.blood.fresh { return texts.line("describe.bleeding", [ground = name]); }
-    if blood != nil { return texts.line("describe.stained", [ground = name]); }
-    return name;
+    return if mark != nil { texts.name(mark) } else { texts.line("tile.%(level.TILES[tile].key)") };
   }
 
-  // What the hero knows of a cell, a line: where it stands, a creature
-  // in sight, or the ground with what is over it and what lies on it;
-  // seen now or only remembered.
+  // What the hero knows of a cell, a line: a creature in sight, or the
+  // ground with what lies on it, and while it is in sight the blood there
+  // and what is over it. Of the hero's own cell it is what is underfoot.
   fun describe(self, game, x, y) {
     var map = game.level;
-    var sees = game->shows(x, y);
-    if x == game.hero.x and y == game.hero.y { return texts.line("message.look.standing", [ground = self->ground(game, x, y)]); }
-    if not map->known(x, y) { return texts.line("message.look.unseen"); }
-    var monster = game->actorAt(x, y);
+    var underfoot = game.hero->at([x, y]);
+    if not underfoot and not map->known(x, y) { return texts.line("message.look.unseen"); }
+    var monster = if not underfoot { game->actorAt(x, y) };
     if monster != nil and senses.sees(game, monster) { return monster->describe(); }
-    var name = self->ground(game, x, y);
-    var on = if sees { elements.describe(game, x, y) };
-    if on != nil { name = texts.line("describe.over", [above = on, ground = name]); }
+    var ground = self->ground(game, x, y);
     var item = game->itemAt(x, y);
-    if item != nil and item.seen { name = texts.line("describe.on", [item = item->named(game.lore), ground = name]); }
-    return texts.line(if sees { "message.look.see" } else { "message.look.remember" }, [= name]);
+    if item != nil and item.seen { ground = texts.line("describe.on", [= item = item->named(game.lore), ground]); }
+    var sees = game->shows(x, y);
+    var blood = if sees { map->blood(x, y) };
+    if blood != nil {
+      var fresh = game.rounds - blood[1] <= rules.terrain.blood.fresh;
+      ground = texts.line(if fresh { "describe.bleeding" } else { "describe.stained" }, [= ground]);
+    }
+    var over = if sees and not underfoot { elements.describe(game, x, y) };
+    if over != nil { ground = texts.line("describe.over", [= above = over, ground]); }
+    var how = if underfoot { "underfoot" } else if sees { "see" } else { "remember" };
+    return texts.line("message.look.%(how)", [name = ground]);
   }
 
   // What to say before the hero steps by hand into a cell of known harm
