@@ -1981,13 +1981,19 @@ struct Pool {
                           kStain,
                           kTable,
                           kBlock,
-                          kHung };
+                          kHung,
+                          kPond,
+                          kPuddle,
+                          kPane,
+                          kWeed };
     static constexpr int kWide = 640;
     static constexpr int kMiddle = 200;
     using Pixels = std::vector<std::uint32_t>;
     Scene scene;
     Painter painter;
     Look look = Look::kLit;  // How the pool and the floor show.
+
+    static constexpr std::uint32_t kRock = 2U << 24;  // From here a box is of rock amid glass.
 
     // Boxes of voxels: from where along both sides, how wide, and between which heights.
     static Model made(const std::vector<std::array<std::uint32_t, 4>> &boxes, bool glass = false, const std::string &color = "\xc8\x64\x32\xff") {
@@ -2001,7 +2007,9 @@ struct Pool {
     Pool() {
         scene.models = {made({{0, 32, 11, 12}}), made({{0, 32, 2, 3}}), made({{0, 32, 10, 11}}, true), made({{0, 32, 16, 17}}, true),
                         made({{14, 4, 0, 24}}), made({{14, 4, 0, 1}}), made({{10, 12, 0, 1}}, false, "\x20\xff\x40\xff"),
-                        made({{14, 4, 0, 10}, {10, 12, 10, 12}}), made({{0, 32, 0, 24}}), made({{14, 4, 12, 24}})};
+                        made({{14, 4, 0, 10}, {10, 12, 10, 12}}), made({{0, 32, 0, 24}}), made({{14, 4, 12, 24}}),
+                        made({{kRock, 32, 0, 14}, {0, 32, 16, 17}}, true), made({{0, 32, 12, 13}}, true), made({{0, 4, 28, 30}}, true),
+                        made({{14, 4, 0, 8}}, true)};
         scene.water = {9, 9, {0.5F, 0.6F, 0.9F}};
         scene.eyeX = scene.eyeY = 4;
     }
@@ -2045,7 +2053,7 @@ static void testMirrors() {
     Pool pool;
     // From which row to which a thing changes the picture.
     std::map<std::pair<int, int>, std::pair<int, int>> reaches;
-    for (int water : {Pool::kWater, Pool::kHigher}) {
+    for (int water : {Pool::kWater, Pool::kPuddle, Pool::kHigher}) {
         const Pool::Pixels still = pool.shows({Pool::kBed, water});
         auto reach = [&](const Placed &thing) {
             const std::vector<Point> all = Pool::other(still, pool.shows({Pool::kBed, water}, {thing}));
@@ -2060,7 +2068,9 @@ static void testMirrors() {
     const auto [high, deep] = reaches[{Pool::kWater, 8}];
     CHECK(high < -60 && std::abs(high + deep) <= 2);
     CHECK((reaches[{Pool::kWater, 10}] == std::pair{high - 4, deep + 4}));
-    // The face of the other is six voxels higher, and so much less of it is over that.
+    // The faces of the others are two and six voxels higher, and so much less of it is
+    // over those.
+    CHECK((reaches[{Pool::kPuddle, 8}] == std::pair{high, deep - 8} && reaches[{Pool::kPuddle, 10}] == std::pair{high - 4, deep - 4}));
     CHECK((reaches[{Pool::kHigher, 8}] == std::pair{high, deep - 24} && reaches[{Pool::kHigher, 10}] == std::pair{high - 4, deep - 20}));
 
     // A stain on its top is not seen there, for that shows it from below.
@@ -2084,6 +2094,17 @@ static void testMirrors() {
     // on row 149.
     const std::vector<int> higher{Pool::kBed, Pool::kHigher};
     CHECK(Pool::other(pool.shows(higher), pool.shows(higher, {{Pool::kPost, 6, 6, 8}})).back().y == 149);
+    // Its bed takes nothing away of what it mirrors, though that is higher than the floor.
+    auto seen = [&](const std::vector<int> &layers) { return Pool::other(pool.shows(layers), pool.shows(layers, {{Pool::kPost, 4, 4, 8}})); };
+    CHECK(seen({Pool::kPond}) == seen(higher));
+    // Right under what stands on the face its image begins.
+    for (const auto &[layers, z] : {std::pair{water, -1}, std::pair{higher, 5}}) {
+        std::set<int> rows;
+        for (const Point at : Pool::other(pool.shows(layers), pool.shows(layers, {{Pool::kPost, 4, 4, z}}))) {
+            if (at.x == 0) rows.insert(at.y);
+        }
+        CHECK(static_cast<int>(rows.size()) == *rows.rbegin() - *rows.begin() + 1);
+    }
 }
 
 // A ring runs out on the water from its tick on, and again and again if it is said
@@ -2196,6 +2217,12 @@ static void testRings() {
     }
     CHECK(!climbs && !falls && higher > 100);
     CHECK(Pool::other(even, pool.shows(water, {}, {{1, 4, 1, 0, 0}}, 8)).empty());
+    // On a pool that stands in a lower one it begins on the upper, whatever hangs over it
+    // or grows in it.
+    const Pool::Pixels pond = pool.shows({Pool::kPond}, {}, {ring}, 8);
+    CHECK(pond != pool.shows({Pool::kPond}) && pond == pool.shows({Pool::kBed, Pool::kWater, Pool::kPond}, {}, {ring}, 8));
+    CHECK(static_cast<int>(Pool::other(pool.shows({Pool::kPond, Pool::kPane}), pool.shows({Pool::kPond, Pool::kPane}, {}, {ring}, 8)).size()) > many[8] / 2);
+    CHECK(pond == pool.shows({Pool::kPond, Pool::kWeed}, {}, {ring}, 8));
     // (All is painted anew when only the water it begins on is another.)
     pool.shows(water, {}, {ring}, 12);
     const Pool::Pixels raised = pool.shows(water, {{Pool::kHigher, 4, 4, -12}}, {ring}, 12);

@@ -48,6 +48,13 @@ constexpr std::uint32_t kMirror = 120;
 constexpr int kRipple[16] = {0, 0, 1, 1, 1, 0, 0, -1, -1, 0, 0, 1, 0, 0, -1, -1};
 constexpr int kStir = 3;
 constexpr int kAside = 6;
+// How many voxels under the face of a water, that is so high above the ground,
+// what it mirrors is found, as that is drawn as the lowest water shows it; and from
+// where on that is what is over such a water alone, 0 for all about as high as the
+// ground, up to so many voxels.
+constexpr int imageOf(int face) { return 2 * std::max(0, face + 2); }
+constexpr int kNear = 4;
+constexpr int ownOf(int under) { return under > kNear ? under : 0; }
 // How many sprites are kept whatever they are, and for how many paintings
 // one that does not show is, when there are more.
 constexpr std::size_t kMany = 800;
@@ -625,6 +632,7 @@ int Painter::falls(const Dot &dot, const Facet &facet, const Shown &one) const {
 // What the water lets through on the blocks of every cell that has some.
 void Painter::sink(const Scene &scene, const std::vector<Standing> &all) {
     waters_.clear();
+    images_.clear();
     for (const Standing &one : all) {
         if (one.sprite->clear < 0 || one.thing->z > -kUnder) continue;
         auto [water, missing] = waters_.try_emplace(block(*one.thing));
@@ -634,8 +642,12 @@ void Painter::sink(const Scene &scene, const std::vector<Standing> &all) {
             for (double part : between(scene.water, water->first, spot)) keeps = keeps << kKept | static_cast<std::uint32_t>(std::lround(part * 256));
             water->second.sum = mixed(water->second.sum, keeps);
         }
-        // (The water is laid on a cell before what falls into it.)
-        if (missing) water->second.face = one.sprite->clear + one.thing->z;
+        // (A pool can stand in another, and is the higher then. What falls into a water
+        // or hangs over it has no bed, and what grows in it is lower.)
+        const int face = one.sprite->clear + one.thing->z;
+        const bool bed = one.sprite->body.from[2] == 0;
+        if (missing || (bed && face > water->second.face)) water->second.face = face;
+        images_.insert(ownOf(imageOf(water->second.face)));
     }
 }
 
@@ -881,7 +893,7 @@ Painter::Wave Painter::wave(int x, int y, std::int32_t near, const std::vector<c
     less += (less ^ both) & 1;
     const int atX = (both + less) / 2;
     const int atY = (both - less) / 2;
-    Wave wave{kRipple[around(both >> 2, 16)], 2 * std::max(0, all - both + 2)};
+    Wave wave{kRipple[around(both >> 2, 16)], imageOf(all - both)};
     const bool other = (both >> 1 & 1) != 0;
     for (const Swell *swell : swells) {
         // (It goes neither up nor down to another water.)
@@ -1013,7 +1025,7 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
                 if (wet_[at] != 0) sums[at] = mixed(sums[at], sum);
             });
         } else {
-            const int deep = body.clear < 0 || thing.z > -kUnder ? -1 : 2 * std::max(0, body.clear + thing.z + 2);
+            const int deep = body.clear < 0 || thing.z > -kUnder ? -1 : imageOf(body.clear + thing.z);
             under = std::max(under, deep);
             eachPatch(x + body.left, x + body.right, y + body.top, y + body.bottom, [&](std::size_t at) {
                 sums[at] = mixed(sums[at], sum);
@@ -1075,19 +1087,23 @@ void Painter::paintRow(int row, const std::vector<Shown> &shown) {
             for (int line = 0; stale_[at] != 0 && line < kPatch; line++) visit(canvas + place(line * wide_) + (at - first) * kPatch, column, line);
         }
     };
-    // What would be seen in it, were it all water, and as far under it as it needs:
+    // What would be seen in it, were it all water, for each height that one has here:
     // of the columns that wet patches need, which is a little more than their own.
     const int aside = kAside * scale_;
     const int wide = wide_ + 2 * aside;
-    int lines = 0;
+    const int lines = kPatch + kNear * scale_;
+    int deepest = -1;
     std::vector<std::uint8_t> needed(place(wide), 0);
     for (int column = 0; column < patchesWide_; column++) {
         const std::size_t at = patch(column, row);
         if (stale_[at] == 0 || wet_[at] == 0) continue;
         std::fill_n(needed.begin() + column * kPatch, kPatch + 2 * aside, 1);
-        lines = std::max(lines, kPatch + (wet_[at] - 1) * scale_);
+        deepest = std::max(deepest, wet_[at] - 1);
     }
-    std::vector<Image> images(place(wide * lines));
+    std::vector<Mirror> mirrors;
+    for (int under : images_) {
+        if (under <= deepest) mirrors.push_back({under, std::vector<Image>(place(wide * lines))});
+    }
     eachLine([&](std::size_t at, int, int) {
         const auto from = static_cast<std::ptrdiff_t>(at);
         std::fill_n(pixels_.begin() + from, kPatch, 0);
@@ -1100,11 +1116,14 @@ void Painter::paintRow(int row, const std::vector<Shown> &shown) {
         const Shown &one = shown[i];
         if (!one.mirrored) {
             blit(one, row * kPatch, stale, canvas);
-        } else if (lines > 0) {
-            eachDot(one, row * kPatch, row * kPatch + lines, [&](const Dot &dot, int x, int y, std::int32_t depth) {
-                // (Nothing is that is under all water.)
-                if (x < -aside || x >= wide_ + aside || !needed[place(x + aside)] || through(dot.matter) || one.sprite->facets[dot.facet].high + one.thing->z < -1) return;
-                Image &image = images[place(y * wide + x + aside)];
+            continue;
+        }
+        for (Mirror &mirror : mirrors) {
+            const int from = row * kPatch + mirror.under * scale_;
+            eachDot(one, from, from + lines, [&](const Dot &dot, int x, int y, std::int32_t depth) {
+                // (Nothing is that is under the water.)
+                if (x < -aside || x >= wide_ + aside || !needed[place(x + aside)] || through(dot.matter) || one.sprite->facets[dot.facet].high + one.thing->z < mirror.under / 2 - 1) return;
+                Image &image = mirror.images[place(y * wide + x + aside)];
                 if (depth > image.near) image = {depth, this->shown(dot, one)};
             });
         }
@@ -1117,15 +1136,15 @@ void Painter::paintRow(int row, const std::vector<Shown> &shown) {
                 if (stirs(swell, column, row)) near.push_back(&swell);
             }
         }
-        veil(at, (firstX_ + column) * kPatch, (firstY_ + row) * kPatch + line, images, line * wide + column * kPatch + aside, wide, near);
+        veil(at, (firstX_ + column) * kPatch, (firstY_ + row) * kPatch + line, mirrors, line * wide + column * kPatch + aside, wide, near);
     });
 }
 
 // Lays what is seen through over what is behind it, on a line of a patch: `x` and
-// `y` are its first pixel, from the level's corner, `images` what water would
+// `y` are its first pixel, from the level's corner, `mirrors` what waters would
 // mirror, from `first` on there and in lines so `wide`, and `swells` the rings
 // that are near.
-void Painter::veil(std::size_t at, int x, int y, const std::vector<Image> &images, int first, int wide, const std::vector<const Swell *> &swells) {
+void Painter::veil(std::size_t at, int x, int y, const std::vector<Mirror> &mirrors, int first, int wide, const std::vector<const Swell *> &swells) {
     for (int i = 0; i < kPatch; i++, at++) {
         if (veil_[at] <= depth_[at]) continue;
         const std::uint32_t behind = pixels_[at];
@@ -1141,7 +1160,9 @@ void Painter::veil(std::size_t at, int x, int y, const std::vector<Image> &image
         Image image;
         if (keeps != 0 && ((veil_[at] - 1) & 3) == 0) {
             wave = this->wave(x + i, y, veil_[at], swells);
-            image = images[place(first + (wave.under * wide + wave.aside) * scale_ + i)];
+            const int own = ownOf(wave.under);
+            const auto mirror = std::find_if(mirrors.begin(), mirrors.end(), [&](const Mirror &one) { return one.under == own; });
+            if (mirror != mirrors.end()) image = mirror->images[place(first + ((wave.under - own) * wide + wave.aside) * scale_ + i)];
             if (image.near + 4 * wave.under >= veil_[at]) image = {};
         }
         std::uint32_t both = 0xff000000U;

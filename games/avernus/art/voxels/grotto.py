@@ -38,7 +38,7 @@ def basin(seed=0, step=0, flow=False):
     down. `flow`: only what moves of it, the water that slides down there."""
     t, top = tiles.Tile(seed), G - 1 + STEP * step  # where the water's face is
     ends = {k: far for k, far in SIDES.items() if not tiles.goes(k)}
-    foot, falls = G if step == 0 else top - STEP + 1, np.zeros_like(t.occ)
+    falls = np.zeros_like(t.occ)
     for x, y in np.ndindex(N, N):
         to = {k: far(x, y) - brink(k, y if "x" in k else x, seed) for k, far in ends.items()}
         a, b = (min([d for k, d in to.items() if axis in k] or [99]) for axis in "xy")
@@ -59,11 +59,11 @@ def basin(seed=0, step=0, flow=False):
             own = 0.45 * h(along // 2, 3, seed) + 0.25 * (along // 2 % 2)
             for z in range(high):
                 t.put(x, y, z, 1.5 + 1.2 * (z - top + 11) / 12 + own + 0.7 * (z == high - 1), "sinter", 0)
-        else:  # what lies before its foot
-            for z in range(foot):
-                t.put(x, y, z, 1.6 + 0.6 * (z == foot - 1), "sinter", 0)
+        elif step == 0:  # what lies before the foot of the lowest: the others stand in the one below them
+            for z in range(G):
+                t.put(x, y, z, 1.6 + 0.6 * (z == G - 1), "sinter", 0)
         if over and deep < RIM + 1:  # and what runs through a gap of it, and down
-            for z in range(foot if deep < 1 else top, top + 1):
+            for z in range(G if deep < 1 else top, top + 1):
                 run = (round(deep) if z == top else -1 - top + z) + tiles.FRAME // 2 + (x + y) // 2
                 t.put(x, y, z, 2.7 + 0.2 * step + 1.0 * (run % 4 == 0), "teal", 0)
                 falls[x, y, z] = True

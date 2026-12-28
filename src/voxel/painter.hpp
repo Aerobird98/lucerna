@@ -11,6 +11,7 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <set>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -191,6 +192,12 @@ class Painter {
         std::int32_t near = 0;
         std::uint32_t color = 0;
     };
+    // The images on a row of patches, for the waters of a height, so many voxels under
+    // them: of nothing that is no higher.
+    struct Mirror {
+        int under;
+        std::vector<Image> images;
+    };
 
     // The first of the blocks a thing stands on, as many from the level's
     // corner. What is beside its cell stands on those nearest to it.
@@ -212,7 +219,7 @@ class Painter {
     template <typename Visit>
     void eachDot(const Shown &one, int from, int to, Visit visit) const;
     void blit(const Shown &one, int from, const std::uint8_t *stale, std::size_t canvas);
-    void veil(std::size_t at, int x, int y, const std::vector<Image> &images, int first, int wide, const std::vector<const Swell *> &swells);
+    void veil(std::size_t at, int x, int y, const std::vector<Mirror> &mirrors, int first, int wide, const std::vector<const Swell *> &swells);
     std::vector<Swell> swells(const Scene &scene) const;
     bool stirs(const Swell &swell, int column, int row) const;
     Wave wave(int x, int y, std::int32_t near, const std::vector<const Swell *> &swells) const;
@@ -237,7 +244,8 @@ class Painter {
 
     // The light on all that shows in it, by where that stands.
     std::map<std::pair<int, int>, Shade> shades_;
-    std::map<std::pair<int, int>, Water> waters_;  // And the water, by where that is.
+    std::map<std::pair<int, int>, Water> waters_;  // And the water, by where that is,
+    std::set<int> images_;                         // and how far under it the images are that any of it mirrors.
     std::unordered_map<std::uint64_t, Dark> darks_;
     int farthest_ = 0;  // The least x and y together of any thing: the one farthest from the eye.
 

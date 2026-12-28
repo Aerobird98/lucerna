@@ -328,9 +328,36 @@ fun testPoolsLieInSteps() {
   for one in [1, 2] {
     if turn(place, 1, 3, "tiles/midbasin-one%(one)") != nil { assert(turn(place, 1, 3, "tiles/midbasin-one%(one)") == turn(place, 1, 3, "tiles/midbasinflow-one%(one)"), "it runs over elsewhere"); }
   }
-  // One amid others has no rim to run over.
+  // One amid others has no rim to run over, and hides what it stands in.
   place = drawn(["222", "222", "222"]);
   assert(#(for one in beside.lies(place, 1, 1) { one }) == 1, "%(beside.lies(place, 1, 1))");
+}
+
+// A pool with a rim stands in the one below it, which goes on under it as it would
+// lie there, and is laid first; and only on the highest something falls.
+fun testPoolsStandInEachOther() {
+  var place = drawn([".....", ".332.", ".322.", ".211#", "....."]);
+  var stands = fun(x, y, all) {
+    var lies = (for one in beside.lies(place, x, y) { if #one == 4 { one[:2]->join(" ") } })->join(", ");
+    var made = (for kind, sides in all { forms.sided(kind, sides, x, y)->join(" ") })->join(", ");
+    assert(lies == made, "at %(x) %(y) lies %(lies), not %(made)");
+  };
+  stands(3, 3, [basin = [2, 3], basinflow = [2, 3]]);
+  stands(1, 3, [basin = [0, 3], basinflow = [0, 3], midbasin = [3], midbasinflow = [3]]);
+  stands(2, 2, [basin = [0, 1, 2, 3], midbasin = [0, 2, 3], midbasinflow = [0, 2, 3]]);
+  stands(1, 1, [
+    basin = [0, 1], basinflow = [0, 1], midbasin = [0, 1], midbasinflow = [0, 1], topbasin = [0, 1], topbasinflow = [0, 1], topbasincorner = [0, 1]
+  ]);
+  // (So there is nothing of it before its rim, but for the lowest.)
+  for key, high in [basin = 11, midbasin = 11, topbasin = 17] {
+    var corner = for at in voxel.layer(voxel.model("voxels/tiles/%(key)1.vox"), high) { if at[0] + at[1] == 0 { key } };
+    assert(#corner == (if key == "basin" { 1 } else { 0 }), "%(#corner) at the foot of a %(key)");
+  }
+  place = drawn(for y in range(14) { (for x in range(14) { (x \ 3 + y \ 3) % 3 + 1 })->join("") });
+  for at in place->layer("tile")->cells() {
+    var falls = for one in beside.lies(place, at[0], at[1]) { if #one > 4 { one } };
+    assert(#falls < 2, "%(#falls) drops fall at %(at)");
+  }
 }
 
 // What hangs over a lake leaves it the lake it is.

@@ -15,7 +15,8 @@ import voxel;
 //   ground  it is a ground of its own; all others lie on one
 //   built   it is built otherwise in every style a part of a level can have
 //           (architect.STYLES): there are models of it for each
-//   on      which that is, whatever lies around: a herb grows out of grass
+//   on      which that is, whatever lies around: a herb grows out of grass, and a
+//           pool that has a rim stands in the one below it
 //   many    how many models there are of it (of every form, if it goes by its
 //           sides): they vary by where the tile lies, never by what it does
 //   apart   how many cells it stands from its like at the least: its models
@@ -83,7 +84,7 @@ def TILES = [
   door = [built = true, kin = "wall", low = "lowdoor"], openDoor = [built = true, kin = "wall", low = "lowopenDoor"], lowdoor = [built = true], lowopenDoor = [built = true], locked = [kin = "wall", low = "lowlocked"], barricade = [casts = true, faces = "way"],
   chasm = [ground = true, kin = "chasm", bears = [mist = 7], sunk = DEEP], cliff = [many = 4, sunk = DEEP], mist = [many = 3, ways = 4, sunk = 26], bridge = [kin = "chasm", on = "chasm", leads = true, ways = 8],
   water = [ground = true, many = 3, ways = 8, kin = "water", rises = -4, rings = 0.65, bears = [glint = 5, lily = 4, drop = 1]], deep = [ground = true, many = 3, ways = 8, kin = "water", rises = -8, rings = 0.8, bears = [weed = 9, glint = 6, drop = 1]], stones = [kin = "water", on = "deep", leads = true, many = 2, ways = 8],
-  basin = [ground = true, kin = "basin", joins = BASINS, many = 2, ways = 8, rises = -4, flows = "basinflow", bears = [drop = 1]], midbasin = [ground = true, kin = "basin", joins = BASINS[1:], many = 2, ways = 8, rises = 2, flows = "midbasinflow", bears = [drop = 1]], topbasin = [ground = true, kin = "basin", joins = BASINS[2:], many = 2, ways = 8, rises = 8, flows = "topbasinflow", bears = [drop = 1]],
+  basin = [ground = true, kin = "basin", joins = BASINS, many = 2, ways = 8, rises = -4, flows = "basinflow", bears = [drop = 1]], midbasin = [ground = true, kin = "basin", on = "basin", joins = BASINS[1:], many = 2, ways = 8, rises = 2, flows = "midbasinflow", bears = [drop = 1]], topbasin = [ground = true, kin = "basin", on = "midbasin", joins = BASINS[2:], many = 2, ways = 8, rises = 8, flows = "topbasinflow", bears = [drop = 1]],
   basinflow = [many = 2, ways = 8], midbasinflow = [many = 2, ways = 8], topbasinflow = [many = 2, ways = 8],
   glowworms = [hangs = true, many = 4, ways = 8],
   // (The shallows of these, laid over them: beside.nox.)
