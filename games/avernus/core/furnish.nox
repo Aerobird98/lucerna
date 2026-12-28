@@ -10,7 +10,7 @@ import core.level;
 import core.rules;
 
 // Whether an item may be laid on a cell: bare floor, nothing on it.
-fun bare(game, x, y) { return game.level->tile(x, y) == level.FLOOR and game->itemAt(x, y) == nil; }
+fun bare(game, x, y) { game.level->tile(x, y) == level.FLOOR and game->itemAt(x, y) == nil }
 
 // Whoever went down ahead of the hero is here, awake, in a room of their
 // own choosing.
@@ -18,9 +18,7 @@ fun receive(game) {
   var map = game.level;
   for monster in game.exiles {
     for attempt in range(rules.levels.spawnTries * 4) {
-      var at = level.within(game.dice, game.dice->pick(map.rooms));
-      var x = at[0];
-      var y = at[1];
+      var [x, y] = level.within(game.dice, game.dice->pick(map.rooms));
       if not map->passable(x, y) or game->actorAt(x, y) != nil or (x == game.hero.x and y == game.hero.y) { continue; }
       // (Not into what a machine keeps to itself: a vault has no way out.)
       if map.claimed->get(x, y) != 0 { continue; }
@@ -40,8 +38,8 @@ fun receive(game) {
 fun lose(game, item) {
   for attempt in range(rules.levels.itemTries) {
     var at = level.within(game.dice, game.dice->pick(game.level.rooms));
-    if not bare(game, at[0], at[1]) { continue; }
-    game->lay(item, at[0], at[1]);
+    if not bare(game, ..at) { continue; }
+    game->lay(item, ..at);
     return;
   }
 }
@@ -53,14 +51,12 @@ fun scatter(game) {
   // A potion of life surely lies on every so many levels.
   if map.depth % rules.items.life.every == 0 { lose(game, items.Item("life")); }
   // What the rooms drawn by hand keep.
-  for cache in map.caches {
-    if bare(game, cache[0], cache[1]) { game->lay(game->found(), cache[0], cache[1]); }
-  }
+  for cache in map.caches if bare(game, ..cache) { game->lay(game->found(), ..cache); }
 }
 
 fun furnish(game) {
   machines.build(game);
-  architect.strew(game.level, game.dice, fun(x, y) { return game->actorAt(x, y) != nil; });
+  architect.strew(game.level, game.dice, fun(x, y) { game->actorAt(x, y) != nil });
   architect.weather(game.level);
   terrain.lay(game);
   for machine in game.level.machines { game->happen("machine", nil, [name = machine.name]); }
@@ -69,4 +65,4 @@ fun furnish(game) {
   scatter(game);
 }
 
-return [furnish = furnish, scatter = scatter];
+return [= furnish, scatter];

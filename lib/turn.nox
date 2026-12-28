@@ -19,11 +19,11 @@ def FREE = 8;
 // a door can open it and walking into a monster attack it, so no AI or
 // key binding has to know. turn.free() is a success that does not end
 // the actor's turn: it goes again before anyone else.
-fun succeed() { return [ok = true, why = nil, instead = nil, free = false]; }
-fun fail(why) { return [ok = false, why = why, instead = nil, free = false]; }
-fun instead(action) { return [ok = true, why = nil, instead = action, free = false]; }
+fun succeed() { [ok = true, why = nil, instead = nil, free = false] }
+fun fail(why) { [= ok = false, why, instead = nil, free = false] }
+fun instead(action) { [ok = true, why = nil, instead = action, free = false] }
 // Done, and the turn is still the actor's: the same actor acts again.
-fun free() { return [ok = true, why = nil, instead = nil, free = true]; }
+fun free() { [ok = true, why = nil, instead = nil, free = true] }
 
 // What the loop needs of an actor; a game's actors inherit from it.
 class Actor {
@@ -31,13 +31,13 @@ class Actor {
   var speed = NORMAL;
 
   // The next action, or nil to wait (for the player's order).
-  fun nextAction(self, game) { return nil; }
+  fun nextAction(self, game) { nil }
   // Gone from the loop once false.
-  fun alive(self) { return true; }
+  fun alive(self) { true }
   // Whether its actions are orders from outside, a player's: such an actor
   // is asked again, at no cost, when an order cannot be carried out, and
   // the loop ends when the last of them is dead.
-  fun ordered(self) { return false; }
+  fun ordered(self) { false }
 }
 
 // The loop, used so:
@@ -108,10 +108,10 @@ class Loop {
 
   // Whether something holds the loop: what shows the last action is not
   // done showing it (see `held`).
-  fun busy(self) { return self.held != nil and self.held(); }
+  fun busy(self) { self.held != nil and self.held() }
   // Whether the loop is waiting for an actor's (the player's) next action, or
   // has yet to begin.
-  fun waiting(self) { return self._waiting and not self->busy(); }
+  fun waiting(self) { self._waiting and not self->busy() }
 
   // For an action, in the midst of it: waits until nothing holds the loop. (There
   // is nothing to wait for where no action of this loop is on its way.)
@@ -119,7 +119,7 @@ class Loop {
     if self._acting != nil and self->busy() { yield; }
   }
   // Whose action is on its way, or nil: between two updates, one that rests.
-  fun acting(self) { return self._acting; }
+  fun acting(self) { self._acting }
 
   // Every frame: waits while the loop is held (and says so to `waited`,
   // with the time gone by), or else runs the turns until an actor waits
@@ -137,9 +137,7 @@ class Loop {
 
   // Whether any actor in the loop takes orders.
   fun led(self) {
-    for actor in self.actors {
-      if actor->ordered() { return true; }
-    }
+    for actor in self.actors if actor->ordered() { return true; }
     return false;
   }
 
@@ -204,8 +202,8 @@ class Loop {
   }
 }
 
-return [
-  COST = COST, NORMAL = NORMAL, FREE = FREE,
-  succeed = succeed, fail = fail, instead = instead, free = free,
-  Actor = Actor, Loop = Loop
+return [=
+  COST, NORMAL, FREE,
+  succeed, fail, instead, free,
+  Actor, Loop
 ];

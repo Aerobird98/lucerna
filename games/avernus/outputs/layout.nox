@@ -99,7 +99,7 @@ fun needs(name, kind, per) {
   if name == "told" { return [2, 4]; }
   // (The moves kept ready have rows of their own: see sideCommands.)
   var rows = 0;
-  for count in [#(for command in COMMANDS { if (if kind.touch { command.hand } else { command.side }) { command } }), rules.moves.slots] {
+  for count in [#(for command in COMMANDS if (if kind.touch { command.hand } else { command.side }) { command }), rules.moves.slots] {
     rows += (count + per - 1) \ per * kind.press;
   }
   return [rows, rows];
@@ -109,9 +109,9 @@ fun needs(name, kind, per) {
 fun tower(names, kind, per) {
   var rows = [math.max(0, #names - 1), math.max(0, #names - 1)];
   for name in names {
-    var need = needs(name, kind, per);
-    rows[0] += need[0];
-    rows[1] += need[1];
+    var [fewest, most] = needs(name, kind, per);
+    rows[0] += fewest;
+    rows[1] += most;
   }
   return rows;
 }
@@ -123,16 +123,16 @@ fun measured(input, shape) {
   var place = kind[shape];
   var head = [0, 0];
   for names in place.head {
-    var rows = tower(names, kind, 1);
-    head = [math.max(head[0], rows[0] + 1), math.max(head[1], rows[1] + 1)];
+    var [fewest, most] = tower(names, kind, 1);
+    head = [math.max(head[0], fewest + 1), math.max(head[1], most + 1)];
   }
   // (A row of air is under lines; a button has its own.)
   var foot = if #place.foot > 0 { tower(place.foot, kind, kind.per)[0] + (if kind.touch { 0 } else { 1 }) } else { 0 };
   var beside = math.max(if #place.left > 0 { tower(place.left, kind, 1)[0] + 2 } else { 0 }, tower(place.right, kind, 1)[0]);
-  return [
+  return [=
     cols = place.side[0] + place.map[0] + place.edge,
     rows = math.max(beside, 1 + LOG + head[0] + place.map[1] + foot),
-    head = head, foot = foot
+    head, foot
   ];
 }
 
@@ -165,12 +165,13 @@ fun laidOut(input, cols, rows) {
   };
   var place = kind[shape];
   var needed = measured(input, shape);
-  var spare = [math.max(0, cols - needed.cols), math.max(0, rows - needed.rows)];
-  return [
-    name = input, shape = shape, scale = kind.scale, tall = kind.tall, press = kind.press, touch = kind.touch, per = kind.per,
-    cols = needed.cols, rows = needed.rows, cover = place.cover, place = place,
-    left = place.side[0] + math.min(place.side[1] - place.side[0], spare[0] \ SHARE.side), right = place.edge,
-    head = needed.head[0] + math.min(needed.head[1] - needed.head[0], spare[1] \ SHARE.head), foot = needed.foot
+  var spareCols = math.max(0, cols - needed.cols);
+  var spareRows = math.max(0, rows - needed.rows);
+  return [=
+    name = input, shape, scale = kind.scale, tall = kind.tall, press = kind.press, touch = kind.touch, per = kind.per,
+    cols = needed.cols, rows = needed.rows, cover = place.cover, place,
+    left = place.side[0] + math.min(place.side[1] - place.side[0], spareCols \ SHARE.side), right = place.edge,
+    head = needed.head[0] + math.min(needed.head[1] - needed.head[0], spareRows \ SHARE.head), foot = needed.foot
   ];
 }
 var layout = laidOut("keys", 80, 34);
@@ -186,7 +187,7 @@ fun arrange(input, cols, rows) {
   layout = laidOut(input, cols, rows);
   return layout;
 }
-fun arranged() { return layout; }
+fun arranged() { layout }
 
 // Lays the screen out for an input on a grid of so many cells: FRAME as
 // it is from then on, never of fewer cells than the layout has, and
@@ -210,7 +211,7 @@ fun lay(input, cols, rows) {
 fun room(apart) {
   if not apart and not layout.cover { return [left = FRAME.sidebar + 2, top = LOG + 2, width = FRAME.width - 4, middle = FRAME.sidebar + FRAME.width \ 2]; }
   var width = if apart { math.min(FRAME.cols - 4, 60) } else { FRAME.cols - 4 };
-  return [left = (FRAME.cols - width) \ 2, top = 1, width = width, middle = FRAME.cols \ 2];
+  return [= left = (FRAME.cols - width) \ 2, top = 1, width, middle = FRAME.cols \ 2];
 }
 
 // What the game was played with last: "keys", "pad" (a controller) or
@@ -218,6 +219,6 @@ fun room(apart) {
 // picture of the controller's button, or nothing.
 var playedWith = "keys";
 fun setDevice(what) { playedWith = what; }
-fun device() { return playedWith; }
+fun device() { playedWith }
 
-return [lay = lay, room = room, FRAME = FRAME, LOG = LOG, arrange = arrange, arranged = arranged, INPUTS = INPUTS, hasRoom = hasRoom, setDevice = setDevice, device = device, LISTED = LISTED, least = least, COMMANDS = COMMANDS, READY = READY, needs = needs];
+return [= lay, room, FRAME, LOG, arrange, arranged, INPUTS, hasRoom, setDevice, device, LISTED, least, COMMANDS, READY, needs];

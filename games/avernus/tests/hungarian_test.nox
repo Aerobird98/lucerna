@@ -42,7 +42,7 @@ fun testANameTakesItsEndings() {
   var forms = hungarian.grammar;
   for row in FORMS {
     var said = [row[0], forms.the(row[0]), forms.acc(row[0]), forms.ins(row[0]), forms.on(row[0])];
-    assert("%(said)" == "%(row)", "the forms of %(row[0]) are %(said)");
+    assert(same(said, row), "the forms of %(row[0]) are %(said)");
   }
   assert(forms.the("1 kulcs") == "az 1 kulcs" and forms.the("10 nyíl") == "a 10 nyíl" and forms.the("1000 kő") == "az 1000 kő", "a number is not read");
   assert(forms.a("tőr") == "egy tőr" and forms.from("manó") == "manótól" and forms.off("te") == "rólad" and forms.into("víz") == "vízbe", "an ending is another");
@@ -51,13 +51,13 @@ fun testANameTakesItsEndings() {
 // Every letter of a Hungarian text is one the font draws: its own, or
 // one the screen is told the cell of (looks.LETTERS).
 fun testEveryLetterHasACell() {
-  var drawn = ["á", "é", "í", "ó", "ú", "ö", "ü", "Ö", "Ü"] .. (for pair in looks.LETTERS { pair[0] });
+  var drawn = ["á", "é", "í", "ó", "ú", "ö", "ü", "Ö", "Ü"] .. (for [letter, _] in looks.LETTERS { letter });
   var lacking = [];
   var read = nil;
   read = fun(entry) {
-    if type(entry) == "string" {
-      for letter in utf8.chars(entry) {
-        if (letter < " " or letter > "~") and not (letter in drawn) and not (letter in lacking) { lacking->push(letter); }
+    if entry is "string" {
+      for letter in utf8.chars(entry) if (letter < " " or letter > "~") and letter not in drawn and letter not in lacking {
+        lacking->push(letter);
       }
     } else {
       for key, inner in entry { read(inner); }
@@ -73,7 +73,7 @@ fun testAVerbTakesItsEndings() {
   var verbs = [["megharap", "megharapja", "megharapsz"], ["megüt", "megüti", "megütsz"], ["összezúz", "összezúzza", "összezúzol"], ["elolvas", "elolvassa", "elolvasol"], ["megiszik", "megissza", "megiszol"], ["meglendít", "meglendíti", "meglendítesz"], ["kilő", "kilövi", "kilősz"]];
   for row in verbs {
     var said = [row[0], forms.it(row[0]), forms.you(row[0])];
-    assert("%(said)" == "%(row)", "the forms of %(row[0]) are %(said)");
+    assert(same(said, row), "the forms of %(row[0]) are %(said)");
   }
 }
 
@@ -89,8 +89,8 @@ fun testWhatIsOverIsSaid() {
     hallucinating = ["Már nem káprázik a szemed.", "A patkány már nem káprázik."]
   ] {
     var name = texts.name(stats.CONDITIONS[key]);
-    var over = [texts.say(texts.line("message.recovered.you", [name = name])), texts.say(texts.line("message.recovered.it", [name = name, actor = rat]))];
-    assert("%(over)" == "%(said)", "%(key) is over: %(over)");
+    var over = [texts.say(texts.line("message.recovered.you", [= name])), texts.say(texts.line("message.recovered.it", [= name, actor = rat]))];
+    assert(same(over, said), "%(key) is over: %(over)");
   }
   texts.use("en");
 }
@@ -118,9 +118,7 @@ fun told(language, seed, rounds) {
 // A line as its keys alone: its own, and those of the lines in it.
 fun keys(line) {
   var found = [line.key];
-  for name, value in line.values {
-    if type(value) == "map" and value.key != nil { found ..= keys(value); }
-  }
+  for name, value in line.values if value is "map" and value.key != nil { found ..= keys(value); }
   if line.then != nil { found ..= keys(line.then); }
   return found;
 }
@@ -129,9 +127,9 @@ fun testAGameSaysTheSameInHungarian() {
   var english = told("en", 7, 3);
   var magyar = told("hu", 7, 3);
   assert(#english > 30 and #english == #magyar, "the games said %(#english) and %(#magyar) lines");
-  var same = 0;
+  var alike = 0;
   for i, line in magyar {
-    assert("%(keys(line))" == "%(keys(english[i]))", "line %(i) is %(keys(line)) in one and %(keys(english[i])) in the other");
+    assert(same(keys(line), keys(english[i])), "line %(i) is %(keys(line)) in one and %(keys(english[i])) in the other");
     texts.use("en");
     var before = texts.say(line);
     texts.use("hu");
@@ -143,11 +141,11 @@ fun testAGameSaysTheSameInHungarian() {
       var dot = word->find(".");
       assert(dot == nil or dot == #word - 1 or dot == #word - 2, "a text has no words in Hungarian: %(said)");
     }
-    if said == before { same += 1; }
+    if said == before { alike += 1; }
   }
   texts.use("en");
   // (A line of a name alone may be the same in both.)
-  assert(same * 20 < #magyar, "%(same) of %(#magyar) lines are said as in English");
+  assert(alike * 20 < #magyar, "%(alike) of %(#magyar) lines are said as in English");
 }
 
 // What is typed in the game in words is taken without its accents too,

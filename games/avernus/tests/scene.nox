@@ -22,8 +22,8 @@ fun clear(game) {
 fun ground(game, reach, walled = false) {
   var hero = game.hero;
   for at in rl.around(hero.x, hero.y, reach) {
-    var edge = walled and rl.steps(hero.x, hero.y, at[0], at[1]) == reach;
-    game.level->setTile(at[0], at[1], if edge { level.WALL } else { level.FLOOR });
+    var edge = walled and rl.steps(hero.x, hero.y, ..at) == reach;
+    game.level->setTile(..at, if edge { level.WALL } else { level.FLOOR });
   }
 }
 
@@ -66,13 +66,13 @@ fun went(game, one, turns) {
   for i in range(turns) {
     var was = [one.x, one.y];
     rests(game, 1);
-    steps += rl.steps(one.x, one.y, was[0], was[1]);
+    steps += rl.steps(one.x, one.y, ..was);
   }
   return steps;
 }
 
 // What the log says, by the keys of its texts.
-fun said(game) { return for line in game.log.lines { line.line.key }; }
+fun said(game) { for line in game.log.lines { line.line.key } }
 
 // Makes the saved game one of another version, in which some words of its
 // files were others (`was`).
@@ -84,4 +84,4 @@ fun aged(version, was = [=]) {
   }
 }
 
-return [clear = clear, ground = ground, alone = alone, put = put, rests = rests, went = went, said = said, aged = aged];
+return [= clear, ground, alone, put, rests, went, said, aged];

@@ -29,8 +29,7 @@ var dressed = [];
 // group.key.field becomes table[key][field], in English first and then
 // in the language in use, where it has one.
 fun clothe(table, group) {
-  for words in [english.texts[group], LANGUAGES[tongue].texts[group]] {
-    if words == nil { continue; }
+  for words in [english.texts[group], LANGUAGES[tongue].texts[group]] if words != nil {
     for key, entry in table {
       if words[key] != nil { for field, text in words[key] { entry[field] = text; } }
       // And the entry knows where its words are (see `name`).
@@ -51,18 +50,18 @@ fun use(name) {
   if LANGUAGES[name] == nil or name == tongue { return; }
   tongue = name;
   found = [=];
-  for pair in dressed { clothe(pair[0], pair[1]); }
+  for pair in dressed { clothe(..pair); }
 }
-fun language() { return tongue; }
+fun language() { tongue }
 
 // The language after the one in use, as the menu steps: the first
 // again after the last.
-fun following() { return ORDER[(ORDER->find(tongue) + 1) % #ORDER]; }
+fun following() { ORDER[(ORDER->find(tongue) + 1) % #ORDER] }
 
 fun under(table, parts) {
   var at = table;
   for part in parts {
-    if type(at) != "map" { return nil; }
+    if at is not "map" { return nil; }
     at = at[part];
   }
   return at;
@@ -81,7 +80,7 @@ fun find(path) {
   return hit;
 }
 
-fun has(path) { return find(path) != nil; }
+fun has(path) { find(path) != nil }
 
 // The capital of each letter that `upper` does not know.
 def CAPITALS = ["á" = "Á", "é" = "É", "í" = "Í", "ó" = "Ó", "ú" = "Ú", "ö" = "Ö", "ü" = "Ü", "ő" = "Ő", "ű" = "Ű"];
@@ -101,7 +100,7 @@ fun bare(text) {
   var out = "";
   for char in utf8.chars(text) {
     var small = char->lower();
-    for capital, big in CAPITALS { if big == char { small = capital; } }
+    for capital, big in CAPITALS if big == char { small = capital; }
     out ..= BARE[small] or small;
   }
   return out;
@@ -160,7 +159,7 @@ fun fill(path, values) {
       continue;
     }
     var said = "%(value)";
-    if type(value) == "map" and value.key != nil {
+    if value is "map" and value.key != nil {
       said = fill(value.key, value.values);
       if value.form != nil { said = form(said, value.form); }
     }
@@ -173,13 +172,13 @@ fun fill(path, values) {
 // How many cells a text takes on the screen, and its first cells: a
 // text is bytes, and a letter beyond the plain ones is several, so what
 // lays texts out counts and cuts with these.
-fun wide(text) { return utf8.len(text); }
-fun cut(text, width) { return utf8.sub(text, 0, math.max(0, width)); }
+fun wide(text) { utf8.len(text) }
+fun cut(text, width) { utf8.sub(text, 0, math.max(0, width)) }
 
 // Sentences one after another, as one text; the empty ones are left
 // out. How they are joined is a matter of the language too.
 fun sentences(list) {
-  var said = for one in list { if one != nil and one != "" { one } };
+  var said = for one in list if one != nil and one != "" { one };
   return said->join(" ");
 }
 
@@ -190,24 +189,24 @@ fun sentences(list) {
 // A value of a line may be a line too: a name is said as what it is (the
 // path of a kind's name, the lines an item's name is made of), not in
 // words, and takes the form the sentence needs (`form`, see FORMS).
-fun line(path, values = [=]) { return [key = path, values = values, then = nil, form = nil]; }
+fun line(path, values = [=]) { [= key = path, values, then = nil, form = nil] }
 
 // The name of an entry of a table of content that wears texts (see
 // dress), and another of its texts, as lines.
-fun name(entry) { return line("%(entry.words).name"); }
-fun word(entry, field) { return line("%(entry.words).%(field)"); }
+fun name(entry) { line("%(entry.words).name") }
+fun word(entry, field) { line("%(entry.words).%(field)") }
 
 // A line in a form of the language: "a goblin" (a), "the goblin" (the),
 // "goblins" (many), "calls the dark" for "call the dark" (does).
-fun formed(said, form) { return [key = said.key, values = said.values, then = said.then, form = form]; }
-fun a(said) { return formed(said, "a"); }
-fun the(said) { return formed(said, "the"); }
-fun many(said) { return formed(said, "many"); }
-fun does(said) { return formed(said, "does"); }
+fun formed(said, form) { [= key = said.key, values = said.values, then = said.then, form] }
+fun a(said) { formed(said, "a") }
+fun the(said) { formed(said, "the") }
+fun many(said) { formed(said, "many") }
+fun does(said) { formed(said, "does") }
 
 // The lines one after another as one (those that are nil are left out).
 fun chain(lines) {
-  var said = for one in lines { if one != nil { one } };
+  var said = for one in lines if one != nil { one };
   if #said == 0 { return nil; }
   for i in range(#said - 1) {
     // (After the last of it, where it is a few lines already.)
@@ -226,19 +225,19 @@ fun say(line) {
 }
 
 // Whether a value is a line.
-fun isLine(value) { return type(value) == "map" and type(value.key) == "string" and type(value.values) == "map"; }
+fun isLine(value) { value is "map" and value.key is "string" and value.values is "map" }
 
 // What something made of maps and lists is with every line in it put
 // into words: what a reader makes of the facts of a world, which holds
 // lines and no words. The rest is as it was (a copy).
 fun words(tree) {
-  if type(tree) == "map" {
+  if tree is "map" {
     if isLine(tree) { return say(tree); }
     var out = [=];
     for key, value in tree { out[key] = words(value); }
     return out;
   }
-  if type(tree) == "list" { return for value in tree { words(value) }; }
+  if tree is "list" { return for value in tree { words(value) }; }
   return tree;
 }
 
@@ -248,7 +247,7 @@ fun words(tree) {
 fun tone(line) {
   if line.then != nil { return tone(line.then); }
   var text = under(english.texts, line.key->split("."));
-  return if type(text) == "string" and #text > 0 and text[-1] == "!" { "danger" } else { nil };
+  return if text is "string" and #text > 0 and text[-1] == "!" { "danger" };
 }
 
-return [wide = wide, cut = cut, capital = capital, bare = bare, form = form, sentences = sentences, ORDER = ORDER, LANGUAGES = (for name, table in LANGUAGES { name }), following = following, use = use, language = language, has = has, get = get, fill = fill, dress = dress, line = line, chain = chain, say = say, words = words, tone = tone, name = name, word = word, a = a, the = the, many = many, does = does];
+return [= wide, cut, capital, bare, form, sentences, ORDER, LANGUAGES = (for name, table in LANGUAGES { name }), following, use, language, has, get, fill, dress, line, chain, say, words, tone, name, word, a, the, many, does];

@@ -22,13 +22,13 @@ fun mire(long_ = 3) {
   scene.rests(game, 1);  // (Now the hero has the energy for a step.)
   return game;
 }
-fun times(game, key) { return #(for one in scene.said(game) { if one == key { one } }); }
+fun times(game, key) { #(for one in scene.said(game) if one == key { one }) }
 // The hero takes a step; gives how many turns it took.
 fun steps(game, dx, dy = 0) {
   var before = game.loop.rounds;
   var x = game.hero.x + dx;
   assert(game->obey("walk", [dx, dy, false]), "no step");
-  for i in range(8) { if game.hero.x != x or game.loop.rounds == before { game->step(1, true); } }
+  for i in range(8) if game.hero.x != x or game.loop.rounds == before { game->step(1, true); }
   game->step(10, true);
   assert(game.hero.x == x, "it did not get there");
   return game.loop.rounds - before;
@@ -185,9 +185,9 @@ fun testABurningMeadowDriesTheRim() {
     // (For long enough, and then the fire goes out.)
     for dy in if turn < 50 { range(-1, 5) } else { [] } { elements.ignite(game, x + 1, y + dy); }
     elements.burn(game);
-    assert(#map.gas == 0 or not ("steam" in for _, gas in map.gas { gas.kind }), "steam rises");
+    assert(#map.gas == 0 or "steam" not in for _, gas in map.gas { gas.kind }, "steam rises");
   }
-  var wet = for dy in range(-1, 5) { if map->tile(x + 2, y + dy) != level.FLOOR { dy } };
+  var wet = for dy in range(-1, 5) if map->tile(x + 2, y + dy) != level.FLOOR { dy };
   assert(#wet == 0 and map->mark(x + 2, y).key == "cracked", "beside it mud is left at %(wet)");
   assert(map->tile(x + 3, y + 1) == level.MUD and #map.fire == 0, "it dries on where nothing burns");
 }
@@ -206,11 +206,11 @@ fun testGasComesUpInABog() {
   for turn in range(400) {
     map.gas = [=];
     terrain.update(game);
-    for at in bog { if map.gas[map->index(at[0], at[1])] != nil and map.gas[map->index(at[0], at[1])].kind == "methane" { met["%(at)"] = true; } }
+    for at in bog if map.gas[map->index(..at)] != nil and map.gas[map->index(..at)].kind == "methane" { met["%(at)"] = true; }
   }
   assert(#met == 2, "%(met)");
   // Where it dried none does.
-  for at in bog { elements.ignite(game, at[0], at[1]); }
+  for at in bog { elements.ignite(game, ..at); }
   for turn in range(100) {
     map.gas = [=];
     terrain.update(game);
@@ -229,16 +229,16 @@ fun testMudLiesInCavesAndRuins() {
     var map = play.unwatched(seed, nil).level;
     var mud = map.tiles->cells(level.MUD);
     if #mud > 0 { levels += 1; }
-    for cell in mud {
-      assert(map->styleAt(cell[0], cell[1]) in ["cave", "ruin"], "%(seed): mud in a %(map->styleAt(cell[0], cell[1]))");
-      for side in level.SIDES {
-        var beside = map->tile(cell[0] + side[0], cell[1] + side[1]);
-        assert(not (beside in [level.DOOR, level.STAIRS, level.LOCKED]), "%(seed): mud at a %(level.TILES[beside].key)");
+    for [x, y] in mud {
+      assert(map->styleAt(x, y) in ["cave", "ruin"], "%(seed): mud in a %(map->styleAt(x, y))");
+      for [dx, dy] in level.SIDES {
+        var beside = map->tile(x + dx, y + dy);
+        assert(beside not in [level.DOOR, level.STAIRS, level.LOCKED], "%(seed): mud at a %(level.TILES[beside].key)");
         if beside == level.WATER { banks += 1; }
       }
-      assert(cell[0] != map.start[0] or cell[1] != map.start[1]);
+      assert(not same([x, y], map.start));
     }
-    for seep in map.seeps { if #seep > 1 { bogs += 1; } }
+    for seep in map.seeps if #seep > 1 { bogs += 1; }
   }
   assert(levels > 6 and banks > 10, "mud on %(levels) levels, %(banks) cells at the water");
   assert(bogs > 0, "no bog");

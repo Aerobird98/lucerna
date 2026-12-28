@@ -8,11 +8,9 @@ def STEPS = [up = [0, -1], down = [0, 1], left = [-1, 0], right = [1, 0]];
 screen.run([
   key = fun(name) {
     if name == "escape" { screen.quit(); }
-    var step = STEPS[name];
-    if step != nil {
-      hero.x += step[0];
-      hero.y += step[1];
-    }
+    var [dx, dy] = STEPS[name] or [0, 0];
+    hero.x += dx;
+    hero.y += dy;
   },
   draw = fun() {
     screen.clear();

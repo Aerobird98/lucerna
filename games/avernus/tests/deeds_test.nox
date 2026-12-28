@@ -9,7 +9,7 @@ import core.texts;
 import play.session;
 
 fun game() {
-  return play.Game(5, nil, []);
+  play.Game(5, nil, [])
 }
 
 fun testACountIsKeptUnderKeys() {
@@ -60,7 +60,7 @@ fun testADeedIsDoneByWhatIsCounted() {
   for n in range(4) { g->happen("pod", g.hero, [herb = "bloodwort", pod = "pod"]); }
   // (One a monster burst is not the hero's.)
   g->happen("pod", g.monsters[0], [herb = "bloodwort", pod = "pod"]);
-  assert(not ("gardener" in g.deeds), "five pods of the hero's were not burst yet");
+  assert("gardener" not in g.deeds, "five pods of the hero's were not burst yet");
   g->happen("pod", g.hero, [herb = "bloodwort", pod = "pod"]);
   assert("gardener" in g.deeds, "the fifth pod is no deed");
   assert(events.counted(g.tally, "deed", [deed = "gardener"]) == 1);
@@ -70,7 +70,7 @@ fun testADeedOfSomeTimesIsDoneAtTheLast() {
   var g = game();
   g->happen("chest", g.hero, [lock = "plain"]);
   g->happen("chest", g.hero, [lock = "locked"]);
-  assert(not ("locksmith" in g.deeds));
+  assert("locksmith" not in g.deeds);
   g->happen("chest", g.hero, [lock = "locked"]);
   assert("locksmith" in g.deeds, "the second locked chest is no deed");
 }
@@ -95,10 +95,10 @@ fun testTheNumbersAreOfThisGameAndOfAll() {
   before["dies/%(one.breed.key)/hero"] = 4;
   var groups = numbers.groups(g.tally, numbers.both(before, g.tally), [games = 3, won = 1, deepest = 5, causes = [=]]);
   var kills = nil;
-  for row in groups[1].rows { if row.name.key == "numbers.kills" { kills = row; } }
+  for row in groups[1].rows if row.name.key == "numbers.kills" { kills = row; }
   assert(kills.now == 1 and kills.all == 5, "the kills are not 1 of this game and 5 of all: %(kills)");
   assert(groups[0].rows[0].all == 3 and groups[0].rows[0].now == nil, "the games ended are not said");
-  var last = groups[#groups - 1];
+  var last = groups[-1];
   assert(#last.rows == 1 and last.rows[0].all == 5 and texts.say(last.rows[0].name) == one.breed.name, "the breed killed is not listed");
   // With no game at hand there is nothing of now.
   assert(numbers.groups(nil, before, [games = 0, causes = [=]])[1].rows[0].now == nil);
@@ -152,7 +152,7 @@ fun testAGameGivenUpIsCountedAndOneThatWaitsIsToo() {
   assert(saver.waiting()["eat/hero"] == 1, "the game saved does not keep its numbers: %(saver.waiting())");
   var meals = fun(groups) {
     for group in groups {
-      for row in group.rows { if "%(row.name)" == "%(texts.line("numbers.meals"))" { return row.all; } }
+      for row in group.rows if same(row.name, texts.line("numbers.meals")) { return row.all; }
     }
     return nil;
   };

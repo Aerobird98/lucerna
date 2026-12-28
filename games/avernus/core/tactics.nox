@@ -16,20 +16,20 @@ import core.level;
 // on it whom it does not get past; nil if not.
 fun next(game, actor, path) {
   if path == nil or #path == 0 { return nil; }
-  var other = game->actorAt(path[0][0], path[0][1]);
-  return if other == nil or game->passes(actor, other) { path[0] } else { nil };
+  var other = game->actorAt(..path[0]);
+  return if other == nil or game->passes(actor, other) { path[0] };
 }
 
 // The step of an actor on its way to a cell, nil where someone stands on
 // that way, or there is none.
 fun stepOn(game, actor, cost, to) {
-  var at = next(game, actor, rl.path(cost, actor.x, actor.y, to[0], to[1]));
-  return if at != nil { actions.Walk(at[0] - actor.x, at[1] - actor.y) } else { nil };
+  var at = next(game, actor, rl.path(cost, actor.x, actor.y, ..to));
+  return if at != nil { actions.step(actor, ..at) };
 }
 
 // Whether an actor throws what it carries at its enemies: the hero does,
 // a monster if its breed does.
-fun throws(actor) { return actor.breed.throws; }
+fun throws(actor) { actor.breed.throws }
 
 // A step to the lowest free neighbour lower than here, or nil. The enemy's
 // cell counts as free: a step there is a blow. Whoever else is against the
@@ -43,8 +43,7 @@ fun downhill(game, actor, distances, enemy) {
   if best == 1 and enemy != nil and not map->clear(actor.x, actor.y, enemy.x, enemy.y, "float") { best = 2; }
   var step = nil;
   for at in rl.around(actor.x, actor.y, 1) {
-    var x = at[0];
-    var y = at[1];
+    var [x, y] = at;
     var value = distances->get(x, y);
     if value == nil { continue; }
     var other = game->actorAt(x, y);
@@ -59,7 +58,7 @@ fun downhill(game, actor, distances, enemy) {
     best = value;
     step = at;
   }
-  return if step == nil { nil } else { actions.Walk(step[0] - actor.x, step[1] - actor.y) };
+  return if step != nil { actions.step(actor, ..step) };
 }
 
 // Brogue's safety map: distances from what to run from, times -1.2,
@@ -74,12 +73,12 @@ fun safety(cost, distances) {
 // Whether any of the enemies is faster than the actor: running away from
 // it is no use.
 fun outrun(actor, enemies) {
-  for enemy in enemies { if enemy.speed > actor.speed { return true; } }
+  for enemy in enemies if enemy.speed > actor.speed { return true; }
   return false;
 }
 
 // Whether a cell is a narrow place, where enemies come one at a time.
-fun narrow(map, x, y) { return map->openAround(x, y) <= rules.pilot.narrow; }
+fun narrow(map, x, y) { map->openAround(x, y) <= rules.pilot.narrow }
 
 // Against more than one enemy, a step toward the nearest narrow place
 // the actor reaches before any of them, if there is one near (Brogue's
@@ -89,15 +88,15 @@ fun stand(game, actor, enemies, cost) {
   if #enemies < 2 or narrow(map, actor.x, actor.y) { return nil; }
   var mine = rl.dijkstra(cost, [[actor.x, actor.y]]);
   var theirs = rl.dijkstra(cost, for enemy in enemies { [enemy.x, enemy.y] });
-  var place = level.nearest(mine, fun(x, y) { return mine->get(x, y) < theirs->get(x, y) and narrow(map, x, y) and game->actorAt(x, y) == nil; }, rules.pilot.stand + 1);
-  return if place != nil { stepOn(game, actor, cost, place) } else { nil };
+  var place = level.nearest(mine, fun(x, y) { mine->get(x, y) < theirs->get(x, y) and narrow(map, x, y) and game->actorAt(x, y) == nil }, rules.pilot.stand + 1);
+  return if place != nil { stepOn(game, actor, cost, place) };
 }
 
 // Whether the actor stands on, or right beside, something that burns:
 // no place to loose fire from, since the fire would come back to it.
 fun tinder(game, actor) {
   for at in rl.around(actor.x, actor.y, 1) {
-    var tile = game.level->tile(at[0], at[1]);
+    var tile = game.level->tile(..at);
     if tile != nil and elements.burns(tile) { return true; }
   }
   return false;
@@ -117,8 +116,8 @@ fun loose(game, actor, enemy, friends, item) {
   if flies.fire and tinder(game, actor) { return nil; }
   // Lightning would run back through the water it stands in.
   if flies.shocks and elements.watery(game.level->tile(actor.x, actor.y)) { return nil; }
-  for friend in friends {
-    if friend != actor and friend->alive() and math.abs(friend.x - enemy.x) <= wide and math.abs(friend.y - enemy.y) <= wide { return nil; }
+  for friend in friends if friend != actor and friend->alive() and math.abs(friend.x - enemy.x) <= wide and math.abs(friend.y - enemy.y) <= wide {
+    return nil;
   }
   if bolt != nil { return actions.Use(item, [enemy.x, enemy.y]); }
   return actions.Throw(item, enemy.x, enemy.y);
@@ -129,26 +128,25 @@ fun loose(game, actor, enemy, friends, item) {
 // two.
 fun shoot(game, actor, enemy, friends, dice) {
   if not throws(actor) or rl.steps(enemy.x, enemy.y, actor.x, actor.y) < 2 or not game->clearShot(actor, enemy.x, enemy.y) { return nil; }
-  for item in choices.harmful(actor) {
-    if not elements.helps(game, actor, enemy, items.boltOf(item) or item.kind) { continue; }
+  for item in choices.harmful(actor) if elements.helps(game, actor, enemy, items.boltOf(item) or item.kind) {
     var shot = loose(game, actor, enemy, friends, item);
     if shot != nil { return shot; }
   }
   if not dice->chance(rules.monsters.throws) { return nil; }
   var item = choices.untried(actor) or choices.missile(actor);
-  return if item != nil { loose(game, actor, enemy, friends, item) } else { nil };
+  return if item != nil { loose(game, actor, enemy, friends, item) };
 }
 
 // Whether an actor has something to let fly at an enemy, and a clear way
 // for it.
-fun reaches(game, actor, enemy) { return (choices.missile(actor) or choices.untried(actor)) != nil and game->clearShot(actor, enemy.x, enemy.y); }
+fun reaches(game, actor, enemy) { (choices.missile(actor) or choices.untried(actor)) != nil and game->clearShot(actor, enemy.x, enemy.y) }
 
 // The step toward the nearest dry cell for one in deep water that does
 // not mean to be there (hurled in), or nil if there is none it gets to.
 fun ashore(game, actor) {
   var map = game.level;
-  var dry = level.nearest(rl.dijkstra(map.swum, [[actor.x, actor.y]]), fun(x, y) { return map->passable(x, y) and game->actorAt(x, y) == nil; });
-  var step = if dry != nil { stepOn(game, actor, map.swum, dry) } else { nil };
+  var dry = level.nearest(rl.dijkstra(map.swum, [[actor.x, actor.y]]), fun(x, y) { map->passable(x, y) and game->actorAt(x, y) == nil });
+  var step = if dry != nil { stepOn(game, actor, map.swum, dry) };
   if step != nil { step.careful = true; }
   return step;
 }
@@ -159,22 +157,22 @@ fun ashore(game, actor) {
 // its light; turns back one that is not running yet. What only takes the
 // actor away is always of use.
 fun usedToSlip(game, actor, enemy, item) {
-  if item.kind.around { return if not enemy->under(item.kind.gives) and senses.beholds(game, actor, enemy) { actions.Use(item) } else { nil }; }
+  if item.kind.around { return if not enemy->under(item.kind.gives) and senses.beholds(game, actor, enemy) { actions.Use(item) }; }
   if item.kind.bolt == nil { return actions.Use(item); }
-  var gap = fun(x, y) { return rl.steps(enemy.x, enemy.y, x, y); };
+  var gap = fun(x, y) { rl.steps(enemy.x, enemy.y, x, y) };
   if items.BOLTS[item.kind.bolt].blinks {
     var best = nil;
     var most = gap(actor.x, actor.y) + rules.pilot.blink;
-    for step in level.STEPS {
-      var x = actor.x + step[0] * rules.combat.throwRange;
-      var y = actor.y + step[1] * rules.combat.throwRange;
+    for [dx, dy] in level.STEPS {
+      var x = actor.x + dx * rules.combat.throwRange;
+      var y = actor.y + dy * rules.combat.throwRange;
       var path = game->flight(actor, x, y, items.BOLTS.blink).path;
-      if #path > 0 and gap(path[-1][0], path[-1][1]) >= most {
-        most = gap(path[-1][0], path[-1][1]) + 1;
+      if #path > 0 and gap(..path[-1]) >= most {
+        most = gap(..path[-1]) + 1;
         best = [x, y];
       }
     }
-    return if best != nil { actions.Use(item, best) } else { nil };
+    return if best != nil { actions.Use(item, best) };
   }
   if enemy->under("darkened") or gap(actor.x, actor.y) < 2 or not game->clearShot(actor, enemy.x, enemy.y) { return nil; }
   return actions.Use(item, [enemy.x, enemy.y]);
@@ -194,7 +192,7 @@ fun slip(game, actor, enemy) {
 // One action against an enemy in sight: something to be the stronger by,
 // if it is hurt, a move, a shot, or a step down toEnemy (the way to it from everywhere), which next to it is a blow.
 fun attack(game, actor, enemy, toEnemy, friends, dice) {
-  var boost = if actor.hp * rules.pilot.boostAt <= actor.maxHp { choices.booster(actor) } else { nil };
+  var boost = if actor.hp * rules.pilot.boostAt <= actor.maxHp { choices.booster(actor) };
   if boost != nil { return actions.Use(boost); }
   var move = moves.choose(game, actor, enemy, dice);
   if move != nil { return move; }
@@ -205,4 +203,4 @@ fun attack(game, actor, enemy, toEnemy, friends, dice) {
   return actions.Rest();
 }
 
-return [next = next, downhill = downhill, stepOn = stepOn, safety = safety, outrun = outrun, tinder = tinder, narrow = narrow, stand = stand, slip = slip, shoot = shoot, reaches = reaches, attack = attack, ashore = ashore];
+return [= next, downhill, stepOn, safety, outrun, tinder, narrow, stand, slip, shoot, reaches, attack, ashore];

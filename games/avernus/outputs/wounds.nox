@@ -21,17 +21,16 @@ var pose = 0;                                    // Of all of them together: whi
 // What someone is made of, or a pod that bursts holds, flies off a cell to
 // the side `turn` looks to. (From nearer than half way, as high as it is there.)
 fun flies(what, x, y, turn, look, wait) {
-  var side = forms.SIDES[turn];
-  passing.plays(forms.spray(what), x + side[0] * 0.49, y + side[1] * 0.49, 0, turn, look, wait);
+  var [dx, dy] = forms.SIDES[turn];
+  passing.plays(forms.spray(what), x + dx * 0.49, y + dy * 0.49, 0, turn, look, wait);
 }
-fun made(one) { return if one.kind == "hero" or one.flesh { "blood" } else { one.breed }; }
+fun made(one) { if one.kind == "hero" or one.flesh { "blood" } else { one.breed } }
 
 // Someone is hit from the cell of another, `wait` seconds from now.
 fun hurts(one, by, wait) {
   struck[poses.named(one)] = [moments.now() + wait, math.sign(one.x - by.x), math.sign(one.y - by.y)];
-  for each in fallen {
+  for each in fallen if poses.named(each[1]) == poses.named(one) {
     // It died of this: all of it waits for what hits it.
-    if poses.named(each[1]) != poses.named(one) { continue; }
     each[0] = moments.now() + wait;
     return;
   }
@@ -45,10 +44,9 @@ fun bursts(what, x, y, look, wait) { for turn in range(4) { flies(what, x, y, tu
 // What is over is gone. Whether anything shows other than before.
 fun goes() {
   if #struck + #fallen == 0 { return false; }
-  for name in struck->keys() { if moments.poses(struck[name][0]) >= #THROWN { struck[name] = nil; } }
-  fallen = for each in fallen { if moments.poses(each[0]) < #SINKS { each } };
-  for each in fallen {
-    if each[2] or moments.now() < each[0] { continue; }
+  for name in struck->keys() if moments.poses(struck[name][0]) >= #THROWN { struck[name] = nil; }
+  fallen = for each in fallen if moments.poses(each[0]) < #SINKS { each };
+  for each in fallen if not each[2] and moments.now() >= each[0] {
     each[2] = true;
     bursts(made(each[1]), each[1].x, each[1].y, "lit", 0);
   }
@@ -67,17 +65,17 @@ fun stands(one) {
 // How one that dies lies: [the pose of its fall, how deep it has sunk]; nil
 // for one that does not, or is not yet hit.
 fun dies(one) {
-  for each in fallen {
-    var at = moments.poses(each[0]);
-    if each[1] == one and at >= 0 { return [math.min(at, FALLS - 1), SINKS[math.min(at, #SINKS - 1)]]; }
+  for [since, who, _] in fallen {
+    var at = moments.poses(since);
+    if who == one and at >= 0 { return [math.min(at, FALLS - 1), SINKS[math.min(at, #SINKS - 1)]]; }
   }
   return nil;
 }
-fun gone() { return for each in fallen { each[1] }; }
+fun gone() { for each in fallen { each[1] } }
 fun forget() {
   struck = [=];
   fallen = [];
 }
 moments.keeps(goes, forget);
 
-return [hurts = hurts, falls = falls, bursts = bursts, stands = stands, dies = dies, gone = gone];
+return [= hurts, falls, bursts, stands, dies, gone];

@@ -29,9 +29,9 @@ fun testADreamAndTheWaterChangeTheColoursAlone() {
     world.facts[fact] = false;
   }
   var cells = for i in range(300) { [i % 20, i \ 20] };
-  var dancing = fun(beat) { return #(for at in cells { if looks.sway(at[0], at[1], beat, true, false) != nil { at } }); };
+  var dancing = fun(beat) { #(for at in cells if looks.sway(..at, beat, true, false) != nil { at }) };
   assert(dancing(0) == 100 and dancing(1) == 100, "%(dancing(0)) and %(dancing(1)) cells of 300 dance");
-  var moves = for at in cells { if looks.sway(at[0], at[1], 0, false, true) != looks.sway(at[0], at[1], 1, false, true) { at } };
+  var moves = for at in cells if looks.sway(..at, 0, false, true) != looks.sway(..at, 1, false, true) { at };
   assert(#moves == 300, "%(#moves) cells of 300 move under the water");
   assert(looks.sway(3, 3, 0, false, false) == nil, "a cell sways for one awake and dry");
 }

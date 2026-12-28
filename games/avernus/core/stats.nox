@@ -131,10 +131,10 @@ texts.dress(CONDITIONS, "condition");
 // Whether one of an actor's conditions does something to it: `holds`, it can
 // only rest, whoever it is; `roots`, it takes no step.
 fun suffers(actor, what) {
-  for condition in actor.conditions { if condition.kind[what] and condition->lasts(actor) { return true; } }
+  for condition in actor.conditions if condition.kind[what] and condition->lasts(actor) { return true; }
   return false;
 }
-fun held(actor) { return suffers(actor, "holds"); }
+fun held(actor) { suffers(actor, "holds") }
 
 // What the hero and a monster are alike in: a place, health, the numbers
 // of a fighter (their own in `base`, as they stand now beside it: see
@@ -158,45 +158,43 @@ class Actor is turn.Actor {
   var killer;             // Who or what brought its health to nothing.
   var submerged = false;  // Under what hides it (its breed `hides`): not seen, not reached (Game.dive).
 
-  fun alive(self) { return self.hp > 0; }
+  fun alive(self) { self.hp > 0 }
   // Whether it is at a cell, [x, y].
-  fun at(self, cell) { return self.x == cell[0] and self.y == cell[1]; }
+  fun at(self, [x, y]) { self.x == x and self.y == y }
   // Whether it is a hero: one that monsters are against, played by
   // someone. A monster is not.
-  fun heroic(self) { return false; }
+  fun heroic(self) { false }
   // Whether deep water is a way for it: with gills, born with them (a
   // breed's `innate`) or for a while.
-  fun swims(self) { return self->under("gilled"); }
+  fun swims(self) { self->under("gilled") }
   // Whether it is off the floor: over a chasm and deep water it goes as
   // over the floor, and springs nothing that lies in wait there.
-  fun floats(self) { return self->under("floating"); }
+  fun floats(self) { self->under("floating") }
   // How it goes, for the ways and paths (Level.open, Level.costOf): "float",
   // "swim" or "walk", or as its breed has it (`way`): "bore", through rock.
-  fun way(self) { return self.breed.way or if self->floats() { "float" } else if self->swims() { "swim" } else { "walk" }; }
+  fun way(self) { self.breed.way or if self->floats() { "float" } else if self->swims() { "swim" } else { "walk" } }
   // How many turns a condition has left on it: 0 if none, math.inf if
   // it has it for good.
   fun left(self, key) {
-    for condition in self.conditions {
-      if condition.key == key { return condition.turns or math.inf; }
-    }
+    for condition in self.conditions if condition.key == key { return condition.turns or math.inf; }
     return 0;
   }
   // Whether a condition is on it.
   fun under(self, key) {
-    for condition in self.conditions { if condition.key == key { return condition->lasts(self); } }
+    for condition in self.conditions if condition.key == key { return condition->lasts(self); }
     return false;
   }
   // Whether it takes no step, and who has hold of it, if anyone does.
-  fun rooted(self) { return suffers(self, "roots"); }
+  fun rooted(self) { suffers(self, "roots") }
   fun holder(self) {
-    for condition in self.conditions { if condition.by != nil and condition->lasts(self) { return condition.by; } }
+    for condition in self.conditions if condition.by != nil and condition->lasts(self) { return condition.by; }
     return nil;
   }
   // Whether it cannot help being hit, and hard (Game.blow): the
   // paralysed are off their guard.
-  fun unguarded(self) { return held(self); }
+  fun unguarded(self) { held(self) }
   // Whether it has no wound.
-  fun whole(self) { return self.hp >= self.maxHp; }
+  fun whole(self) { self.hp >= self.maxHp }
   // Closes wounds, as far as there are any. The dead stay dead: a
   // mending that comes in the same turn as the killing blow does not
   // raise them.
@@ -211,9 +209,9 @@ class Actor is turn.Actor {
   fun hurt(self, game, damage, by) {
     if not self->alive() { return; }
     // (Whoever is struck lets go of the one who did it.)
-    if by is Actor { for condition in by.conditions { if condition.by == self { condition.turns = 0; } } }
+    if by is Actor { for condition in by.conditions if condition.by == self { condition.turns = 0; } }
     self.hp = math.max(0, self.hp - damage);
-    if damage > 0 { game->happen("wounded", self, [damage = damage, by = by]); }
+    if damage > 0 { game->happen("wounded", self, [= damage, by]); }
     if self.hp == 0 {
       self.killer = by;
       game->dies(self, by);
@@ -253,18 +251,14 @@ fun refresh(actor) {
   for stat, value in DEFAULTS {
     actor[stat] = base[stat] or value;
   }
-  var all = for condition in actor.conditions { if condition.kind.mods != nil { condition.kind.mods } };
-  for item in [actor.weapon, actor.armour] .. actor.rings {
-    if item != nil { all ..= magic.mods(item); }
-  }
+  var all = for condition in actor.conditions if condition.kind.mods != nil { condition.kind.mods };
+  for item in [actor.weapon, actor.armour] .. actor.rings if item != nil { all ..= magic.mods(item); }
   // What shines in the hand (a torch) adds to one's light.
   if actor.weapon != nil and actor.weapon.kind.light != nil { all ..= [[light = ["plus", actor.weapon.kind.light]]]; }
   for mods in all {
     for stat, mod in mods { actor[stat] = magic.modded(actor[stat], mod); }
   }
-  for condition in actor.conditions {
-    if lights.CONDITIONS[condition.key] != nil { actor.glow = lights.CONDITIONS[condition.key]; }
-  }
+  for condition in actor.conditions if lights.CONDITIONS[condition.key] != nil { actor.glow = lights.CONDITIONS[condition.key]; }
   // A load over the actor's strength slows it down and makes it louder,
   // the more the heavier.
   var strength = actor.strength;
@@ -285,7 +279,7 @@ fun refresh(actor) {
 // Takes a condition off an actor.
 fun cure(actor, key) {
   if not actor->under(key) { return; }
-  actor.conditions = for condition in actor.conditions { if condition.key != key { condition } };
+  actor.conditions = for condition in actor.conditions if condition.key != key { condition };
   refresh(actor);
 }
 
@@ -294,23 +288,19 @@ fun cure(actor, key) {
 // A condition and one it is `against` put each other out: then neither is
 // left, and the key of the one that ended is given.
 fun afflict(actor, key, turns, by = nil) {
-  for other in CONDITIONS[key].against or [] {
-    if actor->under(other) {
-      cure(actor, other);
-      return other;
-    }
+  for other in CONDITIONS[key].against or [] if actor->under(other) {
+    cure(actor, other);
+    return other;
   }
   // Wisdom stretches the good and shortens the bad, though never to one turn:
   // what is given anew each turn does not end between.
   if turns != nil { turns = math.max(math.min(turns, 2), math.round(if CONDITIONS[key].good { turns * actor.wisdom } else { turns / actor.wisdom })); }
-  for condition in actor.conditions {
-    if condition.key == key {
-      if turns == nil {
-        condition.turns = nil;
-        condition.by = by;
-      } else if condition.turns != nil and turns > condition.turns { condition.turns = turns; }
-      return nil;
-    }
+  for condition in actor.conditions if condition.key == key {
+    if turns == nil {
+      condition.turns = nil;
+      condition.by = by;
+    } else if condition.turns != nil and turns > condition.turns { condition.turns = turns; }
+    return nil;
   }
   actor.conditions->push(Condition(key, turns, by));
   refresh(actor);
@@ -329,14 +319,14 @@ fun tick(game, actor) {
     if not condition->lasts(actor) { ended->push(condition); }
   }
   if #ended > 0 {
-    actor.conditions = for condition in actor.conditions { if condition->lasts(actor) { condition } };
+    actor.conditions = for condition in actor.conditions if condition->lasts(actor) { condition };
     refresh(actor);
   }
   return ended;
 }
 
 // Whether the actor heals by itself now.
-fun heals(actor) { return not actor->under("poisoned"); }
+fun heals(actor) { not actor->under("poisoned") }
 
 // Once a turn of the actor's own, after its turns are counted: a wound
 // closes by a point every `regen` turns, for the hero and a monster alike.
@@ -344,7 +334,7 @@ fun mend(actor) {
   if actor.turns % math.max(1, math.round(actor.regen)) == 0 and not actor->whole() and heals(actor) { actor->heal(1); }
 }
 
-return [
-  CONDITIONS = CONDITIONS, held = held, refresh = refresh, afflict = afflict, cure = cure,
-  tick = tick, mend = mend, Actor = Actor, Condition = Condition
+return [=
+  CONDITIONS, held, refresh, afflict, cure,
+  tick, mend, Actor, Condition
 ];

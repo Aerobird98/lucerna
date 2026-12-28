@@ -40,20 +40,20 @@ texts.dress(TRAPS, "trap");
 // in and from what a machine keeps to itself.
 fun lay(game) {
   var map = game.level;
-  var span = rules.levels.traps;
-  var count = span[0] + (span[1] - span[0]) * (map.depth - 1) \ math.max(1, rules.levels.depths - 1);
+  var [least, most] = rules.levels.traps;
+  var count = least + (most - least) * (map.depth - 1) \ math.max(1, rules.levels.depths - 1);
   var kinds = [=];
-  for key, trap in TRAPS {
-    if map.depth >= (trap.depth or 1) and (trap.last != false or map.depth < rules.levels.depths) { kinds[key] = trap; }
+  for key, trap in TRAPS if map.depth >= (trap.depth or 1) and (trap.last != false or map.depth < rules.levels.depths) {
+    kinds[key] = trap;
   }
   for n in range(count) {
     for attempt in range(rules.levels.trapTries) {
       var x = game.dice->int(1, map.width - 2);
       var y = game.dice->int(1, map.height - 2);
-      if rl.steps(map.start[0], map.start[1], x, y) < rules.levels.trapFar { continue; }
+      if rl.steps(..map.start, x, y) < rules.levels.trapFar { continue; }
       var open = true;
-      for at in rl.around(x, y, 1) { if map->tile(at[0], at[1]) != level.FLOOR or map.claimed->get(at[0], at[1]) != 0 { open = false; } }
-      for at in rl.around(x, y, 2) { if map->trap(at[0], at[1]) != nil { open = false; } }
+      for at in rl.around(x, y, 1) if map->tile(..at) != level.FLOOR or map.claimed->get(..at) != 0 { open = false; }
+      for at in rl.around(x, y, 2) if map->trap(..at) != nil { open = false; }
       if not open { continue; }
       map.traps[map->index(x, y)] = chance.pick(game.dice, kinds);
       break;
@@ -77,7 +77,7 @@ def CASKS = [
 // what comes to that from afar, and goes for whoever it is of.
 fun felt(game, actor, tile) {
   for monster in game.monsters {
-    var home = monster.breed.lives or (if monster.breed.haunts != nil { monster.breed.haunts.tile } else { nil });
+    var home = monster.breed.lives or (if monster.breed.haunts != nil { monster.breed.haunts.tile });
     if home == tile and monster->alive() and rl.steps(actor.x, actor.y, monster.x, monster.y) <= rules.terrain.scent { monster->spot(game, actor); }
   }
 }
@@ -98,14 +98,14 @@ fun bleed(game, actor) { if actor->alive() and actor.hp * rules.terrain.blood.at
 // A wound that someone gave leaves blood where it was taken: what every
 // game does with a `wounded` (see play.HEEDS).
 fun bled(game, what, actor, about) {
-  if what != "wounded" or about.by == nil or type(about.by) == "map" { return; }
+  if what != "wounded" or about.by == nil or about.by is "map" { return; }
   shed(game, actor);
 }
 
 // The hero's fresh blood on a cell or beside it, [x, y], or nil.
 fun scented(game, x, y) {
   for at in rl.around(x, y, 1) {
-    var blood = game.level->blood(at[0], at[1]);
+    var blood = game.level->blood(..at);
     if blood != nil and blood[0] and game.rounds - blood[1] <= rules.terrain.blood.fresh { return at; }
   }
   return nil;
@@ -119,7 +119,7 @@ fun trip(game, actor, key, how) {
   var y = actor.y;
   var trap = TRAPS[key];
   var hero = actor->heroic();
-  game->happen(if trap.alarm { "alarm" } else { "trap" }, if trap.alarm { nil } else { actor }, [x = x, y = y]);
+  game->happen(if trap.alarm { "alarm" } else { "trap" }, if not trap.alarm { actor }, [= x, y]);
   if trap.gas != nil {
     elements.release(game, trap.gas, x, y, rules.terrain.trapGas);
     game->told(actor, "message.trap.gas.%(how)", [gas = texts.name(elements.GASES[trap.gas])]);
@@ -133,7 +133,7 @@ fun trip(game, actor, key, how) {
     game->told(actor, "message.trap.alarm.%(how)");
     // They come for the hero who rang it; a monster's own misstep tells
     // them nothing.
-    game->rouse(actor, x, y, rules.monsters.cry, if hero { actor } else { nil });
+    game->rouse(actor, x, y, rules.monsters.cry, if hero { actor });
   }
 }
 
@@ -165,20 +165,15 @@ fun bare(game, x, y) {
 // can bear. One whose stalk is gone grows no more.
 fun grow(game) {
   var map = game.level;
-  map.worts = for wort in map.worts { if level.stalkOf(map->tile(wort[0], wort[1])) != nil { wort } };
+  map.worts = for wort in map.worts if level.stalkOf(map->tile(wort[0], wort[1])) != nil { wort };
   for wort in map.worts {
-    var herb = level.stalkOf(map->tile(wort[0], wort[1]));
-    var ripe = map.tiles->count(wort[0], wort[1], 1, herb.pod) >= herb.pods;
-    var free = if ripe { [] } else { for at in rl.around(wort[0], wort[1], 1) { if bare(game, at[0], at[1]) { at } } };
-    if #free == 0 {
-      wort[2] = 0;
-      continue;
-    }
-    wort[2] += 1;
-    if wort[2] < herb.grows { continue; }
-    wort[2] = 0;
-    var at = game.dice->pick(free);
-    map->setTile(at[0], at[1], herb.pod);
+    var [x, y, turns] = wort;
+    var herb = level.stalkOf(map->tile(x, y));
+    var ripe = map.tiles->count(x, y, 1, herb.pod) >= herb.pods;
+    var free = if ripe { [] } else { for at in rl.around(x, y, 1) if bare(game, ..at) { at } };
+    var bears = #free > 0 and turns + 1 >= herb.grows;
+    if bears { map->setTile(..game.dice->pick(free), herb.pod); }
+    wort[2] = if #free == 0 or bears { 0 } else { turns + 1 };
   }
 }
 
@@ -216,11 +211,10 @@ fun spring(game, actor) {
 // do, pods grow, and what floats on water drifts.
 fun update(game) {
   var map = game.level;
-  for seep in map.seeps {
-    if not game.dice->chance(rules.terrain.puff.chance) { continue; }
+  for seep in map.seeps if game.dice->chance(rules.terrain.puff.chance) {
     var at = game.dice->pick(seep);
     // (None comes out of a bog where that has dried.)
-    if map->tile(at[0], at[1]) != level.FLOOR { elements.release(game, "methane", at[0], at[1], rules.terrain.puff.volume); }
+    if map->tile(..at) != level.FLOOR { elements.release(game, "methane", ..at, rules.terrain.puff.volume); }
   }
   elements.spread(game);
   elements.burn(game);
@@ -229,4 +223,4 @@ fun update(game) {
   game->drift();
 }
 
-return [TRAPS = TRAPS, CASKS = CASKS, lay = lay, spring = spring, trip = trip, scented = scented, bled = bled, update = update];
+return [= TRAPS, CASKS, lay, spring, trip, scented, bled, update];

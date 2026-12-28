@@ -5,6 +5,12 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.256.0 (2026-12-28)
+
+- Scripts run in Nox 0.114.1, which has shorter forms such as `for [x, y] in cells`, `[= x, y]` and `f(..list)` ([its changelog](https://github.com/Aerobird98/nox/blob/master/CHANGELOG.md)).
+- What a script may have to change: an assignment is a statement of its own, `a == b == c` and `not a == b` are errors, and what lists hold is compared with `same(a, b)`.
+- The tutorial and the examples of the documentation are written in the shorter forms.
+
 ## 0.254.0 (2026-12-28)
 
 - `voxel.ground` tells how high a foot stands at a place of a scene, by the models that are `firm` (`voxel.model`).

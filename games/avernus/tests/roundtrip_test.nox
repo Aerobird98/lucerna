@@ -43,7 +43,7 @@ fun played(seed, at) {
     if game.hero.pilot == nil { game->auto(); }
     game->step(10, true);
   }
-  return [game = game, snapshots = snapshots];
+  return [= game, snapshots];
 }
 
 // Plays a game again to the end of the actions.
@@ -83,9 +83,9 @@ fun whole(game) {
 fun difference(one, other, path, met, shared) {
   var kind = type(one);
   if kind != type(other) { return "%(path): %(kind) / %(type(other))"; }
-  if kind == "userdata" { return if serial.encode(one) == serial.encode(other) { nil } else { "%(path): %(one) / %(other)" }; }
-  if kind not in ["list", "map", "object"] { return if one == other { nil } else { "%(path): %(one) / %(other)" }; }
-  if shared[one] or shared[other] { return if one == other { nil } else { "%(path): not the same static table" }; }
+  if kind == "userdata" { return if serial.encode(one) != serial.encode(other) { "%(path): %(one) / %(other)" }; }
+  if kind not in ["list", "map", "object"] { return if one != other { "%(path): %(one) / %(other)" }; }
+  if shared[one] or shared[other] { return if one != other { "%(path): not the same static table" }; }
   // Compared once (a game holds itself, through its actors).
   if met[one] == nil { met[one] = [=]; }
   if met[one][other] != nil { return nil; }
@@ -98,16 +98,15 @@ fun difference(one, other, path, met, shared) {
     }
     return nil;
   }
-  for key, value in one {
+  for key, value in one if not (kind == "object" and key->find("_") == 0) {
     // A private field is the object's own business (see Loop).
-    if kind == "object" and key->find("_") == 0 { continue; }
     var found = difference(value, other[key], "%(path).%(key)", met, shared);
     if found != nil { return found; }
   }
   return nil;
 }
 
-fun same(one, other, what) {
+fun alike(one, other, what) {
   var found = difference(whole(one), whole(other), "", [=], STATIC);
   assert(found == nil, "%(what) differs at %(found)");
 }
@@ -116,7 +115,7 @@ fun testASavedGamePlaysAgainTheSame() {
   for seed in SEEDS {
     var first = played(seed, []).game;
     var again = replayed(play.unwatched(seed, nil), first.record);
-    same(first, again, "seed %(seed) played again");
+    alike(first, again, "seed %(seed) played again");
   }
 }
 
@@ -125,7 +124,7 @@ fun testASnapshotGoesOnTheSame() {
     var first = played(seed, [150, 400]);
     for snapshot in first.snapshots {
       var again = replayed(play.fromSnapshot(snapshot, first.game.record, []), first.game.record);
-      same(first.game, again, "seed %(seed) from the snapshot at %(snapshot.next)");
+      alike(first.game, again, "seed %(seed) from the snapshot at %(snapshot.next)");
     }
   }
 }
@@ -135,7 +134,7 @@ fun testASnapshotWrittenOutGoesOnTheSame() {
   var snapshot = first.snapshots[0];
   var read = serial.decode(serial.encode(snapshot, play.KNOWN), play.KNOWN);
   var again = replayed(play.fromSnapshot(read, first.game.record, []), first.game.record);
-  same(first.game, again, "the snapshot at %(snapshot.next) written out and read in");
+  alike(first.game, again, "the snapshot at %(snapshot.next) written out and read in");
 }
 
 // The static data is shared by a game and its copies (see play.KNOWN),
@@ -151,9 +150,8 @@ fun testAGameLeavesTheStaticDataAsItWas() {
 // data, and play.TABLES names each, or a copy of a game would copy it.
 // (The outputs are not among them: a game holds nothing of theirs.)
 fun testEveryTableIsKnown() {
-  for name, module in [level = level, log = log, actions = actions, autopilot = autopilot, tactics = tactics, monsters = monsters, machines = machines, items = items, effects = effects, stats = stats, magic = magic, runics = runics, elements = elements, terrain = terrain, moves = moves, rules = rules, events = events] {
-    for key, value in module {
-      if key != key->upper() or type(value) not in ["list", "map"] { continue; }
+  for name, module in [= level, log, actions, autopilot, tactics, monsters, machines, items, effects, stats, magic, runics, elements, terrain, moves, rules, events] {
+    for key, value in module if key == key->upper() and type(value) in ["list", "map"] {
       assert(play.TABLES["%(name).%(key)"] == value, "play.TABLES leaves out %(name).%(key)");
     }
   }

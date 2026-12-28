@@ -58,22 +58,22 @@ fun testEveryTileHasAModel() {
     for style in architect.STYLES->keys() { every("%(what) in the %(style)", keys, fun(key) { around(fun(x, y) { forms.tile(key, nil, x, y, style); }); }); }
   };
   // (What goes by its sides alone has a test of its own, and in beside_test.)
-  var keys = for tile, kind in level.TILES { if not (kind.key in ["wall", "secretDoor", "trap", "bridge", "stones"]) { kind.key } };
+  var keys = for tile, kind in level.TILES if kind.key not in ["wall", "secretDoor", "trap", "bridge", "stones"] { kind.key };
   shows("tile", keys);
   // What it names as lying under it or on it, or as what it is with someone there.
   var named = [];
   for key in keys {
     var about = forms.about(key);
-    for other in [about.on, about.low, about.shoved] .. (about.bears or [=])->keys() { if other != nil { named->push(other); } }
+    for other in [about.on, about.low, about.shoved] .. (about.bears or [=])->keys() if other != nil { named->push(other); }
   }
   assert(#named > 20, "%(named)");
   shows("tile", named .. ["drop", "lowtorch", "doorway", "passage", "lowdoorway", "lowpassage", "brink"]);
   every("side of a chasm", [2, 3], fun(side) { around(fun(x, y) { assert(forms.sideOf(0, forms.cliff(side, x, y)[1]) == side); }); });
-  shows("decor", for key in level.DECOR->keys() { if not (key in forms.WALLS) { key } });
+  shows("decor", for key in level.DECOR->keys() if key not in forms.WALLS { key });
   every("trap", terrain.TRAPS->keys(), fun(key) { forms.tile("trap", key, 0, 0); });
   var gathers = 0;
   every("edge", ["wall", "torch", "water", "grass", "chasm", "floor"], fun(key) { around(fun(x, y) { gathers += if forms.edge(key, y % 2 == 0, x % 4, x, y) == nil { 0 } else { 1 }; }); });
-  assert(gathers > 40 and gathers < 160, "something gathers on %(gathers) sides of 216");
+  assert(40 < gathers < 160, "something gathers on %(gathers) sides of 216");
   every("wall that crumbles in the", architect.STYLES->keys(), fun(style) { around(fun(x, y) { forms.edge("wall", false, x % 4, x, y, style); }); });
 }
 
@@ -88,8 +88,8 @@ fun testWhatBarsTheWayCastsAShade() {
   for key in (for tile, kind in level.TILES { kind.key }) .. level.DECOR->keys() {
     var its = forms.about(key);
     if its.casts { assert(not (its.ground or its.built or its.grows or its.hangs), "%(key) casts a shade"); }
-    for other in [its.low, its.shoved] {
-      if other != nil { assert((forms.about(other).casts or false) == (its.casts or false), "%(other) casts none as %(key) does"); }
+    for other in [its.low, its.shoved] if other != nil {
+      assert((forms.about(other).casts or false) == (its.casts or false), "%(other) casts none as %(key) does");
     }
   }
 }
@@ -103,8 +103,8 @@ fun testNoPatternComesBack() {
   var sides = [sward = [0, 1, 2, 3], wall = [0]];
   for key, looks in [floor = 32, water = 24, sward = 16, grass = 10, weed = 16, wall = 12] {
     var lie = fun(x, y) {
-      var one = if sides[key] == nil { forms.tile(key, nil, x, y) } else { forms.sided(key, sides[key], x, y) };
-      return one[0] * 8 + one[1];
+      var [model, turn] = if sides[key] == nil { forms.tile(key, nil, x, y) } else { forms.sided(key, sides[key], x, y) };
+      return model * 8 + turn;
     };
     var all = [];
     for y in range(wide + far) {
@@ -114,7 +114,7 @@ fun testNoPatternComesBack() {
       for u in range(if v == 0 { 1 } else { 0 }, far) {
         var alike = 0;
         for y in range(wide) {
-          for x in range(wide) { if all[y * (wide + far) + x] == all[(y + v) * (wide + far) + x + u] { alike += 1; } }
+          for x in range(wide) if all[y * (wide + far) + x] == all[(y + v) * (wide + far) + x + u] { alike += 1; }
         }
         assert(alike * looks < (if u + v == 1 { 1 } else { 2 * wide * wide }), "%(alike) of %(key) are like the one %(u) and %(v) cells on");
       }
@@ -129,15 +129,14 @@ fun testNoStatueIsLikeOneNearIt() {
   for plan in rooms.PLANS {
     var statues = [];
     for y, row in plan.rows {
-      for x in range(#row) { if row[x] == "P" { statues->push([x, y]); } }
+      for x in range(#row) if row[x] == "P" { statues->push([x, y]); }
     }
     for i, one in statues {
-      for other in statues[: i] {
-        if (one[0] - other[0]) ** 2 + (one[1] - other[1]) ** 2 > 16 { continue; }
+      for other in statues[: i] if (one[0] - other[0]) ** 2 + (one[1] - other[1]) ** 2 <= 16 {
         pairs += 1;
         for shift in range(4) {
-          var kinds = for at in [one, other] { forms.tile("statue", nil, at[0] + shift % 2, at[1] + shift \ 2)[0] };
-          assert(kinds[0] != kinds[1], "two alike in the %(plan.name): %(one) and %(other)");
+          var [first, second] = for [x, y] in [one, other] { forms.tile("statue", nil, x + shift % 2, y + shift \ 2)[0] };
+          assert(first != second, "two alike in the %(plan.name): %(one) and %(other)");
         }
       }
     }
@@ -150,7 +149,7 @@ fun testNoRockIsLikeOneNearIt() {
     for at in range(144) {
       var x = 2 + at % 12;
       var y = 2 + at \ 12;
-      var alike = for other in rl.around(x, y, 2) { if forms.tile(key, nil, other[0], other[1])[0] == forms.tile(key, nil, x, y)[0] { other } };
+      var alike = for other in rl.around(x, y, 2) if forms.tile(key, nil, ..other)[0] == forms.tile(key, nil, x, y)[0] { other };
       assert(#alike == 1, "%(key): as at %(x) %(y) it is at %(alike)");
     }
   }
@@ -158,7 +157,7 @@ fun testNoRockIsLikeOneNearIt() {
 
 // What flies off someone struck, and off a pod that bursts.
 fun testAllThatIsStruckHasASpray() {
-  every("spray", for key, breed in monsters.BREEDS { if not breed.flesh { key } }, fun(key) { forms.spray(key); });
+  every("spray", for key, breed in monsters.BREEDS if not breed.flesh { key }, fun(key) { forms.spray(key); });
   every("spray", for herb, kind in level.HERBS { level.TILES[kind.pod].key } .. ["blood"], fun(key) { forms.spray(key); });
 }
 
@@ -171,14 +170,14 @@ fun testWhatIsOnATileIsSeen() {
     for key in hides { assert((forms.low(key, on) == key) == (key == "cage" and on == "item"), "%(key) under %(on)"); }
     around(fun(x, y) { forms.tile(forms.low("grass", on), nil, x, y); });
   }
-  for breed in ["jackal", "troll", "marshtroll", "bear", "acidmound"] { assert(breed in monsters.BREEDS->keys() and forms.size([breed = breed]) == "broad", breed); }
+  for breed in ["jackal", "troll", "marshtroll", "bear", "acidmound"] { assert(breed in monsters.BREEDS->keys() and forms.size([= breed]) == "broad", breed); }
 }
 
 // Some sides of a cell, or some corners, each a bit of a number.
-fun some(bits) { return for i in range(4) { if bits \ [1, 2, 4, 8][i] % 2 == 1 { i } }; }
+fun some(bits) { for i in range(4) if bits \ [1, 2, 4, 8][i] % 2 == 1 { i } }
 // The name of those that a model has (SIDED in forms.nox).
 def OWN = [none = [], one = [0], two = [0, 1], across = [0, 2], three = [0, 1, 2], all = range(4)];
-fun own(those) { return (for name, all in OWN { if #all == #those and #(for one in all { if one in those { one } }) == #all { name } })[0]; }
+fun own(those) { (for name, all in OWN if #all == #those and #(for one in all if one in those { one }) == #all { name })[0] }
 
 // A wall has a model whichever of its sides are open, also with something in it,
 // and a bridge whichever it leads to, turned so that the sides of the model are
@@ -190,11 +189,11 @@ fun testEveryWallAndBridgeHasAModel() {
     for style in about.only or architect.STYLES->keys() {
       every("%(kind) in the %(style)", for bits in range(from, 16) { some(bits) }, fun(open) {
         around(fun(x, y) {
-          var form = forms.sided(kind, open, x, y, style);
-          var known = own(for side in range(4) { if forms.sideOf(side, form[1]) in open { side } });
+          var [model, turn] = forms.sided(kind, open, x, y, style);
+          var known = own(for side in range(4) if forms.sideOf(side, turn) in open { side });
           var name = "voxels/tiles/%(if about.built { "%(style)/" } else { "" })%(kind)-%(known)";
           var many = if kind == "wall" { [one = 6, two = 3][known] or 1 } else { about.many or 1 };
-          assert(form[0] in for i in range(many) { voxel.model("%(name)%(i + 1).vox") }, "it is turned by %(form[1])");
+          assert(model in for i in range(many) { voxel.model("%(name)%(i + 1).vox") }, "it is turned by %(turn)");
         });
       });
     }
@@ -208,7 +207,7 @@ fun testEveryBreedHasAModel() {
   for breed, many in forms.COATS {
     for what in ["idle", "move", "strike", "asleep", "fall"] {
       var coats = [=];
-      every("coat of the %(breed) (%(what))", range(many * 2), fun(coat) { coats["%(forms.figureOf([kind = "monster", breed = breed, coat = coat], what))"] = true; });
+      every("coat of the %(breed) (%(what))", range(many * 2), fun(coat) { coats["%(forms.figureOf([= kind = "monster", breed, coat], what))"] = true; });
       assert(#coats == many, "the %(breed) (%(what)) has %(#coats) coats");
     }
   }
@@ -251,8 +250,8 @@ fun testUnevenGroundRisesAndFalls() {
       var here = forms.heave(x, y);
       if here != nil { many[here] += 1; }
       if here != "low" { continue; }
-      for side in forms.SIDES { assert(forms.heave(x + side[0], y + side[1]) != "high", "low beside high at %(x) %(y)"); }
-      assert(#(for to in [[1, 0], [0, 1], [1, 1]] { if forms.heave(x + to[0], y + to[1]) == "low" { to } }) < 3, "all is low at %(x) %(y)");
+      for [dx, dy] in forms.SIDES { assert(forms.heave(x + dx, y + dy) != "high", "low beside high at %(x) %(y)"); }
+      assert(#(for to in [[1, 0], [0, 1], [1, 1]] if forms.heave(x + to[0], y + to[1]) == "low" { to }) < 3, "all is low at %(x) %(y)");
     }
   }
   assert(many.low > 800 and many.high > 600, "%(many) of 4096");
@@ -263,14 +262,13 @@ fun testUnevenGroundLiesAsItsCornersDo() {
   var made = 0;
   for kind, from in [mud = range(1, 16), clod = [0]] {
     for sides in for bits in from { some(bits) } {
-      for corners in for bits in range(1, 16) { some(bits) } {
-        if kind == "mud" and (#corners == 4 or #(for one in corners { if one in sides and (one + 1) % 4 in sides { one } }) < #corners) { continue; }
+      for corners in for bits in range(1, 16) { some(bits) } if not (kind == "mud" and (#corners == 4 or #(for one in corners if one in sides and (one + 1) % 4 in sides { one }) < #corners)) {
         around(fun(x, y) {
-          var form = forms.sided(kind, sides, x, y, nil, corners);
-          var known = own(for side in range(4) { if forms.sideOf(side, form[1]) in sides { side } });
-          var about = own(for corner in corners { forms.cornerAt(corner, form[1]) });
+          var [model, turn] = forms.sided(kind, sides, x, y, nil, corners);
+          var known = own(for side in range(4) if forms.sideOf(side, turn) in sides { side });
+          var about = own(for corner in corners { forms.cornerAt(corner, turn) });
           var all = for i in range(forms.about(kind).many) { voxel.model("voxels/tiles/%(kind)-%(known)-%(about)%(i + 1).vox") };
-          assert(form[0] in all, "%(kind) going on at %(sides), about %(corners), turned by %(form[1])");
+          assert(model in all, "%(kind) going on at %(sides), about %(corners), turned by %(turn)");
         });
         made += 1;
       }
@@ -283,7 +281,7 @@ fun testUnevenGroundLiesAsItsCornersDo() {
 fun testAllGearHasAModel() {
   for what in ["idle", "move", "strike", "shoot", "fall"] {
     // (What the other hand strikes with is put away to shoot.)
-    every("gear (%(what))", for key, kind in items.KINDS { if kind.category == "armour" or (kind.category == "weapon" and (kind.shoots != nil or what != "shoot")) { key } }, fun(key) { assert(voxel.ticks(forms.gear(key, what)) <= voxel.ticks(forms.figure("hero", what))); });
+    every("gear (%(what))", for key, kind in items.KINDS if kind.category == "armour" or (kind.category == "weapon" and (kind.shoots != nil or what != "shoot")) { key }, fun(key) { assert(voxel.ticks(forms.gear(key, what)) <= voxel.ticks(forms.figure("hero", what))); });
   }
 }
 
@@ -300,7 +298,7 @@ fun testEveryGasHasAModel() {
 
 fun testEveryItemHasAModel() {
   var told = ["potion", "scroll", "staff", "wand", "ring"];
-  every("kind", for key, kind in items.KINDS { if not (kind.category in told) { key } }, fun(key) { forms.kind(key, items.KINDS[key].category, nil); });
+  every("kind", for key, kind in items.KINDS if kind.category not in told { key }, fun(key) { forms.kind(key, items.KINDS[key].category, nil); });
   for category, looks in [potion = items.COLOURS, ring = items.GEMS, staff = items.WOODS, wand = items.METALS] {
     every(category, looks, fun(seems) { forms.kind(nil, category, seems); });
   }
@@ -312,9 +310,9 @@ fun testEveryItemHasAModel() {
 fun thing(key, count) {
   var kind = items.KINDS[key];
   var looks = items.CATEGORIES[kind.category].looks;
-  return [key = key, category = kind.category, seems = if looks == nil { nil } else { looks[0] }, count = count];
+  return [= key, category = kind.category, seems = if looks != nil { looks[0] }, count];
 }
-fun missile(key) { return items.KINDS[key].thrown != nil or items.KINDS[key].category == "ammo"; }
+fun missile(key) { items.KINDS[key].thrown != nil or items.KINDS[key].category == "ammo" }
 
 // One arrow is seen as one, whichever way it lies, and a few are a bundle. All
 // else is what it is, a scroll with the name of a bolt too, and shows its front
@@ -340,10 +338,10 @@ fun testALevelShows() {
   var g = scene.alone(4);
   var hero = g.hero;
   var around = [[2, 0, "wall"], [0, 2, "water"], [1, 2, "deep"], [-2, 0, "grass"], [-2, 1, "grass"], [2, 2, "chasm"], [3, 2, "bridge"], [0, -3, "torch"], [1, -3, "door"], [-1, -3, "statue"], [3, -2, "wall"], [3, -1, "wall"]];
-  for one in around {
-    for tile, kind in level.TILES { if kind.key == one[2] { g.level->setTile(hero.x + one[0], hero.y + one[1], tile); } }
+  for [dx, dy, key] in around {
+    for tile, kind in level.TILES if kind.key == key { g.level->setTile(hero.x + dx, hero.y + dy, tile); }
   }
-  for one in [["rat", 1, 1, true], ["bat", -1, 1, false], ["goblin", -2, 0, false]] { scene.put(g, one[0], hero.x + one[1], hero.y + one[2], one[3]); }
+  for [breed, dx, dy, asleep] in [["rat", 1, 1, true], ["bat", -1, 1, false], ["goblin", -2, 0, false]] { scene.put(g, breed, hero.x + dx, hero.y + dy, asleep); }
   elements.release(g, "caustic", hero.x, hero.y - 1, 60);
   g->lay(items.Item("dagger"), hero.x - 1, hero.y);
   g->look();
@@ -356,8 +354,8 @@ fun testALevelShows() {
   for changed in range(2) {
     voxels.draw(world, 10, 0, 60, 34, 0);
     var at = voxels.shown(world, eye.x, eye.y);
-    assert(at[0] == 40 and at[1] == 17, "the hero shows at %(at)");
-    var cell = voxels.onLevel(world, at[0], at[1])[-1];
+    assert(same(at, [40, 17]), "the hero shows at %(at)");
+    var cell = voxels.onLevel(world, ..at)[-1];
     assert(cell.x == eye.x and cell.y == eye.y, "and %(cell) is there");
     voxels.mark(world, eye.x, eye.y, "#ff0000");
     // Outside the picture, which is as large as the grid, no cell shows.
@@ -374,9 +372,9 @@ fun testALevelShows() {
 fun testTheDarkIsAnotherOnEveryLevel() {
   var had = [];
   var dark = fun(depth, mood, facts = [=]) {
-    facts.place = [depth = depth, depths = 8, mood = mood];
+    facts.place = [= depth, depths = 8, mood];
     var colour = forms.dark(facts);
-    assert(not (colour in had), "the dark of a %(mood) level %(depth) is that of another");
+    assert(colour not in had, "the dark of a %(mood) level %(depth) is that of another");
     had->push(colour);
     return colour;
   };
@@ -613,7 +611,7 @@ fun testWhoIsHurledDoesNotWalk() {
   moments.goes(31.04);
   assert(poses.stands(rat)[0] == 5, "it is at %(poses.stands(rat)[0]) before the blow");
   moments.goes(31.13);
-  assert(poses.stands(rat)[0] > 5.5 and poses.stands(rat)[0] < 7 and poses.posed(rat)[2] == "idle" and poses.facing(rat) == way, "it goes by itself");
+  assert(5.5 < poses.stands(rat)[0] < 7 and poses.posed(rat)[2] == "idle" and poses.facing(rat) == way, "it goes by itself");
   moments.goes(31.3);
   assert(poses.stands(rat)[0] == 7);
   rat.x = 8;
@@ -637,8 +635,8 @@ fun testWhoStrikesLunges() {
     assert(poses.stands(rat)[0] == 5);
     places->push(poses.stands(rat)[1]);
   }
-  assert(places[0] < 7 and places[2] > 7.2 and places[2] < 8, "it goes %(places)");
-  assert(wait > 0 and wait < 3 * moments.POSE, "it is felt after %(wait)");
+  assert(places[0] < 7 and 7.2 < places[2] < 8, "it goes %(places)");
+  assert(0 < wait < 3 * moments.POSE, "it is felt after %(wait)");
   moments.goes(31);
   assert(poses.stands(rat)[1] == 7 and poses.hits(rat) == 0);
   poses.strikes(rat, 5, 11);
@@ -652,7 +650,7 @@ fun testWhoStrikesLunges() {
 fun testLightComesWithWhoCarriesIt() {
   var hero = [kind = "hero", x = 5, y = 7, conditions = []];
   var facts = [lamps = [[5, 8, 7, "#ffcc88"], [5, 7, 3, "#ffffff"]]];
-  var world = [things = [[kind = "item", x = 6, y = 7], hero], facts = facts];
+  var world = [= things = [[kind = "item", x = 6, y = 7], hero], facts];
   moments.forget();
   moments.goes(30);
   poses.sees(world.things);
@@ -680,14 +678,15 @@ fun testLightComesWithWhoCarriesIt() {
 // a corner for a moment.
 fun testOnItsWayOneIsOverNoThirdCell() {
   for way in range(9) {
-    var step = [way % 3 - 1, way \ 3 - 1];
+    var dx = way % 3 - 1;
+    var dy = way \ 3 - 1;
     var rat = [kind = "monster", id = 0, breed = "rat", x = 5, y = 7];
     moments.forget();
     moments.goes(40);
     poses.sees([rat]);
     moments.goes(41);
-    rat.x += step[0];
-    rat.y += step[1];
+    rat.x += dx;
+    rat.y += dy;
     poses.sees([rat]);
     for part in range(17) {
       moments.goes(41 + poses.SLIDE * part / 16);
@@ -743,8 +742,8 @@ fun testStepsAndBlowsAreMadeInPoses() {
   g->look();
   var world = known->update(g);
   var hero = nil;
-  for one in world.things { if one.kind == "hero" { hero = one; } }
-  var model = fun(what) { return forms.figure("hero", what); };
+  for one in world.things if one.kind == "hero" { hero = one; }
+  var model = fun(what) { forms.figure("hero", what) };
   var time = 0;
   var drawn = fun(seconds) {
     time += seconds;
@@ -763,7 +762,7 @@ fun testStepsAndBlowsAreMadeInPoses() {
     assert(poses.stands(hero)[0] == hero.x - 1, "it is there at once");
     assert(drawn(0.06)[1] == pose[1] + 1, "the step does not go on");
     var on = poses.stands(hero)[0];
-    assert(on > hero.x - 1 and on < hero.x and on * 16 == math.floor(on * 16), "it is at %(on)");
+    assert(hero.x - 1 < on < hero.x and on * 16 == math.floor(on * 16), "it is at %(on)");
     assert(drawn(1)[0] == model("idle") and poses.stands(hero)[0] == hero.x, "the step does not end");
   }
   assert(first[0] != first[1], "both steps are made with one foot");
@@ -790,7 +789,7 @@ fun testStepsAndBlowsAreMadeInPoses() {
 fun testAMoveIsMadeInPosesOfItsOwn() {
   moments.forget();
   moments.goes(20);
-  var one = fun(breed) { return [kind = "monster", id = 7, breed = breed, x = 5, y = 7, conditions = []]; };
+  var one = fun(breed) { [= kind = "monster", id = 7, breed, x = 5, y = 7, conditions = []] };
   for move, who in forms.ACTS {
     for breed in who {
       var maker = one(breed);
@@ -912,7 +911,7 @@ fun testTheViewIsMoved() {
     screens.show(nil);
     screens.draw(1, nil);
     var last = view.shown(world, hero.x, hero.y);
-    assert(last[0] == before[0] and last[1] == before[1], "in %(name) the view is not back");
+    assert(same(last, before), "in %(name) the view is not back");
   }
   settings.set("view", nil);
 }
@@ -941,7 +940,7 @@ fun testTheVoxelsAreSeenNearer() {
 fun testAllThatFliesHasAModel() {
   for dy in range(-2, 3) {
     for dx in range(-2, 3) {
-      every("bolt", items.BOLTS->keys(), fun(key) { assert(forms.flight([key = key], dx, dy).tail != nil); });
+      every("bolt", items.BOLTS->keys(), fun(key) { assert(forms.flight([= key], dx, dy).tail != nil); });
       every("kind", items.KINDS->keys(), fun(key) {
         var one = thing(key, 1);
         var flight = forms.flight(one, dx, dy);
@@ -975,25 +974,25 @@ fun happening() {
   g->look();
   var world = percept.Percept(g.level.width, g.level.height)->update(g);
   var hero = nil;
-  for one in world.things { if one.kind == "hero" { hero = one; } }
+  for one in world.things if one.kind == "hero" { hero = one; }
   var x = hero.x;
   var y = hero.y;
   var item = [key = "healing", category = "potion", seems = "crimson"];
   var around = rl.around(x, y, 1);
   return [world, hero, [
-    ["aims", [who = hero, x = x + 1, y = y]], ["flies", [from = [x, y], path = [[x + 1, y], [x + 2, y]], bolt = "firebolt"]], ["flies", [from = [x, y], path = [[x + 1, y]], item = [key = "sword", category = "weapon"]]],
-    ["flashes", [cells = around, bolt = "fireball"]], ["flashes", [cells = around, item = item]], ["flashes", [cells = around, flash = "current", wait = 0]],
-    ["flashes", [cells = [[x, y]], flash = "hurt", who = hero, by = [x = x + 1, y = y]]], ["explode", [cells = around]], ["explode", [cells = []]], ["notices", [who = hero]], ["afflicted", [who = hero, condition = "wet", fresh = true]],
-    ["pickup", [who = hero, at = [x = x, y = y], item = item]], ["splashes", [at = [x = x, y = y]]], ["trap", [x = x, y = y]], ["pod", [at = [x = x, y = y], pod = "pods"]], ["heals", [who = hero]],
-    ["teleported", [who = hero, from = [x + 3, y]]], ["mapped", [at = [x = x, y = y], cells = around]], ["makes", [who = hero, move = "howl", cry = true]], ["alarm", [x = x, y = y]], ["level", [depth = 2]]
+    ["aims", [= who = hero, x = x + 1, y]], ["flies", [from = [x, y], path = [[x + 1, y], [x + 2, y]], bolt = "firebolt"]], ["flies", [from = [x, y], path = [[x + 1, y]], item = [key = "sword", category = "weapon"]]],
+    ["flashes", [cells = around, bolt = "fireball"]], ["flashes", [= cells = around, item]], ["flashes", [cells = around, flash = "current", wait = 0]],
+    ["flashes", [cells = [[x, y]], flash = "hurt", who = hero, by = [= x = x + 1, y]]], ["explode", [cells = around]], ["explode", [cells = []]], ["notices", [who = hero]], ["afflicted", [who = hero, condition = "wet", fresh = true]],
+    ["pickup", [= who = hero, at = [= x, y], item]], ["splashes", [at = [= x, y]]], ["trap", [= x, y]], ["pod", [at = [= x, y], pod = "pods"]], ["heals", [who = hero]],
+    ["teleported", [who = hero, from = [x + 3, y]]], ["mapped", [at = [= x, y], cells = around]], ["makes", [who = hero, move = "howl", cry = true]], ["alarm", [= x, y]], ["level", [depth = 2]]
   ]];
 }
 
 // What there is to know of an event when it happens to nobody the hero
 // knows of.
-fun nobody(event) {
+fun nobody([what, values]) {
   var about = [=];
-  for key, value in event[1] { if not (key in ["who", "at"]) or event[0] == "mapped" { about[key] = value; } }
+  for key, value in values if key not in ["who", "at"] or what == "mapped" { about[key] = value; }
   return about;
 }
 
@@ -1001,12 +1000,11 @@ fun nobody(event) {
 // nothing is left of it in the end.
 fun testEverySightShowsInVoxels() {
   for name, sight in sights.SIGHTS { assert(happens.HAPPENS[name] != nil, "the voxel view does not show '%(name)'"); }
-  var made = happening();
-  var world = made[0];
+  var [world, _, events] = happening();
   var time = 0;
-  for event in made[2] {
+  for event in events {
     voxels.draw(world, 10, 0, 60, 34, time);
-    assert(voxels.happens(world, event[0], event[1]), event[0]);
+    assert(voxels.happens(world, ..event), event[0]);
     // Nobody the hero knows of: nothing to see, and no harm.
     if event[1].who != nil {
       voxels.happens(world, event[0], nobody(event));
@@ -1027,7 +1025,7 @@ fun row(keys) {
   var hero = g.hero;
   for i, key in keys {
     var mark = level.DECOR[key];
-    for tile, kind in level.TILES { if kind.key == key or (mark != nil and mark.on[0] == tile) { g.level->setTile(hero.x + 1 + i, hero.y, tile); } }
+    for tile, kind in level.TILES if kind.key == key or (mark != nil and mark.on[0] == tile) { g.level->setTile(hero.x + 1 + i, hero.y, tile); }
     if mark != nil { g.level.marks[g.level->index(hero.x + 1 + i, hero.y)] = key; }
   }
   var eye = percept.Percept(g.level.width, g.level.height);
@@ -1037,7 +1035,7 @@ fun row(keys) {
   };
   moments.forget();
   shows(0);
-  return [game = g, hero = hero, world = eye.world, shows = shows];
+  return [= game = g, hero, world = eye.world, shows];
 }
 
 // A door shuts behind whoever comes through it, and not on them; and what is
@@ -1053,7 +1051,7 @@ fun testNothingShutsOnWhoGoesOn() {
       if key == "door" { made.game.level->setTile(x, y, if to == x { level.OPEN_DOOR } else { level.DOOR }); }
       made.shows(time);
     };
-    var lies = fun() { return (for one in beside.lies(made.world, x, y) { "%(one[0]) %(one[1])" })->join(", "); };
+    var lies = fun() { (for one in beside.lies(made.world, x, y) { "%(one[0]) %(one[1])" })->join(", ") };
     goes(x - 1, 5);
     var shut = lies();
     goes(x, 10);
@@ -1074,14 +1072,14 @@ fun testNothingShutsOnWhoGoesOn() {
 // has it at a time.
 fun feet(made, kind, time) {
   made.shows(time);
-  return figures.shows(made.world, (for one in made.world.things { if one.kind == kind { one } })[-1])[0].z;
+  return figures.shows(made.world, (for one in made.world.things if one.kind == kind { one })[-1])[0].z;
 }
 // Whether at least a quarter of a foot in the middle of a cell has something right
 // under it that lies there, if it is so high.
 fun rests(world, x, y, high) {
   var under = [=];
   for one in beside.lies(world, x, y) {
-    for at in voxel.layer(one[0], high + 11 + one[3], one[1]) { if math.min(at[0], at[1]) >= 12 and math.max(at[0], at[1]) < 20 { under[at[1] * 32 + at[0]] = true; } }
+    for [cx, cy] in voxel.layer(one[0], high + 11 + one[3], one[1]) if math.min(cx, cy) >= 12 and math.max(cx, cy) < 20 { under[cy * 32 + cx] = true; }
   }
   return #under >= 16;
 }
@@ -1092,7 +1090,7 @@ fun rests(world, x, y, high) {
 def HIGH = [stairs = -7, bed = -4, water = -5, mud = -2, chair = 8, altar = 10, cage = 10, broken = 3, rubble = 2, midbasin = 4, topbasin = 10];
 def BROAD = [chair = 0, broken = 1];
 fun testAllIsOnTheGround() {
-  var keys = (for tile, kind in level.TILES { if not (level.blocked(tile) or level.solid(tile) or kind.key == "trap") { kind.key } }) .. for key, kind in level.DECOR { if not level.blocked(kind.on[0]) { key } };
+  var keys = (for tile, kind in level.TILES if not (level.blocked(tile) or level.solid(tile) or kind.key == "trap") { kind.key }) .. for key, kind in level.DECOR if not level.blocked(kind.on[0]) { key };
   assert(#keys > 25, "%(keys)");
   var wrong = [];
   for key in keys {
@@ -1163,7 +1161,7 @@ fun testWhatLiesUnderSomeoneIsNotSeen() {
     var made = row(["floor"]);
     made.game->lay(items.Item("longbow"), made.hero.x + 1, made.hero.y);
     made.shows(5);
-    made.world->add([kind = "monster", breed = "rat", asleep = false, conditions = [], seen = seen, x = made.hero.x + 1, y = made.hero.y]);
+    made.world->add([= kind = "monster", breed = "rat", asleep = false, conditions = [], seen, x = made.hero.x + 1, y = made.hero.y]);
     made.world.changes += 1;
     voxels.draw(made.world, 10, 0, 60, 34, 6);
     shown->push(voxel.count());
@@ -1210,7 +1208,7 @@ fun testWhatIsTakenUpGoesUpAsOneComes() {
   var high = fun(time) {
     moments.goes(51 + time);
     voxel.clear(0);
-    passing.put(fun(x, y) { return 1; });
+    passing.put(fun(x, y) { 1 });
     return voxel.ground(3, 3) - 22;
   };
   var heights = for time in [0, 0.075, 0.15, 0.3, 0.44, 0.46] { high(time) };
@@ -1222,9 +1220,9 @@ fun testWhatIsTakenUpGoesUpAsOneComes() {
 fun testTheAirOverAPoolIsHigher() {
   // (The highest voxel in the middle of a water is of its face.)
   var face = fun(key) {
-    return (for z in range(40) { if #(for at in voxel.layer(forms.tile(key, nil, 0, 0)[0], z) { if at[0] == 16 and at[1] == 16 { at } }) > 0 { z } })[-1];
+    (for z in range(40) if #(for at in voxel.layer(forms.tile(key, nil, 0, 0)[0], z) if at[0] == 16 and at[1] == 16 { at }) > 0 { z })[-1]
   };
-  var pools = for key in level.DECOR->keys() { if forms.kin(key) == "basin" { key } };
+  var pools = for key in level.DECOR->keys() if forms.kin(key) == "basin" { key };
   for key in pools { assert(forms.lift(key) == face(key) - face("water"), "%(key) lifts by %(forms.lift(key))"); }
   settings.set("zoom", 2);
   // How far up over a cell something shows that does not without what is done. (A
@@ -1236,18 +1234,18 @@ fun testTheAirOverAPoolIsHigher() {
     var shows = fun() {
       made.world.changes += 1;
       voxels.draw(made.world, 10, 0, 60, 34, 0.1);
-      var middle = voxel.shown(x, y);
+      var [midX, midY] = voxel.shown(x, y);
       var all = [];
       for up in range(20) {
         for aside in range(-4, 5) {
-          for one in voxel.seen(middle[0] + aside, middle[1] - up) { if one[0] == x and one[1] == y { all->push([up, one[2]]); } }
+          for [cx, cy, id] in voxel.seen(midX + aside, midY - up) if cx == x and cy == y { all->push([up, id]); }
         }
       }
       return all;
     };
     var bare = for one in shows() { one[1] };
     does(made, x, y);
-    return (for one in shows() { if not (one[1] in bare) { one[0] } })[-1];
+    return (for one in shows() if one[1] not in bare { one[0] })[-1];
   };
   for what, does in [
     gas = fun(made, x, y) {
@@ -1267,7 +1265,7 @@ fun testTheAirOverAPoolIsHigher() {
 }
 
 // The rings on the water, as text.
-fun rings() { return for ring in passing.rings() { ring->join(" ") }; }
+fun rings() { for ring in passing.rings() { ring->join(" ") } }
 
 // From whoever comes into water a ring runs out as its step ends, a strong one
 // where the water is deep; none on the ground, and none from one that floats. It
@@ -1295,7 +1293,7 @@ fun testWhoComesIntoWaterStirsIt() {
     assert(rings()->join() == "%(hero.x) %(hero.y) %(strength) %(late) 0 %(from)", "%(key): %(rings())");
     for at in voxel.layer(forms.figure("hero", "idle"), 0) { assert(math.max(math.abs(at[0] - 15.5), math.abs(at[1] - 15.5)) < from, "a foot is at %(at)"); }
     var after = late * moments.TICK - time - poses.SLIDE;
-    assert(after > -0.001 and after < moments.TICK, "%(key): the ring runs %(after) after the step");
+    assert(-0.001 < after < moments.TICK, "%(key): the ring runs %(after) after the step");
   }
   assert(forms.about("deep").rings > forms.about("water").rings);
 }
@@ -1326,7 +1324,7 @@ fun testWhatFallsIntoWaterStirsIt() {
 fun testOfRingsAtOnceTheStrongestRuns() {
   var made = row(["deep"]);
   var hero = made.hero;
-  var strengths = fun() { return (for ring in passing.rings() { ring[2] })->join(" "); };
+  var strengths = fun() { (for ring in passing.rings() { ring[2] })->join(" ") };
   hero.x += 1;
   made.shows(10);
   assert(voxels.happens(made.world, "splashes", [at = [x = hero.x, y = hero.y]]));
@@ -1354,13 +1352,13 @@ fun testOfRingsAtOnceTheStrongestRuns() {
 // from one who stood in it when it was first seen.
 fun testDropsStirTheWater() {
   var made = row([]);
-  for at in rl.around(made.hero.x, made.hero.y, 5) { made.game.level->setTile(at[0], at[1], level.WATER); }
+  for at in rl.around(made.hero.x, made.hero.y, 5) { made.game.level->setTile(..at, level.WATER); }
   moments.forget();
   made.shows(10);
   var falls = [];
-  for at in made.world->layer("seen")->cells() {
-    for one in beside.lies(made.world, at[0], at[1]) {
-      if #one > 4 and one[4] != nil { falls->push([at[0], at[1], forms.about("drop").rings, one[2], voxel.ticks(one[0])]->join(" ")); }
+  for [x, y] in made.world->layer("seen")->cells() {
+    for one in beside.lies(made.world, x, y) if #one > 4 and one[4] != nil {
+      falls->push([x, y, forms.about("drop").rings, one[2], voxel.ticks(one[0])]->join(" "));
     }
   }
   assert(#falls > 4 and falls->join() == rings()->join(), "%(#falls) drops, %(#rings()) rings");
@@ -1374,16 +1372,13 @@ fun testDropsStirTheWater() {
 // what happens to nobody the hero knows of shows nothing.
 fun testEverySightShowsInSigns() {
   settings.set("view", "tiles");
-  var made = happening();
-  var world = made[0];
-  var hero = made[1];
+  var [world, hero, events] = happening();
   views.now().draw(world, 10, 0, 60, 34, 0);
   var shown = sights.Sights(world);
   var left = sights.SIGHTS->keys();
-  for event in made[2] .. [["dies", [who = hero]]] {
-    if not (event[0] in left) and sights.SIGHTS[event[0]] == nil { continue; }
-    left = for name in left { if name != event[0] { name } };
-    world->tell(event[0], event[1]);
+  for event in events .. [["dies", [who = hero]]] if not (event[0] not in left and sights.SIGHTS[event[0]] == nil) {
+    left = for name in left if name != event[0] { name };
+    world->tell(..event);
     world->deliver();
     // (A new level only clears, and no cells show nothing.)
     var empty = event[0] == "level" or event[1].cells != nil and #event[1].cells == 0;
@@ -1412,12 +1407,12 @@ fun testBothViewsHoldTheTurnsAsLong() {
     g->look();
     var world = percept.Percept(g.level.width, g.level.height)->update(g);
     var hero = nil;
-    for one in world.things { if one.kind == "hero" { hero = one; } }
+    for one in world.things if one.kind == "hero" { hero = one; }
     views.now().draw(world, 10, 0, 60, 34, 0);
     var shown = sights.Sights(world);
     var steps = [];
     for event in [["notices", [who = hero]], ["flashes", [cells = [[hero.x, hero.y]], flash = "hit", who = hero, by = [x = hero.x + 1, y = hero.y]]], ["flies", [from = [hero.x, hero.y], path = [[hero.x + 1, hero.y], [hero.x + 2, hero.y]], bolt = "venom"]]] {
-      world->tell(event[0], event[1]);
+      world->tell(..event);
       world->deliver();
       var count = 0;
       for world->held() {

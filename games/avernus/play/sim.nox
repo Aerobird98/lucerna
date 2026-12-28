@@ -17,15 +17,15 @@ def IDLE = 1000;  // Actions of the pilot in a row that take no turn before a ga
 
 // What a run is to play, from what the file holds; nil if that is none.
 fun plan(asked) {
-  if type(asked) != "map" { return nil; }
-  var run = [played = [], start = if type(asked.start) == "map" { asked.start } else { nil }, idle = 0, last = -1];
-  for key, value in DEFAULTS { run[key] = if type(asked[key]) == "number" { math.max(1, math.floor(asked[key])) } else { value }; }
+  if asked is not "map" { return nil; }
+  var run = [played = [], start = if asked.start is "map" { asked.start }, idle = 0, last = -1];
+  for key, value in DEFAULTS { run[key] = if asked[key] is "number" { math.max(1, math.floor(asked[key])) } else { value }; }
   return run;
 }
 
 // The seed of the game to play next, and whether all are played.
-fun seed(run) { return run.seed + #run.played; }
-fun done(run) { return #run.played >= run.games; }
+fun seed(run) { run.seed + #run.played }
+fun done(run) { #run.played >= run.games }
 
 // A game is over: what became of it.
 fun record(run, game) {
@@ -43,8 +43,8 @@ fun record(run, game) {
   } else {
     texts.say(game->cause(hero.killer))
   };
-  run.played->push([
-    seed = game.seed, end = end, by = by, depth = game.level.depth, mood = game.level.mood, turns = hero.turns,
+  run.played->push([=
+    seed = game.seed, end, by, depth = game.level.depth, mood = game.level.mood, turns = hero.turns,
     arrived = game.arrived, tally = game.tally
   ]);
 }
@@ -107,7 +107,7 @@ fun summary(run) {
   }
   for row in depths { row.turns = math.round(row.turns / row.reached); }
   var each = for played in run.played { [seed = played.seed, end = played.end, by = played.by, depth = played.depth, mood = played.mood, turns = played.turns] };
-  return [games = #run.played, turns = math.round(turns / math.max(1, #run.played)), ends = ends, depths = depths, killers = killers, tally = tally, each = each];
+  return [= games = #run.played, turns = math.round(turns / math.max(1, #run.played)), ends, depths, killers, tally, each];
 }
 
 // The same to read: a few short tables.
@@ -120,15 +120,15 @@ fun report(run) {
   lines ..= ["", "killed by"];
   var sorted = fun(counts) {
     var keys = counts->keys();
-    keys->sort(fun(a, b) { return if counts[a] != counts[b] { counts[a] > counts[b] } else { a < b }; });
+    keys->sort(fun(a, b) { if counts[a] != counts[b] { counts[a] > counts[b] } else { a < b } });
     return keys;
   };
   for name in sorted(all.killers) { lines->push("  %(padded(name, 28)) %(all.killers[name])"); }
   lines ..= ["", "how often, in all games (a game on average)"];
   var names = all.tally->keys();
-  names->sort(fun(a, b) { return a < b; });
+  names->sort(fun(a, b) { a < b });
   for name in names { lines->push("  %(padded(name, 36)) %(padded(all.tally[name], 7)) %(math.round(all.tally[name] / all.games * 100) / 100)"); }
   return lines->join("\n") .. "\n";
 }
 
-return [plan = plan, seed = seed, frame = frame, summary = summary, report = report];
+return [= plan, seed, frame, summary, report];

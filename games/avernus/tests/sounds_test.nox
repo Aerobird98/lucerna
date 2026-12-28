@@ -33,7 +33,7 @@ fun testWhatIsUnknownIsNotHeard() {
 }
 
 fun testTheSmallSoundHigh() {
-  var high = fun(who) { return sounds.heard("hit", [who = who])[2]; };
+  var high = fun(who) { sounds.heard("hit", [= who])[2] };
   assert(high(nil) == 1 and high([kind = "hero", maxHp = 40]) == 1, "the hero does not sound as it is");
   assert(high([kind = "monster", maxHp = 6]) > 1 and high([kind = "monster", maxHp = 15]) == 1 and high([kind = "monster", maxHp = 35]) < 1, "size is not heard");
 }

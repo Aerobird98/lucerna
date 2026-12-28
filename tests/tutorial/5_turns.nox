@@ -10,11 +10,9 @@ var level = rl.dungeon(COLS, ROWS, rl.rng("wick"));
 var walls = rl.field(COLS, ROWS);
 var cost = rl.field(COLS, ROWS, 1);  // What a step into a cell costs; 0 is a wall.
 for y in range(ROWS) {
-  for x in range(COLS) {
-    if level.tiles->get(x, y) == 0 {
-      walls->set(x, y, 1);
-      cost->set(x, y, 0);
-    }
+  for x in range(COLS) if level.tiles->get(x, y) == 0 {
+    walls->set(x, y, 1);
+    cost->set(x, y, 0);
   }
 }
 var known = rl.field(COLS, ROWS);
@@ -23,20 +21,13 @@ def GLYPHS = ["#", ".", "+"];
 // Whatever takes turns: the hero and the monsters alike.
 class Creature is turn.Actor {
   var x, y, glyph, colour;
-
-  fun init(self, x, y, glyph, colour) {
-    self.x = x;
-    self.y = y;
-    self.glyph = glyph;
-    self.colour = colour;
-  }
 }
 
 // The hero's actions are the player's orders: it waits for a key.
 class Hero is Creature {
-  var order;
+  var order = nil;
 
-  fun ordered(self) { return true; }
+  fun ordered(self) { true }
 
   fun nextAction(self, game) {
     def action = self.order;
@@ -48,7 +39,10 @@ class Hero is Creature {
 // A rat is slow, and comes down the Dijkstra map towards the hero.
 class Rat is Creature {
   fun init(self, x, y) {
-    Creature.init(self, x, y, "r", "#b08a6a");
+    self.x = x;
+    self.y = y;
+    self.glyph = "r";
+    self.colour = "#b08a6a";
     self.speed = turn.NORMAL \ 2;
   }
 
@@ -64,11 +58,6 @@ class Rat is Creature {
 class Walk {
   var dx, dy;
 
-  fun init(self, dx, dy) {
-    self.dx = dx;
-    self.dy = dy;
-  }
-
   fun perform(self, game, actor) {
     var x = actor.x + self.dx;
     var y = actor.y + self.dy;
@@ -83,25 +72,18 @@ class Walk {
 class Game {
   var hero, creatures;
 
-  fun init(self, hero, creatures) {
-    self.hero = hero;
-    self.creatures = creatures;
-  }
-
   fun at(self, x, y) {
-    for creature in self.creatures {
-      if creature.x == x and creature.y == y { return creature; }
-    }
+    for creature in self.creatures if creature.x == x and creature.y == y { return creature; }
     return nil;
   }
 }
 
-fun middle(room) { return [room.x + room.width \ 2, room.y + room.height \ 2]; }
+fun middle(room) { [room.x + room.width \ 2, room.y + room.height \ 2] }
 
 def start = middle(level.rooms[0]);
 def lair = middle(level.rooms[1]);
-var hero = Hero(start[0], start[1], "@", "#ffd579");
-var game = Game(hero, [hero, Rat(lair[0], lair[1])]);
+var hero = Hero(..start, "@", "#ffd579");
+var game = Game(hero, [hero, Rat(..lair)]);
 var loop = turn.Loop(game);
 for creature in game.creatures { loop->add(creature); }
 
@@ -111,7 +93,7 @@ screen.run([
   key = fun(name) {
     if name == "escape" { screen.quit(); }
     var step = STEPS[name];
-    if step != nil { hero.order = Walk(step[0], step[1]); }
+    if step != nil { hero.order = Walk(..step); }
   },
   update = fun(seconds) { loop->update(seconds); },
   draw = fun() {
@@ -126,10 +108,8 @@ screen.run([
         }
       }
     }
-    for creature in game.creatures {
-      if seen->get(creature.x, creature.y) == 1 {
-        screen.put(creature.x, creature.y, creature.glyph, creature.colour);
-      }
+    for creature in game.creatures if seen->get(creature.x, creature.y) == 1 {
+      screen.put(creature.x, creature.y, creature.glyph, creature.colour);
     }
   }
 ]);

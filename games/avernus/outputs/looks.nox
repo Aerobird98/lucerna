@@ -289,30 +289,30 @@ def SCROLL = palette.stone4;  // The colour of every scroll.
 def PLAIN = palette.grey4;    // The colour of an item with no other.
 
 // [sign, colour, ground] of a tile, by the tile's key.
-fun tile(key) { return TILES[key]; }
+fun tile(key) { TILES[key] }
 // [sign, colour] of what lies there only to be seen, of a trap found (nil
 // if it has no sign), of a breed and of the hero.
-fun decor(key) { return DECOR[key]; }
-fun trap(key) { return TRAPS[key]; }
-fun breed(key) { return BREEDS[key]; }
+fun decor(key) { DECOR[key] }
+fun trap(key) { TRAPS[key] }
+fun breed(key) { BREEDS[key] }
 fun health(hero) {
-  for look in HEALTH { if hero.hp > hero.maxHp * look[0] { return look; } }
+  for look in HEALTH if hero.hp > hero.maxHp * look[0] { return look; }
   return HEALTH[-1];
 }
-fun hero(hero) { return ["@", health(hero)[1]]; }
-fun condition(key) { return CONDITIONS[key]; }
-fun flame(dice) { return dice->pick(FLAMES); }
+fun hero(hero) { ["@", health(hero)[1]] }
+fun condition(key) { CONDITIONS[key] }
+fun flame(dice) { dice->pick(FLAMES) }
 // A colour of the rainbow, for one who sees things: another at every beat.
-fun rainbow(x, y, beat) { return RAINBOW[(x * 31 + y * 17 + beat) % #RAINBOW]; }
+fun rainbow(x, y, beat) { RAINBOW[(x * 31 + y * 17 + beat) % #RAINBOW] }
 // The colour a cell in sight sways in to such a one (`dreaming`: one cell in three
 // dances), and to one who sees all through the water (`under`); nil for its own.
 fun sway(x, y, beat, dreaming, under) {
   if dreaming and (x * 7 + y * 13 + beat) % 3 == 0 { return rainbow(x, y, beat * 5); }
-  return if under { WAVES[(x * 3 + y * 5 + beat) % #WAVES] } else { nil };
+  return if under { WAVES[(x * 3 + y * 5 + beat) % #WAVES] };
 }
 
 // The colour so far (0 to 1) from one to another, as the number 0xrrggbb.
-fun number(color) { return if type(color) == "number" { color } else { num("0x" .. color[1:]) }; }
+fun number(color) { if color is "number" { color } else { num("0x" .. color[1:]) } }
 fun between(from, to, far) {
   var first = number(from);
   var last = number(to);
@@ -321,7 +321,7 @@ fun between(from, to, far) {
   return whole;
 }
 // The colour of a gas behind a tile, by how much of it there is.
-fun gas(key, volume) { return between("#000000", GASES[key], math.min(1, volume / 8)); }
+fun gas(key, volume) { between("#000000", GASES[key], math.min(1, volume / 8)) }
 
 // The colour a kind of item is told by: its own, or that of what it seems
 // made of in this game (`seems`, a name of SEEMS; lore.looks has it).
@@ -347,7 +347,7 @@ fun kind(key, category, seems) {
   if category == "potion" { return [SEEMS.potion[seems][0], tint(key, category, seems)]; }
   return [SCROLLS[#seems % #SCROLLS], SCROLL];
 }
-fun item(item, lore) { return kind(item.key, item.kind.category, lore.looks[item.key]); }
+fun item(item, lore) { kind(item.key, item.kind.category, lore.looks[item.key]) }
 // [sign, colour] of what flies along a path (see events.nox): a bolt, or
 // an item thrown or shot. What a bow shoots flies as a line the way it
 // goes.
@@ -362,8 +362,8 @@ fun flight(about) {
   return [line, look[1]];
 }
 
-return [
-  TILES = TILES, FIRE = FIRE, LETTERS = LETTERS, DECOR = DECOR, TRAPS = TRAPS, GASES = GASES, BREEDS = BREEDS, CONDITIONS = CONDITIONS, ITEMS = ITEMS,
-  CATEGORIES = CATEGORIES, TINTS = TINTS, SEEMS = SEEMS, tile = tile, decor = decor, trap = trap, breed = breed, health = health, hero = hero,
-  condition = condition, flame = flame, rainbow = rainbow, sway = sway, between = between, gas = gas, item = item, kind = kind, BOLTS = BOLTS, FLASHES = FLASHES, flash = flash, flight = flight
+return [=
+  TILES, FIRE, LETTERS, DECOR, TRAPS, GASES, BREEDS, CONDITIONS, ITEMS,
+  CATEGORIES, TINTS, SEEMS, tile, decor, trap, breed, health, hero,
+  condition, flame, rainbow, sway, between, gas, item, kind, BOLTS, FLASHES, flash, flight
 ];

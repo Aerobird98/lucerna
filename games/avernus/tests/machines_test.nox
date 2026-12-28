@@ -14,10 +14,9 @@ import core.rules;
 // a depth, with that machine and the thing it is about.
 fun with(name, depth) {
   for seed in range(1, 200) {
-    var game = play.unwatched(seed, [depth = depth]);
-    for i, machine in game.level.machines {
-      if machine.name != name { continue; }
-      for item in game.items { if item.trap == i + 1 { return [game = game, machine = machine, item = item]; } }
+    var game = play.unwatched(seed, [= depth]);
+    for i, machine in game.level.machines if machine.name == name {
+      for item in game.items if item.trap == i + 1 { return [= game, machine, item]; }
     }
   }
   assert(false, "no %(name) at depth %(depth)");
@@ -31,12 +30,11 @@ fun take(found) {
   var item = found.item;
   for one in game.monsters { one.hp = 0; }
   game.monsters = [];
-  for side in level.SIDES {
-    if not game.level->passable(item.x + side[0], item.y + side[1]) { continue; }
-    hero.x = item.x + side[0];
-    hero.y = item.y + side[1];
+  for [dx, dy] in level.SIDES if game.level->passable(item.x + dx, item.y + dy) {
+    hero.x = item.x + dx;
+    hero.y = item.y + dy;
     game->look();
-    actions.Walk(-side[0], -side[1])->perform(game, hero);
+    actions.Walk(-dx, -dy)->perform(game, hero);
     assert(item in hero.backpack, "%(item.key) stays on the altar");
     return;
   }
@@ -44,7 +42,7 @@ fun take(found) {
 }
 
 // Whether a cell is by the way out of a machine.
-fun near(machine, x, y) { return rl.steps(machine.gate[0], machine.gate[1], x, y) <= 1; }
+fun near(machine, x, y) { rl.steps(..machine.gate, x, y) <= 1 }
 
 // What keeps off where the hero starts, or off the way from there to the
 // stairs, does so: no goblins around their loot, no chest of iron, no deep
@@ -54,19 +52,18 @@ fun testTheHeroStartsInPeace() {
   var darks = 0;
   for seed in range(1, 41) {
     for depth in [3, 6] {
-      var game = play.unwatched(seed, [depth = depth, mood = "plain"]);
+      var game = play.unwatched(seed, [= depth, mood = "plain"]);
       var map = game.level;
       var where = "seed %(seed), depth %(depth)";
-      var first = for room in map.rooms { if level.inside(room, map.start[0], map.start[1]) { room } };
-      assert(map.dark->get(map.start[0], map.start[1]) == 0, "%(where): the hero starts in the dark");
+      var first = for room in map.rooms if level.inside(room, ..map.start) { room };
+      assert(map.dark->get(..map.start) == 0, "%(where): the hero starts in the dark");
       darks += #map.dark->cells(1);
       for at in map.tiles->cells(level.LOCKED_CHEST) {
         chests += 1;
-        assert(#(for room in first { if level.inside(room, at[0], at[1]) { room } }) == 0, "%(where): a locked chest where the hero starts");
+        assert(#(for room in first if level.inside(room, ..at) { room }) == 0, "%(where): a locked chest where the hero starts");
       }
-      for machine in map.machines {
-        if not (machine.name in ["bear's den", "bat colony"]) { continue; }
-        for cell in machine.cells { assert(cell[0] != map.start[0] or cell[1] != map.start[1], "%(where): the hero starts in a %(machine.name)"); }
+      for machine in map.machines if machine.name in ["bear's den", "bat colony"] {
+        for [x, y] in machine.cells { assert(not same([x, y], map.start), "%(where): the hero starts in a %(machine.name)"); }
       }
     }
   }
@@ -84,16 +81,15 @@ fun testMachinesOfAStyleAreBuiltThere() {
   var vents = 0;
   for seed in range(1, 61) {
     var map = play.unwatched(seed, [depth = 5, mood = "plain"]).level;
-    for machine in map.machines {
-      if homes[machine.name] == nil { continue; }
+    for machine in map.machines if homes[machine.name] != nil {
       var middle = machine.cells[#machine.cells \ 2];
-      var style = map->styleAt(middle[0], middle[1]);
+      var style = map->styleAt(..middle);
       assert(style == homes[machine.name], "seed %(seed): the %(machine.name) is in the %(style)");
       found[machine.name] = true;
     }
     for vent in map.tiles->cells(level.VENT) {
       vents += 1;
-      assert(map->styleAt(vent[0], vent[1]) == "cave", "seed %(seed): a vent in the %(map->styleAt(vent[0], vent[1]))");
+      assert(map->styleAt(..vent) == "cave", "seed %(seed): a vent in the %(map->styleAt(..vent))");
     }
   }
   for name in homes->keys() { assert(found[name], "no %(name) on sixty levels"); }
@@ -107,7 +103,7 @@ fun testATrapGoesOffByTheDoor() {
     var map = found.game.level;
     take(found);
     var there = for i, _ in (if kind == "fire" { map.fire } else { map.gas }) { map->cell(i) };
-    assert(#(for at in there { if near(found.machine, at[0], at[1]) { at } }) > 0, "no %(kind) by the door: %(there)");
+    assert(#(for at in there if near(found.machine, ..at) { at }) > 0, "no %(kind) by the door: %(there)");
     assert("message.altar.%(kind)" in scene.said(found.game), "%(scene.said(found.game))");
   }
 }
@@ -120,8 +116,8 @@ fun testAnAlarmIsHeard() {
   var goblin;
   game->listen(fun(g, what, actor, about) {
     if what != "pickup" { return; }
-    var inside = for cell in found.machine.cells { if near(found.machine, cell[0], cell[1]) { cell } };
-    goblin = scene.put(game, "goblin", inside[0][0], inside[0][1], true);
+    var inside = for cell in found.machine.cells if near(found.machine, ..cell) { cell };
+    goblin = scene.put(game, "goblin", ..inside[0], true);
   });
   take(found);
   assert("message.trap.alarm.altar.you" in scene.said(game), "%(scene.said(game))");
@@ -152,11 +148,10 @@ fun testAPuffballHollowIsFullOfPods() {
   for seed in range(1, 200) {
     var game = play.unwatched(seed, [depth = 3]);
     var map = game.level;
-    for machine in map.machines {
-      if machine.name != "puffball hollow" { continue; }
-      var bare = for cell in machine.cells { if map->tile(cell[0], cell[1]) == level.FLOOR { cell } };
+    for machine in map.machines if machine.name == "puffball hollow" {
+      var bare = for cell in machine.cells if map->tile(..cell) == level.FLOOR { cell };
       assert(#bare == 0, "no pods at %(bare)");
-      assert(#(for cell in machine.cells { if map->tile(cell[0], cell[1]) == level.ALTAR { cell } }) == 1);
+      assert(#(for cell in machine.cells if map->tile(..cell) == level.ALTAR { cell }) == 1);
       return;
     }
   }
@@ -170,16 +165,16 @@ fun testAFloorFallsIn() {
   var game = found.game;
   var map = game.level;
   var cells = found.machine.cells;
-  var far = for cell in cells { if not near(found.machine, cell[0], cell[1]) and map->passable(cell[0], cell[1]) and map->tile(cell[0], cell[1]) != level.ALTAR { cell } };
+  var far = for cell in cells if not near(found.machine, ..cell) and map->passable(..cell) and map->tile(..cell) != level.ALTAR { cell };
   var other = items.Item("sword");
-  game->lay(other, far[0][0], far[0][1]);
+  game->lay(other, ..far[0]);
   var hp = game.hero.hp;
   take(found);
   assert(game.level.depth == 5 and found.item in game.hero.backpack, "the hero is at depth %(game.level.depth)");
   assert(game.hero.hp < hp, "the fall did no harm");
   for cell in cells {
-    var tile = level.TILES[map->tile(cell[0], cell[1])];
-    assert(tile.blocked or tile.light != nil or near(found.machine, cell[0], cell[1]), "%(tile.key) is left at %(cell)");
+    var tile = level.TILES[map->tile(..cell)];
+    assert(tile.blocked or tile.light != nil or near(found.machine, ..cell), "%(tile.key) is left at %(cell)");
   }
   assert(map->tile(other.x, other.y) != level.CHASM, "the sword hangs in the air");
   // One that floats stays where it is.
@@ -201,15 +196,14 @@ fun testABearSleepsInItsDen() {
   for seed in range(1, 91) {
     var game = play.unwatched(seed, [depth = 5, mood = "plain"]);
     var map = game.level;
-    for i, machine in map.machines {
-      if machine.name != "bear's den" { continue; }
+    for i, machine in map.machines if machine.name == "bear's den" {
       dens += 1;
-      var bears = for one in game.monsters { if one.breed == monsters.BREEDS.bear { one } };
+      var bears = for one in game.monsters if one.breed == monsters.BREEDS.bear { one };
       assert(#bears == 1 and bears[0].asleep and map.claimed->get(bears[0].x, bears[0].y) == i + 1, "seed %(seed): %(#bears) bears");
       assert(map->mark(bears[0].x, bears[0].y) == level.DECOR.bed, "seed %(seed): the bear has no bed");
       var ways = rl.dijkstra(map.cost, [map.start]);
-      for cell in machine.cells { assert(not map->passable(cell[0], cell[1]) or ways->get(cell[0], cell[1]) != math.inf, "seed %(seed): no way to %(cell)"); }
-      if #(for _, key in map.marks { if key == "claws" { key } }) > 0 { clawed += 1; }
+      for cell in machine.cells { assert(not map->passable(..cell) or ways->get(..cell) != math.inf, "seed %(seed): no way to %(cell)"); }
+      if #(for _, key in map.marks if key == "claws" { key }) > 0 { clawed += 1; }
     }
   }
   assert(dens > 9 and clawed > dens \ 2, "%(dens) dens, %(clawed) of them clawed");
@@ -222,11 +216,10 @@ fun testABatColonyWakesToANoise() {
   var colonies = 0;
   for seed in range(1, 200) {
     var game = play.unwatched(seed, [depth = 4, mood = "plain"]);
-    for i, machine in game.level.machines {
-      if machine.name != "bat colony" { continue; }
+    for i, machine in game.level.machines if machine.name == "bat colony" {
       colonies += 1;
-      var bats = for one in game.monsters { if one.breed == monsters.BREEDS.bat and game.level.claimed->get(one.x, one.y) == i + 1 { one } };
-      assert(#bats > 2 and #(for one in bats { if not one.asleep { one } }) == 0, "seed %(seed): %(#bats) bats");
+      var bats = for one in game.monsters if one.breed == monsters.BREEDS.bat and game.level.claimed->get(one.x, one.y) == i + 1 { one };
+      assert(#bats > 2 and #(for one in bats if not one.asleep { one }) == 0, "seed %(seed): %(#bats) bats");
       scene.clear(game);
       for one in bats {
         one.hp = one.maxHp;

@@ -32,7 +32,7 @@ fun testAWayOutIsUsedAgainstAnyone() {
     var scroll = items.Item("teleport");
     game.hero.backpack->push(scroll);
     var action = autopilot.Auto()->next(game);
-    assert(not (action is actions.Use), "a scroll it does not know is its way out");
+    assert(action is not actions.Use, "a scroll it does not know is its way out");
     game.hero.lore->learn("teleport");
     action = autopilot.Auto()->next(game);
     assert(action is actions.Use and action.item == scroll, "the hurt hero stays, a scroll of teleportation in its pack, by a %(breed)");
@@ -54,7 +54,7 @@ fun testWhatMakesOneStrongerIsForAFight() {
   hero.hp = hero.maxHp;
   assert(choices.booster(hero) == potion, "haste is of no use in a fight");
   var action = autopilot.Auto()->next(game);
-  assert(not (action is actions.Use), "a hero that is whole drinks it");
+  assert(action is not actions.Use, "a hero that is whole drinks it");
   hero.hp = hero.maxHp \ 2;
   action = autopilot.Auto()->next(game);
   assert(action is actions.Use and action.item == potion, "a hurt hero fights on without its haste");
@@ -77,7 +77,7 @@ fun testABarricadeIsBurned() {
   var burned = 0;
   for seed in range(1, 16) {
     var game = play.unwatched(seed, nil);
-    var gates = for machine in game.level.machines { if machine.gate != nil and game.level->tile(machine.gate[0], machine.gate[1]) == level.BARRICADE { machine.gate } };
+    var gates = for machine in game.level.machines if machine.gate != nil and game.level->tile(..machine.gate) == level.BARRICADE { machine.gate };
     // (What a vault it sees shows, it knows at once.)
     if #gates == 0 or game.hero.lore->knows("incineration") { continue; }
     scene.clear(game);
@@ -94,7 +94,7 @@ fun testABarricadeIsBurned() {
       if action is actions.Throw {
         action->perform(game, hero);
         for turns in range(5) { terrain.update(game); }
-        assert(game.level->tile(gates[0][0], gates[0][1]) != level.BARRICADE, "the barricade stands after the fire");
+        assert(game.level->tile(..gates[0]) != level.BARRICADE, "the barricade stands after the fire");
         assert(autopilot.burn(auto, game, game.level->knownWay(hero)) == nil, "it goes on with no fire left");
         burned += 1;
         break;
@@ -149,7 +149,7 @@ fun testTheGroundChoosesWhatIsCast() {
   }
   var chosen = fun() {
     var action = tactics.shoot(game, hero, troll, [], rl.rng(1));
-    return if action != nil and action.item != nil { action.item.key } else { nil };
+    return if action != nil and action.item != nil { action.item.key };
   };
   map->setTile(troll.x, troll.y, level.GRASS);
   assert(chosen() == "firestaff", "fire is not cast at one in the grass");
@@ -180,17 +180,16 @@ fun testOneAsleepIsNotForgottenBehindACorner() {
 fun testItSwimsAcrossWhenItCannotWalkOn() {
   var game = scene.alone(5, true);
   var hero = game.hero;
-  for at in rl.around(hero.x, hero.y, 3) {
-    if rl.steps(hero.x, hero.y, at[0], at[1]) > 1 { game.level->setTile(at[0], at[1], level.DEEP); }
-  }
+  for at in rl.around(hero.x, hero.y, 3) if rl.steps(hero.x, hero.y, ..at) > 1 { game.level->setTile(..at, level.DEEP); }
   game->look();
-  var from = [hero.x, hero.y];
+  var fromX = hero.x;
+  var fromY = hero.y;
   for i in range(400) {
     if hero.pilot == nil { game->auto(); }
     game->step(10, true);
-    if rl.steps(from[0], from[1], hero.x, hero.y) == 4 { return; }
+    if rl.steps(fromX, fromY, hero.x, hero.y) == 4 { return; }
   }
-  assert(false, "it stays on its bank: %(hero.pilot.doing) at %(hero.x - from[0]), %(hero.y - from[1])");
+  assert(false, "it stays on its bank: %(hero.pilot.doing) at %(hero.x - fromX), %(hero.y - fromY)");
 }
 
 // The autopilot is done with a place it was going to search when a trap
@@ -203,14 +202,12 @@ fun testItLeavesAPlaceItCannotSearch() {
   game->look();
   var auto = autopilot.Auto();
   // It looks the room over first.
-  for i in range(100) {
-    if auto.doing != "looking for what is hidden" { auto->next(game); }
-  }
+  for i in range(100) if auto.doing != "looking for what is hidden" { auto->next(game); }
   for tile in [level.TRAP, level.WALL] {
     var goal = [hero.x + 2, hero.y];
     auto.here.goal = goal;
     auto.here.turns = 0;
-    map->setTile(goal[0], goal[1], tile);
+    map->setTile(..goal, tile);
     var action = auto->next(game);
     assert(action is actions.Rest and auto.here.goal == nil, "it goes on to search there: %(auto.doing)");
     assert(goal in auto.here.spots, "it does not remember the place as searched");
@@ -239,7 +236,7 @@ fun plays(game, turns) {
 fun testItSwimsOnWhereThereIsNoShore() {
   var game = scene.alone(5, true);
   var hero = game.hero;
-  for at in rl.around(hero.x, hero.y, 3) { game.level->setTile(at[0], at[1], level.DEEP); }
+  for at in rl.around(hero.x, hero.y, 3) { game.level->setTile(..at, level.DEEP); }
   game->look();
   plays(game, 1);
   hero.pilot.here.shore = [hero.x + 1, hero.y];
@@ -254,11 +251,11 @@ fun testItStrikesNoOneAroundACornerInTheWater() {
   var game = scene.alone(5, true);
   var hero = game.hero;
   var map = game.level;
-  for at in rl.around(hero.x, hero.y, 4) { map->setTile(at[0], at[1], level.WALL); }
+  for at in rl.around(hero.x, hero.y, 4) { map->setTile(..at, level.WALL); }
   for x in [0, 1] { map->setTile(hero.x + x, hero.y, level.DEEP); }
   map->setTile(hero.x + 1, hero.y + 1, level.FLOOR);
-  for at in [[1, 1], [1, 0]] {
-    scene.put(game, "troll", hero.x + at[0], hero.y + at[1], true);
+  for [dx, dy] in [[1, 1], [1, 0]] {
+    scene.put(game, "troll", hero.x + dx, hero.y + dy, true);
   }
   var turns = hero.turns;
   plays(game, 5);
@@ -281,10 +278,10 @@ fun testAWayOutIsUsedWhereItHelps() {
   var out = tactics.slip(game, hero, goblin);
   assert(out.item.key == "blinkstaff" and out.target[0] < hero.x, "it does not blink away: %(out.item.key) %(out.target)");
   // In a corner, with nowhere to blink to.
-  for at in rl.around(hero.x, hero.y, 1, false) { if at[0] <= hero.x { game.level->setTile(at[0], at[1], level.WALL); } }
+  for [x, y] in rl.around(hero.x, hero.y, 1, false) if x <= hero.x { game.level->setTile(x, y, level.WALL); }
   game->look();
   out = tactics.slip(game, hero, goblin);
-  assert(out.item.key == "smokestaff" and "%(out.target)" == "%([goblin.x, goblin.y])", "it casts no smoke at the goblin: %(out.item.key) %(out.target)");
+  assert(out.item.key == "smokestaff" and same(out.target, [goblin.x, goblin.y]), "it casts no smoke at the goblin: %(out.item.key) %(out.target)");
   stats.afflict(goblin, "darkened", 9);
   assert(tactics.slip(game, hero, goblin) == nil, "it casts smoke at one in the dark");
 }
@@ -438,11 +435,11 @@ fun testAWalkKeepsOffOneThatIsCalm() {
       var hero = game.hero;
       hero.x -= 5;
       var bear = scene.put(game, "bear", hero.x + 5, hero.y, asleep);
-      for at in rl.around(bear.x, bear.y, 6) { game.level->remember(at[0], at[1]); }
-      bear.seenAt = if known == "never" { nil } else { [bear.x, bear.y] };
+      for at in rl.around(bear.x, bear.y, 6) { game.level->remember(..at); }
+      bear.seenAt = if known != "never" { [bear.x, bear.y] };
       game.seen->set(bear.x, bear.y, if known == "seen" { 1 } else { 0 });
       var path = caution.way(game, hero, bear.x + 5, bear.y).path;
-      var near = for step in path { if rl.steps(step[0], step[1], bear.x, bear.y) <= bear.breed.neutral { step } };
+      var near = for step in path if rl.steps(..step, bear.x, bear.y) <= bear.breed.neutral { step };
       assert((#near == 0) == (known != "never"), "asleep %(asleep), %(known): the way is %(path)");
       if known == "seen" { assert(caution.way(game, hero, bear.x, bear.y).path != nil, "asleep %(asleep): no way to fight it"); }
     }
@@ -514,7 +511,7 @@ fun testItDoesNotGoToAndFroBetweenTwo() {
   var map = game.level;
   hero.x = map.width \ 2;
   hero.y = map.height \ 2;
-  for at in rl.around(hero.x, hero.y, 8) { map->setTile(at[0], at[1], level.WALL); }
+  for at in rl.around(hero.x, hero.y, 8) { map->setTile(..at, level.WALL); }
   for y in range(-4, 5) { map->setTile(hero.x, hero.y + y, level.FLOOR); }
   for side in [-1, 1] {
     var end = hero.y + 3 * side;
@@ -540,7 +537,7 @@ fun testOneThatFloatsGoesOnOverTheWater() {
   var hero = game.hero;
   var map = game.level;
   var x = hero.x;
-  for at in rl.around(x, hero.y, 4) { map->setTile(at[0], at[1], if at[0] > x and at[0] < x + 4 { level.DEEP } else { level.FLOOR }); }
+  for [cx, cy] in rl.around(x, hero.y, 4) { map->setTile(cx, cy, if x < cx < x + 4 { level.DEEP } else { level.FLOOR }); }
   map.stairs = [x + 4, hero.y];
   map->setTile(x + 4, hero.y, level.STAIRS);
   map->reveal();
@@ -576,7 +573,7 @@ fun passage(cells) {
   var game = play.unwatched(5, nil);
   var map = game.level;
   scene.clear(game);
-  for y in range(map.height) { for x in range(map.width) { map->setTile(x, y, if y == 5 and x >= 5 and x < 5 + cells { level.FLOOR } else { level.WALL }); } }
+  for y in range(map.height) { for x in range(map.width) { map->setTile(x, y, if y == 5 and 5 <= x < 5 + cells { level.FLOOR } else { level.WALL }); } }
   game.hero.y = 5;
   return game;
 }
@@ -615,7 +612,7 @@ fun meadow(width, x) {
   for y in range(map.height) {
     for x in range(map.width) {
       map->setTile(x, y, if x < 5 or x >= 10 + width or y < 5 or y > 11 { level.WALL } else if x < 5 + width { level.GRASS } else { level.FLOOR });
-      if x > 3 and x < 12 + width and y > 3 and y < 14 { map->remember(x, y); }
+      if 3 < x < 12 + width and 3 < y < 14 { map->remember(x, y); }
     }
   }
   for y in [12, 13, 14] { map->setTile(5, y, level.FLOOR); }

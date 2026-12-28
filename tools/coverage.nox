@@ -19,17 +19,15 @@ def SLACK = 0.5;
 // line for every file and fails if one ran less than it must. --write
 // writes what ran now as what must run from now on (when tests are
 // added, or a change leaves fewer lines that can run).
-var lcov = os.args[0];
-var root = os.args[1];
-var writing = #os.args > 2 and os.args[2] == "--write";
+var [lcov, root] = os.args[:2];
+var writing = "--write" in os.args[2:];
 
 // The name of a file under the root, or nil if it is not one of them.
 // (Of the engine's library and the games; not their tests.)
 fun named(path) {
-  if path->starts(root .. "/") { path = path[#root + 1:]; }
+  if path->starts("%(root)/") { path = path[#root + 1:]; }
   if not (path->starts("lib/") or path->starts("games/")) or path->find("/tests/") != nil { return nil; }
-  if not io.exists(root .. "/" .. path) { return nil; }
-  return path;
+  return if io.exists("%(root)/%(path)") { path };
 }
 
 // file -> line -> how many times it ran, in every run together.
@@ -40,9 +38,9 @@ for line in io.lines(lcov) {
     file = named(line[3:]);
     if file != nil and runs[file] == nil { runs[file] = [=]; }
   } else if line->starts("DA:") and file != nil {
-    var parts = line[3:]->split(",");
+    var [at, times] = line[3:]->split(",");
     var counts = runs[file];
-    counts[parts[0]] = (counts[parts[0]] or 0) + num(parts[1]);
+    counts[at] = (counts[at] or 0) + num(times);
   }
 }
 
@@ -52,7 +50,7 @@ var all = 0;
 var ran = 0;
 for name, counts in runs {
   var hit = 0;
-  for _, count in counts { if count > 0 { hit += 1; } }
+  for _, count in counts if count > 0 { hit += 1; }
   shares[name] = math.floor(1000 * hit / math.max(1, #counts)) / 10;
   all += #counts;
   ran += hit;
@@ -61,11 +59,11 @@ var names = shares->keys();
 names->sort();
 
 var least = [=];
-if io.exists(root .. "/" .. LEAST) {
-  for line in io.lines(root .. "/" .. LEAST) {
-    if line == "" or line->starts("#") { continue; }
-    var parts = line->split(" ");
-    least[parts[1]] = num(parts[0]);
+var kept = "%(root)/%(LEAST)";
+if io.exists(kept) {
+  for line in io.lines(kept) if line != "" and not line->starts("#") {
+    var [share, name] = line->split(" ");
+    least[name] = num(share);
   }
 }
 
@@ -76,11 +74,9 @@ for name in names {
   print("%(shares[name]:6)%  %(name)%(mark)");
   if must != nil and shares[name] < must - SLACK { failed->push(name); }
 }
-for name, must in least {
-  if shares[name] == nil {
-    print("   ran no line  %(name)  FELL from %(must)");
-    failed->push(name);
-  }
+for name, must in least if shares[name] == nil {
+  print("   ran no line  %(name)  FELL from %(must)");
+  failed->push(name);
 }
 print("%(math.floor(1000 * ran / math.max(1, all)) / 10:6)%  all %(ran) of %(all) lines");
 
@@ -88,9 +84,9 @@ if writing {
   var out = ["# The least share of its lines (percent) each file of the scripts must run in",
     "# the tests and the monkey's seeds (see tools/coverage.nox). Written by it with",
     "# --write; a fall of more than %(SLACK) fails the checks."];
-  for name in names { out->push("%(shares[name]) %(name)"); }
-  io.write(root .. "/" .. LEAST, out->join("\n") .. "\n");
-  print("wrote " .. LEAST);
+  out ..= for name in names { "%(shares[name]) %(name)" };
+  io.write(kept, out->join("\n") .. "\n");
+  print("wrote %(LEAST)");
 } else if #failed > 0 {
-  error("fewer lines ran than must in " .. failed->join(", "));
+  error("fewer lines ran than must in %(failed->join(", "))");
 }

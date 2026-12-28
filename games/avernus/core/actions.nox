@@ -3,7 +3,7 @@
 //
 // One the hero may be ordered to do (player.COMMANDS) also writes itself
 // as that command: command(actor) gives [name, values...], and READS[name]
-// makes the action again of such a list, or nil if it does not fit the
+// makes the action again of the values, or nil if they do not fit the
 // game. A saved game is its seed and these (Game.record); an item is its
 // place in the backpack, the same when the game plays again.
 import core.items;
@@ -16,13 +16,12 @@ import rl;
 
 // The place of an item in an actor's backpack, and the item in a place
 // (nil if there is none).
-fun slot(actor, item) { return actor.backpack->find(item); }
-fun carried(actor, i) { return if type(i) == "number" and i >= 0 and i < #actor.backpack { actor.backpack[i] } else { nil }; }
+fun slot(actor, item) { actor.backpack->find(item) }
+fun carried(actor, i) { if i is "number" and 0 <= i < #actor.backpack { actor.backpack[i] } }
 
 // What is done to a cell, the same by all.
 class At {
   var x, y;
-  fun init(self, x, y) { self.x = x; self.y = y; }
 }
 
 // Breaks down a barricade, with what clears one in the hand.
@@ -75,7 +74,7 @@ class Unlock is At {
 }
 
 class Rest {
-  fun command(self, actor) { return ["rest"]; }
+  fun command(self, actor) { ["rest"] }
   fun perform(self, game, actor) {
     if actor->heroic() { game.quiet = true; }
     return turn.succeed();
@@ -89,7 +88,7 @@ fun struggle(game, actor) {
 }
 
 class Descend {
-  fun command(self, actor) { return ["descend"]; }
+  fun command(self, actor) { ["descend"] }
   fun perform(self, game, actor) {
     if game.level->tile(actor.x, actor.y) != level.STAIRS { return turn.fail(texts.line("message.walk.noStairs")); }
     if actor->rooted() { return struggle(game, actor); }
@@ -112,7 +111,6 @@ class Dive {
 class Attack {
   var target;
   var sure = false;  // A blow that cannot miss, as a lunge's.
-  fun init(self, target) { self.target = target; }
   fun perform(self, game, actor) {
     var target = self.target;
     // The frightened cannot bring themselves to strike.
@@ -138,36 +136,29 @@ class Use {
   // The target is nil, ["cell", x, y] or ["item", its place].
   fun command(self, actor) {
     var target = self.target;
-    return ["use", slot(actor, self.item), if target == nil { nil } else if type(target) == "list" { ["cell", target[0], target[1]] } else { ["item", slot(actor, target)] }];
+    return ["use", slot(actor, self.item), if target == nil { nil } else if target is "list" { ["cell"] .. target } else { ["item", slot(actor, target)] }];
   }
-  fun perform(self, game, actor) { return game->use(actor, self.item, self.target); }
+  fun perform(self, game, actor) { game->use(actor, self.item, self.target) }
 }
 
 // Throws an item of the pack at a cell; game.throw knows how it flies.
 class Throw {
   var item, x, y;
-  fun init(self, item, x, y) {
-    self.item = item;
-    self.x = x;
-    self.y = y;
-  }
-  fun command(self, actor) { return ["throw", slot(actor, self.item), self.x, self.y]; }
-  fun perform(self, game, actor) { return game->throw(actor, self.item, self.x, self.y); }
+  fun command(self, actor) { ["throw", slot(actor, self.item), self.x, self.y] }
+  fun perform(self, game, actor) { game->throw(actor, self.item, self.x, self.y) }
 }
 
 class Drop {
   var item;
-  fun init(self, item) { self.item = item; }
-  fun command(self, actor) { return ["drop", slot(actor, self.item)]; }
-  fun perform(self, game, actor) { return game->drop(actor, self.item); }
+  fun command(self, actor) { ["drop", slot(actor, self.item)] }
+  fun perform(self, game, actor) { game->drop(actor, self.item) }
 }
 
 // Looks hard for secret doors nearby: the longer one searches, the surer
 // (see game.search).
 class Search {
   var strength;
-  fun init(self, strength) { self.strength = strength; }
-  fun command(self, actor) { return ["search", self.strength]; }
+  fun command(self, actor) { ["search", self.strength] }
   fun perform(self, game, actor) {
     game.quiet = true;
     game->happen("search", actor);
@@ -198,14 +189,14 @@ def HANDS = [level.LOCKED, level.CHEST, level.LOCKED_CHEST];
 // action to make with the cell, nil where it is a step or a refusal.
 fun met(actor, tile) {
   // (What asks for hands, a beast that flits into it leaves shut.)
-  if INTO[tile] != nil and (actor.breed.carries or not (tile in HANDS)) { return INTO[tile]; }
+  if INTO[tile] != nil and (actor.breed.carries or tile not in HANDS) { return INTO[tile]; }
   if tile == level.BARRICADE and items.breakerOf(actor) != nil { return Clear; }
   return nil;
 }
 
 // Whether a step into a tile does something here and now: a door it knows
 // of opens, and a lock asks for its key first.
-fun does(actor, tile) { return tile == level.DOOR or (met(actor, tile) != nil and (not (tile in [level.LOCKED, level.LOCKED_CHEST]) or items.keyOf(actor) != nil)); }
+fun does(actor, tile) { tile == level.DOOR or (met(actor, tile) != nil and (tile not in [level.LOCKED, level.LOCKED_CHEST] or items.keyOf(actor) != nil)) }
 
 // The way the hero walks to a cell when sent there: [path, harm], as
 // caution.way has it. Where a step into the cell does something (a chest,
@@ -224,8 +215,7 @@ class Walk {
   var dx, dy;
   var stumbled = false;
   var careful = false;  // Leaves what would slow the walker down: the autopilot's steps.
-  fun init(self, dx, dy) { self.dx = dx; self.dy = dy; }
-  fun command(self, actor) { return ["walk", self.dx, self.dy, self.careful]; }
+  fun command(self, actor) { ["walk", self.dx, self.dy, self.careful] }
   fun perform(self, game, actor) {
     if self.dx == 0 and self.dy == 0 { return turn.instead(Rest()); }
     if actor->heroic() { game.quiet = false; }
@@ -234,7 +224,7 @@ class Walk {
     // flits (a bat).
     if not self.stumbled and (actor.breed.flits or actor->under("confused")) and game.dice->chance(rules.combat.stumble) {
       var step = game.dice->pick(level.STEPS);
-      var stumble = Walk(step[0], step[1]);
+      var stumble = Walk(..step);
       stumble.stumbled = true;
       stumble.careful = self.careful;
       return turn.instead(stumble);
@@ -251,7 +241,7 @@ class Walk {
       past = other;
       other = nil;
     }
-    var met = if other == nil { self->ground(game, actor, x, y) } else { nil };
+    var met = if other == nil { self->ground(game, actor, x, y) };
     if met != nil and not met.ok { return met; }
     // Whatever comes of the step, no corner is cut. (Deep water and a chasm
     // are none to a blow.)
@@ -298,7 +288,7 @@ class Walk {
       }
     }
     if tile != level.SECRET_DOOR and map->open(x, y, actor->way()) { return nil; }
-    var refuses = if tile == nil { nil } else { level.TILES[tile].refuses };
+    var refuses = if tile != nil { level.TILES[tile].refuses };
     return turn.fail(texts.line(refuses or "message.walk.wall"));
   }
 
@@ -315,39 +305,41 @@ class Walk {
   }
 }
 
+// The step of an actor to a cell beside it.
+fun step(actor, x, y) { Walk(x - actor.x, y - actor.y) }
+
 // The action of a command written so (see the top), by its name: given
-// the list and who is to do it.
+// who is to do it and the command's values.
 def READS = [
-  walk = fun(saved, actor) {
+  walk = fun(actor, dx, dy, careful) {
     // (A step is to a cell beside, or none.)
-    if not (saved[1] in [-1, 0, 1] and saved[2] in [-1, 0, 1]) { return nil; }
-    var walk = Walk(saved[1], saved[2]);
-    walk.careful = saved[3] == true;
+    if dx not in [-1, 0, 1] or dy not in [-1, 0, 1] { return nil; }
+    var walk = Walk(dx, dy);
+    walk.careful = careful == true;
     return walk;
   },
-  rest = fun(saved, actor) { return Rest(); },
-  search = fun(saved, actor) { return Search(saved[1]); },
-  descend = fun(saved, actor) { return Descend(); },
-  drop = fun(saved, actor) {
-    var item = carried(actor, saved[1]);
-    return if item != nil { Drop(item) } else { nil };
+  rest = fun(actor) { Rest() },
+  search = fun(actor, strength) { Search(strength) },
+  descend = fun(actor) { Descend() },
+  drop = fun(actor, place) {
+    var item = carried(actor, place);
+    return if item != nil { Drop(item) };
   },
-  throw = fun(saved, actor) {
-    var item = carried(actor, saved[1]);
-    return if item != nil { Throw(item, saved[2], saved[3]) } else { nil };
+  throw = fun(actor, place, x, y) {
+    var item = carried(actor, place);
+    return if item != nil { Throw(item, x, y) };
   },
-  use = fun(saved, actor) {
-    var used = carried(actor, saved[1]);
+  use = fun(actor, place, target) {
+    var used = carried(actor, place);
     if used == nil { return nil; }
-    var target = saved[2];
     if target == nil { return Use(used); }
-    if target[0] == "cell" { return Use(used, [target[1], target[2]]); }
+    if target[0] == "cell" { return Use(used, target[1:]); }
     var other = carried(actor, target[1]);
-    return if other != nil { Use(used, other) } else { nil };
+    return if other != nil { Use(used, other) };
   }
 ];
 
-return [
-  Walk = Walk, Attack = Attack, Search = Search, Use = Use, Throw = Throw, Drop = Drop,
-  Rest = Rest, Descend = Descend, READS = READS, Dive = Dive, does = does, way = way
+return [=
+  Walk, Attack, Search, Use, Throw, Drop,
+  Rest, Descend, READS, Dive, does, step, way
 ];

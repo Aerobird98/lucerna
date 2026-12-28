@@ -32,8 +32,8 @@ fun table() {
 }
 // The commands sent since the last time, by name; and what they come to
 // in the game as it stands.
-fun sent(played) { return for command in played->place()->take() { command.name }; }
-fun means(played) { return for command in played->place()->take() { player.meant(played.game, command.name, command.values)[0] }; }
+fun sent(played) { for command in played->place()->take() { command.name } }
+fun means(played) { for command in played->place()->take() { player.meant(played.game, command.name, command.values)[0] } }
 
 // A table with nothing around the hero but floor, seven cells each way.
 fun cleared() {
@@ -95,7 +95,7 @@ fun testEverySoundIsMadeQuieter() {
   screens.key("a");
   screens.draw(0, nil);
   var changed = false;
-  for group, percent in sounds.volumes() { if percent != before[group] { changed = true; } }
+  for group, percent in sounds.volumes() if percent != before[group] { changed = true; }
   assert(changed, "a line of the sounds does nothing");
   sounds.setVolumes(before);
   settings.set("volume", nil);
@@ -121,8 +121,8 @@ fun testThoseInSightAreOneList() {
   var played = cleared();
   var game = played.game;
   var hero = game.hero;
-  for dx, one in [["fish", false], ["rat", true], ["jackal", false], ["goblin", false]] {
-    scene.put(game, one[0], hero.x + 1 + dx, hero.y, one[1]);
+  for dx, [breed, awake] in [["fish", false], ["rat", true], ["jackal", false], ["goblin", false]] {
+    scene.put(game, breed, hero.x + 1 + dx, hero.y, awake);
   }
   anew(played);
   var keys = for one in wording.foes(played->now()) { one.breed };
@@ -131,7 +131,7 @@ fun testThoseInSightAreOneList() {
   // sidebar is the one it says.
   screens.show(nil);
   screens.key("do:next");
-  var aimed = fun() { return screens.front().x - hero.x; };
+  var aimed = fun() { screens.front().x - hero.x };
   assert(aimed() == 3, "the first is not looked at: %(aimed())");
   screens.key("do:next");
   assert(aimed() == 4, "the next is not looked at: %(aimed())");
@@ -145,7 +145,7 @@ fun testThoseInSightAreOneList() {
   screens.key("do:sheet:2");
   assert(screens.front().who == 2, "a creature's line does not open its sheet");
   screens.key("f");
-  assert(screens.front() == nil and "%(for one in played->place()->take() { one.values })" == "%([[hero.x + 2, hero.y]])", "another is fought than its sheet says");
+  assert(screens.front() == nil and same(for one in played->place()->take() { one.values }, [[hero.x + 2, hero.y]]), "another is fought than its sheet says");
 }
 
 // A move ready in its place that needs a cell is aimed first, at the nearest
@@ -205,23 +205,23 @@ fun testWhatIsRefusedIsStillAimed() {
   hero.moves = ["firebolt", "shot"];
   hero.slots = hero.moves[:];
   anew(played);
-  var said = fun() { return game.log.lines[-1].line.key; };
+  var said = fun() { game.log.lines[-1].line.key };
   // Each thing at the hero's own cell, at a wall beside it, and then away.
   var knife = hero.backpack->find(game->give(hero, items.Item("dagger")));
   var staff = game->give(hero, items.Item("firestaff"));
   staff.charges = 2;
   anew(played);
   var begins = [
-    [fun() { return pointing.aim(played, "throw", knife); }, "message.command.where", "message.item.noShot"],
-    [fun() { return pointing.aim(played, "use", hero.backpack->find(staff)); }, "message.command.where", "message.item.noShot"],
-    [fun() { return pointing.useMove(played, 0); }, "message.move.notThere", "message.move.notThere"]
+    [fun() { pointing.aim(played, "throw", knife) }, "message.command.where", "message.item.noShot"],
+    [fun() { pointing.aim(played, "use", hero.backpack->find(staff)) }, "message.command.where", "message.item.noShot"],
+    [fun() { pointing.useMove(played, 0) }, "message.move.notThere", "message.move.notThere"]
   ];
   for begin in begins {
     screens.show(begin[0]());
     var turns = hero.turns;
-    for i, at in [[hero.x, hero.y], [wall, hero.y]] {
-      screens.front().x = at[0];
-      screens.front().y = at[1];
+    for i, [x, y] in [[hero.x, hero.y], [wall, hero.y]] {
+      screens.front().x = x;
+      screens.front().y = y;
       screens.key("enter");
       frame(played);
       assert(screens.front() != nil and hero.turns == turns and said() == begin[1 + i], "refused, it is no longer aimed: %(said())");
@@ -372,10 +372,9 @@ fun testWhatIsOnACellIsSeen() {
     var frame = layout.FRAME;
     tiles.draw(world, frame.sidebar, frame.top, frame.width, frame.height, 0);
     var at = tiles.shown(world, hero.x - 1, hero.y);
-    return screen.get(at[0], at[1]);
+    return screen.get(..at);
   };
-  for key, trap in terrain.TRAPS {
-    if looks.trap(key) == nil { continue; }
+  for key, trap in terrain.TRAPS if looks.trap(key) != nil {
     map->setTile(hero.x - 1, hero.y, level.TRAP);
     map.traps[beside] = key;
     assert(sign() == looks.trap(key)[0], "no sign of %(key)");
@@ -396,7 +395,7 @@ fun given(played, name, values) {
   played->obey();
   for i in range(20) { played->advance(10); }
 }
-fun lastSaid(played) { return played.game.log.lines[-1].line.key; }
+fun lastSaid(played) { played.game.log.lines[-1].line.key }
 
 // A run begins with whatever a step there does, and says why there is
 // none; it stops at what it picks up, before other ground, and short of a

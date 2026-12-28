@@ -14,15 +14,15 @@ import core.texts;
 // Whom an event is about, or who did it: the hero, an enemy, or no one, but
 // a fire, poison, a trap.
 def WHO = [
-  hero = fun(game, one) { return one == game.hero; },
-  enemy = fun(game, one) { return not one->heroic(); },
-  none = fun(game, one) { return type(one) == "map"; }
+  hero = fun(game, one) { one == game.hero },
+  enemy = fun(game, one) { not one->heroic() },
+  none = fun(game, one) { one is "map" }
 ];
 
 // Whether an event is about the one, and done by the one, that a deed or a
 // note names.
 fun meant(one, game, actor, about) {
-  return (one.who == nil or WHO[one.who](game, actor)) and (one.by == nil or WHO[one.by](game, about.by));
+  (one.who == nil or WHO[one.who](game, actor)) and (one.by == nil or WHO[one.by](game, about.by))
 }
 
 // What a deed has to remember from earlier events (the turn of the last
@@ -52,15 +52,15 @@ def ORDER = ["halfway", "bottom", "escaped", "unmended", "trollslayer", "longarm
 // Whether the hero knows every kind there is to learn of a category, or
 // of all (nil).
 fun learned(game, category) {
-  for key, kind in items.KINDS {
-    if items.CATEGORIES[kind.category].looks != nil and category in [nil, kind.category] and not game.lore->knows(key) { return false; }
+  for key, kind in items.KINDS if items.CATEGORIES[kind.category].looks != nil and category in [nil, kind.category] and not game.lore->knows(key) {
+    return false;
   }
   return true;
 }
 // Whether a noted turn is not long ago: a death so soon after a monster
 // sprang a trap is the trap's doing.
 def LATELY = 20;
-fun lately(game, turn) { return turn != nil and game.hero.turns - turn <= LATELY; }
+fun lately(game, turn) { turn != nil and game.hero.turns - turn <= LATELY }
 
 // on: the event it is done at (events.nox).
 // who, by: whom that must be about and who must have done it, if not just
@@ -70,39 +70,39 @@ fun lately(game, turn) { return turn != nil and game.hero.turns - turn <= LATELY
 //   many different ones.
 def DEEDS = [
   // (The stairs are told of on the level they lead to.)
-  halfway = [on = "stairs", when = fun(game, actor, about, noted) { return about.depth >= 4; }],
-  bottom = [on = "stairs", when = fun(game, actor, about, noted) { return about.depth >= 8; }],
-  unscathed = [on = "stairs", when = fun(game, actor, about, noted) { return about.depth - 1 >= 3 and noted.hurtAt != about.depth - 1; }],
-  unseen = [on = "stairs", when = fun(game, actor, about, noted) { return about.depth - 1 >= 3 and noted.noticedAt != about.depth - 1; }],
+  halfway = [on = "stairs", when = fun(game, actor, about, noted) { about.depth >= 4 }],
+  bottom = [on = "stairs", when = fun(game, actor, about, noted) { about.depth >= 8 }],
+  unscathed = [on = "stairs", when = fun(game, actor, about, noted) { about.depth - 1 >= 3 and noted.hurtAt != about.depth - 1 }],
+  unseen = [on = "stairs", when = fun(game, actor, about, noted) { about.depth - 1 >= 3 and noted.noticedAt != about.depth - 1 }],
   escaped = [on = "win"],
-  unmended = [on = "win", when = fun(game, actor, about, noted) { return events.counted(game.tally, "uses", [who = "hero", kind = "healing"]) == 0; }],
-  trollslayer = [on = "dies", who = "enemy", by = "hero", of = 5, when = fun(game, actor, about, noted) { return actor.breed.key in ["troll", "marshtroll"]; }],
-  longarm = [on = "dies", who = "enemy", by = "hero", of = 5, when = fun(game, actor, about, noted) { return noted.loosed == game.hero.turns; }],
-  medicine = [on = "dies", who = "enemy", by = "hero", of = 3, when = fun(game, actor, about, noted) { return noted.made == game.hero.turns; }],
-  recovered = [on = "dies", by = "hero", of = 2, when = fun(game, actor, about, noted) { return actor == noted.thief; }],
+  unmended = [on = "win", when = fun(game, actor, about, noted) { events.counted(game.tally, "uses", [who = "hero", kind = "healing"]) == 0 }],
+  trollslayer = [on = "dies", who = "enemy", by = "hero", of = 5, when = fun(game, actor, about, noted) { actor.breed.key in ["troll", "marshtroll"] }],
+  longarm = [on = "dies", who = "enemy", by = "hero", of = 5, when = fun(game, actor, about, noted) { noted.loosed == game.hero.turns }],
+  medicine = [on = "dies", who = "enemy", by = "hero", of = 3, when = fun(game, actor, about, noted) { noted.made == game.hero.turns }],
+  recovered = [on = "dies", by = "hero", of = 2, when = fun(game, actor, about, noted) { actor == noted.thief }],
   // Its own bolt, turned back by the hero, killed it.
-  mirror = [on = "dies", when = fun(game, actor, about, noted) { return actor == noted.mirrored and about.by == actor; }],
-  fireworks = [on = "dies", who = "enemy", by = "none", when = fun(game, actor, about, noted) { return about.by.key == "killer.explosion" and senses.sees(game, actor); }],
-  trapper = [on = "dies", who = "enemy", by = "none", when = fun(game, actor, about, noted) { return lately(game, noted.sprang) and senses.sees(game, actor); }],
+  mirror = [on = "dies", when = fun(game, actor, about, noted) { actor == noted.mirrored and about.by == actor }],
+  fireworks = [on = "dies", who = "enemy", by = "none", when = fun(game, actor, about, noted) { about.by.key == "killer.explosion" and senses.sees(game, actor) }],
+  trapper = [on = "dies", who = "enemy", by = "none", when = fun(game, actor, about, noted) { lately(game, noted.sprang) and senses.sees(game, actor) }],
   // What a potion the hero threw let out (gas, fire) killed it.
-  alchemist = [on = "dies", who = "enemy", by = "none", of = 3, when = fun(game, actor, about, noted) { return lately(game, noted.shattered) and senses.sees(game, actor); }],
-  thread = [on = "wounded", who = "hero", when = fun(game, actor, about, noted) { return actor.hp > 0 and actor.hp <= 3; }],
+  alchemist = [on = "dies", who = "enemy", by = "none", of = 3, when = fun(game, actor, about, noted) { lately(game, noted.shattered) and senses.sees(game, actor) }],
+  thread = [on = "wounded", who = "hero", when = fun(game, actor, about, noted) { 0 < actor.hp <= 3 }],
   gardener = [on = "pod", of = 5, counted = [side = "hero"]],
   herbalist = [on = "pod", of = #level.HERBS, counted = [side = "hero"], kinds = true],
-  thinair = [on = "hovers", who = "hero", when = fun(game, actor, about, noted) { return about.over == level.CHASM; }],
+  thinair = [on = "hovers", who = "hero", when = fun(game, actor, about, noted) { about.over == level.CHASM }],
   fish = [on = "dives", who = "hero"],
-  locksmith = [on = "chest", who = "hero", of = 2, when = fun(game, actor, about, noted) { return about.lock == "locked"; }],
+  locksmith = [on = "chest", who = "hero", of = 2, when = fun(game, actor, about, noted) { about.lock == "locked" }],
   seeker = [on = "found", of = 10, counted = [what = "door"]],
   student = [on = "learns", of = 3, counted = [who = "hero"]],
   vault = [on = "unlock", of = 6, counted = [who = "hero", what = "door"]],
   feast = [on = "eat", of = 5, counted = [who = "hero"]],
-  taster = [on = "identified", when = fun(game, actor, about, noted) { return learned(game, "potion"); }],
-  scholar = [on = "identified", when = fun(game, actor, about, noted) { return learned(game, "scroll"); }],
-  sage = [on = "identified", when = fun(game, actor, about, noted) { return learned(game, nil); }],
-  stormcaller = [on = "chains", who = "hero", when = fun(game, actor, about, noted) { return about.count >= 3; }],
-  conductor = [on = "conducts", who = "hero", when = fun(game, actor, about, noted) { return about.count >= 3; }],
-  cooling = [on = "washed", who = "hero", of = 3, when = fun(game, actor, about, noted) { return about.condition == "burning"; }],
-  overboard = [on = "hurled", who = "enemy", by = "hero", when = fun(game, actor, about, noted) { return about.into in [level.CHASM, level.DEEP]; }]
+  taster = [on = "identified", when = fun(game, actor, about, noted) { learned(game, "potion") }],
+  scholar = [on = "identified", when = fun(game, actor, about, noted) { learned(game, "scroll") }],
+  sage = [on = "identified", when = fun(game, actor, about, noted) { learned(game, nil) }],
+  stormcaller = [on = "chains", who = "hero", when = fun(game, actor, about, noted) { about.count >= 3 }],
+  conductor = [on = "conducts", who = "hero", when = fun(game, actor, about, noted) { about.count >= 3 }],
+  cooling = [on = "washed", who = "hero", of = 3, when = fun(game, actor, about, noted) { about.condition == "burning" }],
+  overboard = [on = "hurled", who = "enemy", by = "hero", when = fun(game, actor, about, noted) { about.into in [level.CHASM, level.DEEP] }]
 ];
 texts.dress(DEEDS, "deed");
 
@@ -153,4 +153,4 @@ fun heed(game, what, actor, about) {
   }
 }
 
-return [DEEDS = DEEDS, ORDER = ORDER, progress = progress, heed = heed];
+return [= DEEDS, ORDER, progress, heed];

@@ -42,7 +42,7 @@ def TRIED = rules.pace.tried;  // Actions a game of another version is tried for
 
 // A game as its file has it, if this version can play it.
 fun playable(kept) {
-  return type(kept) == "map" and kept.version == VERSION and kept.seed != nil and type(kept.actions) == "list";
+  kept is "map" and kept.version == VERSION and kept.seed != nil and kept.actions is "list"
 }
 
 // How a game to try things out begins, or nil: a file "avernus.start" in
@@ -53,7 +53,7 @@ fun playable(kept) {
 // the first level is like (a key of architect.MOODS).
 fun start() {
   var how = files.read(START);
-  return if type(how) == "map" { how } else { nil };
+  return if how is "map" { how };
 }
 
 // The saved copy of a saved game, if it goes with it: [at, game], or nil.
@@ -62,7 +62,7 @@ fun snapshot(saved) {
   if text == nil { return nil; }
   var kept = nil;
   try { kept = serial.decode(text, play.KNOWN, saved.version != VERSION); } else e { return nil; }
-  if type(kept) != "map" or kept.version != saved.version or kept.seed != saved.seed or type(kept.at) != "number" or kept.at > #saved.actions or not (kept.game is play.Game) {
+  if kept is not "map" or kept.version != saved.version or kept.seed != saved.seed or kept.at is not "number" or kept.at > #saved.actions or kept.game is not play.Game {
     return nil;
   }
   return kept;
@@ -129,14 +129,14 @@ fun forget() {
 // [id, version, what, turns], its actions in a file of its own.
 fun past() {
   var list = files.read(GAMES);
-  if type(list) != "list" { return []; }
-  return for one in list { if type(one) == "map" and one.version == VERSION and type(one.id) == "number" { one } };
+  if list is not "list" { return []; }
+  return for one in list if one is "map" and one.version == VERSION and one.id is "number" { one };
 }
 
 // One of them as its file has it, or nil if the file is lost.
 fun gone(id) {
   var kept = files.read(GAME .. id);
-  return if playable(kept) { kept } else { nil };
+  return if playable(kept) { kept };
 }
 
 // Keeps a game that is over, or was left for a new one, to watch again.
@@ -146,14 +146,12 @@ fun archive(seed, start, actions, what, turns) {
   var all = files.read(GAMES);
   var id = 1;
   for one in list { id = math.max(id, one.id + 1); }
-  if not files.write(GAME .. id, [version = VERSION, seed = seed, start = start, actions = actions]) { return; }
-  var kept = [[id = id, version = VERSION, what = what, turns = turns]] .. list[:KEPT - 1];
+  if not files.write(GAME .. id, [= version = VERSION, seed, start, actions]) { return; }
+  var kept = [[= id, version = VERSION, what, turns]] .. list[:KEPT - 1];
   for one in list[KEPT - 1:] { store.remove(GAME .. one.id); }
   // A file of another version is of no use to anyone.
-  if type(all) == "list" {
-    for one in all {
-      if type(one) == "map" and type(one.id) == "number" and one.version != VERSION { store.remove(GAME .. one.id); }
-    }
+  if all is "list" {
+    for one in all if one is "map" and one.id is "number" and one.version != VERSION { store.remove(GAME .. one.id); }
   }
   files.write(GAMES, kept);
 }
@@ -162,14 +160,14 @@ fun archive(seed, start, actions, what, turns) {
 // reads.
 fun done() {
   var list = files.read(DEEDS);
-  if type(list) != "list" { return []; }
-  return for key in list { if feats.DEEDS[key] != nil { key } };
+  if list is not "list" { return []; }
+  return for key in list if feats.DEEDS[key] != nil { key };
 }
 // Every deed there is, in their order, for whoever lists them: [key,
 // name, about, done].
 fun deeds() {
   var list = done();
-  return for key in feats.ORDER { [key = key, name = feats.DEEDS[key].name, about = feats.DEEDS[key].about, done = key in list] };
+  return for key in feats.ORDER { [= key, name = feats.DEEDS[key].name, about = feats.DEEDS[key].about, done = key in list] };
 }
 
 // The games ever ended, in numbers: [games, won, left (given up for a
@@ -179,9 +177,9 @@ fun deeds() {
 // see texts.line).
 fun record() {
   var all = files.read(RECORD);
-  if type(all) != "map" { all = [=]; }
+  if all is not "map" { all = [=]; }
   for key in ["games", "won", "left", "deepest"] { all[key] = all[key] or 0; }
-  for key in ["causes", "counts"] { if type(all[key]) != "map" { all[key] = [=]; } }
+  for key in ["causes", "counts"] if all[key] is not "map" { all[key] = [=]; }
   return all;
 }
 
@@ -198,7 +196,7 @@ fun ended(depth, tally, how, by = nil) {
     // Under the path of its text: it is put into words when the numbers are
     // read.
     var cause = all.causes[by.key] or [count = 0];
-    all.causes[by.key] = [count = cause.count + 1, by = by];
+    all.causes[by.key] = [= count = cause.count + 1, by];
   }
   files.write(RECORD, all);
 }
@@ -207,7 +205,7 @@ fun ended(depth, tally, how, by = nil) {
 // was saved, or nil where there is none.
 fun waiting() {
   var kept = saved();
-  return if kept { kept.tally } else { nil };
+  return if kept { kept.tally };
 }
 
 // A saved game was given up for a new one: it is one more of the games
@@ -216,7 +214,7 @@ fun left(kept) { ended(kept.depth, kept.tally, "left"); }
 
 // A copy of a game before its action `at` (Game.snapshot), to load the
 // saved game from.
-fun keep(game, at, copy) { store.write(SNAPSHOT, serial.encode([version = VERSION, seed = game.seed, at = at, game = copy], play.KNOWN)); }
+fun keep(game, at, copy) { store.write(SNAPSHOT, serial.encode([= version = VERSION, seed = game.seed, at, game = copy], play.KNOWN)); }
 
 // What the saver does at each event it keeps something of. The game
 // itself says when it is to be saved (`saves`) and has ended (`ends`).
@@ -245,4 +243,4 @@ fun heard(game, what, actor, about) {
   if KEEPS[what] != nil { KEEPS[what](game, about); }
 }
 
-return [SINCE = SINCE, start = start, saved = saved, snapshot = snapshot, forget = forget, past = past, gone = gone, archive = archive, deeds = deeds, record = record, waiting = waiting, left = left, heard = heard, keep = keep];
+return [= SINCE, start, saved, snapshot, forget, past, gone, archive, deeds, record, waiting, left, heard, keep];

@@ -9,9 +9,7 @@ screen.open([cols = COLS, rows = ROWS, title = "Lantern"]);
 var level = rl.dungeon(COLS, ROWS, rl.rng("wick"));
 var walls = rl.field(COLS, ROWS);
 for y in range(ROWS) {
-  for x in range(COLS) {
-    if level.tiles->get(x, y) == 0 { walls->set(x, y, 1); }
-  }
+  for x in range(COLS) if level.tiles->get(x, y) == 0 { walls->set(x, y, 1); }
 }
 // What the hero has seen once stays on the map, dimmer.
 var known = rl.field(COLS, ROWS);
@@ -24,10 +22,10 @@ def GLYPHS = ["#", ".", "+"];
 screen.run([
   key = fun(name) {
     if name == "escape" { screen.quit(); }
-    var step = STEPS[name];
-    if step != nil and walls->get(hero.x + step[0], hero.y + step[1]) == 0 {
-      hero.x += step[0];
-      hero.y += step[1];
+    var [dx, dy] = STEPS[name] or [0, 0];
+    if walls->get(hero.x + dx, hero.y + dy) == 0 {
+      hero.x += dx;
+      hero.y += dy;
     }
   },
   draw = fun() {

@@ -33,26 +33,27 @@ fun plays(model, x, y, z, turn, look, wait) {
 }
 // What lies on a cell ([model, turn]) comes to be `z` voxels over it in `wait`
 // seconds, and rises by so many more in so many seconds.
-fun rises(lies, x, y, z, by, seconds, wait) {
+fun rises([model, turn], x, y, z, by, seconds, wait) {
   shows(0, wait + seconds, fun(time, part, over) {
     var high = if time < wait { z * time / wait } else { z + by * (time - wait) / seconds };
-    voxel.put(lies[0], x, y, over(x, y) + math.round(high), lies[1], "lit", 0, 0);
+    voxel.put(model, x, y, over(x, y) + math.round(high), turn, "lit", 0, 0);
   });
 }
 // What flies (forms.flight) goes from a cell to another; the end of a long
 // one follows a cell behind. (It shows a hair longer than the turn waits for it,
 // so that what comes of it follows at once.)
-fun flies(flight, from, to, seconds) {
-  var way = [math.sign(to[0] - from[0]), math.sign(to[1] - from[1])];
+fun flies(flight, [fromX, fromY], [toX, toY], seconds) {
+  var dx = math.sign(toX - fromX);
+  var dy = math.sign(toY - fromY);
   shows(0, seconds + 0.001, fun(time, part, over) {
-    var along = fun(one, other) { return one + (other - one) * math.min(1, time / seconds); };
-    var x = along(from[0], to[0]);
-    var y = along(from[1], to[1]);
-    var z = flight.rise + math.round(along(over(from[0], from[1]), over(to[0], to[1])));
+    var along = fun(one, other) { one + (other - one) * math.min(1, time / seconds) };
+    var x = along(fromX, toX);
+    var y = along(fromY, toY);
+    var z = flight.rise + math.round(along(over(fromX, fromY), over(toX, toY)));
     var tick = math.floor(time / moments.POSE);
     voxel.put(flight.model, x, y, z, flight.turn, "lit", 0, tick);
-    var gone = rl.steps(x, y, from[0], from[1]);
-    if flight.tail != nil and gone >= 1 { voxel.put(flight.tail, x - way[0], y - way[1], z, flight.turn, "lit", 0, tick); }
+    var gone = rl.steps(x, y, fromX, fromY);
+    if flight.tail != nil and gone >= 1 { voxel.put(flight.tail, x - dx, y - dy, z, flight.turn, "lit", 0, tick); }
   });
 }
 // A cell lights up in a colour.
@@ -66,33 +67,31 @@ fun hides(x, y, seconds) {
 fun hiding() {
   var now = moments.now();
   var cells = 0;
-  for cell, until in dark { if until > now { cells += 1; } }
+  for cell, until in dark if until > now { cells += 1; }
   return cells;
 }
-fun hidden(x, y) { return #dark > 0 and (dark["%(x),%(y)"] or 0) > moments.now(); }
+fun hidden(x, y) { #dark > 0 and (dark["%(x),%(y)"] or 0) > moments.now() }
 
 // A ring runs out on the water from who or what comes to a cell `wait` seconds
 // from now. Of those that begin there at once only the strongest does.
 fun stirs(x, y, strength, wait) {
   var late = math.ceil((moments.now() + wait) / moments.TICK);
-  for one in stirred {
-    if one[0] == x and one[1] == y and math.abs(one[3] - late) < AT_ONCE {
-      one[2] = math.max(one[2], strength);
-      return;
-    }
+  for one in stirred if one[0] == x and one[1] == y and math.abs(one[3] - late) < AT_ONCE {
+    one[2] = math.max(one[2], strength);
+    return;
   }
   stirred->push([x, y, strength, late, 0, FEET]);
 }
 // These run from now on, each time something falls into the water.
 fun falls(rings) { falling = rings; }
-fun rings() { return falling .. stirred; }
+fun rings() { falling .. stirred }
 
 // What is over is gone. Whether anything shows other than before. (The rings run
 // by themselves.)
 fun goes() {
   var clock = moments.now();
-  stirred = for one in stirred { if clock < (one[3] + RUNS) * moments.TICK { one } };
-  passing = for one in passing { if clock < since(one) + one[1] { one } };
+  stirred = for one in stirred if clock < (one[3] + RUNS) * moments.TICK { one };
+  passing = for one in passing if clock < since(one) + one[1] { one };
   if #passing == 0 { dark = [=]; }
   var had = last;
   last = #passing > 0;
@@ -112,4 +111,4 @@ fun forget() {
 }
 moments.keeps(goes, forget);
 
-return [plays = plays, rises = rises, flies = flies, lights = lights, hides = hides, hidden = hidden, hiding = hiding, stirs = stirs, falls = falls, rings = rings, put = put];
+return [= plays, rises, flies, lights, hides, hidden, hiding, stirs, falls, rings, put];

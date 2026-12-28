@@ -34,13 +34,13 @@ def REPORT = "avernus.report";  // and what came of them.
 // of which says where the parts go (layout.arrange), and opens the screen.
 fun lay(input, cols, rows, scale, own) {
   layout.lay(input, cols, rows);
-  screen.open([cols = shape.cols, rows = shape.rows, scale = scale, window = own, least = layout.least(input), sheet = "sheet.png", title = "Lucerna: Avernus"]);
+  screen.open([= cols = shape.cols, rows = shape.rows, scale, window = own, least = layout.least(input), sheet = "sheet.png", title = "Lucerna: Avernus"]);
 }
 
 // The size chosen, a whole number, or nil.
 fun sizeChosen() {
   var size = settings.get("size");
-  return if type(size) == "number" and size >= 1 { math.floor(size) } else { nil };
+  return if size is "number" and size >= 1 { math.floor(size) };
 }
 
 // The columns and rows of the grid that cells of a size make of the screen.
@@ -51,7 +51,7 @@ fun grid(scale) {
 // Whether a layout of an input has room in it.
 fun fits(input, scale) {
   var room = grid(scale);
-  return layout.hasRoom(input, "wide", room[0], room[1]) or layout.hasRoom(input, "upright", room[0], room[1]);
+  return layout.hasRoom(input, "wide", ..room) or layout.hasRoom(input, "upright", ..room);
 }
 
 // Lays the screen out for what it is played with (layout.INPUTS). The grid
@@ -72,7 +72,7 @@ fun arrange(input, own) {
     for scale > 1 and not fits(input, scale) { scale -= 1; }
     room = grid(scale);
   }
-  lay(input, room[0], room[1], scale, own);
+  lay(input, ..room, scale, own);
 }
 
 // How large the cells are is the player's to choose (F8, or the line of
@@ -110,7 +110,7 @@ fun chosen() {
 
 arrange(chosen(), true);
 // The letters the font keeps in cells of other characters.
-for pair in looks.LETTERS { screen.letter(pair[0], pair[1]); }
+for pair in looks.LETTERS { screen.letter(..pair); }
 var wasTitled = false;  // Whether the title was up at the last update.
 var shimmer = 0;        // Seconds gone by, for what moves in the view of the level.
 
@@ -135,7 +135,7 @@ current.cleared = fun() { shown->clear(); };
 // The title comes first, but not over games played unwatched, nor when
 // the scripts are loaded again in the middle of a game (see close, below).
 var kept = screen.kept();
-screens.begin(current, shown, [arrange = arrange, resized = resized, size = sizeChosen], simulation == nil and not (kept != nil and kept.playing));
+screens.begin(current, shown, [= arrange, resized, size = sizeChosen], simulation == nil and not (kept != nil and kept.playing));
 
 // A frame of a run of unwatched games: many actions of the auto pilot,
 // each a long frame of its own so that its effects are over at once.
@@ -172,10 +172,8 @@ fun update(seconds) {
     if state.won { "win" } else { "death" }
   } else if apart {
     "title"
-  } else {
-    nil
   };
-  sounds.surround(if state.restoring or apart or state.won { nil } else { current->now() }, tune);
+  sounds.surround(if not state.restoring and not apart and not state.won { current->now() }, tune);
   // Where Step Back went: before the hero's last action.
   if live and current->advance(seconds) { debug.break(); }
   screens.settle();
@@ -184,7 +182,7 @@ fun update(seconds) {
 // What the game is played with shows in its hints (layout.setDevice): a key or a
 // button of a controller says so, and a tap where the layout is for one.
 layout.setDevice(if layout.arranged().touch { "touch" } else { "keys" });
-screen.run([
+screen.run([=
   key = fun(name) {
     // (The wheel of a mouse is a press too.)
     if bindings.device(name) != "mouse" {
@@ -194,7 +192,7 @@ screen.run([
     if widgets.kind(name) { return; }
     screens.key(name);
   },
-  update = update,
+  update,
   draw = fun() { screens.draw(shimmer, simulation); },
   monkey = screens.monkey,
   hover = screens.hover,

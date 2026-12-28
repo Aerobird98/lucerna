@@ -21,8 +21,7 @@ def EFFECTS = [
     var most = 0;
     for attempt in range(rules.items.teleport) {
       var at = level.within(game.dice, game.dice->pick(game.level.rooms));
-      var x = at[0];
-      var y = at[1];
+      var [x, y] = at;
       var gap = rl.steps(actor.x, actor.y, x, y);
       // (Never into what a machine keeps to itself: a vault has no way out.)
       if gap <= most or not game.level->passable(x, y) or game->actorAt(x, y) != nil or caution.harmful(game.level, actor, x, y) { continue; }
@@ -36,8 +35,8 @@ def EFFECTS = [
         actor->forget();
       }
       var from = [actor.x, actor.y];
-      game->shift(actor, best[0], best[1]);
-      game->happen("teleported", actor, [from = from]);
+      game->shift(actor, ..best);
+      game->happen("teleported", actor, [= from]);
       game->told(actor, "message.magic.appears");
     }
   },
@@ -82,7 +81,7 @@ def EFFECTS = [
   },
   identify = fun(game, actor, item, target) {
     // One who did not know what it read named nothing, or not a thing.
-    if not (target is items.Item) { target = choices.target(actor, item); }
+    if target is not items.Item { target = choices.target(actor, item); }
     if target == nil { return; }
     var before = target->named(actor.lore);
     target.revealed = true;
@@ -90,7 +89,7 @@ def EFFECTS = [
       game->identify(target);
       // (It may be just what it seemed.)
       var item = target->named(game.lore);
-      game->say(if texts.say(item) == texts.say(before) { "message.hidesNothing" } else { "message.identified" }, [before = before, item = item], "good");
+      game->say(if texts.say(item) == texts.say(before) { "message.hidesNothing" } else { "message.identified" }, [= before, item], "good");
     } else {
       actor.lore->learn(target.key);
       game->told(actor, "message.magic.studies", [item = target->named(game.lore)]);
@@ -104,4 +103,4 @@ def EFFECTS = [
   }
 ];
 
-return [EFFECTS = EFFECTS];
+return [= EFFECTS];

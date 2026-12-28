@@ -22,7 +22,7 @@ fun pond() {
   scene.clear(game);
   for y in range(1, map.height - 1) {
     for x in range(1, map.width - 1) {
-      var inside = x > 1 and x <= SIZE + 1 and y > 1 and y <= SIZE + 1;
+      var inside = 1 < x <= SIZE + 1 and 1 < y <= SIZE + 1;
       map->setTile(x, y, if inside { level.DEEP } else if x <= SIZE + 2 and y <= SIZE + 2 { level.FLOOR } else { level.WALL });
     }
   }
@@ -33,9 +33,9 @@ fun pond() {
   game->look();
   return game;
 }
-fun wet(game, one) { return game.level->tile(one.x, one.y) == level.DEEP; }
-fun apart(one, other) { return rl.steps(one.x, one.y, other.x, other.y); }
-fun said(game, key) { return #(for one in scene.said(game) { if one == key { one } }); }
+fun wet(game, one) { game.level->tile(one.x, one.y) == level.DEEP }
+fun apart(one, other) { rl.steps(one.x, one.y, other.x, other.y) }
+fun said(game, key) { #(for one in scene.said(game) if one == key { one }) }
 
 // With no one near, fish stay where they are; from an eel under the water
 // they run, and the hero, who does not see it, is told so. They leave the
@@ -74,7 +74,7 @@ fun testFishFleeByTheWaterAlone() {
 fun testAnEelGoesAboutItsOwnWater() {
   var game = pond();
   var map = game.level;
-  for at in rl.around(SIZE + 8, 8, 2) { map->setTile(at[0], at[1], level.DEEP); }
+  for at in rl.around(SIZE + 8, 8, 2) { map->setTile(..at, level.DEEP); }
   var eel = scene.put(game, "eel", SIZE + 8, 8);
   var went = scene.went(game, eel, 60);
   assert(went > 40, "it went %(went) steps in 60 turns");
@@ -115,7 +115,7 @@ fun testFishAreNoOnesEnemy() {
   game->rouse(nil, fish.x, fish.y, 1, game.hero);
   fish->struck(game, game.hero);
   assert(fish.target == nil, "the fish are after the hero");
-  assert(not ("fish" in monsters.FOES) and "piranha" in monsters.FOES, "%(monsters.FOES)");
+  assert("fish" not in monsters.FOES and "piranha" in monsters.FOES, "%(monsters.FOES)");
 }
 
 fun testLightningInTheWaterLeavesMeatOfTheFish() {
@@ -159,7 +159,7 @@ fun testPiranhasHuntTogetherInTheWater() {
   assert(game->menace() == nil, "those out of reach stop the hero");
   var hp = game.hero.hp;
   scene.rests(game, 12);
-  assert(game.hero.hp < hp and #(for one in pack { if apart(one, game.hero) <= 2 { one } }) > 1, "they are at %(for one in pack { [one.x, one.y] })");
+  assert(game.hero.hp < hp and #(for one in pack if apart(one, game.hero) <= 2 { one }) > 1, "they are at %(for one in pack { [one.x, one.y] })");
 }
 
 // Who floats goes on over the water as over the floor, straight across to the
@@ -187,7 +187,7 @@ fun testThoseWhoCannotFollowWaitAtTheEdge() {
     var game = pond();
     var hero = game.hero;
     if tile == level.CHASM {
-      for at in game.level.tiles->cells(level.DEEP) { game.level->setTile(at[0], at[1], level.CHASM); }
+      for at in game.level.tiles->cells(level.DEEP) { game.level->setTile(..at, level.CHASM); }
       hero.conditions = [stats.Condition("floating", 100)];
     }
     hero.x = x;
@@ -228,8 +228,7 @@ fun testDeepWaterIsStocked() {
   for seed in range(1, 13) {
     var game = play.unwatched(seed, nil);
     game->enter(5);
-    for one in game.monsters {
-      if one.breed.lives != level.DEEP { continue; }
+    for one in game.monsters if one.breed.lives == level.DEEP {
       assert(wet(game, one), "%(one.breed.key) is on dry land");
       if not one.breed.neutral { hunters += 1; }
     }
@@ -248,8 +247,7 @@ fun testAPackSharesItsWater() {
   for i in range(20) {
     game.monsters = [];
     monsters.populate(game);
-    for one in game.monsters {
-      if one.breed.lives != level.DEEP or one == one.pack[0] { continue; }
+    for one in game.monsters if one.breed.lives == level.DEEP and one != one.pack[0] {
       mates += 1;
       assert(one.x == one.pack[0].x, "one is at %(one.x),%(one.y), the first of its pack at %(one.pack[0].x),%(one.pack[0].y)");
     }

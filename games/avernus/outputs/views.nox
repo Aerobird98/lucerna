@@ -7,7 +7,7 @@ import outputs.settings;
 import outputs.tiles;
 import outputs.voxels;
 
-def VIEWS = [tiles = tiles, voxels = voxels];
+def VIEWS = [= tiles, voxels];
 def ORDER = ["tiles", "voxels"];
 
 // The view chosen, by its name.
@@ -17,6 +17,6 @@ fun chosen() {
 }
 fun following() { settings.set("view", ORDER[(ORDER->find(chosen()) + 1) % #ORDER]); }
 
-fun now() { return VIEWS[chosen()]; }
+fun now() { VIEWS[chosen()] }
 
-return [now = now, chosen = chosen, following = following];
+return [= now, chosen, following];

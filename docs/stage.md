@@ -9,7 +9,7 @@ So a turn-based game can wait for them ([turn](turn.md#the-hold)).
 import stage;
 
 var shown = stage.Stage();
-loop.held = fun() { return shown->busy(); };
+loop.held = fun() { shown->busy() };
 loop.waited = fun(seconds) { shown->update(seconds); };
 
 // As things happen:

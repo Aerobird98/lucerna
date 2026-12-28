@@ -26,8 +26,8 @@ fun testFireReachesThePack() {
   scrolls.count = 2;
   stats.afflict(hero, "burning", 9);
   var burn = fun() { elements.engulf(game); };
-  assert(until(fun() { return scrolls.count == 1; }, burn), "%(scrolls.count) scrolls are left");
-  assert(until(fun() { return not (scrolls in hero.backpack); }, burn), "the last scroll does not burn");
+  assert(until(fun() { scrolls.count == 1 }, burn), "%(scrolls.count) scrolls are left");
+  assert(until(fun() { scrolls not in hero.backpack }, burn), "the last scroll does not burn");
   for i in range(50) { burn(); }
   assert(#hero.backpack == 1 and hero.backpack[0] == sword, "%(#hero.backpack) things are left");
 }
@@ -40,9 +40,9 @@ fun testAcidEatsWhatIsBetween() {
   var mound = scene.put(game, "acidmound", hero.x + 1, hero.y);
   var armour = hero.armour;
   var enchant = armour.enchant;
-  assert(until(fun() { return armour.enchant < enchant; }, fun() { elements.touched(game, hero, armour, mound); }), "the armour is whole");
+  assert(until(fun() { armour.enchant < enchant }, fun() { elements.touched(game, hero, armour, mound); }), "the armour is whole");
   assert(not hero->under("corroded"), "it went through the armour");
-  assert(until(fun() { return hero->under("corroded"); }, fun() { elements.touched(game, hero, nil, mound); }), "the skin is whole");
+  assert(until(fun() { hero->under("corroded") }, fun() { elements.touched(game, hero, nil, mound); }), "the skin is whole");
   for i in range(50) { elements.touched(game, mound, nil, mound); }
   assert(not mound->under("corroded"), "acid harms one of acid");
 }
@@ -64,7 +64,7 @@ fun testLightningGoesThroughSteel() {
   var hero = game.hero;
   var eel = scene.put(game, "electriceel", hero.x + 1, hero.y);
   var health = hero.hp;
-  assert(until(fun() { return hero.hp < health; }, fun() { elements.touched(game, hero, hero.armour, eel); }), "the armour keeps it out");
+  assert(until(fun() { hero.hp < health }, fun() { elements.touched(game, hero, hero.armour, eel); }), "the armour keeps it out");
 }
 
 // In water it runs on from ring to ring as far as there is any, and nothing is
@@ -73,7 +73,7 @@ fun testLightningEndsWhereTheWaterDoes() {
   for reach, rings in ["1", "1 8", "1 8 16", "1 8 16 24", "1 8 16 24 32", "1 8 16 24 32"] {
     var game = scene.alone(7);
     var hero = game.hero;
-    for at in rl.around(hero.x, hero.y, reach) { game.level->setTile(at[0], at[1], level.WATER); }
+    for at in rl.around(hero.x, hero.y, reach) { game.level->setTile(..at, level.WATER); }
     var lit = [];
     game->listen(fun(told, what, actor, about) {
       if what == "flashes" { lit->push(#about.cells); }

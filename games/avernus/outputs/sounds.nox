@@ -62,9 +62,7 @@ def SIZES = [[8, 4 / 3], [20, 1], [999, 2 / 3]];
 
 // What a table of [up to, what] has for a number.
 fun within(table, number) {
-  for line in table {
-    if number <= line[0] { return line[1]; }
-  }
+  for [most, what] in table if number <= most { return what; }
   return nil;
 }
 
@@ -78,16 +76,16 @@ var loud = clone(LOUD);
 
 // How loud a group is from now on.
 fun setVolume(group, percent) {
-  if LOUD[group] == nil or type(percent) != "number" { return; }
+  if LOUD[group] == nil or percent is not "number" { return; }
   loud[group] = math.max(0, math.min(100, math.round(percent)));
   if group == "all" { sound.volume(loud.all / 100); }
 }
 // The next choice of a group: a step quieter, and after off, full again.
 fun quieter(group) { setVolume(group, if loud[group] <= 0 { 100 } else { loud[group] - QUIETER }); }
 // The choices as they are kept, and taken up again.
-fun volumes() { return clone(loud); }
+fun volumes() { clone(loud) }
 fun setVolumes(kept) {
-  for group, percent in LOUD { setVolume(group, if type(kept) == "map" and type(kept[group]) == "number" { kept[group] } else { percent }); }
+  for group, percent in LOUD { setVolume(group, if kept is "map" and kept[group] is "number" { kept[group] } else { percent }); }
 }
 
 // What is heard again and again where the hero is, as the game's world
@@ -102,7 +100,7 @@ fun around(world) {
   var mix = clone(PLACES[place.mood]);
   if near.fire != nil { mix.fire = 1 - near.fire / heard.fire; }
   if near.water != nil { mix.water = math.max(mix.water or 0, 1 - near.water / heard.water); }
-  if hero.hp > 0 and hero.hp <= hero.maxHp * heard.heart { mix.heart = 1; }
+  if 0 < hero.hp <= hero.maxHp * heard.heart { mix.heart = 1; }
   mix[within(UNDER, place.depth)] = 1;
   return mix;
 }
@@ -116,13 +114,13 @@ var struck = [=];   // and what was heard since the last frame.
 // one. Asked for every frame, it only does something for what changes.
 fun surround(world, tune) {
   struck = [=];
-  var place = if world == nil { nil } else { world.facts.place };
+  var place = if world != nil { world.facts.place };
   var high = if place == nil { 1 } else { SINK ** ((place.depth - 1) / (place.depths - 1)) };
   var mix = if tune != nil { [(tune) = 1] } else if world != nil { around(world) } else { [=] };
   for group, loops in LOOPS {
-    for name, one in loops {
-      var volume = (mix[name] or 0) * one[1] * loud[group] / 100;
-      if volume != playing[name] or high != pitch { sound.loop("sounds/%(one[0]).wav", volume, FADE, high); }
+    for name, [file, loudness] in loops {
+      var volume = (mix[name] or 0) * loudness * loud[group] / 100;
+      if volume != playing[name] or high != pitch { sound.loop("sounds/%(file).wav", volume, FADE, high); }
       playing[name] = volume;
     }
   }
@@ -147,4 +145,4 @@ fun hear(name, about) {
   sound.play("sounds/%(one[0]).wav", one[1], one[2]);
 }
 
-return [surround = surround, around = around, heard = heard, hear = hear, SOUNDS = SOUNDS, PLACES = PLACES, LOUD = LOUD, quieter = quieter, volumes = volumes, setVolumes = setVolumes];
+return [= surround, around, heard, hear, SOUNDS, PLACES, LOUD, quieter, volumes, setVolumes];

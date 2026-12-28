@@ -62,11 +62,6 @@ class World {
   var holding = [=];   // Who asks the game to wait, by name.
   var kept = [=];      // What readers made of the state, by name: [changes, what].
 
-  fun init(self, width, height) {
-    self.width = width;
-    self.height = height;
-  }
-
   // -- Names. A cell of a layer holds a number, so every name a game
   // puts in a layer has one, from the first time it is used on.
   fun number(self, name) {
@@ -76,7 +71,7 @@ class World {
     self.numbers[name] = #self.names - 1;
     return #self.names - 1;
   }
-  fun name(self, number) { return if number == nil or number == 0 { nil } else { self.names[number] }; }
+  fun name(self, number) { if number != nil and number != 0 { self.names[number] } }
 
   // -- State.
   // The field of a layer, made (all 0) when first asked for. A layer
@@ -93,12 +88,12 @@ class World {
   fun put(self, layer, x, y, name) { self->layer(layer)->set(x, y, if name == nil { 0 } else { self->number(name) }); }
   fun at(self, layer, x, y) {
     var field = self.layers[layer];
-    return if field == nil { nil } else { self->name(field->get(x, y)) };
+    return if field != nil { self->name(field->get(x, y)) };
   }
   // A thing on a cell: plain data with at least x and y.
   fun add(self, thing) { self.things->push(thing); }
   // The things on a cell.
-  fun on(self, x, y) { return for thing in self.things { if thing.x == x and thing.y == y { thing } }; }
+  fun on(self, x, y) { for thing in self.things if thing.x == x and thing.y == y { thing } }
   // The state begins anew: the layers are empty and there are no things;
   // the facts stay until they are set again. Whoever fills the world
   // calls this first, and a reader sees by `changes` that it did.
@@ -123,7 +118,7 @@ class World {
 
   // -- Events.
   // Something happened; `about` is plain data of it, or nil.
-  fun tell(self, name, about) { self.events->push([name = name, about = about]); }
+  fun tell(self, name, about) { self.events->push([= name, about]); }
   // A listener is a fun(name, about).
   fun listen(self, listener) { self.listeners->push(listener); }
   // Hands the events told so far to every listener, oldest first, and
@@ -141,11 +136,11 @@ class World {
   // never asks.
   fun hold(self, who) { self.holding[who] = true; }
   fun release(self, who) { self.holding[who] = nil; }
-  fun held(self) { return #self.holding > 0; }
+  fun held(self) { #self.holding > 0 }
 
   // -- Commands.
   // There is such a command: `params` names what it takes, in order.
-  fun describe(self, name, params) { self.commands[name] = [params = params, open = false]; }
+  fun describe(self, name, params) { self.commands[name] = [= params, open = false]; }
   // Which of the commands can be sent now: those named, and no other.
   fun open(self, names) {
     for name, command in self.commands { command.open = name in names; }
@@ -156,7 +151,7 @@ class World {
   fun send(self, name, values) {
     var command = self.commands[name];
     if command == nil or not command.open or #values != #command.params { return false; }
-    self.sent->push([name = name, values = values]);
+    self.sent->push([= name, values]);
     return true;
   }
   // The game takes the commands sent so far, oldest first.
@@ -173,16 +168,16 @@ class World {
     for name, field in self.layers {
       layers[name] = for y in range(self.height) { for x in range(self.width) { field->get(x, y) } };
     }
-    return [
-      width = self.width, height = self.height, names = self.names, layers = layers, things = self.things, facts = self.facts,
+    return [=
+      width = self.width, height = self.height, names = self.names, layers, things = self.things, facts = self.facts,
       changes = self.changes, events = self.events, commands = self.commands, sent = self.sent, holding = self.holding
     ];
   }
   // As JSON text, for an output that is no part of the program.
-  fun json(self) { return json.encode(self->data()); }
+  fun json(self) { json.encode(self->data()) }
   // As one number, eight hex digits: two worlds that say the same have
   // the same.
-  fun hash(self) { return digest(self->json()); }
+  fun hash(self) { digest(self->json()) }
 }
 
-return [World = World, digest = digest];
+return [= World, digest];

@@ -69,7 +69,7 @@ fun letters(word) {
   var out = [];
   var i = 0;
   for i < #chars {
-    var two = if i + 1 < #chars { chars[i] .. chars[i + 1] } else { nil };
+    var two = if i + 1 < #chars { chars[i] .. chars[i + 1] };
     if two != nil and DOUBLED[two] != nil {
       out->push(two);
       i += 2;
@@ -89,7 +89,7 @@ fun harmony(word) {
   // The last vowel that is not i or í says it; those alone are front.
   for n in range(#sounds) {
     var sound = sounds[#sounds - 1 - n];
-    if not (sound in VOWELS) or sound == "i" or sound == "í" { continue; }
+    if sound not in VOWELS or sound == "i" or sound == "í" { continue; }
     return if sound in BACK { "back" } else if sound in ROUND { "round" } else { "front" };
   }
   return "front";
@@ -104,22 +104,22 @@ fun grown(word) {
 // The exception a form has for a word, if it is one.
 fun otherwise(form, word) {
   var known = OTHERWISE[form];
-  return if known == nil { nil } else { known[word->lower()] };
+  return if known != nil { known[word->lower()] };
 }
 
 // A form that changes the last word of a name: `rule(word)` gives the
 // word in it, where the word is no exception.
 fun ending(form, rule) {
-  return fun(name) {
-    var split = parts(name);
-    return split[0] .. (otherwise(form, split[1]) or rule(split[1])) .. split[2];
-  };
+  fun(name) {
+    var [before, word, after] = parts(name);
+    return before .. (otherwise(form, word) or rule(word)) .. after;
+  }
 }
 
 // An ending that begins with a consonant and has a back and a front
 // shape (-nak/-nek, -ba/-be).
 fun plain(form, back, front) {
-  return ending(form, fun(word) { return grown(word) .. (if harmony(word) == "back" { back } else { front }); });
+  ending(form, fun(word) { grown(word) .. (if harmony(word) == "back" { back } else { front }) })
 }
 
 // -t: after a vowel and after the smooth consonants as it is, else
@@ -158,7 +158,7 @@ fun article(name) {
   if first in ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"] {
     var digits = "";
     for char in utf8.chars(name) {
-      if not (char in ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]) { break; }
+      if char not in ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"] { break; }
       digits ..= char;
     }
     // egy, öt (ötven, ötszáz), ezer, egymillió.
@@ -185,22 +185,22 @@ fun yours(word) {
   var last = sounds[-1];
   var kind = harmony(word);
   if last in ["s", "sz", "z", "dz"] { return word .. match kind { "back" { "ol" } "round" { "öl" } } else { "el" }; }
-  var crowded = #sounds > 1 and not (last in VOWELS) and (not (sounds[-2] in VOWELS) or (last == "t" and sounds[-2] == "í"));
+  var crowded = #sounds > 1 and last not in VOWELS and (sounds[-2] not in VOWELS or (last == "t" and sounds[-2] == "í"));
   return word .. (if crowded { if kind == "back" { "asz" } else { "esz" } } else { "sz" });
 }
 
 // A form of a verb: of its first word, where more follow it.
 fun verb(form, rule) {
-  return fun(said) {
+  fun(said) {
     var space = said->find(" ");
     var word = if space == nil { said } else { said[:space] };
     return (otherwise(form, word) or rule(word)) .. (if space == nil { "" } else { said[space:] });
-  };
+  }
 }
 
 def GRAMMAR = [
   the = article,
-  a = fun(name) { return "egy " .. name; },
+  a = fun(name) { "egy " .. name },
   // (After a number a name stays as it is: 3 nyíl. `many` has no rule.)
   acc = ending("acc", accusative),
   ins = ending("ins", instrumental),
@@ -219,7 +219,7 @@ def GRAMMAR = [
   you = verb("you", yours),
   // What you are, by the name of a condition: some are verbs ("vagy vizes",
   // "lángolsz").
-  are = ending("are", fun(word) { return "vagy " .. word; })
+  are = ending("are", fun(word) { "vagy " .. word })
 ];
 
 def HU = [

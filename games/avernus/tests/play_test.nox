@@ -88,7 +88,7 @@ fun testPotionsOfAKindStackAndGoOneAtATime() {
   var one = game->part(hero, heap);
   assert(heap.count == 1 and one.count == 1 and heap in hero.backpack, "parted");
   game->part(hero, heap);
-  assert(not (heap in hero.backpack), "the last is not gone");
+  assert(heap not in hero.backpack, "the last is not gone");
 }
 
 fun testAWandsChargesAreNotAHeap() {
@@ -104,7 +104,7 @@ fun testFireBurnsAScrollAndBurstsAPotionOneAtATime() {
   var scroll = items.Item("identify");
   game->place(scroll, hero.x, hero.y);
   elements.scorch(game, scroll.x, scroll.y);
-  assert(not (scroll in game.items), "the scroll lies there still");
+  assert(scroll not in game.items, "the scroll lies there still");
   var potions = items.Item("healing");
   potions.count = 2;
   game->place(potions, hero.x, hero.y);
@@ -121,7 +121,7 @@ fun testAcidWeakensAndWhatIsInHandComesOff() {
   assert(weapon.enchant == enchant - 1, "enchant %(weapon.enchant)");
   game->use(hero, weapon, nil);
   assert(hero.weapon == nil and weapon in hero.backpack, "still in hand");
-  assert(hero.damage[0] == hero.base.damage[0] and hero.damage[1] == hero.base.damage[1], "not bare hands");
+  assert(same(hero.damage, hero.base.damage), "not bare hands");
 }
 
 fun testWaterPutsOutFireAndKeepsItOff() {
@@ -233,11 +233,11 @@ fun testWhatComesOutOfAChestLiesBesideTheHero() {
     assert(#game.items == 2 and game->itemAt(hero.x, hero.y) == nil, "seed %(seed): the hero stands on what slid");
     // A chest at the end of a bent passage, the hero before it and things
     // on the four cells behind: the fifth is out of sight.
-    for at in rl.around(hero.x, hero.y, 6) { map->setTile(at[0], at[1], level.WALL); }
+    for at in rl.around(hero.x, hero.y, 6) { map->setTile(..at, level.WALL); }
     map->setTile(hero.x + 1, hero.y, level.OPEN_CHEST);
     game.items = [];
-    for step in [[0, 0], [-1, 0], [-2, 0], [-3, 0], [-3, 1], [-3, 2]] { map->setTile(hero.x + step[0], hero.y + step[1], level.FLOOR); }
-    for step in [[-1, 0], [-2, 0], [-3, 0], [-3, 1]] { game->lay(items.Item("identify"), hero.x + step[0], hero.y + step[1]); }
+    for [dx, dy] in [[0, 0], [-1, 0], [-2, 0], [-3, 0], [-3, 1], [-3, 2]] { map->setTile(hero.x + dx, hero.y + dy, level.FLOOR); }
+    for [dx, dy] in [[-1, 0], [-2, 0], [-3, 0], [-3, 1]] { game->lay(items.Item("identify"), hero.x + dx, hero.y + dy); }
     var potion = items.Item("healing");
     assert(game->place(potion, hero.x + 1, hero.y) and potion.x == hero.x - 3 and potion.y == hero.y + 2, "seed %(seed): it does not slide to the free cell");
     // With no room left nothing lies under the hero either.
@@ -291,7 +291,7 @@ fun gap(game) {
   hero.y = 5;
   for x in range(4, 13) {
     for y in range(4, 7) {
-      map->setTile(x, y, if y != 5 or x == 4 or x == 12 { level.WALL } else if x >= 6 and x <= 10 { level.CHASM } else { level.FLOOR });
+      map->setTile(x, y, if y != 5 or x == 4 or x == 12 { level.WALL } else if 6 <= x <= 10 { level.CHASM } else { level.FLOOR });
       map->remember(x, y);
     }
   }
@@ -311,7 +311,7 @@ fun testThePilotFloatsOnlyWhereItGetsAcross() {
     var step = actions.Walk(dx, 0);
     step.careful = true;
     var ground = step->ground(game, hero, hero.x + dx, hero.y);
-    return if ground == nil { nil } else { ground.why.key };
+    return if ground != nil { ground.why.key };
   };
   assert(map->knownWay(hero)->get(6, 5) == 1 and out(1) == nil, "it would not go out and back");
   assert(map->knownWay(hero)->get(7, 5) == 0, "it would go out too far");
@@ -341,16 +341,17 @@ fun testAHeroThatStandsStillSeesTheWorldChange() {
   var game = play.unwatched(3, nil);
   var hero = game.hero;
   var tried = false;
-  for step in level.SIDES {
-    var near = [hero.x + step[0], hero.y + step[1]];
-    var far = [hero.x + step[0] * 2, hero.y + step[1] * 2];
-    if not game.level->passable(near[0], near[1]) or game.seen->get(far[0], far[1]) != 1 or game->actorAt(near[0], near[1]) != nil { continue; }
+  for [dx, dy] in level.SIDES {
+    var x = hero.x + dx;
+    var y = hero.y + dy;
+    var far = [hero.x + dx * 2, hero.y + dy * 2];
+    if not game.level->passable(x, y) or game.seen->get(..far) != 1 or game->actorAt(x, y) != nil { continue; }
     tried = true;
-    game.level->setTile(near[0], near[1], level.WALL);
+    game.level->setTile(x, y, level.WALL);
     assert(game->obey("rest", []));
     game->step(10, true);
-    assert(hero.x == near[0] - step[0] and hero.y == near[1] - step[1], "the hero did not stand still");
-    assert(game.seen->get(far[0], far[1]) != 1, "the hero sees through a wall that came to be while it stood");
+    assert(hero.x == x - dx and hero.y == y - dy, "the hero did not stand still");
+    assert(game.seen->get(..far) != 1, "the hero sees through a wall that came to be while it stood");
     break;
   }
   assert(tried, "no open way beside the hero of this seed to try it on");
@@ -412,7 +413,7 @@ fun testWhatAnActorSetsOutWithIsReady() {
   game->people(nil);
   var hero = game.hero;
   assert(#hero.backpack == #rules.hero.starts, "the hero sets out with %(#hero.backpack) things");
-  for i, start in rules.hero.starts { assert(hero.backpack[i].key == start[0], "the hero sets out with %(hero.backpack[i].key)"); }
+  for i, [key, _] in rules.hero.starts { assert(hero.backpack[i].key == key, "the hero sets out with %(hero.backpack[i].key)"); }
   assert(hero.weapon != nil and hero.armour != nil, "the hero's weapon and armour are not on");
   for item in hero.backpack { assert(item.revealed == true, "the hero does not know its own %(item.key)"); }
   game->outfit(hero, [["shortbow", 1], ["arrows", 8]]);
@@ -438,7 +439,7 @@ fun testACommandIsTheActionAndBack() {
     assert(#command == #player.COMMANDS[command[0]] + 1, "%(command[0]) has other values than it says");
     var again = player.order(command, hero);
     assert(again != nil, "%(command[0]) makes no action");
-    assert("%(again->command(hero))" == "%(command)", "%(command[0]) came back another");
+    assert(same(again->command(hero), command), "%(command[0]) came back another");
   }
 }
 
@@ -507,7 +508,7 @@ fun testWhatCannotBeDoneSaysWhy() {
   var game = play.unwatched(3, nil);
   var hero = game.hero;
   game->outfit(hero, [["shortbow", 1], ["arrows", 8], ["firestaff", 1]]);
-  var why = fun(result) { return if result.ok { nil } else { result.why.key }; };
+  var why = fun(result) { if not result.ok { result.why.key } };
   assert(why(game->throw(hero, hero.backpack[-1], hero.x, hero.y)) == "message.command.where", "a thing was thrown at the hero's own cell");
   var charges = hero.backpack[-1].charges;
   assert(why(game->use(hero, hero.backpack[-1], [hero.x, hero.y])) == "message.command.where", "a staff was aimed at the hero's own cell");
@@ -518,10 +519,10 @@ fun testWhatCannotBeDoneSaysWhy() {
 // number ("+1"), the place of a thing left to whoever shows it, nothing,
 // and the made-up title of a scroll.
 fun wordless(value, titles) {
-  if type(value) == "number" or value == "" or value == "{place}" or value in titles { return true; }
-  if type(value) != "string" { return false; }
+  if value is "number" or value == "" or value == "{place}" or value in titles { return true; }
+  if value is not "string" { return false; }
   var digits = if value[0] == "+" or value[0] == "-" { value[1:] } else { value };
-  return #digits > 0 and #(for c in digits { if c < "0" or c > "9" { c } }) == 0;
+  return #digits > 0 and #(for c in digits if c < "0" or c > "9" { c }) == 0;
 }
 
 // The words a line carries that the language did not give it: a line
@@ -529,7 +530,7 @@ fun wordless(value, titles) {
 fun words(line, titles) {
   var found = [];
   for name, value in line.values {
-    if type(value) == "map" and value.key != nil { found ..= words(value, titles); } else if not wordless(value, titles) { found->push("%(line.key) %(name) = %(value)"); }
+    if value is "map" and value.key != nil { found ..= words(value, titles); } else if not wordless(value, titles) { found->push("%(line.key) %(name) = %(value)"); }
   }
   if line.then != nil { found ..= words(line.then, titles); }
   return found;
@@ -566,7 +567,7 @@ fun testALineIsPutIntoWordsWhenRead() {
   var both = texts.chain([texts.line("message.hiss"), nil, texts.line("message.game.back")]);
   assert(texts.say(both) == texts.sentences([texts.get("message.hiss"), texts.get("message.game.back")]), "lines said in one breath");
   // And what a table of content wears is said by where its words are.
-  for key, kind in stats.CONDITIONS { if kind.cause != nil { assert(texts.say(texts.word(kind, "cause")) == kind.cause, "the cause of %(key)"); } }
+  for key, kind in stats.CONDITIONS if kind.cause != nil { assert(texts.say(texts.word(kind, "cause")) == kind.cause, "the cause of %(key)"); }
   assert(texts.tone(texts.line("message.altar.fire")) == "danger" and texts.tone(texts.line("message.hiss")) == nil, "the tone of a line is its text's");
 }
 
@@ -580,7 +581,7 @@ fun testMoreThanOneIsSpokenOfSo() {
   var said = fun(count) {
     arrow.count = count;
     var name = arrow->named(game.lore);
-    return "%(texts.say(texts.line("message.pickUp.slow", [name = name]))) %(texts.say(texts.line("message.identified", [before = name, item = name])))" ;
+    return "%(texts.say(texts.line("message.pickUp.slow", [= name]))) %(texts.say(texts.line("message.identified", [before = name, item = name])))" ;
   };
   assert(said(1) == "You leave an arrow. It would slow you down. An arrow is an arrow.", said(1));
   assert(said(12) == "You leave 12 arrows. They would slow you down. 12 arrows are 12 arrows.", said(12));
@@ -594,7 +595,7 @@ fun testADarkPlaceIsToldOnce() {
   for dx in [1, -1, 1] {
     assert(game->obey("walk", [dx, 0, false]), "no step");
     game->step(10, true);
-    var told = for line in game.log.lines { if line.line.key == "message.gloom" { line.count } };
+    var told = for line in game.log.lines if line.line.key == "message.gloom" { line.count };
     assert("%(told)" == "[1]", "after a step of %(dx) it was told so often: %(told)");
   }
 }
@@ -621,13 +622,13 @@ fun testAStepMeetsWhatStandsInItsWay() {
     step.careful = careful;
     return step->perform(game, hero);
   };
-  for pair in [
+  for [tile, why] in [
     [level.STATUE, "message.walk.statue"], [level.SHRUB, "message.walk.shrub"], [level.TABLE, "message.walk.table"],
     [level.OPEN_CHEST, "message.walk.chest"], [level.BARRICADE, "message.walk.barricade"]
   ] {
-    game.level->setTile(x, y, pair[0]);
+    game.level->setTile(x, y, tile);
     var result = walk(false);
-    assert(not result.ok and result.why.key == pair[1], "a step into %(pair[1]) is taken");
+    assert(not result.ok and result.why.key == why, "a step into %(why) is taken");
   }
   // With what breaks it down in the pack, the barricade goes instead.
   game->outfit(hero, [["pick", 1]]);
@@ -654,18 +655,18 @@ fun testWhatIsInUseMakesWay() {
   assert(game->use(hero, arrows, nil).ok and hero.quiver == arrows, "the arrows did not go back");
   var blade = hero.weapon;
   assert(blade != nil and game->throw(hero, blade, hero.x + 1, hero.y).ok, "the weapon in hand was not thrown");
-  assert(hero.weapon == nil and not (blade in hero.backpack), "the weapon thrown is still held");
+  assert(hero.weapon == nil and blade not in hero.backpack, "the weapon thrown is still held");
   var worn = hero.armour;
-  assert(worn != nil and game->drop(hero, worn).ok and hero.armour == nil and not (worn in hero.backpack), "the armour worn was not dropped");
+  assert(worn != nil and game->drop(hero, worn).ok and hero.armour == nil and worn not in hero.backpack, "the armour worn was not dropped");
   // Rings: as many as there are fingers for, then one for another.
   game->outfit(hero, for i in range(rules.load.rings + 1) { ["regeneration", 1] });
-  var rings = for item in hero.backpack { if item.kind.category == "ring" { item } };
+  var rings = for item in hero.backpack if item.kind.category == "ring" { item };
   for ring in rings[:rules.load.rings] { assert(game->use(hero, ring, nil).ok, "a ring did not go on"); }
   var last = rings[rules.load.rings];
   var none = game->use(hero, last, nil);
   assert(not none.ok and none.why.key == "message.item.twoRings", "a ring went on with no finger free");
   assert(game->use(hero, last, rings[0]).ok, "a ring did not go on in the place of another");
-  assert(last in hero.rings and not (rings[0] in hero.rings) and #hero.rings == rules.load.rings and rings[0] in hero.backpack, "the rings did not change places");
+  assert(last in hero.rings and rings[0] not in hero.rings and #hero.rings == rules.load.rings and rings[0] in hero.backpack, "the rings did not change places");
 }
 
 // Neither the water nor a thief takes what is in use, a bow and the quiver
@@ -673,7 +674,7 @@ fun testWhatIsInUseMakesWay() {
 fun testWhatIsInUseStaysWithItsOwner() {
   var game = play.unwatched(3, nil);
   var hero = game.hero;
-  hero.backpack = for item in hero.backpack { if items.inUse(hero, item) { item } };
+  hero.backpack = for item in hero.backpack if items.inUse(hero, item) { item };
   game->outfit(hero, [["shortbow", 1], ["arrows", 8]]);
   var pack = clone(for item in hero.backpack { item.key });
   assert(hero.ranged != nil and hero.quiver != nil, "the bow is not ready");
@@ -682,7 +683,7 @@ fun testWhatIsInUseStaysWithItsOwner() {
     game->swim(hero, true);
     moves.steal(game, thief, hero);
   }
-  assert("%(for item in hero.backpack { item.key })" == "%(pack)", "something in use is gone: %(for item in hero.backpack { item.key })");
+  assert(same(for item in hero.backpack { item.key }, pack), "something in use is gone: %(for item in hero.backpack { item.key })");
   var arrows = hero.quiver;
   assert(game->throw(hero, arrows, hero.x + 1, hero.y).ok and hero.quiver == arrows and arrows.count == 7, "the quiver is put away for one arrow");
 }
@@ -723,7 +724,7 @@ fun testWhoComesToAThingTakesIt() {
     game->enter(depth);
     var said = scene.said(game)[before:];
     assert(game->itemAt(hero.x, hero.y) == nil, "what lies where the hero sets out is left at depth %(depth)");
-    var picked = for i, key in said { if key->find("message.pickUp") == 0 { i } };
+    var picked = for i, key in said if key->find("message.pickUp") == 0 { i };
     assert(#picked == 0 or picked[0] > said->find("message.game.descend"), "it is said before the way down: %(said)");
     taken += #picked;
   }
@@ -737,7 +738,7 @@ fun testWhoComesToAThingTakesIt() {
 fun testADropWithNoRoomChangesNothing() {
   var game = play.unwatched(3, nil);
   var hero = game.hero;
-  for at in rl.around(hero.x, hero.y, 1, false) { game.level->setTile(at[0], at[1], level.WALL); }
+  for at in rl.around(hero.x, hero.y, 1, false) { game.level->setTile(..at, level.WALL); }
   game.items = [];
   game->lay(items.Item("healing"), hero.x, hero.y);
   var worn = hero.armour;
@@ -825,7 +826,7 @@ fun testAThrownThingIsHeard() {
   hero.backpack = [knife];
   game->throw(hero, knife, hero.x + 3, hero.y);
   assert(asleep.asleep, "a knife that lands wakes one asleep");
-  assert(awake.goal != nil and awake.goal[0] == hero.x + 3 and awake.goal[1] == hero.y, "no one goes to look");
+  assert(same(awake.goal, [hero.x + 3, hero.y]), "no one goes to look");
   assert(awake->unguarded(), "one that goes to look is on its guard");
 }
 
@@ -849,7 +850,7 @@ fun testWhatFliesSaysFromWhere() {
   game->shoot(hero, near.x, near.y);
   bolts.cast(game, hero, items.BOLTS.lightning, [near.x, near.y]);
   assert(#told == 4, "%(#told) flew");
-  for i, from in [here, here, here, [near.x, near.y]] { assert(told[i].from[0] == from[0] and told[i].from[1] == from[1], "the %(i + 1). flies from %(told[i].from)"); }
+  for i, from in [here, here, here, [near.x, near.y]] { assert(same(told[i].from, from), "the %(i + 1). flies from %(told[i].from)"); }
   assert(not told[0].shot and told[1].shot, "a throw is told from a shot");
 }
 
@@ -859,9 +860,9 @@ fun testWhatConditionsEnd() {
   var hero = play.unwatched(5, nil).hero;
   var strong = hero.strength;
   var sure = hero.accuracy;
-  for pair in [["frightened", "brave"], ["confused", "brave"], ["weakened", "strengthened"]] {
-    stats.afflict(hero, pair[0], 5);
-    assert(stats.afflict(hero, pair[1], 5) == pair[0], "%(pair[1]) does not end %(pair[0])");
+  for [bad, good] in [["frightened", "brave"], ["confused", "brave"], ["weakened", "strengthened"]] {
+    stats.afflict(hero, bad, 5);
+    assert(stats.afflict(hero, good, 5) == bad, "%(good) does not end %(bad)");
     assert(#hero.conditions == 0, "one of the two is left");
   }
   stats.afflict(hero, "strengthened", 5);

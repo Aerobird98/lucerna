@@ -13,7 +13,7 @@ fun fails(call) {
   assert(false, "no error");
 }
 
-fun same(one, other) { assert(one[0] == other[0] and one[1] == other[1], "%(one), not %(other)"); }
+fun meets(one, other) { assert(same(one, other), "%(one), not %(other)"); }
 
 screen.open([cols = 20, rows = 10]);
 var cube = voxel.model("cube.vox");
@@ -68,13 +68,13 @@ fails(fun() { voxel.atop(cube, cube, "x"); });
 // Where it has a voxel is told by the layer: of a part in its quarters alone, and
 // turned by a quarter what was toward x is toward y.
 var layer = for z in range(64) { voxel.layer(cube, z) };
-var solid = for z, all in layer { if #all > 0 { z } };
+var solid = for z, all in layer if #all > 0 { z };
 assert(#solid > 0);
 for z in solid {
-  var toward = fun(all, i) { return for at in all { if at[i] > 15 { at } }; };
+  var toward = fun(all, i) { for at in all if at[i] > 15 { at } };
   var turned = voxel.layer(cube, z, 1);
   assert(#layer[z] == #turned and #toward(layer[z], 0) == #toward(turned, 1));
-  var both = for at in layer[z] { if (at[0] > 15) == (at[1] > 15) { at } };
+  var both = for at in layer[z] if (at[0] > 15) == (at[1] > 15) { at };
   assert(#voxel.layer(part, z) == #both);
 }
 fails(fun() { voxel.layer(cube, -1); });
@@ -127,14 +127,14 @@ assert(voxel.shown(5, 5) == nil and voxel.under(10, 5) == nil and #voxel.seen(10
 voxel.show(0, 0, 20, 10, 5, 5, 4);
 voxel.mark(5, 5, "#ff0000");
 // The eye's cell is in the middle; x goes right and down, y left and down.
-same(voxel.shown(5, 5), [10, 5]);
-same(voxel.shown(6, 5), [12, 6]);
-same(voxel.shown(5, 6), [8, 6]);
+meets(voxel.shown(5, 5), [10, 5]);
+meets(voxel.shown(6, 5), [12, 6]);
+meets(voxel.shown(5, 6), [8, 6]);
 assert(voxel.shown(30, 5) == nil);
 for y in range(4, 7) {
   for x in range(4, 7) {
     var at = voxel.shown(x, y);
-    same(voxel.under(at[0], at[1]), [x, y]);
+    meets(voxel.under(..at), [x, y]);
   }
 }
 // What shows there: the cell each model is on, or nearest to, and how many were
@@ -147,8 +147,8 @@ for one in [[10, 4, "5 5 0"], [12, 4, "6 5 4"], [11, 5, "6 6 3, 6 5 4"], [0, 0, 
 // that is 0 in the field.
 var known = rl.field(100, 100, 1);
 var cells = voxel.cells(known);
-assert(#cells > 20 and #cells < 400 and #voxel.cells(rl.field(100, 100, 0)) == 0);
-for cell in cells { assert(cell[0] < 40 and cell[1] < 40); }
+assert(20 < #cells < 400 and #voxel.cells(rl.field(100, 100, 0)) == 0);
+for [x, y] in cells { assert(x < 40 and y < 40); }
 known->set(5, 5, 0);
 assert(#voxel.cells(known) == #cells - 1);
 voxel.clear();

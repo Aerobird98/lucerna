@@ -10,7 +10,7 @@ It is the game loop of Bob Nystrom's roguelike Hauberk ([A Turn-Based Game Loop]
 import turn;
 
 class Rat is turn.Actor {
-  fun nextAction(self, game) { return Walk(...); }   // nil: wait
+  fun nextAction(self, game) { Walk(...) }   // nil: wait
 }
 
 var loop = turn.Loop(game);   // game goes to every nextAction and perform
@@ -90,7 +90,7 @@ The effects themselves are in the [stage](stage.md) module:
 
 ```
 var shown = stage.Stage();
-loop.held = fun() { return shown->busy(); };
+loop.held = fun() { shown->busy() };
 loop.waited = fun(seconds) { shown->update(seconds); };
 ```
 

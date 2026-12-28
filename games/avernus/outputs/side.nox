@@ -12,11 +12,11 @@ import outputs.wording;
 
 // The name of a command, the shorter one where it has one, and what the
 // help says of it: texts under "command" by its id.
-fun commandLabel(command) { return texts.get("command.%(command.id).label"); }
+fun commandLabel(command) { texts.get("command.%(command.id).label") }
 fun commandShort(command) {
-  return if texts.has("command.%(command.id).short") { texts.get("command.%(command.id).short") } else { commandLabel(command) };
+  if texts.has("command.%(command.id).short") { texts.get("command.%(command.id).short") } else { commandLabel(command) }
 }
-fun commandAbout(command) { return texts.get("command.%(command.id).about"); }
+fun commandAbout(command) { texts.get("command.%(command.id).about") }
 
 // The buttons of the layout: [name, key, icon, short name, hint, dim]. The
 // desk shows the text, a line each; the hand the icon and the short name.
@@ -25,10 +25,8 @@ fun commandAbout(command) { return texts.get("command.%(command.id).about"); }
 // while it is not ready; one that works by itself is only shown). So no
 // command gives way to a move that comes, in the middle of a fight.
 fun sideCommands(world) {
-  var commands = for command in layout.COMMANDS {
-    if (if layout.arranged().touch { command.hand } else { command.side }) {
-      [commandLabel(command), widgets.does(command.id), command.icon, commandShort(command), widgets.hinted("map", command.id), false]
-    }
+  var commands = for command in layout.COMMANDS if (if layout.arranged().touch { command.hand } else { command.side }) {
+    [commandLabel(command), widgets.does(command.id), command.icon, commandShort(command), widgets.hinted("map", command.id), false]
   };
   var ready = [];
   for place in range(if world.facts.moves == nil { 0 } else { rules.moves.slots }) {
@@ -49,9 +47,9 @@ def REPLAY_COMMANDS = [
 // As sideCommands gives them, in one block.
 fun replayCommands() {
   var out = [];
-  for command in REPLAY_COMMANDS {
-    var short = if texts.has("replay.%(command[0]).short") { texts.get("replay.%(command[0]).short") } else { nil };
-    if not layout.arranged().touch or short != nil { out->push([texts.get("replay.%(command[0]).label"), widgets.does(command[0]), command[1], short, widgets.hinted("replay", command[0])]); }
+  for [id, icon] in REPLAY_COMMANDS {
+    var short = if texts.has("replay.%(id).short") { texts.get("replay.%(id).short") };
+    if not layout.arranged().touch or short != nil { out->push([texts.get("replay.%(id).label"), widgets.does(id), icon, short, widgets.hinted("replay", id)]); }
   }
   return [out];
 }
@@ -69,7 +67,7 @@ def TONES = [
 
 // The text of a line of the log (log.nox): how many times it was said is
 // said with it, and a place in the pack is called by its letter.
-fun said(line) { return wording.logLine(line, widgets.label); }
+fun said(line) { wording.logLine(line, widgets.label) }
 
 // Text in as many lines of a width as there are rows for: what does not fit
 // ends in "...".
@@ -89,14 +87,14 @@ fun latest(world, x, width) {
     var line = newest[i];
     var lines = fitted(said(line), width, layout.LOG);
     if #lines + #rows > layout.LOG { break; }
-    var tone = TONES[line.kind or "plain"];
-    var bright = if line.age == 0 { tone[0] } else if line.age < 3 { tone[1] } else { tone[2] };
+    var [fresh, recent, older] = TONES[line.kind or "plain"];
+    var bright = if line.age == 0 { fresh } else if line.age < 3 { recent } else { older };
     rows = (for part in lines { [part, bright] }) .. rows;
   }
-  for i, row in rows {
-    var wide = texts.wide(row[0]);
+  for i, [text, tone] in rows {
+    var wide = texts.wide(text);
     widgets.ground(x - 1, 1 + i, wide + 2, 1);
-    screen.print(x, 1 + i, row[0], row[1]);
+    screen.print(x, 1 + i, text, tone);
     widgets.area(x, 1 + i, wide, widgets.does("messages"));
   }
 }
@@ -133,7 +131,7 @@ fun entry(pen, look, name, lines, hp, most, fill, empty, key) {
   if #named > lines { named = [name]; }
   ground(pen, #named + 1);
   for row in range(#named + 1) { widgets.area(pen.x, pen.y + row, pen.inner, key); }
-  screen.put(pen.x, pen.y, look[0], look[1]);
+  screen.put(pen.x, pen.y, ..look);
   for i, line in named { screen.print(pen.x + 2, pen.y + i, texts.cut(line, room), palette.grey3); }
   pen.y += #named;
   widgets.bar(pen.x, pen.y, pen.inner, texts.get("side.health"), hp, most, fill, empty);
@@ -183,15 +181,15 @@ fun sighted(world, pen, under) {
     var lines = under - pen.y - 2;
     if lines < 1 { break; }
     entry(pen, looks.breed(monster.breed), texts.capital(monster.name), lines, monster.hp, monster.maxHp, palette.orange1, palette.orange0, widgets.does("sheet:%(i)"));
-    var state = if monster.asleep { "side.asleep" } else if monster.fleeing { "common.fleeing" } else { nil };
+    var state = if monster.asleep { "side.asleep" } else if monster.fleeing { "common.fleeing" };
     var how = if state == nil { [] } else { [[texts.get(state), palette.grey2]] };
     for condition in monster.conditions { how->push([condition.name, looks.condition(condition.key)]); }
     if #how > 0 { ground(pen, 1); }
     var x = pen.x;
-    for one in how {
-      var word = texts.capital(one[0]);
+    for [text, color] in how {
+      var word = texts.capital(text);
       if x + texts.wide(word) > pen.x + pen.inner { break; }
-      screen.print(x, pen.y, word, one[1]);
+      screen.print(x, pen.y, word, color);
       x += texts.wide(word) + 1;
     }
     pen.y += 1;
@@ -246,7 +244,7 @@ fun offered(pen, under, per, alone, blocks) {
   var above = if laid.touch { 0 } else { 1 };
   var each = (pen.inner + 2) \ per;
   var top = if alone { pen.y } else { under };
-  blocks = for block in blocks { if #block > 0 { block } };
+  blocks = for block in blocks if #block > 0 { block };
   if #blocks == 0 { return top; }
   if not alone { widgets.ground(pen.x - 1, under, pen.inner + 2, layout.FRAME.rows - under); }
   for block in blocks {
@@ -277,9 +275,7 @@ fun column(world, names, pen, under, per, describe, whole, commands) {
       heroPart(world, pen);
     } else if name == "sighted" {
       var kept = 0;
-      for later in names[n + 1:] {
-        if later != "commands" { kept += layout.needs(later, layout.arranged(), per)[0] + 1; }
-      }
+      for later in names[n + 1:] if later != "commands" { kept += layout.needs(later, layout.arranged(), per)[0] + 1; }
       sighted(world, pen, under - kept);
     } else if name == "told" {
       told(describe, pen, under, not drawn, whole);
@@ -298,7 +294,7 @@ fun column(world, names, pen, under, per, describe, whole, commands) {
 fun replayBar(replay, x, y, width) {
   var all = replay.all;
   var state = if replay.seekDepth != nil { texts.fill("replay.seekingDepth", [depth = replay.seekDepth]) } else if replay.seek != nil { texts.fill("replay.seeking", [at = replay.seek]) } else if replay.paused { texts.get("replay.paused") } else { texts.fill("replay.speed", [speed = replay.pace]) };
-  var text = " " .. texts.fill("replay.bar", [at = replay.next, all = all, depth = replay.depth, turn = replay.turns, state = state]) .. " ";
+  var text = " " .. texts.fill("replay.bar", [= at = replay.next, all, depth = replay.depth, turn = replay.turns, state]) .. " ";
   widgets.ground(x, y, width, 1);
   screen.print(x + 1, y, texts.cut(text, width - 2), palette.black, palette.grey3);
   var bar = width - 2 - texts.wide(text);
@@ -327,4 +323,4 @@ fun parts(world, describe, whole, commands, replay = nil) {
   if replay != nil { replayBar(replay, frame.sidebar, last, frame.width); }
 }
 
-return [replayCommands = replayCommands, sideCommands = sideCommands, latest = latest, parts = parts, TONES = TONES, commandAbout = commandAbout, commandShort = commandShort, said = said];
+return [= replayCommands, sideCommands, latest, parts, TONES, commandAbout, commandShort, said];

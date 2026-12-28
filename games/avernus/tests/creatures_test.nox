@@ -24,7 +24,7 @@ fun square() {
 
 // Walls so far from a cell.
 fun wall(game, x, y, cells) {
-  for at in cells { game.level->setTile(x + at[0], y + at[1], level.WALL); }
+  for [dx, dy] in cells { game.level->setTile(x + dx, y + dy, level.WALL); }
 }
 
 // The hero is somewhere else all at once.
@@ -55,10 +55,7 @@ fun comes(game, one, x, y, turns) {
 // the way round them, where it does not see it.
 fun testWhatACreatureSawItGoesFor() {
   for chest in [false, true] {
-    var made = square();
-    var game = made[0];
-    var x = made[1];
-    var y = made[2];
+    var [game, x, y] = square();
     wall(game, x, y, [[1, 0], [1, -1], [1, -2], [0, 1], [-1, 1], [-2, 1], [-3, 1]]);
     if chest { game.level->setTile(x + 2, y + 2, level.CHEST); } else { game->lay(items.Item("key"), x + 2, y + 2); }
     var goblin = scene.put(game, "goblin", x, y);
@@ -76,10 +73,7 @@ fun testWhatACreatureSawItGoesFor() {
 // The hero's scent leads round a wall as the hero went, not up to the wall
 // from behind.
 fun testAHunterGoesRoundTheWallAfterTheHero() {
-  var made = square();
-  var game = made[0];
-  var x = made[1];
-  var y = made[2];
+  var [game, x, y] = square();
   wall(game, x, y, for i in range(-6, 3) { [i, 0] });
   move(game, x + 3, y - 1);
   walk(game, -1, 0, 6);
@@ -90,10 +84,7 @@ fun testAHunterGoesRoundTheWallAfterTheHero() {
 
 // Where the trail ends it gives the hero up.
 fun testAHunterGivesUpWhereTheTrailEnds() {
-  var made = square();
-  var game = made[0];
-  var x = made[1];
-  var y = made[2];
+  var [game, x, y] = square();
   move(game, x - 4, y);
   walk(game, 1, 0, 6);
   move(game, x - 6, y - 6);
@@ -105,10 +96,7 @@ fun testAHunterGivesUpWhereTheTrailEnds() {
 
 // Where it saw the hero last counts for more than an older trail.
 fun testAHunterLeavesAnOldTrail() {
-  var made = square();
-  var game = made[0];
-  var x = made[1];
-  var y = made[2];
+  var [game, x, y] = square();
   move(game, x - 2, y);
   walk(game, -1, 0, 3);
   move(game, x + 5, y);
@@ -123,19 +111,14 @@ fun testAHunterLeavesAnOldTrail() {
 // about: [game, x, y].
 fun passage() {
   var made = square();
-  for dy in range(-6, 7) {
-    if dy != 0 and dy != -6 { wall(made[0], made[1], made[2], for i in range(-6, 7) { [i, dy] }); }
-  }
-  wall(made[0], made[1], made[2], for i in range(-5, 7) { [i, -6] });
+  for dy in range(-6, 7) if dy != 0 and dy != -6 { wall(..made, for i in range(-6, 7) { [i, dy] }); }
+  wall(..made, for i in range(-5, 7) { [i, -6] });
   return made;
 }
 
 // One asleep in a passage keeps no one from going on, and sleeps on.
 fun testWhoSleepsInAPassageIsPassed() {
-  var made = passage();
-  var game = made[0];
-  var x = made[1];
-  var y = made[2];
+  var [game, x, y] = passage();
   var rat = scene.put(game, "rat", x, y, true);
   var goblin = scene.put(game, "goblin", x - 4, y);
   goblin.goal = [x + 5, y];
@@ -145,10 +128,7 @@ fun testWhoSleepsInAPassageIsPassed() {
 
 // Two that meet in a passage both get where they go.
 fun testTwoThatMeetInAPassageGetPast() {
-  var made = passage();
-  var game = made[0];
-  var x = made[1];
-  var y = made[2];
+  var [game, x, y] = passage();
   var one = scene.put(game, "goblin", x - 5, y);
   var other = scene.put(game, "gnoll", x + 5, y);
   one.goal = [x + 5, y];
@@ -163,10 +143,7 @@ fun testTwoThatMeetInAPassageGetPast() {
 
 // No one gets past the hero, nor past one that fights it.
 fun testNoOneGetsPastAFight() {
-  var made = passage();
-  var game = made[0];
-  var x = made[1];
-  var y = made[2];
+  var [game, x, y] = passage();
   move(game, x + 3, y);
   var second = scene.put(game, "goblin", x - 1, y, true);
   var first = scene.put(game, "goblin", x + 2, y);
@@ -182,7 +159,7 @@ fun border() {
   var map = made[0].level;
   map.quarters = ["cave", "halls"];
   map.quarter->fill(0);
-  for at in rl.around(made[1], made[2], 7) { if at[0] > made[1] { map.quarter->set(at[0], at[1], 1); } }
+  for [x, y] in rl.around(made[1], made[2], 7) if x > made[1] { map.quarter->set(x, y, 1); }
   return made;
 }
 
@@ -209,10 +186,7 @@ fun testANeutralOneIsDisturbed() {
   ];
   for name, disturb in disturbs {
     for who in ["hero", "goblin"] {
-      var made = border();
-      var game = made[0];
-      var x = made[1];
-      var y = made[2];
+      var [game, x, y] = border();
       move(game, if who == "hero" { x - 1 } else { x + 5 }, y);
       var bear = scene.put(game, "bear", x - 5, y);
       bear.darkvision = 7;  // (Whatever light there is.)
@@ -231,10 +205,7 @@ fun testANeutralOneIsDisturbed() {
 // it, till one of them is no more: then they are after the hero again. The hero
 // sees who is after whom.
 fun testMonstersStrikeBackAtANeutralOne() {
-  var made = square();
-  var game = made[0];
-  var x = made[1];
-  var y = made[2];
+  var [game, x, y] = square();
   move(game, x + 6, y - 6);
   game->afflict(game.hero, "darkened", 99);
   var bear = scene.put(game, "bear", x - 3, y);
@@ -251,10 +222,10 @@ fun testMonstersStrikeBackAtANeutralOne() {
   }
   bear.darkvision = 14;
   bear.accuracy = 200;
-  for i in range(9) { if goblins[0].hp == 500 { scene.rests(game, 1); } }
+  for i in range(9) if goblins[0].hp == 500 { scene.rests(game, 1); }
   assert(bear.prey == goblins[0] and "%(for one in goblins { one.prey == bear })" == "[true, true]", "the bear is %(bear->state())");
   assert(texts.say(bear->describe())->find("goblin") != nil and not bear->stalks(), texts.say(bear->describe()));
-  for i in range(200) { if bear->alive() { scene.rests(game, 1); } }
+  for i in range(200) if bear->alive() { scene.rests(game, 1); }
   assert(not bear->alive(), "the bear has %(bear.hp) left");
   scene.rests(game, 1);
   assert(goblins[0].prey != bear and goblins[1].prey != bear, "they are after a dead bear");
@@ -266,20 +237,17 @@ fun testABoarSleepsInTheMud() {
   var boars = 0;
   for seed in range(1, 60) {
     var game = play.Game(seed, [depth = 4], []);
-    var here = for one in game.monsters { if one.breed == monsters.BREEDS.boar { one } };
+    var here = for one in game.monsters if one.breed == monsters.BREEDS.boar { one };
     for one in here {
       boars += 1;
       assert(#here == 1 and one.asleep and game.level->tile(one.x, one.y) == level.MUD and game.level->styleAt(one.x, one.y) == "ruin", "seed %(seed): %(#here) boars, one %(one->state())");
     }
   }
   assert(boars > 3, "%(boars) boars on 59 levels");
-  var made = square();
-  var game = made[0];
-  var x = made[1];
-  var y = made[2];
+  var [game, x, y] = square();
   game.level.quarters = ["ruin"];
   game.level.quarter->fill(0);
-  for at in rl.around(x, y, 4) { game.level->setTile(at[0], at[1], level.MUD); }
+  for at in rl.around(x, y, 4) { game.level->setTile(..at, level.MUD); }
   game.hero.maxHp = 1000;
   game.hero.hp = 1000;
   move(game, x + 4, y);
@@ -297,10 +265,7 @@ fun testABoarSleepsInTheMud() {
 
 // It does not leave its cave, not even struck from out there: then it runs.
 fun testOneThatStaysLeavesNoCave() {
-  var made = border();
-  var game = made[0];
-  var x = made[1];
-  var y = made[2];
+  var [game, x, y] = border();
   move(game, x + 4, y);
   var bear = scene.put(game, "bear", x - 1, y);
   bear.darkvision = 7;
@@ -323,12 +288,11 @@ fun testOneThatStaysLeavesNoCave() {
 // leads there any more, it sleeps where it is.
 fun testOneThatStaysGoesBackToItsDen() {
   for open in [true, false] {
-    var made = border();
-    var game = made[0];
-    var bear = scene.put(game, "bear", made[1] - 5, made[2]);
+    var [game, x, y] = border();
+    var bear = scene.put(game, "bear", x - 5, y);
     bear.x += 4;
-    if not open { for at in rl.around(bear.den[0], bear.den[1], 1) { game.level->setTile(at[0], at[1], level.WALL); } }
-    for i in range(100) { if not bear.asleep { scene.rests(game, 1); } }
+    if not open { for at in rl.around(..bear.den, 1) { game.level->setTile(..at, level.WALL); } }
+    for i in range(100) if not bear.asleep { scene.rests(game, 1); }
     assert(bear.asleep and bear->there(bear.den) == open, "the way home open %(open): it is at %([bear.x, bear.y]), its den at %(bear.den), %(bear->state())");
   }
 }
@@ -336,10 +300,7 @@ fun testOneThatStaysGoesBackToItsDen() {
 // A cook throws its knives, calls everyone near, and runs once it is hurt; what
 // is in its basket it keeps till it dies.
 fun testACookCallsAndThrowsAndRuns() {
-  var made = square();
-  var game = made[0];
-  var x = made[1];
-  var y = made[2];
+  var [game, x, y] = square();
   move(game, x - 4, y);
   // (They see each other all over the room, whatever light there is.)
   game.hero.darkvision = 14;
@@ -358,7 +319,7 @@ fun testACookCallsAndThrowsAndRuns() {
   for wanted in ["message.item.throw.it", "message.move.howl.it"] { assert(wanted in scene.said(game), "%(wanted): %(scene.said(game))"); }
   assert(goblin.target != nil, "no help: the cook is %(cook->state()), the goblin %(goblin->state())");
   cook.hp = 1;
-  for i in range(5) { if not cook.fleeing { scene.rests(game, 1); } }
+  for i in range(5) if not cook.fleeing { scene.rests(game, 1); }
   assert(cook.fleeing, "it is %(cook->state())");
   game.items = [];
   cook->hurt(game, cook.hp, game.hero);
@@ -384,17 +345,17 @@ fun testCrowsTellThatSomeoneComes() {
     if wanted == nil { move(game, x - 4, y); } else { goblin = scene.put(game, "goblin", x + 5, y); }
     scene.rests(game, 1);
     assert(crows->state() == "fleeing", "%(wanted): the crows are %(crows->state())");
-    var said = for key in scene.said(game) { if key->find("message.startled") != nil { key } };
-    assert("%(said)" == "%(if wanted == nil { [] } else { [wanted] })", "%(wanted): %(said)");
+    var said = for key in scene.said(game) if key->find("message.startled") != nil { key };
+    assert(same(said, if wanted == nil { [] } else { [wanted] }), "%(wanted): %(said)");
     if goblin != nil {
-      assert("%(goblin->leader().goal)" == "%([x, y])", "the goblin goes to %(goblin->leader().goal)");
+      assert(same(goblin->leader().goal, [x, y]), "the goblin goes to %(goblin->leader().goal)");
       goblin.x = x - 8;  // (Out of their sight, and back.)
       scene.rests(game, 1);
       crows.wary = true;
       goblin.x = crows.x + 3;
       goblin.y = crows.y;
       scene.rests(game, 1);
-      assert(#(for key in scene.said(game) { if key == wanted { key } }) == 1 and game.log.lines[-1].count == 1, "%(wanted): they cry again");
+      assert(#(for key in scene.said(game) if key == wanted { key }) == 1 and game.log.lines[-1].count == 1, "%(wanted): they cry again");
     }
   }
 }
@@ -412,15 +373,15 @@ fun testHauntsAreKept() {
     for key, breed in monsters.BREEDS {
       var haunts = breed.haunts;
       if haunts == nil { continue; }
-      var roams = #(for style in architect.STYLES { if monsters.kinds(6, map.mood, style)[key] or 0 > 0 { style } }) > 0;
+      var roams = #(for style in architect.STYLES if monsters.kinds(6, map.mood, style)[key] or 0 > 0 { style }) > 0;
       var free = monsters.haunted(map, breed);
       for at in free {
-        assert(map->tile(at[0], at[1]) == haunts.tile and map->home(breed, at[0], at[1]) and map.claimed->get(at[0], at[1]) == 0, "%(seed): %(key) at %(at)");
-        assert(haunts.beside == nil or map.tiles->count(at[0], at[1], 1, haunts.beside) > 0, "%(seed): %(key) far from its ground");
-        assert(breed.way == nil or map->open(at[0], at[1], breed.way), "%(seed): %(key) where it cannot go");
+        assert(map->tile(..at) == haunts.tile and map->home(breed, ..at) and map.claimed->get(..at) == 0, "%(seed): %(key) at %(at)");
+        assert(haunts.beside == nil or map.tiles->count(..at, 1, haunts.beside) > 0, "%(seed): %(key) far from its ground");
+        assert(breed.way == nil or map->open(..at, breed.way), "%(seed): %(key) where it cannot go");
       }
-      var all = for one in game.monsters { if one.breed == breed { one } };
-      var there = for one in all { if map->tile(one.x, one.y) == haunts.tile and map->home(breed, one.x, one.y) { one } };
+      var all = for one in game.monsters if one.breed == breed { one };
+      var there = for one in all if map->tile(one.x, one.y) == haunts.tile and map->home(breed, one.x, one.y) { one };
       var due = math.min(haunts.most, #free \ haunts.every);
       assert(if roams { #there >= due } else { #there == due and #all == due }, "%(seed): %(#there) of %(#all) %(key) in %(#free) cells");
       packs[key] = (packs[key] or 0) + due;
@@ -428,7 +389,7 @@ fun testHauntsAreKept() {
     // Those that can do harm are among the packs that a level has.
     game.monsters = [];
     monsters.populate(game);
-    var foes = for one in game.monsters { if one == one.pack[0] and one.breed.lives == nil and one.breed.key in monsters.FOES { one } };
+    var foes = for one in game.monsters if one == one.pack[0] and one.breed.lives == nil and one.breed.key in monsters.FOES { one };
     var most = #map.rooms \ rules.levels.packs.rooms + map.depth * rules.levels.packs.depth;
     assert(#foes <= most, "%(seed): %(#foes) packs, not %(most)");
   }

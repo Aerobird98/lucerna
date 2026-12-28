@@ -16,16 +16,15 @@ def PACE = rules.pace;
 def OVER = 2;   // So many voxels over a head a sign stands,
 def FACE = -2;  // and so high the face of the water is.
 
-fun seen(world, x, y) { return world->layer("seen")->get(x, y) == 1; }
+fun seen(world, x, y) { world->layer("seen")->get(x, y) == 1 }
 
 // Fire bursts on a cell and runs over all of them, later the farther.
-fun burst(world, middle, cells) {
-  if seen(world, middle[0], middle[1]) { passing.plays(forms.air("burst"), middle[0], middle[1], 0, 0, "lit", 0); }
-  for cell in cells {
-    if not seen(world, cell[0], cell[1]) { continue; }
-    var far = rl.steps(cell[0], cell[1], middle[0], middle[1]);
-    var flames = forms.fire(cell[0], cell[1]);
-    passing.plays(flames[0], cell[0], cell[1], 0, flames[1], "lit", far * moments.POSE);
+fun burst(world, [x, y], cells) {
+  if seen(world, x, y) { passing.plays(forms.air("burst"), x, y, 0, 0, "lit", 0); }
+  for [cx, cy] in cells if seen(world, cx, cy) {
+    var far = rl.steps(cx, cy, x, y);
+    var [model, turn] = forms.fire(cx, cy);
+    passing.plays(model, cx, cy, 0, turn, "lit", far * moments.POSE);
   }
 }
 // Someone or something comes to a cell, `wait` seconds from now: where water is a
@@ -52,7 +51,7 @@ def HAPPENS = [
     var what = about.item or [key = about.bolt];
     var takes = PACE.flight * #about.path;
     passing.flies(forms.flight(what, to[0] - from[0], to[1] - from[1]), from, to, takes);
-    if about.item != nil { comes(world, to[0], to[1], takes); }
+    if about.item != nil { comes(world, ..to, takes); }
   },
   flashes = fun(world, about) {
     // Whoever is hit blazes itself, when the blow is there, and the ground
@@ -63,17 +62,13 @@ def HAPPENS = [
     }
     var middle = about.cells[#about.cells \ 2];
     if about.flash == "current" {
-      for i, cell in about.cells {
-        if seen(world, cell[0], cell[1]) { passing.plays(forms.air("current"), cell[0], cell[1], 0, i, "lit", about.wait); }
-      }
+      for i, cell in about.cells if seen(world, ..cell) { passing.plays(forms.air("current"), ..cell, 0, i, "lit", about.wait); }
       return;
     }
-    for cell in about.cells {
-      if seen(world, cell[0], cell[1]) { passing.lights(cell[0], cell[1], looks.flash(about), PACE.flash); }
-    }
+    for cell in about.cells if seen(world, ..cell) { passing.lights(..cell, looks.flash(about), PACE.flash); }
     if about.bolt == "fireball" { burst(world, middle, about.cells); }
     // A flask: what was in it flies to all sides.
-    if about.item != nil and seen(world, middle[0], middle[1]) { wounds.bursts("flask", middle[0], middle[1], looks.flash(about), 0); }
+    if about.item != nil and seen(world, ..middle) { wounds.bursts("flask", ..middle, looks.flash(about), 0); }
   },
   explode = fun(world, about) { if #about.cells > 0 { burst(world, about.cells[0], about.cells); } },
   // A light stands up over the head of one that has seen the hero.
@@ -119,13 +114,13 @@ def HAPPENS = [
     if who == nil { return; }
     poses.appears(who);
     var far = [who.x - about.from[0], who.y - about.from[1]];
-    passing.flies(forms.flight([key = "blink"], far[0], far[1]), about.from, [who.x, who.y], PACE.sight.flight);
+    passing.flies(forms.flight([key = "blink"], ..far), about.from, [who.x, who.y], PACE.sight.flight);
   },
   // A map is read: what it shows comes to be seen outward from the hero.
   mapped = fun(world, about) {
     for cell in about.cells {
-      var far = rl.steps(cell[0], cell[1], about.at.x, about.at.y);
-      passing.hides(cell[0], cell[1], math.min(PACE.sight.map, far * PACE.sight.mapStep));
+      var far = rl.steps(..cell, about.at.x, about.at.y);
+      passing.hides(..cell, math.min(PACE.sight.map, far * PACE.sight.mapStep));
     }
   },
   makes = fun(world, about) {
@@ -146,4 +141,4 @@ fun happens(world, name, about) {
   return true;
 }
 
-return [happens = happens, comes = comes, HAPPENS = HAPPENS];
+return [= happens, comes, HAPPENS];

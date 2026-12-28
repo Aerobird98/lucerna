@@ -9,27 +9,21 @@ class Doer is turn.Actor {
   var orders = false;
   var living = true;
   var ready = true;
-  fun init(self, name, plan, log) {
-    self.name = name;
-    self.plan = plan;
-    self.log = log;
-  }
-  fun nextAction(self, game) { return self.plan(self); }
-  fun ordered(self) { return self.orders; }
-  fun alive(self) { return self.living; }
+  fun nextAction(self, game) { self.plan(self) }
+  fun ordered(self) { self.orders }
+  fun alive(self) { self.living }
 }
 
 // An action that notes who did it and gives back a result.
 class Note {
   var result;
-  fun init(self, result) { self.result = result; }
   fun perform(self, game, actor) {
     actor.log->push(actor.name);
     return self.result;
   }
 }
 
-fun always(result) { return fun(actor) { return Note(result); }; }
+fun always(result) { fun(actor) { Note(result) } }
 
 fun loopOf(actors) {
   var loop = turn.Loop(nil);
@@ -39,7 +33,7 @@ fun loopOf(actors) {
 
 fun count(log, name) {
   var n = 0;
-  for entry in log { if entry == name { n += 1; } }
+  for entry in log if entry == name { n += 1; }
   return n;
 }
 
@@ -52,7 +46,7 @@ fun testSpeedSetsHowOftenOneActs() {
   for i in range(20) { loop->update(0); }
   assert(loop.rounds >= 19, "rounds: %(loop.rounds)");
   var ratio = count(log, "fast") / count(log, "slow");
-  assert(ratio > 1.8 and ratio < 2.2, "fast acted %(count(log, "fast")) times, slow %(count(log, "slow"))");
+  assert(1.8 < ratio < 2.2, "fast acted %(count(log, "fast")) times, slow %(count(log, "slow"))");
 }
 
 fun testNilWaitsForAnOrder() {
@@ -74,7 +68,7 @@ fun testAFailedOrderCostsNothing() {
   var tries = 0;
   var hero = Doer("hero", fun(actor) {
     tries += 1;
-    return if tries <= 3 { Note(turn.fail("blocked")) } else { nil };
+    return if tries <= 3 { Note(turn.fail("blocked")) };
   }, log);
   hero.orders = true;
   var failed = [];
@@ -102,7 +96,7 @@ fun testInsteadDoesTheOtherAction() {
   var asked = 0;
   hero.plan = fun(actor) {
     asked += 1;
-    return if asked == 1 { Note(turn.instead(other)) } else { nil };
+    return if asked == 1 { Note(turn.instead(other)) };
   };
   hero.orders = true;
   var loop = loopOf([hero]);
@@ -141,7 +135,7 @@ fun testTheTurnsWaitWhileTheLoopIsHeld() {
   }, log);
   showing.energy = turn.COST;
   loop = loopOf([showing]);
-  loop.held = fun() { return left > 0; };
+  loop.held = fun() { left > 0 };
   loop.waited = fun(seconds) {
     left -= 1;
     waited += seconds;

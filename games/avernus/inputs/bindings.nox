@@ -97,19 +97,17 @@ fun device(name) {
 // stick, which puts the focus on the buttons of the screen.
 fun fixed(press) {
   if press == nil { return false; }
-  for stick in ["pad_up", "pad_down", "pad_left", "pad_right", "pad2_", "pad_rs"] {
-    if press->find(stick) == 0 { return true; }
-  }
+  for stick in ["pad_up", "pad_down", "pad_left", "pad_right", "pad2_", "pad_rs"] if press->find(stick) == 0 { return true; }
   return false;
 }
 
 // A press as it is kept: a key by its place.
-fun placed(name) { return if device(name) == "keys" { screen.placeOf(name) } else { name }; }
+fun placed(name) { if device(name) == "keys" { screen.placeOf(name) } else { name } }
 
 // What the player changed: [device = [context = [command = press]]].
 fun changes() {
   var kept = settings.get("bindings");
-  return if type(kept) == "map" { kept } else { [=] };
+  return if kept is "map" { kept } else { [=] };
 }
 
 // The layouts as they are: the player's presses over those that come.
@@ -121,10 +119,10 @@ fun layouts() {
   for name, layout in DEFAULTS {
     laid[name] = [=];
     for context, commands in DEFAULTS.keys {
-      var own = if type(changed[name]) == "map" and type(changed[name][context]) == "map" { changed[name][context] } else { [=] };
+      var own = if changed[name] is "map" and changed[name][context] is "map" { changed[name][context] } else { [=] };
       laid[name][context] = [=];
       for command, press in commands {
-        var now = if type(own[command]) == "string" { own[command] } else { layout[context][command] };
+        var now = if own[command] is "string" { own[command] } else { layout[context][command] };
         if now != nil and now != NONE { laid[name][context][command] = now; }
       }
     }
@@ -133,7 +131,7 @@ fun layouts() {
 }
 
 // The press of a command on a device, as it is kept; nil if it has none.
-fun press(name, context, command) { return layouts()[name][context][command]; }
+fun press(name, context, command) { layouts()[name][context][command] }
 
 // The same as the player finds it: a key as the keyboard names it.
 fun shown(name, context, command) {
@@ -147,33 +145,27 @@ fun command(name, where) {
   var at = placed(name);
   var layout = layouts()[device(name)];
   for context in READ[where] {
-    for id, kept in layout[context] {
-      if kept == at { return id; }
-    }
+    for id, kept in layout[context] if kept == at { return id; }
   }
   return nil;
 }
 
 // Whether a command is one of those a press may be where it comes.
 fun has(where, command) {
-  for context in READ[where] {
-    if DEFAULTS.keys[context][command] != nil { return true; }
-  }
+  for context in READ[where] if DEFAULTS.keys[context][command] != nil { return true; }
   return false;
 }
 
 // Whether a command of a context is one the player may give another
 // press on this device: not what a stick does.
-fun free(name, context, command) { return not fixed(DEFAULTS[name][context][command]); }
+fun free(name, context, command) { not fixed(DEFAULTS[name][context][command]) }
 
 // The command of the contexts that meet `context` that has the press
 // now, but for `but`: [context, command], or nil.
 fun holder(name, context, at, but) {
   var layout = layouts()[name];
   for other in MEET[context] {
-    for id, kept in layout[other] {
-      if kept == at and not (other == but[0] and id == but[1]) { return [other, id]; }
-    }
+    for id, kept in layout[other] if kept == at and not same([other, id], but) { return [other, id]; }
   }
   return nil;
 }
@@ -188,7 +180,7 @@ fun keep(name, context, command, at) {
   changed[name][context][command] = if at == comes { nil } else if at == nil { NONE } else { at };
   if #changed[name][context] == 0 { changed[name][context] = nil; }
   if #changed[name] == 0 { changed[name] = nil; }
-  settings.set("bindings", if #changed == 0 { nil } else { changed });
+  settings.set("bindings", if #changed != 0 { changed });
   laid = nil;
 }
 
@@ -199,9 +191,7 @@ fun keep(name, context, command, at) {
 // in a screen), "taken" (the two cannot change places: the other would
 // meet a third with that press).
 fun take(context, command, name) {
-  for held in HELD {
-    if name->find(held) == 0 { return "held"; }
-  }
+  for held in HELD if name->find(held) == 0 { return "held"; }
   if fixed(name) { return "fixed"; }
   var from = device(name);
   if not free(from, context, command) { return "fixed"; }
@@ -212,7 +202,7 @@ fun take(context, command, name) {
   var other = holder(from, context, at, [context, command]);
   if other != nil {
     if before != nil and holder(from, other[0], before, [context, command]) != nil { return "taken"; }
-    keep(from, other[0], other[1], before);
+    keep(from, ..other, before);
   }
   keep(from, context, command, at);
   return nil;
@@ -224,7 +214,7 @@ fun reset() {
   laid = nil;
 }
 
-return [
-  WAYS = WAYS, DEFAULTS = DEFAULTS, MEET = MEET, device = device, press = press, shown = shown, command = command, has = has, free = free,
-  take = take, reset = reset
+return [=
+  WAYS, DEFAULTS, MEET, device, press, shown, command, has, free,
+  take, reset
 ];

@@ -21,32 +21,33 @@ fun leave(current) {
 // What the view is asked itself: the lines of each, given the reader,
 // the session and the words said after it; nil for all of a look.
 def ASKED = [
-  look = fun(told, current, rest, view) { return nil; },
+  look = fun(told, current, rest, view) { nil },
   what = fun(told, current, rest, view) {
     var where = told->cell(rest);
     if where == nil or where[2] != #rest { return [texts.get("prose.whatTakes")]; }
-    var shot = told->shot(current->shot(where[0], where[1], "throw"));
-    return [texts.say(current->describe(where[0], where[1]))] .. (if shot == nil { [] } else { [shot] });
+    var [x, y] = where[:2];
+    var shot = told->shot(current->shot(x, y, "throw"));
+    return [texts.say(current->describe(x, y))] .. (if shot == nil { [] } else { [shot] });
   },
   // The whole of a list, or the one of it that is named: where there is
   // no such one, the list.
-  pack = fun(told, current, rest, view) { return told->item(rest) or told->pack(); },
-  moves = fun(told, current, rest, view) { return (if #rest == 1 { told->move(rest[0]) } else { nil }) or told->moves(); },
-  sheet = fun(told, current, rest, view) { return told->sheet(); },
+  pack = fun(told, current, rest, view) { told->item(rest) or told->pack() },
+  moves = fun(told, current, rest, view) { (if #rest == 1 { told->move(rest[0]) }) or told->moves() },
+  sheet = fun(told, current, rest, view) { told->sheet() },
   known = fun(told, current, rest, view) {
-    return told->kind(rest) or told->kinds(#rest == 1 and prose.meant(rest[0], "word", ["all"]) != nil);
+    told->kind(rest) or told->kinds(#rest == 1 and prose.meant(rest[0], "word", ["all"]) != nil)
   },
-  log = fun(told, current, rest, view) { return told->log(); },
+  log = fun(told, current, rest, view) { told->log() },
   // The deeds ever done, with how each stands in the game at hand.
   deeds = fun(told, current, rest, view) {
     var feats = saver.deeds();
-    var mine = if view.playing { current->world().facts.deeds } else { nil };
-    var at = fun(i) { return if mine == nil { nil } else { mine[i] }; };
+    var mine = if view.playing { current->world().facts.deeds };
+    var at = fun(i) { if mine != nil { mine[i] } };
     var one = prose.place(rest, feats);
     if one != nil {
-      return [texts.capital(feats[one].name)] .. (for part in wording.deedSays(feats[one], at(one)) { part[0] });
+      return [texts.capital(feats[one].name)] .. (for [text, _] in wording.deedSays(feats[one], at(one)) { text });
     }
-    var bright = fun(i) { return feats[i].done or (at(i) != nil and at(i).now); };
+    var bright = fun(i) { feats[i].done or (at(i) != nil and at(i).now) };
     return [wording.deedsDone(feats)] .. (for i, deed in feats {
       texts.fill("prose.keyed", [key = i, line = if bright(i) { wording.deedLine(deed, at(i)) } else { texts.fill("prose.dim", [line = wording.deedLine(deed, at(i))]) }])
     });
@@ -56,7 +57,7 @@ def ASKED = [
     var groups = current->numbers(view.playing);
     var one = prose.place(rest, groups);
     if one == nil { return for i, group in groups { texts.fill("prose.keyed", [key = i, line = texts.say(group.title)]) }; }
-    var shown = fun(value) { return if value == nil { "-" } else { "%(value)" }; };
+    var shown = fun(value) { if value == nil { "-" } else { "%(value)" } };
     return [texts.fill("prose.counted", [name = texts.say(groups[one].title), now = texts.get("numbers.now"), all = texts.get("numbers.all")])] .. (for row in groups[one].rows {
       texts.fill("prose.counted", [name = texts.capital(texts.say(row.name)), now = shown(row.now), all = shown(row.all)])
     });
@@ -73,7 +74,7 @@ def ASKED = [
     // The game that was left is given up for it, as on the screens.
     if view.playing { leave(current); }
     current->leaveBehind();
-    current->begin(if #rest == 1 and num(rest[0]) != nil { math.floor(num(rest[0])) } else { nil });
+    current->begin(if #rest == 1 and num(rest[0]) != nil { math.floor(num(rest[0])) });
     current->watch();
     view.playing = true;
     return nil;
@@ -130,7 +131,7 @@ def READ = 8;
 // where a game was left).
 fun title() {
   var left = saver.saved();
-  var open = for name in TITLE { if (name != "continue" or left) and (name != "replay" or left or #saver.past() > 0) { texts.get("prose.ask.%(name)") } };
+  var open = for name in TITLE if (name != "continue" or left) and (name != "replay" or left or #saver.past() > 0) { texts.get("prose.ask.%(name)") };
   return [texts.get("prose.title"), texts.fill("prose.titleSays", [lines = open->join(", ")])];
 }
 // All that can be said now: at the title what is asked there; in a game
@@ -141,18 +142,18 @@ ASKED.help = fun(told, current, rest, view) {
   var look = texts.get("prose.ask.look");
   var asked = (for name, answer in ASKED { texts.get("prose.ask.%(name)") }) .. [texts.get("prose.ask.quit")];
   return [
-    texts.fill("prose.helpStep", [way = way, short = texts.get("prose.short.s")]),
-    texts.fill("prose.helpGo", [look = look, travel = texts.get("prose.command.travel"), fight = texts.get("prose.command.fight")]),
+    texts.fill("prose.helpStep", [= way, short = texts.get("prose.short.s")]),
+    texts.fill("prose.helpGo", [= look, travel = texts.get("prose.command.travel"), fight = texts.get("prose.command.fight")]),
     texts.fill("prose.helpOn", [explore = texts.get("prose.command.explore"), stairs = texts.get("prose.command.stairs"), descend = texts.get("prose.command.descend")]),
     texts.get("prose.helpShort"),
     texts.fill("prose.help", [lines = told->offers()->join(", ")]),
-    texts.fill("prose.helpWhere", [look = look]),
+    texts.fill("prose.helpWhere", [= look]),
     texts.fill("prose.helpView", [lines = asked->join(", ")])
   ];
 };
 
 // Some lines, all of one tone: each [line, tone].
-fun toned(lines, tone) { return for line in lines { [line, tone] }; }
+fun toned(lines, tone) { for line in lines { [line, tone] } }
 
 // The words that are the view's own:
 //
@@ -206,14 +207,14 @@ class Telling {
     self.told = prose.Prose(current->world());
   }
 
-  fun resting(self) { return self.rests and self.current->state().piloted; }
-  fun over(self) { return self.current->state().ended; }
+  fun resting(self) { self.rests and self.current->state().piloted }
+  fun over(self) { self.current->state().ended }
 
   // What stands now: the game caught up with (one that rests stays as it
   // is, and a replay goes on only as it is told to), its world as it is
   // and the commands open; what was said meanwhile is given.
   fun settle(self) {
-    if not self.current->state().watching and not self->resting() { self.rests = self.current->through(fun() { return self.told->waiting(); }); }
+    if not self.current->state().watching and not self->resting() { self.rests = self.current->through(fun() { self.told->waiting() }); }
     self.current->now();
     self.current->offer();
     return self.told->voiced();
@@ -227,7 +228,7 @@ class Telling {
   }
 
   // A replay: where it is, and what it can be told.
-  fun watched(self) { return self.current->replayDone(); }
+  fun watched(self) { self.current->replayDone() }
   fun bar(self) {
     var replay = self.current->replaying();
     return toned([
@@ -298,8 +299,8 @@ class Telling {
     // What was just said is not said again as what is around (the air of
     // a level is, on coming to it), and of a game that has ended there is
     // no more to see.
-    var heard = for one in said { one[0] };
-    var lines = said .. (if self->over() { [] } else { for one in self.told->sight(false, false) { if not (one[0] in heard) { one } } });
+    var heard = for [text, _] in said { text };
+    var lines = said .. (if self->over() { [] } else { for one in self.told->sight(false, false) if one[0] not in heard { one } });
     var end = self->ending();
     // With nothing said and nothing new, that is said.
     return (if #lines == 0 and #end == 0 { toned([texts.get("prose.same")], "note") } else { lines }) .. end;
@@ -311,13 +312,13 @@ class Telling {
     var watching = self.playing and self.current->state().watching;
     // Nothing said is the last command said again; a replay goes on.
     if line == "" and self.last != nil and self.playing and not watching { line = self.last; }
-    var words = if line == nil { [] } else { for word in line->split(" ") { if word != "" { word } } };
-    var asked = if #words == 0 { nil } else { prose.meant(words[0], "ask", ["quit"] .. (for name, answer in ASKED { name })) };
+    var words = if line == nil { [] } else { for word in line->split(" ") if word != "" { word } };
+    var asked = if #words != 0 { prose.meant(words[0], "ask", ["quit"] .. (for name, answer in ASKED { name })) };
     if line == nil or asked == "quit" {
       if self.playing { leave(self.current); }
       return nil;
     }
-    if not self.playing and not (asked in TITLE) { return [[texts.get("prose.atTitle"), "refused"]]; }
+    if not self.playing and asked not in TITLE { return [[texts.get("prose.atTitle"), "refused"]]; }
     if asked != nil { return self->answer(asked, words[1:]); }
     if not watching { return self->command(line); }
     var word = if #words == 0 { "on" } else { prose.meant(words[0], "watch", WATCH) };
@@ -337,7 +338,7 @@ fun play(current, hear, say) {
   var telling = Telling(current);
   var lines = toned(title(), "title");
   for lines != nil {
-    for line in lines { say(line[0], line[1]); }
+    for line in lines { say(..line); }
     lines = telling->reply(hear());
   }
   say(texts.get("prose.left"), "answer");
@@ -349,13 +350,13 @@ fun play(current, hear, say) {
 fun vocabulary() {
   var all = [];
   for group in ["command", "way", "ask", "word", "watch"] {
-    for name, word in texts.get("prose.%(group)") {
+    for name, word in texts.get("prose.%(group)") if word is "string" and word->find(" ") == nil {
       // (What says how a group is typed is a sentence, no word of it.)
-      if type(word) == "string" and word->find(" ") == nil { all->push(word); }
+      all->push(word);
     }
   }
   all->sort();
   return all;
 }
 
-return [play = play, vocabulary = vocabulary];
+return [= play, vocabulary];

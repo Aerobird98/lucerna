@@ -43,7 +43,7 @@ fun testTheStairsCanBeReached() {
     for depth in range(1, rules.levels.depths) {
       var built = made(seed * 31 + depth, depth);
       assert(built.stairs != nil, "seed %(seed) depth %(depth): no stairs");
-      var way = rl.path(built.cost, built.start[0], built.start[1], built.stairs[0], built.stairs[1]);
+      var way = rl.path(built.cost, ..built.start, ..built.stairs);
       assert(way != nil, "seed %(seed) depth %(depth): the stairs at %(built.stairs) cannot be reached from %(built.start)");
     }
   }
@@ -59,12 +59,12 @@ fun testEveryQuarterOfALevelHasAStyleOfItsOwn() {
       var cells = built.quarter->cells(i);
       ground += #cells;
       assert(architect.STYLES[key] != nil and built.quarters->find(key) == i and #cells > 500, "seed %(seed): %(built.quarters), %(#cells) cells of %(key)");
-      assert(built->styleAt(cells[0][0], cells[0][1]) == key, "seed %(seed): %(cells[0]) is %(built->styleAt(cells[0][0], cells[0][1])), not %(key)");
+      assert(built->styleAt(..cells[0]) == key, "seed %(seed): %(cells[0]) is %(built->styleAt(..cells[0])), not %(key)");
     }
     assert(ground == built.width * built.height, "seed %(seed): %(ground) cells have a style");
     for room in built.rooms {
       var middle = level.middle(room);
-      assert(built->styleAt(middle[0], middle[1]) == room.style, "seed %(seed): %(room) stands in %(built->styleAt(middle[0], middle[1]))");
+      assert(built->styleAt(..middle) == room.style, "seed %(seed): %(room) stands in %(built->styleAt(..middle))");
     }
   }
   var hollow = architect.build(3, rules.levels.width, rules.levels.height, rl.rng(1), false, "hollow");
@@ -79,13 +79,11 @@ fun testACaveHasNoCorridors() {
   for seed in range(1, 9) {
     var built = made(seed, 3);
     for room in built.rooms { assert(room.style != "cave" or room.shape != "rectangle", "seed %(seed): %(room)"); }
-    for i, key in built.quarters {
-      if key != "cave" { continue; }
-      for cell in built.quarter->cells(i) {
-        if built->tile(cell[0], cell[1]) == level.WALL { continue; }
-        var walls = for side in level.SIDES { built->tile(cell[0] + side[0], cell[1] + side[1]) == level.WALL };
+    for i, key in built.quarters if key == "cave" {
+      for [x, y] in built.quarter->cells(i) if built->tile(x, y) != level.WALL {
+        var [east, west, south, north] = for [dx, dy] in level.SIDES { built->tile(x + dx, y + dy) == level.WALL };
         open += 1;
-        if (walls[0] and walls[1]) or (walls[2] and walls[3]) { narrow += 1; }
+        if (east and west) or (south and north) { narrow += 1; }
       }
     }
   }
@@ -101,8 +99,7 @@ fun testRoomsOfAStyleAreFoundThere() {
   for seed in range(1, 13) {
     for mood in ["plain", "hollow"] {
       var built = architect.build(4, rules.levels.width, rules.levels.height, rl.rng(seed), false, mood);
-      for room in built.rooms {
-        if room.name == nil { continue; }
+      for room in built.rooms if room.name != nil {
         assert(own[room.name] == room.style or (own[room.name] == nil and room.style != "cave"), "seed %(seed): the %(room.name) in a %(room.style)");
         if own[room.name] != nil { found["%(mood) %(room.style)"] = true; }
       }
@@ -137,7 +134,7 @@ fun testFordsAndBridgesLeadEverywhere() {
 fun testWhatLiesAboutFindsAPlace() {
   for mood in architect.MOODS->keys() {
     for seed in range(1, 4) {
-      var game = play.unwatched(seed, [depth = 5, mood = mood]);
+      var game = play.unwatched(seed, [= depth = 5, mood]);
       var wanted = #game.level.rooms \ rules.levels.items.rooms + rules.levels.items.more;
       game.items = [];
       furnish.scatter(game);
@@ -152,7 +149,7 @@ fun testWhatARoomKeepsLiesInItsPlace() {
   var place = [game.hero.x + 2, game.hero.y];
   game.level.caches = [place, place];
   furnish.scatter(game);
-  var there = for item in game.items { if item.x == place[0] and item.y == place[1] { item } };
+  var there = for item in game.items if item.x == place[0] and item.y == place[1] { item };
   assert(#there == 1, "%(#there) things lie there");
 }
 
@@ -177,8 +174,8 @@ fun testNoPackIsInAMachinesPlace() {
   }
   game.monsters = [];
   monsters.populate(game);
-  var ashore = for one in game.monsters { if one.breed.lives == nil { claimed->get(one.x, one.y) } };
-  assert(#ashore > 0 and not (1 in ashore), "%(#ashore) are there, some of them in a machine");
+  var ashore = for one in game.monsters if one.breed.lives == nil { claimed->get(one.x, one.y) };
+  assert(#ashore > 0 and 1 not in ashore, "%(#ashore) are there, some of them in a machine");
 }
 
 // No cobweb hangs in an only way: whoever goes round them all gets wherever one
@@ -189,7 +186,7 @@ fun testNoWebIsInAnOnlyWay() {
     var map = play.unwatched(seed, [depth = 1 + seed % 6]).level;
     var clear = map.cost->copy();
     for at in map.tiles->cells(level.WEB) {
-      clear->set(at[0], at[1], 0);
+      clear->set(..at, 0);
       webs += 1;
     }
     var ways = [rl.dijkstra(map.cost, [map.start]), rl.dijkstra(clear, [map.start])];
@@ -272,7 +269,7 @@ fun testNothingIsStrewnUnderAnyone() {
   for depth in range(1, 5) {
     var built = made(depth, depth);
     var bare = drawn(built);
-    architect.strew(built, rl.rng(depth), fun(x, y) { return x % 2 == 0; });
+    architect.strew(built, rl.rng(depth), fun(x, y) { x % 2 == 0 });
     assert(drawn(built) != bare, "depth %(depth): nothing is strewn");
     for y in range(built.height) {
       for x in range(built.width) {
