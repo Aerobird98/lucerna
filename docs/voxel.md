@@ -90,10 +90,12 @@ What lies in it shows the less the deeper it is, and the more of it in the colou
 With a `reach` a cell has that of all cells so near, so one kind of water runs into the next.
 
 It mirrors whatever stands about and is more than a voxel high, but for what is only `"felt"`.
-Its face is a voxel under the ground or higher, and a pool that lies higher mirrors from its own.
+Its face is a voxel under the ground or higher, and a pool that lies higher mirrors only what is over its own.
 
 A ring runs out from the middle of a cell, or from beside it by a fraction.
 It stays on the water there and on all that is as high.
+Where one lies over another on that cell, it is on the highest that has a bed.
+
 The image in the water falls into rows as it passes, and pale dashes show where it is.
 Its `strength`, 1 at the most, tells how far it runs, how fast and how bright.
 It begins at the tick `late`, `from` voxels out, and if `every` is not 0 again after so many ticks.

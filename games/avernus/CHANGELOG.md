@@ -4,6 +4,11 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.248.0 (2026-12-28)
+
+- In the voxel view the higher pools of a cave stand in the water of the lower ones, where a brown plate lay at every corner.
+- What runs over their rims falls down to the ground, and they mirror rims and the hero without gaps.
+
 ## 0.247.0 (2026-12-28)
 
 - A game left in an older version, from 0.233.0 on, goes on where it was left, where a new one began instead.

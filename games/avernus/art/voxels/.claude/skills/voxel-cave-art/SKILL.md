@@ -40,7 +40,9 @@ The shape of a dripstone tells how the drops came, [computed](https://www.ncbi.n
   The rim is the palest thing there, and folds hang from it.
 - Each step has models of its own, at its true height.
   One set that the game raises has gaps between the steps.
-- Water runs over through a gap in the rim, as high as the pool.
+- A higher pool stands in the one below it, which the game lays under it (`on` in `forms.nox`).
+  So its model has nothing before its rim: a foot there was a brown plate that floated in the lower water.
+- Water runs over through a gap in the rim, as high as the pool, and falls to the ground: not everywhere is a lower pool.
   Laid on top of the rim it was a clip of glass.
   It is solid there, so it is made in the colour that the game gives the water of a cave.
 - Glow-worms are threads with drops on them, over a lake that stays what it is (`hangs`).

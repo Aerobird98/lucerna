@@ -43,7 +43,7 @@ Pads and reeds are met only in the styles that have light for them (`only`).
 - a cobweb hangs on the wall behind it, or in the corner of two;
 - lichen and moss grow on a wall near deep water or grass, and a few bricks lie at the foot of a dry one;
 - a water runs out in shallows at the land on its sides and about its corners, and reeds stand along it here and there;
-- a cave's pool goes on into those no lower than it, and has a rim toward all else, with gaps it spills over (`flows`);
+- a cave's pool goes on into those no lower, spills over a rim toward all else, and stands in that below (`on`);
 - the threads of glow-worms leave the water under them as it is (`hangs`);
 - a torch stands right on a low wall, and a drop ends on the face of its water (`atop`);
 - moss gathers under every light, and small lights or moths about it;

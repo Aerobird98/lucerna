@@ -5,6 +5,11 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.248.0 (2026-12-28)
+
+- In the voxel view a pool that lies higher mirrors all that is over its face: its own bed no longer hides parts of that.
+- Where a pool stands in another on a cell, a ring of `voxel.rings` runs on the upper.
+
 ## 0.247.0 (2026-12-28)
 
 - Nox 0.104.0: `serial.decode` reads, when told to, objects written when their class had other fields, so a game can go on with a save of its older version.
