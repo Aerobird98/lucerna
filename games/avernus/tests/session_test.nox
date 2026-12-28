@@ -2,8 +2,10 @@
 // watched again and gone back in.
 import core.level;
 import json;
+import outputs.saver;
 import play.session;
 import store;
+import tests.scene;
 
 // A session with a game of a seed, and the hero having rested `turns`
 // times.
@@ -26,6 +28,17 @@ fun act(table, name, values = []) {
     table->advance(10);
   }
   table->advance(10);
+}
+
+// The saved game taken up, and played until it is the player's again.
+fun resumed() {
+  var table = session.Session();
+  table->resume();
+  for i in range(200) {
+    if table->mine() { break; }
+    table->advance(0.016);
+  }
+  return table;
 }
 
 // A control of a replay pressed, and the replay played until it is there:
@@ -145,6 +158,47 @@ fun testAGameLeftIsGoneOnWithAtOnce() {
     last->advance(0.016);
   }
   assert(#last.game.record == 5 and state(last.game) == state(later.game), "%(state(last.game)) / %(state(later.game))");
+}
+
+// A game left in an older version is played on, and saved, taken up, watched
+// and given up as any: only it begins where it was left.
+fun testAGameOfAnOlderVersionIsPlayedOn() {
+  var table = played(5);
+  table->save();
+  scene.aged(saver.SINCE);
+  var later = resumed();
+  assert(#later.game.record == 0 and state(later.game) == state(table.game), "%(state(later.game)) / %(state(table.game))");
+  assert(scene.said(later.game)->join(" ") == "message.game.back message.game.carried", "it is not told: %(scene.said(later.game))");
+  for i in range(3) {
+    act(table, "rest");
+    act(later, "rest");
+  }
+  assert(#later.game.record == 3 and state(later.game) == state(table.game), "it goes on otherwise: %(state(later.game)) / %(state(table.game))");
+  later->save();
+  store.remove("avernus.snapshot");
+  var last = resumed();
+  assert(#last.game.record == 3 and state(last.game) == state(table.game), "played again from where it began here it is another: %(state(last.game))");
+  assert(scene.said(last.game)->join(" ") == "message.game.back", "it is told again: %(scene.said(last.game))");
+  last->back();
+  for i in range(200) {
+    if last->advance(0.016) { break; }
+  }
+  assert(#last.game.record == 2, "a step back in it is not one: %(#last.game.record)");
+  var before = saver.record();
+  last->leaveBehind();
+  assert(saver.record().left == (before.left or 0) + 1 and saver.saved() == nil, "it is not given up as any");
+  last->watchPast(saver.past()[0]);
+  assert(watch(last, "end") == 2 and watch(last, "start") == 0 and last.game.hero.turns == 5, "it is not watched from where it began here");
+}
+
+// One given up as soon as it has come over counts with what was done before.
+fun testAGameOfAnOlderVersionGivenUpCounts() {
+  var table = played(5);
+  table->save();
+  scene.aged(saver.SINCE);
+  var before = saver.record();
+  resumed()->leaveBehind();
+  assert(saver.record().left == (before.left or 0) + 1, "it does not count");
 }
 
 fun testAGameLeftStandsStill() {

@@ -32,7 +32,7 @@ def MUDDY = ["cave", "ruin"];
 // rock inside as it is, and `thin` is the chance of each cell to be taken
 // (1). A pool with no tries is there for a mood to ask for. One with `styles`
 // lies only in the parts of a level that are built so (STYLES), one `by` a tile
-// only on the floor about it, and out of one with `gas` it comes up (Level.vents).
+// only on the floor about it, and out of one with `gas` it comes up (Level.seeps).
 def POOLS = [
   lake = [inside = level.DEEP, crossing = level.STONES, rim = level.WATER, tries = 2, chance = 0.6, last = true, size = [33, 19], floor = 20],
   chasm = [inside = level.CHASM, crossing = level.BRIDGE, rim = nil, tries = 1, chance = 0.4, last = false, size = [29, 17], floor = 20],
@@ -407,7 +407,7 @@ fun pour(map, dice, pool) {
       map->setTile(cell[0], cell[1], tile);
       map->shine(cell[0], cell[1], level.TILES[tile]);
     }
-    if pool.gas { map.vents->push(for cell in cells { [cell[0], cell[1]] }); }
+    if pool.gas { map.seeps->push(for cell in cells { [cell[0], cell[1]] }); }
     // (A room that is under water from wall to wall is none any more.)
     map.rooms = for room in map.rooms { if #map->floorOf(room) > 0 { room } };
     return;

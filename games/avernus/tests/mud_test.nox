@@ -195,11 +195,11 @@ fun testGasComesUpInABog() {
   var game = mire();
   var hero = game.hero;
   var map = game.level;
-  map.vents = [];
+  map.seeps = [];
   for turn in range(100) { terrain.update(game); }
   assert(#map.gas == 0, "there is gas");
   var bog = [[hero.x + 1, hero.y], [hero.x + 3, hero.y + 3]];
-  map.vents = [bog];
+  map.seeps = [bog];
   var met = [=];
   for turn in range(400) {
     map.gas = [=];
@@ -236,7 +236,7 @@ fun testMudLiesInCavesAndRuins() {
       }
       assert(cell[0] != map.start[0] or cell[1] != map.start[1]);
     }
-    for vent in map.vents { if #vent > 1 { bogs += 1; } }
+    for seep in map.seeps { if #seep > 1 { bogs += 1; } }
   }
   assert(levels > 6 and banks > 10, "mud on %(levels) levels, %(banks) cells at the water");
   assert(bogs > 0, "no bog");

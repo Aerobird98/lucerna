@@ -7,6 +7,7 @@ import core.senses;
 import core.architect;
 import math;
 import rl;
+import serial;
 import turn;
 import core.actions;
 import core.chance;
@@ -41,9 +42,10 @@ def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or ar
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies,
 def FLIGHT = rules.pace.flight;             // and how many seconds each step takes.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.246.0";                    // A game saved by another version is not
-// played again: the same actions may not do the
-// same there.
+def VERSION = "0.247.0";                    // A game saved by another version is not
+// played again, as the same actions may not do
+// the same there: it goes on from its last copy
+// (saver.carried).
 def SAVE_EVERY = rules.pace.saveEvery;  // Actions between two saves, besides on quitting.
 def SPILL = rules.terrain.spill;        // How much gas a potion lets out.
 
@@ -1719,15 +1721,6 @@ class Game {
   }
 }
 
-// A game played unwatched, by the autopilot (sim.nox, the tests): never
-// saved, and the same game for the same seed every time, the hero's
-// choices too.
-fun unwatched(seed, start) {
-  var game = Game(seed, start, []);
-  game.whims = rl.rng(seed + 1);
-  return game;
-}
-
 // The game again from a snapshot (see Game.snapshot), at its action,
 // with the actions so far. The caller says who hears it (`listeners`),
 // and a hero that went by itself then waits to be told again.
@@ -1738,6 +1731,28 @@ fun fromSnapshot(snapshot, actions, listeners) {
   game.loop->restart();
   game.record = actions[:game.next];
   if game.hero != nil { game.hero.pilot = nil; }
+  return game;
+}
+
+// Whether a game that began so came over from another version, where it was
+// left: it begins with the copy of it there (see saver.carried).
+fun cameOver(start) { return start != nil and start.copy != nil; }
+
+// A game from its beginning, to be played or to be played again: made of its
+// seed, or of the copy it came over with.
+fun begun(seed, start, listeners) {
+  if not cameOver(start) { return Game(seed, start, listeners); }
+  var game = fromSnapshot(serial.decode(start.copy, KNOWN), [], listeners);
+  game.start = start;
+  return game;
+}
+
+// A game played unwatched, by the autopilot (sim.nox, the tests): never
+// saved, and the same game for the same seed every time, the hero's
+// choices too.
+fun unwatched(seed, start) {
+  var game = begun(seed, start, []);
+  game.whims = rl.rng(seed + 1);
   return game;
 }
 
@@ -1755,6 +1770,6 @@ fun again(seed, start, actions) {
 }
 
 return [
-  Game = Game, unwatched = unwatched, again = again, fromSnapshot = fromSnapshot, KNOWN = KNOWN, TABLES = TABLES,
+  Game = Game, cameOver = cameOver, begun = begun, unwatched = unwatched, again = again, fromSnapshot = fromSnapshot, KNOWN = KNOWN, TABLES = TABLES,
   VERSION = VERSION
 ];

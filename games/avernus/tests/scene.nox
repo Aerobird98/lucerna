@@ -6,6 +6,7 @@ import core.monsters;
 import core.play;
 import core.rules;
 import rl;
+import store;
 
 // Takes everyone but the hero, and everything, off a game's level.
 fun clear(game) {
@@ -73,4 +74,14 @@ fun went(game, one, turns) {
 // What the log says, by the keys of its texts.
 fun said(game) { return for line in game.log.lines { line.line.key }; }
 
-return [clear = clear, ground = ground, alone = alone, put = put, rests = rests, went = went, said = said];
+// Makes the saved game one of another version, in which some words of its
+// files were others (`was`).
+fun aged(version, was = [=]) {
+  for name in ["avernus.save", "avernus.snapshot"] {
+    var text = store.read(name)->replace("\"%(play.VERSION)\"", "\"%(version)\"");
+    for now, then in was { text = text->replace("\"%(now)\"", "\"%(then)\""); }
+    store.write(name, text);
+  }
+}
+
+return [clear = clear, ground = ground, alone = alone, put = put, rests = rests, went = went, said = said, aged = aged];

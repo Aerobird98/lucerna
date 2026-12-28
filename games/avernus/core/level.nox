@@ -328,7 +328,7 @@ class Level {
   var lights = [];    // [x, y, radius, colour], for rl.light.
   var gas = [=];      // By cell (see index): [kind, volume].
   var fire = [=];     // By cell index: turns left to burn.
-  var vents = [];     // Where swamp gas comes up, each a list of cells, one of
+  var seeps = [];     // Where swamp gas comes up, each a list of cells, one of
                       // which it does at a time: a vent, or all of a bog.
   var marks = [=];    // By cell index: what is there only to be seen (a key
                       // of DECOR), and
@@ -446,7 +446,7 @@ class Level {
     self.tiles->set(x, y, tile);
     self.version += 1;
     if not holds(tile) { self.stains[self->index(x, y)] = nil; }
-    if tile == VENT { self.vents->push([[x, y]]); }
+    if tile == VENT { self.seeps->push([[x, y]]); }
     if stalkOf(tile) != nil { self.worts->push([x, y, 0]); }
     var cost = walked(tile);
     if self.cost->get(x, y) != cost or TILES[was].opens != TILES[tile].opens { self.walking += 1; }

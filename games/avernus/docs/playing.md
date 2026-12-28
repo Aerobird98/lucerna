@@ -73,6 +73,7 @@ They are as suits the screen, or the font's pixels a whole number of times, as m
 F5 loads the game's scripts again.
 
 The game saves itself as it goes and when it is left, and goes on from there the next time.
+One left in an older version goes on too, and its replay begins where it was left.
 A game that has ended can be watched again from its start (`replay`), at any speed, forward and back.
 A step is one action of the hero (step + and step -).
 A level goes to where the next depth began or this one did (level + and level -).
