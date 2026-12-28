@@ -88,7 +88,7 @@ So `TILES` says how a tile varies, and `forms.nox` tells it by the place of the 
 - a hue or a kind of plant (`runs`) runs on over many cells;
 - what draws the eye lies on few cells (`bears`), such as a chipped corner or a glint on the water;
 - bays, statues, dripstones and boulders near each other take turns (`bay`, `apart`);
-- those met by the dozen come in several coats, and each keeps its own (`COATS`).
+- creatures met often have several coats (`COATS`), and at first look to either side.
 
 `voxels_test.nox` fails when a tile lies like the one beside it, or comes back at one distance over and over.
 

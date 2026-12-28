@@ -4,7 +4,7 @@
 # Big head, tall ears, fangs; the wings carry the motion.
 import math
 
-from kit import Body, colour, h, patched, standing
+from kit import ROUND, Body, colour, h, patched, slept, standing
 
 # body height, body forward shift, wing angle (degrees: + up), sweep back (0..1), head drop
 FLY = 2 * (
@@ -32,10 +32,11 @@ BITE = (
     (8, 4, -30, 0.4, 1),
     (10, 1, 15, 0.2, 0),
 )
+ASLEEP = tuple(("asleep", 5 <= t < 9) for t in range(ROUND))  # whether it draws breath
 DEPTH = (4, 6, 7, 6, 7, 8, 7, 6, 6, 4, 3, 2)  # the membrane's depth: scallops between the fingers
 
 
-def face(b, hx, hz, skin):
+def face(b, hx, hz, skin, eye=("rust", 3.8)):
     for x in range(0, 6):
         for y in range(13, 19):
             for z in range(0, 5):
@@ -47,7 +48,7 @@ def face(b, hx, hz, skin):
         b.put(hx + 6, y, hz + 1, colour(skin, 1.8))  # a snub nose
         b.put(hx + 5, y, hz, colour(skin, 0.6))  # the mouth's dark
     for y in (14, 17):
-        b.put(hx + 5, y, hz + 3, colour("rust", 3.8))  # eyes
+        b.put(hx + 5, y, hz + 3, colour(*eye))
         b.put(hx + 5, y, hz - 1, colour("bone", 4.0))
         b.put(hx + 5, y, hz, colour("bone", 3.6))  # fangs
     for s, y0 in ((-1, 14), (1, 17)):  # ears: tall, leaning out, pink inside
@@ -58,7 +59,38 @@ def face(b, hx, hz, skin):
                     b.put(hx + x, y, hz + 4 + k, colour(skin, 1.6 + 0.3 * k) if x == 3 else b.skin(hx, y, k, 1.0))
 
 
+def asleep(breath, fam, skin):
+    """On its belly with its eyes shut, and its wings folded along its sides."""
+    b = Body(fam)
+    for x, top in enumerate((2, 3, 4, 4, 4, 4, 4, 3, 3), 8):  # the trunk, its back arched
+        top += breath and 10 <= x <= 14
+        for y in range(14, 18):
+            for z in range(top + (y in (15, 16))):
+                b.dot(x, y, z, 0.9 + 0.16 * (x - 8) - 0.3 * (z == top), patched(fam, x, y, z + 6))
+    face(b, 16, 0, skin, (skin, 0.4))
+    for y in range(13, 19):  # the ruff
+        for z in (1, 2, 3):
+            if h(3, y, z + 77) >= -0.15 and (y not in (13, 18) or z == 2):
+                b.put(16, y, z, colour(fam, 3.0 + 0.9 * h(3, y, z + 77)))
+    for near, far in ((18, 19), (13, 12)):
+        for x, top in enumerate((1, 2, 3, 4, 5, 6, 6, 5, 5, 4, 3, 2, 1), 4):
+            top += breath and 8 <= x <= 12
+            for z in range(top + 1):
+                arm = z == top or z == top - 1 and x >= 9
+                c = (
+                    b.skin(x, near, z, 1.5 if arm else 0.7)
+                    if arm or (x + z) % 4 == 0  # the fingers, folded like a fan
+                    else colour(skin, 1.5 + 0.2 * z + 0.2 * h(x, 0, z))
+                )
+                for y in (near, far) if 6 <= x <= 14 else (near,):
+                    b.put(x, y, z, c)
+        b.put(10, far, 7 + breath, colour("bone", 3.0))  # the thumb claw on the wrist
+    return slept(b)
+
+
 def bat(pose, fam="dusk", skin="plum"):
+    if pose[0] == "asleep":
+        return asleep(pose[1], fam, skin)
     bz, dx, wing, sweep, drop = pose
     b = Body(fam)
     a = math.radians(wing)

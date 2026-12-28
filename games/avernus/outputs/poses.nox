@@ -15,7 +15,7 @@ def SLIDE = 0.15;                  // Seconds a step takes at the most.
 def LUNGE = [-3, 4, 10, 9, 5, 2];  // How many voxels one that strikes goes toward what it strikes, pose by pose,
 def HITS = 1;                      // and in which of them the blow is felt: before that it draws back.
 def TREMOR = 0.1;                  // How long one that flees is a voxel aside.
-var ways = [=];                    // Which way each figure last went or struck.
+var ways = [=];                    // Which way each figure looks.
 var stood = [=];                   // Where each one in sight stands: [x, y, foot, since], the foot it goes on with.
 var slides = [=];                  // The way of each that is still on one (see places).
 var hurled = [=];                  // Who does not go but is thrown: the seconds until then.
@@ -31,7 +31,7 @@ fun named(one) { one.id or one.kind }
 
 fun on(one, at) { at[0] == one.x and at[1] == one.y }
 
-// The way it last went or struck, or toward the eye.
+// The way it last went or struck, or that it looked at first.
 fun facing(one) { ways[named(one)] or 1 }
 
 // What a figure does from `since` on: a round of `what`, with the poses from `first`
@@ -56,7 +56,12 @@ fun places(one, from) {
   var last = slides[name];
   stood[name] = [one.x, one.y, if from == nil { 0 } else { 1 - from[2] }, clock];
   slides[name] = nil;
-  if from == nil { return; }
+  if from == nil {
+    // (Seen for the first time it looks either way that shows its face: one asleep is
+    // no more than a mound from behind.)
+    if ways[name] == nil { ways[name] = forms.pick(one.x, one.y, "faces", 2); }
+    return;
+  }
   // (All the steps since the last look are one way: `from` where it stood then, `by`
   // which cells, in how many `steps`. The next way may begin before the last is over: it
   // does where the one is, or half a step before the end of that, as light that is

@@ -4,6 +4,13 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.264.0 (2026-12-28)
+
+- In the voxel view whoever has not moved yet shows its face to one side or the other, where all who slept or waited looked the same way.
+- A bat sleeps with its wings folded, where it lay with them stretched out.
+- The signs of a condition show about a sleeper as low as it lies, where some hung in the air above it.
+- In Hungarian a trap is named with its article, as everything else on the ground is.
+
 ## 0.263.0 (2026-12-28)
 
 - What lies on a bridge that burns away slides to the edge of the chasm, where it hung in the air for good.

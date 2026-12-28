@@ -39,7 +39,7 @@ BREEDS = {
     "hero": (lambda p: hero.hero(p, weapon=None), hero.IDLE, hero.WALK, hero.SLASH),  # its gear is laid over it
     "rat": (rat.rat, rat.IDLE, rat.MOVE, rat.BITE),
     "jackal": (jackal.jackal, jackal.IDLE, jackal.RUN, jackal.BITE),
-    "bat": (bat.bat, bat.FLY, bat.MOVE, bat.BITE),
+    "bat": (bat.bat, bat.FLY, bat.MOVE, bat.BITE, dict(asleep=bat.ASLEEP)),
     "bat-down": (bat.grounded, bat.GROUND, bat.CRAWL, bat.SNAP),
     "goblin": kin("club", ("dusk", 0.9)),
     "shaman": kin("staff", ("plum", 1.2)),
