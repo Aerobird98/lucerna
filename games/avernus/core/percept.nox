@@ -117,10 +117,13 @@ fun near(map, hero) {
 }
 
 // The tile of a cell as the hero knows it: a door out of sight is shut, as
-// a door is, so none on the map tells who goes through it there.
+// a door is, so none on the map tells who goes through it there. Only where
+// a thing it has seen lies is the door open, held by that.
 fun shown(game, x, y) {
   var tile = game.level->tile(x, y);
-  return if tile == level.OPEN_DOOR and not game->shows(x, y) { level.DOOR } else { tile };
+  if tile != level.OPEN_DOOR or game->shows(x, y) { return tile; }
+  var item = game->itemAt(x, y);
+  return if item != nil and item.seen { tile } else { level.DOOR };
 }
 
 // The room of the level an actor stands in, as far as it is known:

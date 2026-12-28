@@ -56,6 +56,12 @@ def OTHERWISE = [
   ]
 ];
 
+// What one is that has become something.
+def BECOME = [
+  "megfogott" = "megfogva", "felgyorsult" = "felgyorsulva", "lelassult" = "lelassulva", "elsötétült" = "elsötétülve", "legyengült" = "legyengülve",
+  "megerősödött" = "megerősödve", "elnehezült" = "elnehezülve"
+];
+
 // A name as [what is before its last word, the last word, what is
 // after it in brackets].
 fun parts(name) {
@@ -233,8 +239,11 @@ def GRAMMAR = [
   it = verb("it", definite),
   you = verb("you", yours),
   // What you are, by the name of a condition: some are verbs ("vagy vizes",
-  // "lángolsz").
-  are = ending("are", fun(word) { "vagy " .. word })
+  // "vagy lelassulva", "lángolsz").
+  are = ending("are", fun(word) { "vagy " .. (BECOME[word] or word) }),
+  // And what another is no longer: "nem vizes", "nem lángol", but "nincs
+  // lelassulva".
+  over = ending("over", fun(word) { if BECOME[word] != nil { "nincs " .. BECOME[word] } else { "nem " .. word } })
 ];
 
 def HU = [
@@ -1185,7 +1194,7 @@ def HU = [
     hears = [fire = "Tűz ropogását hallod a közelben.", water = "Víz csobogását hallod a közelben."],
     burdened = "teher",
     swimming = "víz",
-    nobody = "Nincs, aki lehetnél.",
+    nobody = "Most nincs hősöd.",
     numbered = "{number}: {line}",
     thing = "{Name}, {where}{more}.",
     sleeps = "{Name}, alszik, {where}{more}.",
@@ -1237,9 +1246,9 @@ def HU = [
     help = "A hős teszi: {lines}.",
     helpView = "Megtudhatod: {lines}.",
     heard = [door = [it = "Kinyílik egy ajtó.", you = "Kinyitod az ajtót."]],
-    farther = "Távolabb még {count} dolog van. A {look} {all} azokat is felsorolja.",
-    kindsMore = "Még {count} fajtát nem ismersz. A {known} {all} azokat is felsorolja.",
-    noNumber = "A {number} számhoz nem tartozik semmi. A néz megmondja, minek van száma.",
+    farther = "Távolabb még {count} dolog van. {the Look} {all} azokat is felsorolja.",
+    kindsMore = "Még {count} fajtát nem ismersz. {the Known} {all} azokat is felsorolja.",
+    noNumber = "{the Number} számhoz nem tartozik semmi. A néz megmondja, minek van száma.",
     noPlace = "Nincs nálad ilyen: {place}. A zsák megmondja, mi van nálad.",
     whichPlace = "Mondd meg a számával, melyik: {lines}.",
     placed = "{place}. hely",
@@ -1247,9 +1256,9 @@ def HU = [
     noStep = "Nincs szabad lépés {way} felé.",
     tooFar = "Csak {steps} lépés szabad {way} felé.",
     helpStep = "Lépéshez mondj egy irányt, például {way} vagy röviden {short}. Több lépéshez a számukkal együtt, például {way} 3." ,
-    helpGo = "Amit a {look} megszámozott, ahhoz a {travel} 1 odavisz, és megteszi, amit ott lehet, a {fight} 1 pedig megtámadja.",
-    helpOn = "A {explore} magától járja be a szintet. A {stairs} a lépcsőhöz visz, a {descend} levisz rajta.",
-    helpWhere = "A hová egy szám a {look} sorai közül, vagy egy irány a lépések számával.",
+    helpGo = "Amit {the look} megszámozott, ahhoz {the travel} 1 odavisz, és megteszi, amit ott lehet, {the fight} 1 pedig megtámadja.",
+    helpOn = "{the Explore} magától járja be a szintet. {the Stairs} a lépcsőhöz visz, {the descend} levisz rajta.",
+    helpWhere = "A hová egy szám {the look} sorai közül, vagy egy irány a lépések számával.",
     helpShort = "Az üres sor megismétli az előzőt.",
     whatTakes = "Így kell mondani: mi hová.",
     left = "A játék el van mentve."
@@ -1442,7 +1451,7 @@ def HU = [
       mine = [it = "{acc Actor} megszúrják a tüskéid.", you = ""],
       you = "{Target} páncéljának tüskéi megszúrnak."
     ],
-    recovered = [it = "{Actor} már nem {name}.", you = "Már nem {are name}."],
+    recovered = [it = "{Actor} már {over name}.", you = "Már nem {are name}."],
     runic = [
       burden = [it = "", you = "Nehezebbnek érzed ezt: {name}."],
       burn = [it = "{Actor} felszerelése lángra lobban: {name}!", you = "Lángra lobban rajtad: {name}!"],

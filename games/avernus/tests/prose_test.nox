@@ -101,7 +101,10 @@ fun testEveryCommandCanBeSaid() {
     use = "use 0 at se", move = "move lunge w 3", slot = "slot lunge", stop = "stop", explore = "explore", auto = "auto", recover = "rest", run = "run e",
     travel = "travel s 2", stairs = "stairs", fight = "fight ne", act = "act"
   ];
-  var table = Table(room());
+  var made = room();
+  made.hero.moves = ["lunge"];
+  made->look();
+  var table = Table(made);
   for name, params in player.COMMANDS if name not in prose.UNSAID {
     assert(lines[name] != nil, "no line for the command %(name)");
     assert(table.told->ask(lines[name]) == nil, "the line was not taken: %(lines[name])");
@@ -405,6 +408,9 @@ fun testAGameIsWatchedAgainInWords() {
   assert(count(first, bar(0)) == 4 and "A replay, at step 0 of 6. Say one of: on, deeper, back, start, end, title." in first, "the replay is not told by its steps: %(for line in first if "eplay" in line {  line  })");
   assert(count(first, "The replay is over.") == 4, "the replay does not come to its end: %(first)");
   assert("0: The game you left." in first, "the game that was left has no number at the title: %(first)");
+  // Help says what a replay can be told, and nothing of the hero.
+  var helped = tell(["new 3", "wait", "replay", "help"]);
+  assert(count(helped, bar(0)) == 2 and count(helped, "You are told: ") == 1 and count(helped, "The hero does") == 0, "the help in a replay is another: %(helped)");
   // What the replay tells is what the game told, and the game taken up
   // after it stands where it was left.
   var before = first[:first->find("A replay, at step 0 of 6. Say one of: on, deeper, back, start, end, title.")];
@@ -573,7 +579,7 @@ fun testOnlyTheNewsAreToldAfterALook() {
 }
 
 // What is on the hero is said in a look, and the moves it knows when
-// asked, each by the name a line calls it.
+// asked, each by its number: a line calls it by that or by a word of its name.
 fun testWhatIsOnTheHeroAndTheMovesItKnowsAreSaid() {
   var made = room();
   var hero = made.hero;
@@ -592,10 +598,15 @@ fun testWhatIsOnTheHeroAndTheMovesItKnowsAreSaid() {
   var news = table.told->news();
   assert(look[2] == wording.place(table.known.world).about and texts.get("prose.hears.fire") in news, "the place and what is heard are not said: %(look) %(news)");
   var known = table.told->moves();
-  assert(#known == 3 and known[0]->starts("lunge: ") and known[1]->starts("howl: ") and known[2] == "0 of %(moves.SLOTS) kept ready", "the moves are not said: %(known)");
+  assert(#known == 3 and known[0]->starts("0: lunge") and known[1]->starts("1: howl") and known[2] == "0 of %(moves.SLOTS) kept ready", "the moves are not said: %(known)");
   // One of them: what it does and how it is made.
   var lunge = table.told->move("lunge");
   assert(#lunge == 3 and lunge[0] == known[0] and lunge[2] == texts.get("moves.active") and table.told->move("dance") == nil, "the lunge is not said: %(lunge)");
+  assert(same(table.told->move("0"), lunge) and table.told->move("2") == nil and table.told->move("0.5") == nil, "a move is not called by its number");
+  for line, values in ["slot 1 0" = ["howl", "lunge"], "slot howl lunge" = ["howl", "lunge"], "slot 0" = ["lunge", nil], "move 1 e" = ["howl", hero.x + 1, hero.y]] {
+    assert(table.told->ask(line) == nil and same(table.known.world->take()[0].values, values), "%(line) is taken for something else");
+  }
+  assert(table.told->ask("move dance e") == texts.get("message.move.unknown") and table.told->ask("slot 0 9") == texts.get("message.move.unknown"), "a move no one knows is taken");
   // The sheet: where the hero is, what it has on it and what is on it.
   var sheet = table.told->sheet();
   var all = sheet->join(" ");
@@ -714,23 +725,23 @@ fun testAGameEndedIsToldAndAnotherBegun() {
   var played = session.Session();
   var said = [];
   var at = 0;
-  var lines = ["new", "wait", "wait", "new 7", "look", "new 7", "look"];
+  var lines = ["new", "wait", "wait", "numbers 0", "new 7", "look", "new 7", "look"];
   var marks = [];
   words.play(played, fun() {
     // The game ends under the second rest.
-    if at == 2 {
-      played.game.over = true;
-      played.game.loop.acts += 1;
-    }
+    if at == 2 { played.game.hero->hurt(played.game, 99, texts.line("killer.fall")); }
     marks->push(#said);
     at += 1;
     return if at <= #lines { lines[at - 1] };
   }, fun(line, tone) { said->push(line); });
   var end = said[marks[2]:marks[3]];
-  assert(end[0]->starts("You die on depth 1, killed by ") and end[-1] == texts.get("prose.ended"), "the end is not told: %(end)");
+  assert(end[-2] == "You die on depth 1, killed by a fall after 1 turns." and end[-1] == texts.get("prose.ended"), "the end is not told: %(end)");
   assert(#(for line in said if line == texts.get("prose.ended") { line }) == 1, "the end is told more than once");
-  var first = said[marks[4]:marks[5]];
-  var second = said[marks[6]:];
+  // What ended most games is the last of their numbers, with its own in its name.
+  var worst = said[marks[4] - 1];
+  assert(said[marks[3]] == "Games: now / ever" and worst->starts("Ended most often by ") and worst[-1] == ")", "what ended most games is said so: %(worst)");
+  var first = said[marks[5]:marks[6]];
+  var second = said[marks[7]:];
   assert(#first > 1 and same(first, second[:#first]) and first[0]->starts("Depth 1 of 8."), "the same seed is not the same dungeon: %(first) / %(second)");
   assert(said[-1] == texts.get("prose.left"), "the view was not left");
 }

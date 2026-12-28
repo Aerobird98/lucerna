@@ -282,3 +282,13 @@ fun testNothingIsStrewnUnderAnyone() {
   }
   assert(pods > 0, "no herbs to look at");
 }
+
+// Of cells as near on foot the one straight ahead is the nearest, and one at
+// the very most is too far.
+fun testTheNearestIsStraightAhead() {
+  var ways = rl.dijkstra(rl.field(9, 9, 1), [[4, 4]]);
+  var west = fun(x, y) { x == 2 };
+  assert(same(level.nearest(ways, west), [2, 4]), "it is %(level.nearest(ways, west))");
+  assert(level.nearest(ways, west, 3) != nil and level.nearest(ways, west, 2) == nil, "it is not two steps away");
+  assert(level.nearest(rl.dijkstra(rl.field(9, 9, 0), [[4, 4]]), west) == nil, "there is a way from where none begins");
+}

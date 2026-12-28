@@ -4,10 +4,12 @@ import languages.hungarian;
 import outputs.looks;
 import rl;
 import play.session;
+import core.items;
 import core.stats;
 import core.texts;
 import utf8;
 import outputs.prose;
+import tests.scene;
 
 // Each name in the forms a text may ask for: [name, the, acc, ins, on].
 def FORMS = [
@@ -85,23 +87,45 @@ fun testWhereAThingLies() {
   assert(#other == 0, "a thing lies %(other)");
 }
 
+// English does not count its armor, so that has no article there; in
+// Hungarian an armour is one thing, as any other is.
+fun testAnArmourIsOneThingInHungarian() {
+  var lore = scene.alone(4, true).lore;
+  var better = items.Item("scale");
+  better.enchant = 1;
+  var named = [=];
+  for language in ["hu", "en"] {
+    texts.use(language);
+    named[language] = for item in [items.Item("robe"), items.Item("leather"), better] { texts.say(item->named(lore)) };
+  }
+  assert(same(named["en"], ["a robe", "leather armor", "+1 scale mail"]), "in English: %(named["en"])");
+  assert(same(named["hu"], ["egy köntös", "egy bőrpáncél", "egy +1 pikkelyvért"]), "in Hungarian: %(named["hu"])");
+}
+
+// Every text there is in some of them, one after the other.
+fun every(entry, does) {
+  if entry is "string" { does(entry); } else { for key, inner in entry { every(inner, does); } }
+}
+
 // Every letter of a Hungarian text is one the font draws: its own, or
 // one the screen is told the cell of (looks.LETTERS).
 fun testEveryLetterHasACell() {
   var drawn = ["á", "é", "í", "ó", "ú", "ö", "ü", "Ö", "Ü"] .. (for [letter, _] in looks.LETTERS { letter });
   var lacking = [];
-  var read = nil;
-  read = fun(entry) {
-    if entry is "string" {
-      for letter in utf8.chars(entry) if (letter < " " or letter > "~") and letter not in drawn and letter not in lacking {
-        lacking->push(letter);
-      }
-    } else {
-      for key, inner in entry { read(inner); }
-    }
-  };
-  read(hungarian.texts);
+  every(hungarian.texts, fun(text) {
+    for letter in utf8.chars(text) if (letter < " " or letter > "~") and letter not in drawn and letter not in lacking { lacking->push(letter); }
+  });
   assert(#lacking == 0, "the font has no cell for: %(lacking)");
+}
+
+// Which of its two articles stands before a value goes by the value
+// ("a néz", "az ismert"), so no text has one of them written there.
+fun testNoArticleIsWrittenBeforeAValue() {
+  var written = [];
+  every(hungarian.texts, fun(text) {
+    for article in ["a", "az", "A", "Az"] if " %(text)"->find(" %(article) {") != nil { written->push(text); }
+  });
+  assert(#written == 0, "an article is written before a value: %(written)");
 }
 
 // What another does to something known, and what you do to something.
@@ -122,7 +146,8 @@ fun testWhatIsOverIsSaid() {
   for key, said in [
     wet = ["Már nem vagy vizes.", "A patkány már nem vizes."], burning = ["Már nem lángolsz.", "A patkány már nem lángol."],
     radiant = ["Már nem ragyogsz.", "A patkány már nem ragyog."], mending = ["Már nem gyógyulsz.", "A patkány már nem gyógyul."],
-    floating = ["Már nem lebegsz.", "A patkány már nem lebeg."], caught = ["Már nem fog semmi.", "A patkány már nem megfogott."],
+    floating = ["Már nem lebegsz.", "A patkány már nem lebeg."], caught = ["Már nem fog semmi.", "A patkány már nincs megfogva."],
+    slowed = ["Már nem vagy lelassulva.", "A patkány már nincs lelassulva."],
     hallucinating = ["Már nem káprázik a szemed.", "A patkány már nem káprázik."]
   ] {
     var name = texts.name(stats.CONDITIONS[key]);
@@ -204,6 +229,20 @@ fun testWordsAreTypedWithoutAccents() {
         seen[word] = name;
       }
     }
+    // A move is called by a word of its name in the language, or by its number.
+    var game = scene.alone(4, true);
+    game.hero.moves = ["lunge", "howl"];
+    game->look();
+    var current = session.Session();
+    current->adopt(game);
+    current->now();
+    current->offer();
+    var told = prose.Prose(current->world());
+    for typed in ["fogas kitores k", "fogás 0 k"] {
+      assert(told->ask(typed) == nil and current->world()->take()[0].values[0] == "lunge", "the lunge is not called by: %(typed)");
+    }
+    assert(told->ask("fogás lunge k") == texts.get("message.move.unknown"), "a move is called by its English name");
+    assert(told->moves()[1]->find("1: üvöltés") == 0, "the moves are not listed by their numbers: %(told->moves())");
   } else e { fault = e; }
   texts.use("en");
   assert(fault == nil, "%(fault)");

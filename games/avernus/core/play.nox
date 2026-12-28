@@ -42,7 +42,7 @@ def DEPTHS = rules.levels.depths;
 def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or armour is known.
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.262.0";                    // A game saved by another version is not
+def VERSION = "0.263.0";                    // A game saved by another version is not
 // played again, as the same actions may not do
 // the same there: it goes on from its last copy
 // (saver.carried).
@@ -1473,6 +1473,17 @@ class Game {
   // negated) comes down where it is: over a chasm, down it.
   fun ground(self, actor) {
     if actor->alive() and self.level->tile(actor.x, actor.y) == level.CHASM { self->fall(actor); }
+  }
+
+  // The ground has gone from somewhere, and left a chasm: what lay there
+  // slides to its edge, and whoever stood there goes down.
+  fun collapse(self) {
+    for item in self.items if self.level->tile(item.x, item.y) == level.CHASM {
+      self->lift(item);
+      self->place(item, item.x, item.y);
+    }
+    // (The hero last: with it the level is left.)
+    for one in self.monsters .. self.heroes { self->ground(one); }
   }
 
   // Down a chasm.

@@ -288,6 +288,38 @@ fun gap(game) {
   return map;
 }
 
+// A bridge burns away from under what is on it: what lies there slides to the
+// edge of the chasm, and whoever stands there goes down.
+fun testABridgeBurnsAway() {
+  var game = scene.alone(1);
+  var map = gap(game);
+  for x in range(6, 11) { map->setTile(x, 5, level.BRIDGE); }
+  var sword = items.Item("sword");
+  game->lay(sword, 8, 5);
+  var troll = scene.put(game, "troll", 9, 5);
+  for x in range(6, 11) { map.fire[map->index(x, 5)] = 1; }
+  elements.burn(game);
+  assert(map.tiles->count(8, 5, 2, level.BRIDGE) == 0, "the bridge is there still");
+  assert(same([sword.x, sword.y], [11, 5]), "the sword is at %(sword.x),%(sword.y)");
+  assert(troll.away, "the troll hangs in the air");
+}
+
+// The hero goes down when all has burnt that burns in that turn: no fire
+// comes along to the next level.
+fun testNoFireFollowsWhoFallsWithABridge() {
+  var game = scene.alone(1);
+  var hero = game.hero;
+  var map = game.level;
+  for [x, y] in map.tiles->cells(level.FLOOR) {
+    var bridge = (x - hero.x) % 2 == 0;
+    map->setTile(x, y, if bridge { level.BRIDGE } else { level.GRASS });
+    if bridge { map.fire[map->index(x, y)] = 1; }
+  }
+  elements.burn(game);
+  assert(game.level.depth == map.depth + 1, "the hero hangs in the air");
+  assert(#game.level.fire == 0, "%(#game.level.fire) cells of the next level burn");
+}
+
 fun testThePilotFloatsOnlyWhereItGetsAcross() {
   var game = scene.alone(1);
   var hero = game.hero;

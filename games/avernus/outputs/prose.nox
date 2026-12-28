@@ -117,8 +117,12 @@ fun plain(toned) { for [line, _] in toned { line } }
 // yet, the command and all its words, and the values before this one. It
 // gives the values and how many words they took; or why not, as a text,
 // nil for what the command takes.
-fun asTyped(told, rest, name, words, values) { if #rest != 0 { [[value(rest[0])], 1] } }
 fun taken(told, rest, name, words, values) { [[], 0] }
+fun aMove(told, rest, name, words, values) {
+  if #rest == 0 { return nil; }
+  var at = told->skill(rest[0]);
+  return if at is "number" { [[wording.fact(told.world, "moves").all[at].key], 1] } else { at };
+}
 def TAKES = [
   // A way stands for both of its steps.
   dx = fun(told, rest, name, words, values) {
@@ -174,8 +178,8 @@ def TAKES = [
     var slot = told->place(rest[0]);
     return if slot is "number" { [[slot], 1] } else { slot };
   },
-  // What it goes in place of may be left unsaid.
-  instead = fun(told, rest, name, words, values) { if #rest == 0 { [[nil], 0] } else { asTyped(told, rest, name, words, values) } }
+  // A move, and that in the place of which it goes, which may be left unsaid.
+  key = aMove, instead = fun(told, rest, name, words, values) { if #rest == 0 { [[nil], 0] } else { aMove(told, rest, name, words, values) } }
 ];
 
 // A command of the world, written as a line:
@@ -186,7 +190,7 @@ def TAKES = [
 //   drop 2            what is in the pack's third place
 //   throw 2 1         the same, at a cell
 //   use 2, use 2 at 1, use 2 on 3
-//   move lunge 1, slot lunge
+//   move 0 1, slot 0  a move by its number, or by a word of its name
 //   explore, travel 1, run e, recover, stairs, fight 1, act, stop
 //
 // The values are in the order the game describes them, so another
@@ -569,19 +573,21 @@ class Prose {
     return [where.depth, where.about, where.stairs, where.traps] .. wording.hero(w) .. conditions .. (if wording.ready(w) == nil { [] } else { [wording.ready(w)] });
   }
 
-  // The moves the hero knows or has seen, each by the name a line calls
-  // it, and how many it keeps ready.
+  // The moves the hero knows or has seen, each by its number, and how many
+  // it keeps ready.
   fun moves(self) {
     var all = wording.fact(self.world, "moves").all;
     if #all == 0 { return [texts.get("moves.none")]; }
-    return (for move in all { texts.fill("prose.keyed", [key = move.key, line = wording.moveLine(move)]) }) .. [wording.moveSlots(self.world)];
+    return (for i, move in all { texts.fill("prose.keyed", [key = i, line = wording.moveLine(move)]) }) .. [wording.moveSlots(self.world)];
   }
 
-  // One move, by that name: what it does and how it is made. Nil where
-  // the hero knows of none so called.
-  fun move(self, key) {
-    var move = wording.move(self.world, "key", key);
-    return if move != nil { [texts.fill("prose.keyed", [= key, line = wording.moveLine(move)]), move.about, wording.moveState(move)] };
+  // The move that a word says: what it does and how it is made. Nil where
+  // it says none.
+  fun move(self, word) {
+    var at = self->skill(word);
+    if at is not "number" { return nil; }
+    var move = wording.fact(self.world, "moves").all[at];
+    return [self->moves()[at], move.about, wording.moveState(move)];
   }
 
   // The kinds of things there are to know, each by its number: those
@@ -659,20 +665,23 @@ class Prose {
     return [hero.x + WAYS[way][0] * steps, hero.y + WAYS[way][1] * steps, if counted { 2 } else { 1 }];
   }
 
-  // The place in the pack a word of a line says: its number, or a word
-  // of the name of the one thing there that has it ("staff"). Where it
-  // says none, or more than one, why not, in a sentence.
-  fun place(self, word) {
-    var carried = wording.fact(self.world, "pack") or [];
+  // The place in a list of what has a name that a word of a line says: its
+  // number, or a word of the name of the one there that has it ("staff").
+  // Where it says none, `none`, and where more than one, which they are.
+  fun among(self, list, word, none) {
     var number = value(word);
-    if number is "number" {
-      return if 0 <= number < #carried and number == math.floor(number) { number } else { texts.fill("prose.noPlace", [place = word]) };
-    }
-    var named = for slot, item in carried if texts.bare(word) in texts.bare(item.name) { slot };
+    var named = if number is "number" {
+      for i in range(#list) if i == number { i }
+    } else {
+      for i, one in list if texts.bare(word) in texts.bare(one.name) { i }
+    };
     if #named == 1 { return named[0]; }
-    if #named == 0 { return texts.fill("prose.noPlace", [place = word]); }
-    return texts.fill("prose.whichPlace", [lines = (for slot in named { texts.fill("prose.keyed", [key = slot, line = carried[slot].name]) })->join("; ")]);
+    if #named == 0 { return none; }
+    return texts.fill("prose.whichPlace", [lines = (for i in named { texts.fill("prose.keyed", [key = i, line = list[i].name]) })->join("; ")]);
   }
+  // Of the pack, and of the moves the hero knows or has seen.
+  fun place(self, word) { self->among(wording.fact(self.world, "pack") or [], word, texts.fill("prose.noPlace", [place = word])) }
+  fun skill(self, word) { self->among(wording.fact(self.world, "moves").all, word, texts.get("message.move.unknown")) }
 
   // The commands that can be asked now, each as a line names it with
   // what it takes.
@@ -718,7 +727,7 @@ class Prose {
     var values = [];
     var at = 1;
     for param in command.params {
-      var took = (TAKES[param] or asTyped)(self, words[at:], name, words, values);
+      var took = TAKES[param](self, words[at:], name, words, values);
       if took is not "list" { return took or takes; }
       values ..= took[0];
       at += took[1];

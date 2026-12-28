@@ -374,6 +374,7 @@ fun burn(game) {
   var map = game.level;
   var dice = game.dice;
   var fires = for i, turns in map.fire { [i, turns] };
+  var gone = false;
   for [i, turns] in fires {
     var [cx, cy] = map->cell(i);
     scorch(game, cx, cy);
@@ -393,15 +394,16 @@ fun burn(game) {
     if turns <= 1 {
       map.fire[i] = nil;
       if burns(map->tile(cx, cy)) {
-        scar(map, cx, cy, level.TILES[map->tile(cx, cy)].ash, "scorch");
-        // A bridge gone from under someone's feet.
-        var actor = game->actorAt(cx, cy);
-        if actor != nil and map->tile(cx, cy) == level.CHASM { game->fall(actor); }
+        var ash = level.TILES[map->tile(cx, cy)].ash;
+        scar(map, cx, cy, ash, "scorch");
+        if ash == level.CHASM { gone = true; }
       }
     } else {
       map.fire[i] = turns - 1;
     }
   }
+  // (Once all of it has burnt: whoever falls may be the hero, who leaves the level.)
+  if gone { game->collapse(); }
 }
 
 // What a gas does to whoever breathes it. Armour of respiration keeps it

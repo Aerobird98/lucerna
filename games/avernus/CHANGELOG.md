@@ -4,6 +4,16 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.263.0 (2026-12-28)
+
+- What lies on a bridge that burns away slides to the edge of the chasm, where it hung in the air for good.
+- Whoever falls with a burning bridge no longer sets the next level alight.
+- A thing that slides, or falls where something lies already, comes to the nearest free place straight ahead, where it went off to one side.
+- A door that something holds open is shown open from out of sight too, where it was drawn shut over the thing.
+- The game in words takes a move by its number or by a word of its name in the game's language.
+- Help in a replay, and after the end of a game, says what can be said there.
+- In Hungarian the articles before values, and the words for an armour and for what is over, are right.
+
 ## 0.262.0 (2026-12-28)
 
 - A screen with more text than the grid has room for fills its pages, where a long paragraph went to the next one whole.

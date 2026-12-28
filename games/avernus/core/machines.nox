@@ -507,19 +507,13 @@ def SPRINGS = [
     }
   },
   // The floor falls in, but for that by the way out and what shines there.
-  // What lies on it slides to the edge, and whoever stands on it goes down.
   floor = fun(game, actor, machine) {
     var map = game.level;
     game->say("message.altar.floor");
     for cell in machine.cells if not exit(machine, cell) and map->passable(..cell) and level.TILES[map->tile(..cell)].light == nil {
       map->setTile(..cell, level.CHASM);
     }
-    for item in game.items if map->tile(item.x, item.y) == level.CHASM {
-      game->lift(item);
-      game->place(item, item.x, item.y);
-    }
-    // (The hero last: with it the level is left.)
-    for one in game.monsters .. game.heroes { game->ground(one); }
+    game->collapse();
   }
 ];
 

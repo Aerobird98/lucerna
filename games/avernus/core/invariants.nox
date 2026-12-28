@@ -50,7 +50,8 @@ fun faults(game) {
   for item in game.items {
     if game->itemAt(item.x, item.y) != item { found->push("%(item.key) lies on another thing at %(item.x),%(item.y)"); }
     var tile = map->tile(item.x, item.y);
-    if tile == nil { found->push("%(item.key) lies off the level at %(item.x),%(item.y)"); } else if level.shut(tile) { found->push("%(item.key) lies in a shut door at %(item.x),%(item.y)"); }
+    var where = if tile == nil { "off the level" } else if level.shut(tile) { "in a shut door" } else if tile == level.CHASM { "over a chasm" };
+    if where != nil { found->push("%(item.key) lies %(where) at %(item.x),%(item.y)"); }
     if held[item] != nil { found->push("%(item.key) lies twice"); }
     held[item] = true;
   }

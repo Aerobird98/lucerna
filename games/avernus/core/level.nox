@@ -229,15 +229,22 @@ fun reach(cost, from) {
 // Tiles one that floats is out over, and comes down into when it stops.
 fun hollow(tile) { tile == DEEP or tile == CHASM }
 
-// The cell with the least of a field, under `most`, of those that fit
-// (`fits(x, y)`), the first of them row by row; nil for none.
+// The nearest cell by a field of the ways from one, in less than `most` steps,
+// of those that fit (`fits(x, y)`), and of some as near the one straightest
+// ahead; nil for none.
 fun nearest(from, fits, most = math.inf) {
+  var starts = from->cells(0);
+  if #starts == 0 { return nil; }  // Where one is, no way begins (it swims, say).
+  var [ax, ay] = starts[0];
   var best = nil;
+  var least = 0;
   for y in range(from.height) {
     for x in range(from.width) {
       var steps = from->get(x, y);
-      if steps < most and fits(x, y) {
+      var straight = (x - ax) ** 2 + (y - ay) ** 2;
+      if (steps < most or (steps == most and straight < least)) and fits(x, y) {
         most = steps;
+        least = straight;
         best = [x, y];
       }
     }
