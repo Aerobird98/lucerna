@@ -80,7 +80,8 @@ target_compile_options(lucerna_core PRIVATE ${LUCERNA_WARNINGS})
 
 # The voxel view: models of cubes, the scene they stand in and its picture.
 # Knows nothing of SDL or Nox.
-add_library(lucerna_voxel STATIC src/voxel/model.cpp src/voxel/scene.cpp src/voxel/rays.cpp src/voxel/painter.cpp)
+add_library(lucerna_voxel STATIC src/voxel/model.cpp src/voxel/scene.cpp src/voxel/rays.cpp src/voxel/painter.cpp
+            src/voxel/sprites.cpp src/voxel/shades.cpp src/voxel/waters.cpp)
 target_include_directories(lucerna_voxel PUBLIC src)
 target_link_libraries(lucerna_voxel PUBLIC lucerna_core)
 target_compile_options(lucerna_voxel PRIVATE ${LUCERNA_WARNINGS})

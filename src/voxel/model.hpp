@@ -94,6 +94,13 @@ class Model {
     // is as solid as it is in the whole.
     const std::vector<Voxel> &voxels(int frame) const { return frames_[static_cast<std::size_t>(frame)]; }
     bool holds(const Voxel &voxel) const;
+    // Only those of the part, turned by so many quarters: visit(voxel) for each.
+    template <typename Visit>
+    void each(int frame, int turn, Visit visit) const {
+        for (const Voxel &voxel : voxels(frame)) {
+            if (holds(voxel)) visit(turned(voxel, turn));
+        }
+    }
     const Paint &paint(std::uint8_t color) const { return palette_[color]; }
 
    private:

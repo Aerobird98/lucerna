@@ -9,9 +9,6 @@ namespace lucerna {
 
 namespace {
 
-// The four directions a corridor runs in and a piece hangs together by.
-constexpr Point kStraight[4] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
-
 // What a cave is grown in: rock (0) and open cells (1) that stay so, and
 // cells where it grows.
 constexpr int kGrows = 2;

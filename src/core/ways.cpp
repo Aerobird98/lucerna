@@ -25,7 +25,7 @@ unsigned stepsFrom(Point from, Open isOpen) {
     }
     return steps;
 }
-constexpr unsigned kStraight = 0xf;
+constexpr unsigned kStraightOnly = 0xf;
 constexpr unsigned kAll = 0xff;
 
 // The first of some steps, which is not one of them any more.
@@ -244,7 +244,7 @@ std::vector<Point> path(const Field &cost, Point from, Point to, bool straight) 
     int goal = to.y * width + to.x;
     spent.at(from) = 0;
     queue.push({estimate(from), start});
-    spread(cost, spent, straight ? kStraight : kAll, queue, goal, estimate, [&](int next, int at) { cameFrom[next] = at; });
+    spread(cost, spent, straight ? kStraightOnly : kAll, queue, goal, estimate, [&](int next, int at) { cameFrom[next] = at; });
     if (cameFrom[goal] < 0) return {};
     std::vector<Point> steps;
     for (int index = goal; index != start; index = cameFrom[index]) steps.push_back({index % width, index / width});
