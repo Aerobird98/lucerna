@@ -1,15 +1,15 @@
 // What lies on a cell of a level in the voxel view, by what lies beside it:
-// tables that go on into one another, a wall cut low before what is behind it,
-// water that is but a puddle where nothing deep is near. What a kind of tile
-// does so is told by the table of forms.nox; here that is asked of a world.
+// tables that go on into one another, a wall cut low before what is behind it.
+// What a kind of tile does so is told by the table of forms.nox; here that is
+// asked of a world.
 // Nothing is drawn, so all of it can be asked by a test.
 
 import math;
 import outputs.forms;
 import outputs.poses;
 import rl;
+import voxel;
 
-def RIM = 2;    // How far from the deep shallow water reaches.
 def DAMP = 4;   // How many steps from deep water or from grass it is damp.
 def CLEAR = 4;  // How many voxels someone broad keeps from the rim of a pool.
 // What is on a cell besides, as forms.low is told it: the more it counts the
@@ -35,14 +35,9 @@ var was = [=];    // what is asked of it, as fields (see begin),
 var piles = [=];  // and what lies on each cell that was asked for.
 
 // The key of what is known on every cell, by its number in the world: the
-// tile, or the decor on it. Shallow water is the rim of what is deep; with
-// nothing deep near it is a "puddle" on the floor.
+// tile, or the decor on it.
 fun keysOf(world, tile, decor) {
   var keys = tile->copy();
-  for at in tile->cells(world->number("water")) {
-    var deep = for one in ["deep", "stones"] { if tile->count(at[0], at[1], RIM, world->number(one)) > 0 { one } };
-    if #deep == 0 { keys->set(at[0], at[1], world->number("puddle")); }
-  }
   for at in decor->cells() {
     var mark = decor->get(at[0], at[1]);
     if not forms.about(world->name(mark)).hangs { keys->set(at[0], at[1], mark); }
@@ -169,12 +164,14 @@ fun joined(world, key, x, y) {
 // What a tile is with `what` on it: cut low or trodden down, but not where it
 // goes on.
 fun beneath(world, key, x, y, what) { return if what == nil or #joined(world, key, x, y) > 0 { key } else { forms.low(key, what) }; }
-// How high someone or something is above the floor, or under it, by the tile of
-// the cell it is over.
-fun rise(world, one, x, y) {
-  var key = known(world, x, y);
+// How high someone or something is above the floor, or under it, wherever it is on
+// its way: on the ground as that is laid there, but where it swims.
+fun rise(world, one) {
+  var over = poses.over(one);
+  var key = known(world, over[0], over[1]);
   if key == "deep" { return forms.swims(one); }
-  return if key == nil { 0 } else { forms.rise(beneath(world, key, x, y, on(x, y) or forms.size(one))) };
+  var at = poses.walks(one);
+  return voxel.ground(at[0], at[1]) - if key == nil { 0 } else { forms.about(key).soft or 0 };
 }
 
 // How much higher than over the floor all is that is in the air over a cell.

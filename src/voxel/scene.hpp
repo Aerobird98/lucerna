@@ -121,6 +121,11 @@ class Scene {
     // what moves is taken as it is at first.
     std::vector<int> seen(int column, int row) const;
 
+    // How high the ground is under a foot in the middle of a cell, or beside that
+    // by so many voxels: so high that a quarter of it at the least stands on what is
+    // firm, at rest. 0 where less of it does.
+    int ground(Point cell, Point beside) const;
+
     // Whether anything on a cell can be in the picture, however high it is, as
     // the eye is or once it has moved by a cell at the most, both ways.
     bool reaches(int x, int y) const;

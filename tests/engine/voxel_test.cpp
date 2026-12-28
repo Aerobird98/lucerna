@@ -700,6 +700,54 @@ struct Pool {
     static int red(const Pixels &one, Point at) { return static_cast<int>(one[static_cast<std::size_t>((at.y + kMiddle) * kWide + at.x + kWide / 2)] >> 16 & 255); }
 };
 
+// The ground is as high as what is firm there: under whoever stands on a cell, and
+// step by step under one on its way to another.
+TEST(Ground) {
+    std::string error;
+    // All of a cell at a height, from x on.
+    auto slab = [&](int z, int from, bool glass = false) {
+        std::vector<std::uint32_t> voxels;
+        for (int i = 0; i < kCellVoxels * kCellVoxels; i++) {
+            const auto x = static_cast<std::uint32_t>(i % kCellVoxels), y = static_cast<std::uint32_t>(i / kCellVoxels);
+            if (i % kCellVoxels >= from) voxels.push_back(x | y << 8 | static_cast<std::uint32_t>(z) << 16);
+        }
+        Model model = *Model::read(voxFile(kCellVoxels, voxels, 1, glass), error);
+        model.firm = true;
+        return model;
+    };
+    Scene scene;
+    scene.models = {slab(11, 0), slab(6, 0), slab(10, 0, true), slab(15, 20), slab(20, 0)};
+    enum { kFloor,
+           kBed,
+           kWater,
+           kStep,
+           kGrass };
+    scene.models[kGrass].firm = false;
+    CHECK(scene.ground({4, 4}, {0, 0}) == 0);
+    scene.things = {{kFloor, 4, 4, -12}, {kGrass, 4, 4, -12}, {kBed, 5, 4, -12}, {kWater, 5, 4, -12}, {kFloor, 4, 5, -12}, {kStep, 4, 5, -12}};
+    // One is on the floor and not on the grass, and on the bed of the water and not
+    // on its face; with nothing firm there it is as on a floor.
+    CHECK(scene.ground({4, 4}, {0, 0}) == 0 && scene.ground({5, 4}, {0, 0}) == -5 && scene.ground({6, 4}, {0, 0}) == 0);
+    // As long as a quarter of a foot of 8 voxels is on the floor it is up there.
+    CHECK(scene.ground({4, 4}, {18, 0}) == 0 && scene.ground({4, 4}, {19, 0}) == -5);
+    CHECK(scene.ground({5, 4}, {-14, 0}) == 0 && scene.ground({5, 4}, {-13, 0}) == -5);
+    // So it is on a step, however that is turned, or as in a mirror.
+    for (int turn = 0; turn < 8; turn++) {
+        scene.things.back().turn = turn;
+        const std::array<Point, 4> ways{{{1, 0}, {0, 1}, {-1, 0}, {0, -1}}};
+        const Point way = ways[static_cast<std::size_t>(turn < 4 ? turn : (turn + 1) % 4)];
+        CHECK(scene.ground({4, 5}, {way.x * 2, way.y * 2}) == 4 && scene.ground({4, 5}, {way.x, way.y}) == 0);
+        CHECK(scene.ground({4, 5}, {-way.x * 12, -way.y * 12}) == 0);
+    }
+    // One that stands beside its cell is ground there, over what lies lower, and a part
+    // is only where it is.
+    scene.things = {{kFloor, 4, 4, 3, 0, 0, Look::kLit, -1, 16, 0}, {kFloor, 4, 4, -12}, {kFloor, 5, 4, -12}};
+    CHECK(scene.ground({4, 4}, {0, 0}) == 15 && scene.ground({5, 4}, {0, 0}) == 15 && scene.ground({4, 4}, {-3, 0}) == 0);
+    scene.models.push_back(scene.models[kFloor].part(quarters(1)));
+    scene.things = {{5, 4, 4}};
+    CHECK(scene.ground({4, 4}, {0, 0}) == 12 && scene.ground({4, 4}, {-3, -3}) == 0);
+}
+
 // What is only felt shows through all that is before it: a wall, and the water it is in.
 TEST(Felt) {
     Pool pool;

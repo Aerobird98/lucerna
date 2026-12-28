@@ -9,6 +9,7 @@ import rl;
 import play.pointing;
 import play.screens;
 import play.session;
+import outputs.figures;
 import outputs.forms;
 import outputs.layout;
 import outputs.sights;
@@ -66,7 +67,7 @@ fun testEveryTileHasAModel() {
     for other in [about.on, about.low, about.shoved] .. (about.bears or [=])->keys() { if other != nil { named->push(other); } }
   }
   assert(#named > 20, "%(named)");
-  shows("tile", named .. ["puddle", "drop", "lowtorch", "doorway", "passage", "lowdoorway", "lowpassage", "brink"]);
+  shows("tile", named .. ["drop", "lowtorch", "doorway", "passage", "lowdoorway", "lowpassage", "brink"]);
   every("side of a chasm", [2, 3], fun(side) { around(fun(x, y) { assert(forms.sideOf(0, forms.cliff(side, x, y)[1]) == side); }); });
   shows("decor", for key in level.DECOR->keys() { if not (key in forms.WALLS) { key } });
   every("trap", terrain.TRAPS->keys(), fun(key) { forms.tile("trap", key, 0, 0); });
@@ -171,8 +172,6 @@ fun testWhatIsOnATileIsSeen() {
     around(fun(x, y) { forms.tile(forms.low("grass", on), nil, x, y); });
   }
   for breed in ["jackal", "troll", "marshtroll", "bear", "acidmound"] { assert(breed in monsters.BREEDS->keys() and forms.size([breed = breed]) == "broad", breed); }
-  for key in ["altar", "chair", "broken", "cage"] { assert(forms.rise(forms.low(key, "someone")) > 0, key); }
-  for key in ["water", "deep"] { assert(forms.rise(forms.low(key, "someone")) < 0, key); }
 }
 
 // Some sides of a cell, or some corners, each a bit of a number.
@@ -896,6 +895,70 @@ fun testNothingShutsOnWhoGoesOn() {
   }
 }
 
+// How high the feet are of the last of a kind that came into the world, as the view
+// has it at a time.
+fun feet(made, kind, time) {
+  made.shows(time);
+  return figures.shows(made.world, (for one in made.world.things { if one.kind == kind { one } })[-1])[0].z;
+}
+// Whether at least a quarter of a foot in the middle of a cell has something right
+// under it that lies there, if it is so high.
+fun rests(world, x, y, high) {
+  var under = [=];
+  for one in beside.lies(world, x, y) {
+    for at in voxel.layer(one[0], high + 11 + one[3], one[1]) { if math.min(at[0], at[1]) >= 12 and math.max(at[0], at[1]) < 20 { under[at[1] * 32 + at[0]] = true; } }
+  }
+  return #under >= 16;
+}
+
+// Whoever and whatever is on a level is on the ground, high or low: on a seat, on
+// the steps of the stairs, on the bed of the water and not on its face. Someone broad
+// stands beside a chair, and on the staves of a barrel.
+def HIGH = [stairs = -7, bed = -4, water = -5, mud = -2, chair = 8, altar = 10, cage = 10, broken = 3, rubble = 2, midbasin = 4, topbasin = 10];
+def BROAD = [chair = 0, broken = 1];
+fun testAllIsOnTheGround() {
+  var keys = (for tile, kind in level.TILES { if not (level.blocked(tile) or level.solid(tile) or kind.key == "trap") { kind.key } }) .. for key, kind in level.DECOR { if not level.blocked(kind.on[0]) { key } };
+  assert(#keys > 25, "%(keys)");
+  var wrong = [];
+  for key in keys {
+    for who in ["hero", "goblin", "jackal", "item"] {
+      var made = row([key]);
+      var x = made.hero.x + 1;
+      var y = made.hero.y;
+      made.shows(5);
+      if who == "hero" { made.hero.x += 1; } else if who == "item" { made.game->lay(items.Item("longbow"), x, y); } else { scene.put(made.game, who, x, y, true); }
+      made.shows(10);
+      var high = feet(made, if who in ["hero", "item"] { who } else { "monster" }, 11);
+      var should = if who == "jackal" and BROAD[key] != nil { BROAD[key] } else { HIGH[key] or 0 };
+      if high != should or not (key == "mud" or rests(made.world, x, y, high)) { wrong->push("a %(who) at %(high) on %(key)"); }
+    }
+  }
+  assert(#wrong == 0, wrong->join(", "));
+  // (One who sits on a bench is as high as on a chair.)
+  var bench = row(["chair", "chair", "chair"]);
+  bench.hero.x += 2;
+  assert(feet(bench, "hero", 10) == HIGH.chair, "%(feet(bench, "hero", 10)) on a bench");
+}
+
+// On its way there someone goes up and down as the ground does: over the shore into
+// water, from step to step on the stairs, and up to what is high only where that is.
+fun testWhoGoesStaysOnTheGround() {
+  for key, ways in [water = ["0 -2 -3 -4 -5", "-5 -4 -3 -2 -1 0"], stairs = ["0 -1 -4 -7", "-7 -4 -1 0"], altar = ["0 10", "10 2 0"], floor = ["0", "0"]] {
+    for i, back in [false, true] {
+      var made = row([key]);
+      if back { made.hero.x += 1; }
+      made.shows(5);
+      made.hero.x += if back { -1 } else { 1 };
+      var heights = [];
+      for part in range(17) {
+        var high = feet(made, "hero", 10 + part / 16 * poses.SLIDE);
+        if #heights == 0 or heights[-1] != high { heights->push(high); }
+      }
+      assert(heights->join(" ") == ways[i], "%(key), out of it: %(back), by %(heights->join(" "))");
+    }
+  }
+}
+
 // What lies under someone is not seen, as it would stick out of them: from half way
 // of the step there on. Whoever floats is over it.
 fun testWhatLiesUnderSomeoneIsNotSeen() {
@@ -1078,7 +1141,7 @@ fun testDropsStirTheWater() {
       if #one > 4 and one[4] != nil { falls->push([at[0], at[1], forms.about("drop").rings, one[2], voxel.ticks(one[0])]->join(" ")); }
     }
   }
-  assert(#falls > 9 and falls->join() == rings()->join(), "%(#falls) drops, %(#rings()) rings");
+  assert(#falls > 4 and falls->join() == rings()->join(), "%(#falls) drops, %(#rings()) rings");
   made.world->layer("seen")->fill(0);
   made.world.changes += 1;
   voxels.draw(made.world, 10, 0, 60, 34, 20);

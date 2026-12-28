@@ -81,6 +81,13 @@ fails(fun() { voxel.layer(cube, -1); });
 fails(fun() { voxel.layer(cube, 64); });
 fails(fun() { voxel.layer(cube + 1000, 0); });
 fails(fun() { voxel.layer(cube, 0, "x"); });
+// It is ground once it is told to be firm: this one is 4 high, in the corner of its
+// cell.
+var corner = 5 - 12 / 32;
+assert(voxel.ground(corner, corner) == 0);
+assert(voxel.model("cube.vox", false, true) == cube and voxel.ground(corner, corner) == 4 and voxel.ground(5, 5) == 0 and voxel.ground(50, 50) == 0);
+fails(fun() { voxel.ground(1 / 0, 0); });
+fails(fun() { voxel.ground("x", 0); });
 fails(fun() { voxel.put(cube, 0, 0, 0, 0, "bright"); });
 fails(fun() { voxel.put(cube, 1 / 0, 0); });
 fails(fun() { voxel.light([red = 1]); });

@@ -23,7 +23,7 @@ GRIP = (
     (0, 0, 0, REST, -1, 0, 0),
 )
 FALL = (GRIP[0], (0, 3, 2, (-2, 5, True), -1, 2, 0), (0, 1, 0, (-2, 1, True), -1, 2, "over"), (0, -2, 0, (-2, 1, False), -1, 2, "over"))
-ASLEEP = tuple((0, 5 <= i < 9, 0, (-6, 1, False), -1, 2, "asleep") for i in range(ROUND))
+ASLEEP = tuple((0, 0, 5 <= i < 9, (-6, 1, False), -1, 2, "asleep") for i in range(ROUND))
 # Half how wide and how high it is at each x, from where the body is hinged to the snout.
 BACK = {11: (4, 5), 12: (4, 6), 13: (5, 6), 14: (5, 6), 15: (4, 6), 16: (4, 5), 17: (3, 5), 18: (2, 4)}
 # A claw as it is seen from above, the outer finger first: `a` its palm and fingers, `b` their tips.

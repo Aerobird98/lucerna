@@ -73,6 +73,8 @@ class Model {
 
     // Whether it stands in the light: a lamp casts its shade.
     bool casts = false;
+    // Whether it is ground to stand on (Scene::ground).
+    bool firm = false;
 
     // Only what of it is at these places.
     Model part(const Rows &places) const;

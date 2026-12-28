@@ -88,7 +88,7 @@ The difference shows from above and on the back, which the camera sees most.
 - Eight go in two fours, by turns, knees higher than the head.
 - A flyer has a second figure for the ground, for flight can be taken from it.
 - A creature that dies tips over in whole voxels, to a clean quarter turn, and one with no legs spreads out flat (`MELTS`).
-- A sleeper lies folded, a step darker, and breathes by one voxel.
+- A sleeper lies folded, a step darker, and breathes by one voxel, belly down.
   On dark ground it is no darker, and pale parts tell it, as a boar's bristles do in mud.
   A big beast, a flat one and a flock have a figure of their own for it.
 - A move with poses of its own, such as a roar, is a set in the breed's line, named in `ACTS` of `outputs/forms.nox`.

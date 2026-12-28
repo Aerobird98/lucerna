@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <climits>
 #include <cmath>
+#include <functional>
 #include <utility>
 
 namespace lucerna {
@@ -91,6 +92,32 @@ std::vector<int> Scene::seen(int column, int row) const {
     }
     std::stable_sort(found.begin(), found.end(), [&](int one, int other) { return count[static_cast<std::size_t>(one)] > count[static_cast<std::size_t>(other)]; });
     return found;
+}
+
+int Scene::ground(Point cell, Point beside) const {
+    constexpr int kFoot = 8;
+    constexpr int kNothing = INT_MIN;
+    std::array<int, kFoot * kFoot> tops{};
+    tops.fill(kNothing);
+    constexpr int kFrom = (kCellVoxels - kFoot) / 2;
+    for (const Placed &thing : things) {
+        const Model &model = models[static_cast<std::size_t>(thing.model)];
+        const int left = (thing.x - cell.x) * kCellVoxels + thing.dx - beside.x - kFrom;
+        const int top = (thing.y - cell.y) * kCellVoxels + thing.dy - beside.y - kFrom;
+        if (!model.firm || left <= -kCellVoxels || left >= kFoot || top <= -kCellVoxels || top >= kFoot) continue;
+        for (Voxel voxel : model.voxels(model.frameAt(0))) {
+            if (!model.holds(voxel) || through(model.paint(voxel.color).matter)) continue;
+            voxel = turned(voxel, thing.turn);
+            const int x = left + voxel.x;
+            const int y = top + voxel.y;
+            if (x < 0 || y < 0 || x >= kFoot || y >= kFoot) continue;
+            int &high = tops[static_cast<std::size_t>(y) * kFoot + static_cast<std::size_t>(x)];
+            high = std::max(high, thing.z + voxel.z + 1);
+        }
+    }
+    const auto least = tops.begin() + kFoot * kFoot / 4 - 1;
+    std::nth_element(tops.begin(), least, tops.end(), std::greater<>());
+    return *least == kNothing ? 0 : *least;
 }
 
 bool Scene::reaches(int x, int y) const {
