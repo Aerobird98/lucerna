@@ -4,6 +4,13 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.266.0 (2026-12-28)
+
+- The end of a game is told as low as there is room, and the place where it ended shows above it, where the text covered it.
+- A creature comes out from under its own sheet on a phone held sideways too.
+- At the end of a replay the row that says how far it is stays in sight, where a long text covered it.
+- A deed done in the game takes one line at its end, `Halfway down: Reach depth 4.`, where it took two or three.
+
 ## 0.264.0 (2026-12-28)
 
 - In the voxel view whoever has not moved yet shows its face to one side or the other, where all who slept or waited looked the same way.

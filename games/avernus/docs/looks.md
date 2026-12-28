@@ -99,13 +99,13 @@ Only what is told of a cell looked at does, if its place is too small for all th
 
 A screen is a box over the map, which goes on around it.
 The parts stay beside it on a wide desk, and make way for it where there is no room for both (`cover`).
+Whom it is about comes out from under it: the creature of a sheet, or the hero at the end of a game (`whose`).
 Under the title and what it leads to, the game is not drawn at all (`apart`).
 
 No size of a layout is set by hand.
 A part says the fewest rows it looks right in and the most it has use for (`needs`).
 The map says the fewest cells it is worth showing in.
-From these come the rows of every track and the smallest grid a shape can be laid out on (`measured`).
-That is the smallest the window can be made.
+From these come the rows of every track, and the smallest grid of a shape, which is the smallest window (`measured`).
 
 Of the cells a grid has over that, the left column and the head take a share (`SHARE`).
 They take it until they have all they have use for.

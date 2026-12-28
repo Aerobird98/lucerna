@@ -63,8 +63,10 @@ fun aims() { fronts("target") }
 fun ended() { fronts("ending") }
 fun titled() { fronts("title") }
 fun taking() { fronts("controls") and menu.taking != nil }
-// The creature in sight that the sheet in front is of, if it is of one.
+// Whom the screen in front is about: the creature in sight that a sheet is of, and
+// the hero at the end of a game.
 fun whose() {
+  if ended() { return eye.home(now()); }
   if not fronts("sheet") or menu.who is not "number" { return nil; }
   var foes = wording.foes(now());
   return if menu.who < #foes { foes[menu.who] };
@@ -81,7 +83,7 @@ fun onMap() { menu == nil or aims() or watches() }
 // level's cells is seen, with all of whoever stands there.
 fun shows(x, y) { if onMap() and widgets.areaAt(x, y) == nil { views.now().onLevel(current->place(), x, y) } else { [] } }
 fun under(x, y) { shows(x, y)->first() }
-def ABOUT = [[0, 0], [-2, 0], [2, 0], [0, -2]];
+def ABOUT = [[0, 0], [-2, 0], [2, 0], [0, -2], [0, 2]];
 fun seen(x, y) {
   var at = views.now().shown(current->place(), x, y);
   if at == nil { return false; }
@@ -90,6 +92,18 @@ fun seen(x, y) {
     if screen.get(column, row) == nil or widgets.areaAt(column, row) != nil { return false; }
   }
   return true;
+}
+// How many rows the middle of the map is under that of the most rows of it in a row,
+// down its middle, that nothing stands over.
+fun lower() {
+  var end = shape.top + shape.height;
+  var most = [0, 0];
+  var from = shape.top;
+  for y in range(shape.top, end + 1) if y == end or widgets.areaAt(shape.sidebar + shape.width \ 2, y) != nil {
+    if y - from > most[1] - most[0] { most = [from, y]; }
+    from = y + 1;
+  }
+  return shape.top + shape.height / 2 - (most[0] + most[1]) / 2;
 }
 
 // The cursor turns to one of the creatures in sight, by its place among them:
@@ -872,7 +886,7 @@ fun draw(time, simulation) {
   var state = current->state();
   // (By what was drawn last: the camera may have moved under a still one.)
   var pointer = pointed();
-  eye.follows(now(), views.now(), if aims() { menu } else { whose() }, seen);
+  eye.follows(now(), views.now(), if aims() { menu } else { whose() }, seen, lower);
   screen.clear();
   widgets.begin(mouse);
   if not apart() { drawGame(time, state, pointer); }
