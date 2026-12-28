@@ -66,7 +66,7 @@ std::vector<int> Scene::seen(int column, int row) const {
         int fromX = (thing.x - thing.y) * kCellVoxels + thing.dx - thing.dy - left0;
         int fromY = (thing.x + thing.y) * kCellVoxels / 2 + ((thing.dx + thing.dy) >> 1) - thing.z - top0;
         if (fromX <= -kCellVoxels || fromX >= side + kCellVoxels || fromY <= -kCellVoxels || fromY >= side + kMostHigh) continue;
-        int near = (thing.x + thing.y) * kCellVoxels + thing.dx + thing.dy + thing.z;
+        int near = (thing.x + thing.y) * kCellVoxels + thing.dx + thing.dy + thing.z + thing.nearer();
         const Model &model = models[static_cast<std::size_t>(thing.model)];
         for (Voxel voxel : model.voxels(model.frameAt(std::max(0, thing.still)))) {
             if (!model.holds(voxel) || through(model.paint(voxel.color).matter)) continue;

@@ -2115,6 +2115,27 @@ struct Pool {
     static int red(const Pixels &one, Point at) { return static_cast<int>(one[static_cast<std::size_t>((at.y + kMiddle) * kWide + at.x + kWide / 2)] >> 16 & 255); }
 };
 
+// What is only felt shows through all that is before it: a wall, and the water it is in.
+static void testFelt() {
+    Pool pool;
+    const std::vector<int> water{Pool::kBed, Pool::kWater};
+    // How many pixels it changes, and whether the pointer finds it, with these others.
+    auto shows = [&](Look look, const std::vector<int> &layers, int z, std::vector<Placed> others) {
+        const Pool::Pixels before = pool.shows(layers, others);
+        others.push_back({Pool::kPost, 4, 4, z, 0, 0, look});
+        const std::size_t many = Pool::other(before, pool.shows(layers, others)).size();
+        const std::vector<int> found = pool.scene.seen(Pool::kWide / 16, Pool::kMiddle / 8 - 1);
+        return std::pair{many, std::find(found.begin(), found.end(), static_cast<int>(others.size()) - 1) != found.end()};
+    };
+    const std::vector<Placed> wall{{Pool::kBlock, 5, 5}, {Pool::kBlock, 6, 6}, {Pool::kBlock, 5, 5, 24}};
+    pool.scene.width = Pool::kWide / 8;
+    pool.scene.height = Pool::kMiddle / 4;
+    const auto open = shows(Look::kFelt, {Pool::kFloor}, 0, {});
+    CHECK(open.first > 500 && open.second);
+    CHECK(shows(Look::kFelt, {Pool::kFloor}, 0, wall) == open && shows(Look::kFelt, water, -10, {}).first == open.first);
+    CHECK((shows(Look::kLit, {Pool::kFloor}, 0, wall) == std::pair{std::size_t{0}, false}));
+}
+
 // Water mirrors what stands about it, upside down and from its own face.
 static void testMirrors() {
     Pool pool;
@@ -2275,13 +2296,14 @@ static void testRings() {
         CHECK(away > 12 && away < 27);
     }
     // As it runs on, and as a thing comes and goes, all is as if painted anew. (No
-    // shadow comes with it on what is remembered.)
+    // shadow comes with it on what is remembered; and no light of its own to a ring
+    // that is as far as the corners of the cell.)
     pool.look = Look::kMemory;
     pool.shows(water, {post}, {ring});
     for (long tick = 1; tick < 16; tick++) CHECK(pool.at(tick) == pool.anew(tick));
     for (int i = 0; i < 64; i++) {
         const std::vector<int> layers{Pool::kBed, i / 16 % 2 == 0 ? Pool::kWater : Pool::kHigher};
-        const long tick = i < 32 ? 3 : 8;
+        const long tick = i < 32 ? 3 : 7;
         Placed thing = post;
         thing.dx = 4 + i % 8;
         thing.dy = i / 8 % 2;
@@ -2395,6 +2417,11 @@ static void testLamps() {
     const Placed post{Pool::kPost, 4, 4};
     CHECK(!casts(Pool::kPost, {{Pool::kPost, 3, 4}}).empty() && casts(Pool::kPost, {{Pool::kPost, 3, 3}}).empty());
     CHECK(casts(Pool::kPost, {{Pool::kPost, 3, 4, 0, 0, 0, Look::kFelt}}).empty());
+    // (Nor of whoever is on its way from there to the next cell, up to the middle.)
+    for (const auto &[x, y] : std::vector<std::pair<int, int>>{{1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}}) {
+        const auto goes = [&](int far) { return !casts(Pool::kPost, {{Pool::kPost, 3, 3, 0, 0, 0, Look::kLit, -1, x * far, y * far}}).empty(); };
+        CHECK(!goes(kCellVoxels / 4) && !goes(kCellVoxels / 2) && goes(kCellVoxels * 3 / 4));
+    }
     pool.look = Look::kMemory;
     CHECK(casts(Pool::kPost, {{Pool::kPost, 3, 4}}).empty());
     pool.look = Look::kLit;
@@ -2457,6 +2484,8 @@ static void testLamps() {
     CHECK(left[0] == plain[0] && left[1] > plain[1] * 8 / 10 && left[2] < plain[2] * 6 / 10);
     CHECK(right[0] == plain[0] && right[2] > plain[2] * 8 / 10 && right[1] < plain[1] * 6 / 10);
     CHECK((sides({{4, 4}}) == plain));
+    const Pool::Pixels goes = pool.shows(floor, {{Pool::kBlock, 5, 4, 0, 0, 0, Look::kLit, -1, -kCellVoxels / 2, -kCellVoxels / 2}});
+    CHECK((std::array{Pool::red(goes, {64, -48}), Pool::red(goes, {32, -8}), Pool::red(goes, {96, -8})} == plain));
     // (Whoever stands on its cell, that is: of the tile there only what is in the
     // middle, and not what looks out of the cell.)
     for (const int model : {Pool::kBlock, Pool::kPost}) {
@@ -2660,6 +2689,7 @@ int main(int argc, char **argv) {
     testAir();
     testCrew();
     if (argc > 1) testVoxels(argv[1]);
+    testFelt();
     testMirrors();
     testVeils();
     testRings();

@@ -482,6 +482,15 @@ void Painter::shade(const Scene &scene, const std::vector<Standing> &all) {
     });
 }
 
+// The first of the blocks below a lamp; and whether something is under it, by the
+// first of its own: no farther beside it than half a cell, as whoever takes a lamp
+// along is while it goes from cell to cell.
+std::pair<int, int> below(const Lamp &lamp) { return {lamp.light.at.x * kCellBlocks, lamp.light.at.y * kCellBlocks}; }
+bool isUnder(const Lamp &lamp, const std::pair<int, int> &first) {
+    const auto [column, row] = below(lamp);
+    return std::max(std::abs(first.first - column), std::abs(first.second - row)) <= kCellBlocks / 2;
+}
+
 // How much of the light on the blocks of a place comes from each lamp and gets to
 // each face of a voxel there: the less, the more aslant it falls on a side, and
 // none to one that looks away from it; and more than all of it to a rim, which
@@ -492,7 +501,9 @@ void Painter::shine(const std::vector<Lit> &lamps, const std::pair<int, int> &fi
     all.fill(kStray);
     std::vector<std::array<double, kFlat>> bright;
     auto way = [&](const Lamp &lamp, int spot) {
-        const Point at{first.first + spot % kCellBlocks, first.second + spot / kCellBlocks};
+        // (Whatever is under it is lit as if it stood there.)
+        const auto [column, row] = isUnder(lamp, first) ? below(lamp) : first;
+        const Point at{column + spot % kCellBlocks, row + spot / kCellBlocks};
         return std::pair{lamp.x - (at.x + 0.5) * kBlockVoxels, lamp.y - (at.y + 0.5) * kBlockVoxels};
     };
     for (const auto &[lit, cells] : lamps) {
@@ -515,7 +526,7 @@ void Painter::shine(const std::vector<Lit> &lamps, const std::pair<int, int> &fi
         Beam &beam = shade.beams[i];
         // (What is right under it is lit from all about, but not what looks out of the
         // cell.)
-        const bool under = cell == beam.lamp->light.at;
+        const bool under = isUnder(*beam.lamp, first);
         for (int spot = 0; spot < kFlat; spot++) {
             const std::size_t at = place(spot);
             const auto [dx, dy] = way(*beam.lamp, spot);
@@ -552,9 +563,8 @@ void Painter::cast(const Scene &scene, const std::vector<Standing> &all, std::ve
         const double reach = (lamp.light.radius + 1) * kCellVoxels;
         const Box around{{lamp.x - reach, lamp.y - reach, 0}, {lamp.x + reach, lamp.y + reach, kHangs}};
         for (std::size_t i = 0; fresh && i < casters.size(); i++) {
-            const Placed &thing = *casters[i]->thing;
             const auto part = shades(casters[i]->sprite->body, casters[i]->place(), {lamp.x, lamp.y, kHangs}, around);
-            if (part && Point{thing.x, thing.y} != lamp.light.at) found->second.push_back({casters[i], *part});
+            if (part && !isUnder(lamp, block(*casters[i]->thing))) found->second.push_back({casters[i], *part});
         }
         return found->second;
     };
@@ -655,6 +665,7 @@ void Painter::sink(const Scene &scene, const std::vector<Standing> &all) {
             for (double part : between(scene.water, water->first, spot)) keeps = keeps << kKept | static_cast<std::uint32_t>(std::lround(part * 256));
             water->second.sum = mixed(water->second.sum, keeps);
         }
+        if (one.thing->look == Look::kLit) water->second.shade = &shades_.at(water->first);
         // (A pool can stand in another, and is the higher then. What falls into a water
         // or hangs over it has no bed, and what grows in it is lower.)
         const int face = one.sprite->clear + one.thing->z;
@@ -921,8 +932,8 @@ Painter::Wave Painter::wave(int x, int y, std::int32_t near, const std::vector<c
     if (wave.crest > 0) {
         const int column = rounds(atX, kBlockVoxels);
         const int row = rounds(atY, kBlockVoxels);
-        auto shade = shades_.find({column - around(column, kCellBlocks), row - around(row, kCellBlocks)});
-        if (shade != shades_.end()) wave.light = shade->second.light[place(around(row, kCellBlocks) * kCellBlocks + around(column, kCellBlocks))];
+        const auto water = waters_.find({column - around(column, kCellBlocks), row - around(row, kCellBlocks)});
+        if (water != waters_.end() && water->second.shade != nullptr) wave.light = water->second.shade->light[place(around(row, kCellBlocks) * kCellBlocks + around(column, kCellBlocks))];
     }
     return wave;
 }
@@ -1018,7 +1029,7 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
         const Shade *shade = thing.look == Look::kLit ? &shades_.at(block(thing)) : nullptr;
         auto water = waters_.find(block(thing));
         // (Two cells more, so that one beside its cell is still nearer than nothing.)
-        std::int32_t near = ((2 + thing.x + thing.y - farthest_) * kCellVoxels + thing.dx + thing.dy + one.foot() + kUnder) * 4;
+        std::int32_t near = ((2 + thing.x + thing.y - farthest_) * kCellVoxels + thing.dx + thing.dy + one.foot() + kUnder + thing.nearer()) * 4;
         std::uint64_t sum = mixed(mixed(0, paired(thing.model + 1, one.frame)), static_cast<std::uint32_t>(thing.turn * 4 + static_cast<int>(thing.look)));
         sum = mixed(sum, paired(fromX, fromY));
         sum = mixed(sum, paired(thing.z, one.mirrored ? 1 : 0));

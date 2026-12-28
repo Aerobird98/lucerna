@@ -6,6 +6,7 @@
 
 import math;
 import outputs.forms;
+import outputs.poses;
 import rl;
 
 def RIM = 2;    // How far from the deep shallow water reaches.
@@ -69,6 +70,19 @@ fun standing(world, things) {
 fun on(x, y) { return ON[was.on->get(x, y) or 0]; }
 // The key of the tile known on a cell, or of the decor on it, nil for none.
 fun known(world, x, y) { return world->name(was.key->get(x, y)); }
+// The cells that someone who goes on is seen over still, of those that are not the
+// same with no one on them: they stay as they were as long, so that no door shuts on
+// them. (What grows closes over them.)
+fun left(world, things) {
+  var cells = [];
+  for one in things {
+    var over = poses.over(one);
+    if over[0] == one.x and over[1] == one.y { continue; }
+    var key = known(world, over[0], over[1]);
+    if key != nil and forms.about(key).low != nil and not forms.about(key).grows { cells->push(over); }
+  }
+  return cells;
+}
 
 // A level is to be laid anew, with these `things` on it.
 fun begin(world, things) {
@@ -77,11 +91,14 @@ fun begin(world, things) {
   var decor = world->layer("decor");
   // (What is known changes seldom, next to what stands on it.)
   var same = before != nil and #tile->changed(before.tile) == 0 and #decor->changed(before.decor) == 0;
+  var stays = if before == nil { [] } else { left(world, things) };
   whose = world;
   was = [
     tile = tile->copy(), decor = decor->copy(), trap = world->layer("trap")->copy(), on = standing(world, things),
-    key = if same { before.key } else { keysOf(world, tile, decor) }, damp = if same { before.damp } else { dampOf(world, tile) }
+    keys = if same { before.keys } else { keysOf(world, tile, decor) }, damp = if same { before.damp } else { dampOf(world, tile) }
   ];
+  was.key = if #stays > 0 { was.keys->copy() } else { was.keys };
+  for at in stays { for field in ["key", "on"] { was[field]->set(at[0], at[1], before[field]->get(at[0], at[1])); } }
   if before == nil { piles = [=]; return; }
   var other = was.on->changed(before.on, 1) .. was.trap->changed(before.trap) .. was.damp->changed(before.damp) .. was.key->changed(before.key, 1);
   for at in was.key->changed(before.key, REACH) { if not forms.about(known(world, at[0], at[1])).ground { other->push(at); } }
@@ -438,4 +455,4 @@ fun light(world) {
   return [fields = [red = copy("red"), green = copy("green"), blue = copy("blue")], dark = forms.dark(world.facts), stops = stops, lamps = world.facts.lamps];
 }
 
-return [light = light, begin = begin, lies = lies, rise = rise, lift = lift, known = known, leans = leans, clear = clear];
+return [light = light, begin = begin, left = left, lies = lies, rise = rise, lift = lift, known = known, leans = leans, clear = clear];

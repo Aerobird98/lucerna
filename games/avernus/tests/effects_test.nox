@@ -87,6 +87,18 @@ fun testIdentifyTeachesTheHeroTheKind() {
   assert(ring.revealed and g.lore->knows("stealth"), "read with nothing named, it tells nothing");
 }
 
+// Of a thing that is just what it seems it says so.
+fun testIdentifySaysWhatHidesNothing() {
+  var g = scene.alone(2);
+  for suffix in [nil, "speed"] {
+    var sword = g->give(g.hero, items.Item("sword"));
+    sword.suffix = suffix;
+    use(g, "identify", sword);
+    var said = scene.said(g)[-1];
+    assert(said == if suffix == nil { "message.hidesNothing" } else { "message.identified" }, "of a sword of %(suffix) it said %(said)");
+  }
+}
+
 // A monster that reads one knows the kind from then on, and the hero does
 // not.
 fun testIdentifyTeachesTheMonsterThatReadsIt() {

@@ -500,6 +500,30 @@ fun testLightComesWithWhoCarriesIt() {
   assert(not poses.brings(world), "it waits for one who has none");
 }
 
+// On its way a figure is over the cell it comes from or over the one it goes to,
+// and over no third one, however aslant it goes: it would wade in the water beside
+// a corner for a moment.
+fun testOnItsWayOneIsOverNoThirdCell() {
+  for way in range(9) {
+    var step = [way % 3 - 1, way \ 3 - 1];
+    var rat = [kind = "monster", id = 0, breed = "rat", x = 5, y = 7];
+    moments.forget();
+    moments.goes(40);
+    poses.sees([rat]);
+    moments.goes(41);
+    rat.x += step[0];
+    rat.y += step[1];
+    poses.sees([rat]);
+    for part in range(17) {
+      moments.goes(41 + poses.SLIDE * part / 16);
+      var over = poses.over(rat)->join(" ");
+      var from = "5 7";
+      var to = "%(rat.x) %(rat.y)";
+      assert(if part < 8 { over == from } else if part > 8 { over == to } else { over == from or over == to }, "%(part) sixteenths on its way to %(to) it is over %(over)");
+    }
+  }
+}
+
 // However soon the next step comes: light that is still on its way is as it was in
 // the world it is of.
 fun testLightOnItsWayStaysAsItIs() {
@@ -797,6 +821,73 @@ fun row(keys) {
   shows(0);
   return [game = g, hero = hero, world = eye.world, shows = shows];
 }
+
+// A door shuts behind whoever comes through it, and not on them; and what is
+// trodden down lies so until they are off it, but for what grows.
+fun testNothingShutsOnWhoGoesOn() {
+  for key in ["door", "rubble", "grass"] {
+    var made = row(["floor", "floor", key]);
+    var y = made.hero.y;
+    var x = made.hero.x + 3;
+    var rat = scene.put(made.game, "rat", x - 1, y, true);
+    var goes = fun(to, time) {
+      rat.x = to;
+      if key == "door" { made.game.level->setTile(x, y, if to == x { level.OPEN_DOOR } else { level.DOOR }); }
+      made.shows(time);
+    };
+    var lies = fun() { return (for one in beside.lies(made.world, x, y) { "%(one[0]) %(one[1])" })->join(", "); };
+    goes(x - 1, 5);
+    var shut = lies();
+    goes(x, 10);
+    var open = lies();
+    assert(open != shut, "%(key): it is the same with someone on it");
+    goes(x, 11);
+    goes(x - 1, 12);
+    // (A little before the middle of the step, and a little after it, with nothing
+    // else changed.)
+    for part in [0, 0.45, 0.55, 1] {
+      voxels.draw(made.world, 10, 0, 60, 34, 12 + part * poses.SLIDE);
+      assert(lies() == if part < 0.5 and key != "grass" { open } else { shut }, "%(key), %(part) of the step gone: %(lies())");
+    }
+  }
+}
+
+// What lies under someone is not seen, as it would stick out of them: from half way
+// of the step there on. Whoever floats is over it.
+fun testWhatLiesUnderSomeoneIsNotSeen() {
+  // How many models show on the way there.
+  var many = fun(floats, item) {
+    var made = row(["floor"]);
+    if floats { made.game->afflict(made.hero, "floating", 99); }
+    if item { made.game->lay(items.Item("longbow"), made.hero.x + 1, made.hero.y); }
+    made.shows(5);
+    made.hero.x += 1;
+    var counts = [];
+    for part in [0, 0.45, 0.55, 1] {
+      made.shows(10 + part * poses.SLIDE);
+      counts->push(voxel.count());
+    }
+    return counts;
+  };
+  for floats in [false, true] {
+    var without = many(floats, false);
+    var more = for i, count in many(floats, true) { count - without[i] };
+    assert(more->join(" ") == if floats { "1 1 1 1" } else { "1 1 0 0" }, "floats: %(floats), so many more with an item: %(more)");
+  }
+  // (Who is only felt there has no body to hide it.)
+  var shown = [];
+  for seen in [true, false] {
+    var made = row(["floor"]);
+    made.game->lay(items.Item("longbow"), made.hero.x + 1, made.hero.y);
+    made.shows(5);
+    made.world->add([kind = "monster", breed = "rat", asleep = false, conditions = [], seen = seen, x = made.hero.x + 1, y = made.hero.y]);
+    made.world.changes += 1;
+    voxels.draw(made.world, 10, 0, 60, 34, 6);
+    shown->push(voxel.count());
+  }
+  assert(shown[1] == shown[0] + 1, "%(shown[0]) models show with a rat that is seen, %(shown[1]) with one that is felt");
+}
+
 // What is in the air over a pool is as high over its water as over a lake's: a
 // gas, a flame, whoever floats, what shows there for a moment and what flies.
 fun testTheAirOverAPoolIsHigher() {

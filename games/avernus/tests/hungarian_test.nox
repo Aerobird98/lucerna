@@ -4,6 +4,7 @@ import languages.hungarian;
 import outputs.looks;
 import rl;
 import play.session;
+import core.stats;
 import core.texts;
 import utf8;
 import outputs.prose;
@@ -74,6 +75,24 @@ fun testAVerbTakesItsEndings() {
     var said = [row[0], forms.it(row[0]), forms.you(row[0])];
     assert("%(said)" == "%(row)", "the forms of %(row[0]) are %(said)");
   }
+}
+
+// That a condition is over, of the hero and of another: the names of some are
+// verbs.
+fun testWhatIsOverIsSaid() {
+  texts.use("hu");
+  var rat = texts.the(texts.line("monster.rat.name"));
+  for key, said in [
+    wet = ["Már nem vagy vizes.", "A patkány már nem vizes."], burning = ["Már nem lángolsz.", "A patkány már nem lángol."],
+    radiant = ["Már nem ragyogsz.", "A patkány már nem ragyog."], mending = ["Már nem gyógyulsz.", "A patkány már nem gyógyul."],
+    floating = ["Már nem lebegsz.", "A patkány már nem lebeg."], caught = ["Már nem fog semmi.", "A patkány már nem megfogott."],
+    hallucinating = ["Már nem káprázik a szemed.", "A patkány már nem káprázik."]
+  ] {
+    var name = texts.name(stats.CONDITIONS[key]);
+    var over = [texts.say(texts.line("message.recovered.you", [name = name])), texts.say(texts.line("message.recovered.it", [name = name, actor = rat]))];
+    assert("%(over)" == "%(said)", "%(key) is over: %(over)");
+  }
+  texts.use("en");
 }
 
 // A game played by itself, and what it said: [key, the line] each.

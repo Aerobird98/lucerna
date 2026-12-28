@@ -4,6 +4,20 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.251.1 (2026-12-28)
+
+- In the voxel view a door shuts behind whoever goes through it, where it shut on them and hid them for half a step.
+- What lies on the floor is not seen under someone who stands on it, where it stuck out of them.
+- Whoever is only felt shows through walls and water, where they hid them.
+- The hero's long shade no longer flashes up on a step aslant.
+- Whoever goes aslant past the corner of a pool or of deep water no longer sinks or rises for a moment.
+- The log shows its newest messages whole, where it began with the torn end of an older one, and has three rows on every screen.
+- The log keeps a row off the top of the window, and the names on the buttons of a phone a cell off its edge.
+- The log speaks of a dark place once on a level, where it did at each step into one.
+- A scroll of identify says so when it finds nothing hidden, where it told that a sword is a sword.
+- More than one is spoken of rightly, as "goblin thieves" and "blind crayfish".
+- In Hungarian the end of a condition, a glow, a fall and a few more lines read as a person would say them.
+
 ## 0.250.0 (2026-12-28)
 
 - In the voxel view the pools of a cave stand on its own floor, dammed up by their rims, where a straight brown plate lay about them.

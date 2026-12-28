@@ -88,7 +88,9 @@ def EFFECTS = [
     target.revealed = true;
     if actor->heroic() {
       game->identify(target);
-      game->say("message.identified", [before = before, item = target->named(game.lore)], "good");
+      // (It may be just what it seemed.)
+      var item = target->named(game.lore);
+      game->say(if texts.say(item) == texts.say(before) { "message.hidesNothing" } else { "message.identified" }, [before = before, item = item], "good");
     } else {
       actor.lore->learn(target.key);
       game->told(actor, "message.magic.studies", [item = target->named(game.lore)]);

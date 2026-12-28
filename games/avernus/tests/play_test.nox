@@ -572,6 +572,34 @@ fun testALineIsPutIntoWordsWhenRead() {
 }
 
 // A thing that slays a breed is named by the breed's name, not its key.
+fun testMoreThanOneIsSpokenOfSo() {
+  for breed, many in [goblin = "goblins", thief = "goblin thieves", crayfish = "blind crayfish", fish = "schools of fish"] {
+    assert(texts.say(texts.many(texts.name(monsters.BREEDS[breed]))) == many, "more than one %(breed) are %(texts.say(texts.many(texts.name(monsters.BREEDS[breed]))))");
+  }
+  var game = scene.alone(2);
+  var arrow = items.Item("arrows");
+  var said = fun(count) {
+    arrow.count = count;
+    var name = arrow->named(game.lore);
+    return "%(texts.say(texts.line("message.pickUp.slow", [name = name]))) %(texts.say(texts.line("message.identified", [before = name, item = name])))" ;
+  };
+  assert(said(1) == "You leave an arrow. It would slow you down. An arrow is an arrow.", said(1));
+  assert(said(12) == "You leave 12 arrows. They would slow you down. 12 arrows are 12 arrows.", said(12));
+}
+
+// Word of a dark place comes once on a level.
+fun testADarkPlaceIsToldOnce() {
+  var game = scene.alone(3);
+  var hero = game.hero;
+  game.level.dark->set(hero.x + 1, hero.y, 1);
+  for dx in [1, -1, 1] {
+    assert(game->obey("walk", [dx, 0, false]), "no step");
+    game->step(10, true);
+    var told = for line in game.log.lines { if line.line.key == "message.gloom" { line.count } };
+    assert("%(told)" == "[1]", "after a step of %(dx) it was told so often: %(told)");
+  }
+}
+
 fun testAThingOfSlayingNamesItsBreed() {
   var game = play.unwatched(3, nil);
   var blade = items.Item("sword");

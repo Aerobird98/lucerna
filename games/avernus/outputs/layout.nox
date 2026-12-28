@@ -46,9 +46,9 @@ def COMMANDS = [
 // fewest and the most), a column `right` of it, `edge` cells wide,
 // columns side by side in the `head` between the log and the map, and
 // the `foot` under it, where commands go `per` in a row. The map says
-// the fewest cells it is worth showing in (`map`), and the rows of the
-// `log` and whether a screen takes the place of all the parts (`cover`) are
-// the shape's too. Nothing else is counted by hand: the rows of a track are
+// the fewest cells it is worth showing in (`map`), and whether a screen
+// takes the place of all the parts (`cover`) is the shape's too. Nothing
+// else but the `LOG` is counted by hand: the rows of a track are
 // what its parts need (`needs`), the fewest cells of a shape are the sum
 // of its tracks (`measured`), and the cells a grid has over that go to
 // the map, but for a share that the left column and the head take until
@@ -60,22 +60,22 @@ def INPUTS = [
   keys = [
     scale = 2, tall = 1, press = 1, touch = false, per = 2, open = [80, 34],
     wide = [
-      side = [20, 26], edge = 0, log = 3, map = [60, 31], cover = false,
+      side = [20, 26], edge = 0, map = [60, 30], cover = false,
       left = ["status", "hero", "sighted", "told", "commands"], right = [], head = [], foot = []
     ],
     upright = [
-      side = [0, 0], edge = 0, log = 3, map = [40, 24], cover = true,
+      side = [0, 0], edge = 0, map = [40, 22], cover = true,
       left = [], right = [], head = [["status", "hero"], ["sighted"]], foot = ["told", "commands"]
     ]
   ],
   finger = [
     scale = 3, tall = 3, press = 3, touch = true, per = 3, open = [60, 27],
     wide = [
-      side = [14, 20], edge = 10, log = 2, map = [36, 25], cover = true,
+      side = [14, 20], edge = 11, map = [35, 25], cover = true,
       left = ["status", "hero", "sighted", "told"], right = ["commands"], head = [], foot = []
     ],
     upright = [
-      side = [0, 0], edge = 0, log = 3, map = [33, 26], cover = true,
+      side = [0, 0], edge = 0, map = [33, 25], cover = true,
       left = [], right = [], head = [["status", "hero"], ["sighted"]], foot = ["told", "commands"]
     ]
   ]
@@ -83,6 +83,8 @@ def INPUTS = [
 // Of the cells over, one in so many goes to the left column, and one in
 // so many rows to the head.
 def SHARE = [side = 4, head = 2];
+// The rows of the log. It has a row of air above it, as all the parts have.
+def LOG = 3;
 
 // The rows a part takes, [the fewest it looks right in, the most it has
 // use for]: where the hero is (the depth and what the place is like),
@@ -124,11 +126,12 @@ fun measured(input, shape) {
     var rows = tower(names, kind, 1);
     head = [math.max(head[0], rows[0] + 1), math.max(head[1], rows[1] + 1)];
   }
-  var foot = if #place.foot > 0 { tower(place.foot, kind, kind.per)[0] } else { 0 };
+  // (A row of air is under lines; a button has its own.)
+  var foot = if #place.foot > 0 { tower(place.foot, kind, kind.per)[0] + (if kind.touch { 0 } else { 1 }) } else { 0 };
   var beside = math.max(if #place.left > 0 { tower(place.left, kind, 1)[0] + 2 } else { 0 }, tower(place.right, kind, 1)[0]);
   return [
     cols = place.side[0] + place.map[0] + place.edge,
-    rows = math.max(beside, place.log + head[0] + place.map[1] + foot),
+    rows = math.max(beside, 1 + LOG + head[0] + place.map[1] + foot),
     head = head, foot = foot
   ];
 }
@@ -165,7 +168,7 @@ fun laidOut(input, cols, rows) {
   var spare = [math.max(0, cols - needed.cols), math.max(0, rows - needed.rows)];
   return [
     name = input, shape = shape, scale = kind.scale, tall = kind.tall, press = kind.press, touch = kind.touch, per = kind.per,
-    cols = needed.cols, rows = needed.rows, log = place.log, cover = place.cover, place = place,
+    cols = needed.cols, rows = needed.rows, cover = place.cover, place = place,
     left = place.side[0] + math.min(place.side[1] - place.side[0], spare[0] \ SHARE.side), right = place.edge,
     head = needed.head[0] + math.min(needed.head[1] - needed.head[0], spare[1] \ SHARE.head), foot = needed.foot
   ];
@@ -174,11 +177,11 @@ var layout = laidOut("keys", 80, 34);
 
 // The screen as it is laid out now, for all that place things on it:
 // `cols` and `rows` of cells, the `sidebar` left of the map and the
-// buttons `right` of it, the rows of the `log`, the row the map begins
-// at (`top`) and the rows under it (`foot`), and what is left for the
-// map alone, `width` by `height` (it goes on under the parts, wherever
-// they leave it room). `lay` sets it.
-def FRAME = [cols = 80, rows = 34, sidebar = 20, right = 0, log = 3, top = 3, foot = 0, width = 60, height = 31];
+// buttons `right` of it, the row the map begins at (`top`) and the rows
+// under it (`foot`), and what is left for the map alone, `width` by
+// `height` (it goes on under the parts, wherever they leave it room).
+// `lay` sets it.
+def FRAME = [cols = 80, rows = 34, sidebar = 20, right = 0, top = 4, foot = 0, width = 60, height = 30];
 fun arrange(input, cols, rows) {
   layout = laidOut(input, cols, rows);
   return layout;
@@ -194,8 +197,7 @@ fun lay(input, cols, rows) {
   FRAME.rows = math.max(layout.rows, if layout.shape == "wide" { math.min(FRAME.cols, rows) } else { rows });
   FRAME.sidebar = layout.left;
   FRAME.right = layout.right;
-  FRAME.log = layout.log;
-  FRAME.top = layout.log + layout.head;
+  FRAME.top = 1 + LOG + layout.head;
   FRAME.foot = layout.foot;
   FRAME.width = FRAME.cols - FRAME.sidebar - FRAME.right;
   FRAME.height = FRAME.rows - FRAME.top - FRAME.foot;
@@ -206,7 +208,7 @@ fun lay(input, cols, rows) {
 // the map beside the parts, or in their place where there is no room for both;
 // one `apart` from the game has the grid to itself, and stands in its middle.
 fun room(apart) {
-  if not apart and not layout.cover { return [left = FRAME.sidebar + 2, top = FRAME.log + 1, width = FRAME.width - 4, middle = FRAME.sidebar + FRAME.width \ 2]; }
+  if not apart and not layout.cover { return [left = FRAME.sidebar + 2, top = LOG + 2, width = FRAME.width - 4, middle = FRAME.sidebar + FRAME.width \ 2]; }
   var width = if apart { math.min(FRAME.cols - 4, 60) } else { FRAME.cols - 4 };
   return [left = (FRAME.cols - width) \ 2, top = 1, width = width, middle = FRAME.cols \ 2];
 }
@@ -218,4 +220,4 @@ var playedWith = "keys";
 fun setDevice(what) { playedWith = what; }
 fun device() { return playedWith; }
 
-return [lay = lay, room = room, FRAME = FRAME, arrange = arrange, arranged = arranged, INPUTS = INPUTS, hasRoom = hasRoom, setDevice = setDevice, device = device, LISTED = LISTED, least = least, COMMANDS = COMMANDS, READY = READY, needs = needs];
+return [lay = lay, room = room, FRAME = FRAME, LOG = LOG, arrange = arrange, arranged = arranged, INPUTS = INPUTS, hasRoom = hasRoom, setDevice = setDevice, device = device, LISTED = LISTED, least = least, COMMANDS = COMMANDS, READY = READY, needs = needs];
