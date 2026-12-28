@@ -32,16 +32,10 @@ fun record(run, game) {
   var hero = game.hero;
   var end = if game.won { "won" } else if game.over { "died" } else { "given up" };
   // Of a game given up, one the pilot was stuck in, what that was about.
-  var by = if end == "won" {
-    nil
+  var by = if end == "died" {
+    texts.say(game->killedBy())
   } else if end == "given up" {
     if hero.pilot != nil and hero.pilot.doing != nil { hero.pilot.doing } else { "nothing" }
-  } else if hero.killer == nil {
-    "something"
-  } else if hero.killer == hero {
-    "itself"
-  } else {
-    texts.say(game->cause(hero.killer))
   };
   run.played->push([=
     seed = game.seed, end, by, depth = game.level.depth, mood = game.level.mood, turns = hero.turns,

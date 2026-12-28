@@ -127,6 +127,7 @@ A game saved by an older version, or broken, must be taken up or turned down, ne
 In Avernus `older` is of the oldest version whose games go on (`SINCE` in `outputs/saver.nox`).
 A game played in words (`text_avernus_older`) checks that this one does.
 Another is of a version before that, written by hand, and one is broken.
+`unwatched` holds no game, but asks for two that [play by themselves](../games/avernus/docs/measuring.md).
 The folder stays out of the package.
 
 ## The file

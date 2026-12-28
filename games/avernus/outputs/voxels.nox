@@ -21,7 +21,7 @@ import outputs.wounds;
 def UNDER = -12;  // A tile's model reaches this deep under the ground.
 def RUNS = 2;     // How many cells the water of a style runs into the next one's.
 
-var made = [nil];  // What the level was last laid of (see draw),
+var made = [nil];  // What the level was last laid of, its world first (see draw),
 var laid = 0;      // how many models that took,
 var whose = [];    // and whose each of those after them is, nil for no one's.
 var shines = nil;  // The light that it is told to be in (see beside.light), until that is there.
@@ -165,7 +165,7 @@ fun stand(world) {
 // what moves by itself. `time` is the seconds gone by.
 fun draw(world, left, top, width, height, time) {
   if made[0] != world {
-    made = [world, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil];
+    made = [world, nil];
     moments.forget();
   }
   var changed = moments.goes(time);
@@ -185,8 +185,7 @@ fun draw(world, left, top, width, height, time) {
   voxel.show(0, 0, cols, rows, whole(middle.x + dx), whole(middle.y + dy), wideness);
   var over = eye.at(world);
   var now = [world, world.changes, cols, rows, across, down, math.round(over.x), math.round(over.y), wideness, #wounds.gone(), passing.hiding(), #beside.left(world, world.things)];
-  var other = false;
-  for i, one in now if one != made[i] { other = true; }
+  var other = not same(now, made);
   if other {
     lay(world);
     made = now;

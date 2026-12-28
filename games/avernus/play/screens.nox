@@ -58,6 +58,12 @@ var menu = nil;
 // whether it is the end of a game.
 fun aims() { menu != nil and menu.mode == "target" }
 fun ended() { menu != nil and menu.mode == "ending" }
+// The creature in sight that the sheet in front is of, if it is of one.
+fun whose() {
+  if menu == nil or menu.mode != "sheet" or menu.who is not "number" { return nil; }
+  var foes = wording.foes(now());
+  return if menu.who < #foes { foes[menu.who] };
+}
 // Whether a press is the replay's: while a game is watched again, to its end
 // and with that before it, but not with any other screen over it.
 fun watches() { current->state().watching and (menu == nil or ended()) }
@@ -67,15 +73,21 @@ fun onMap() { menu == nil or aims() or watches() }
 // The level is seen where nothing of the screen, as it was last drawn, stands
 // over it. The cells of it that show in a cell of the screen, that of which the
 // most does first; the one a press there is for, or nil; and whether one of the
-// level's cells is seen.
+// level's cells is seen, with all of whoever stands there.
 fun shows(x, y) { if onMap() and widgets.areaAt(x, y) == nil { views.now().onLevel(current->place(), x, y) } else { [] } }
 fun under(x, y) {
   var at = shows(x, y);
   return if #at > 0 { at[0] };
 }
+def ABOUT = [[0, 0], [-2, 0], [2, 0], [0, -2]];
 fun seen(x, y) {
   var at = views.now().shown(current->place(), x, y);
-  return at != nil and widgets.areaAt(..at) == nil;
+  if at == nil { return false; }
+  for [dx, dy] in ABOUT {
+    var [column, row] = [at[0] + dx, at[1] + dy];
+    if screen.get(column, row) == nil or widgets.areaAt(column, row) != nil { return false; }
+  }
+  return true;
 }
 
 // The cursor turns to one of the creatures in sight, by its place among them:
@@ -385,11 +397,10 @@ def SCREENS = [
   }, draw = fun(at) { ui.sound(menu, at.middle - 12, 24, sounds.volumes()); }],
   sheet = [key = fun(name) {
     // A monster's has a line that fights it, while it is there to fight.
-    if name == "f" and menu.who is "number" {
-      var list = wording.foes(now());
-      var who = if menu.who < #list { list[menu.who] };
+    var who = whose();
+    if name == "f" and who != nil {
       menu = nil;
-      if who != nil { send("fight", [who.x, who.y]); }
+      send("fight", [who.x, who.y]);
     }
   }, draw = fun(at) { ui.sheet(now(), menu, at.left, at.top, at.width); }],
   log = [draw = fun(at) { ui.messages(now(), menu, at.left, at.top, at.width); }],
@@ -877,6 +888,8 @@ fun drawGame(time, state, pointer) {
   // step), the map would only flicker by: the wait shows instead.
   if state.catching == nil { view.draw(now(), shape.sidebar, shape.top, shape.width, shape.height, time); }
   if pointer != nil { drawPointer(view, state, pointer); }
+  var who = whose();
+  if who != nil { view.mark(now(), who.x, who.y, palette.indigo0); }
   // The effects of the turn loop show where the view has their cells.
   if state.catching == nil { shown->draw(); }
   // Where there is no room for both, a screen stands in the place of the parts,
@@ -900,7 +913,7 @@ fun draw(time, simulation) {
   var state = current->state();
   // (By what was drawn last: the camera may have moved under a still one.)
   var pointer = pointed();
-  eye.follows(now(), views.now(), if aims() { menu }, seen);
+  eye.follows(now(), views.now(), if aims() { menu } else { whose() }, seen);
   screen.clear();
   widgets.begin(mouse);
   if not apart() { drawGame(time, state, pointer); }

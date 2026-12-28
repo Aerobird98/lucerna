@@ -4,6 +4,12 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.261.0 (2026-12-28)
+
+- The sheet of a creature shows on the map where it stands, and the view goes there if that is off the screen.
+- In the voxel view a fireball, a jet of flames and a storm are flames and sparks on the ground, where flat squares lit up, on walls too.
+- Games played unwatched for measuring are noted to their end again, which the first death stopped since 0.259.0.
+
 ## 0.259.0 (2026-12-28)
 
 - The log says of a creature in sight that dies of no blow what killed it, such as fire, poison or a fall.

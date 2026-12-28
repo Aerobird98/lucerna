@@ -7,6 +7,7 @@ import json;
 import outputs.saver;
 import outputs.sights;
 import play.session;
+import play.sim;
 import store;
 import tests.scene;
 
@@ -334,4 +335,23 @@ fun testTheSessionSaysHowTheGameStands() {
   ended.game.hero.hp = 0;
   ended.game.over = true;
   assert(ended->state().ended and not ended->mine(), "a dead hero can be told what to do");
+}
+
+// Games played with no one watching are noted one by one, each with how it ended
+// and what killed the hero or what it was stuck at, and the next one begins.
+fun testGamesPlayedUnwatchedAreNoted() {
+  var run = sim.plan([games = 3, seed = 7, turns = 3]);
+  var table = session.Session();
+  table->unwatched(sim.seed(run), run.start);
+  for i, by in [table.game.monsters[0], texts.line("killer.fall")] {
+    table.game.hero->hurt(table.game, 1000, by);
+    for step in range(5) if #run.played == i { assert(not sim.frame(run, table, 1), "the run is over after game %(i)"); }
+  }
+  for step in range(60) { if sim.frame(run, table, 1) { break; } }
+  var all = sim.summary(run);
+  assert(all.games == 3 and all.ends.died == 2 and all.ends["given up"] == 1, "the games ended %(all.ends)");
+  assert(same(for one in all.each { one.seed }, [7, 8, 9]), "the seeds are not in a row");
+  var killers = all.killers->keys();
+  assert(#killers == 3 and all.killers["a fall"] == 1, "the killers are %(killers)");
+  assert(sim.report(run)->find("a fall") != nil, "the report does not say what killed the hero");
 }

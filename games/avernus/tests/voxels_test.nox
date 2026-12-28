@@ -1090,7 +1090,7 @@ fun happening() {
   var around = rl.around(x, y, 1);
   return [world, hero, [
     ["aims", [= who = hero, x = x + 1, y]], ["flies", [from = [x, y], path = [[x + 1, y], [x + 2, y]], bolt = "firebolt"]], ["flies", [from = [x, y], path = [[x + 1, y]], item = [key = "sword", category = "weapon"]]],
-    ["flashes", [cells = around, bolt = "fireball"]], ["flashes", [= cells = around, item]], ["flashes", [cells = around, flash = "current", wait = 0]],
+    ["flashes", [cells = around, bolt = "fireball"]], ["flashes", [cells = around, bolt = "flames"]], ["flashes", [cells = around, bolt = "lightning"]], ["flashes", [= cells = around, item]], ["flashes", [cells = around, flash = "current", wait = 0]],
     ["flashes", [cells = [[x, y]], flash = "hurt", who = hero, by = [= x = x + 1, y]]], ["explode", [cells = around]], ["explode", [cells = []]], ["notices", [who = hero]], ["afflicted", [who = hero, condition = "wet", fresh = true]],
     ["pickup", [= who = hero, at = [= x, y], item]], ["splashes", [at = [= x, y]]], ["trap", [= x, y]], ["pod", [at = [= x, y], pod = "pods"]], ["heals", [who = hero]],
     ["teleported", [who = hero, from = [x + 3, y]]], ["sinks", [who = hero]], ["mapped", [at = [= x, y], cells = around]], ["makes", [who = hero, move = "howl", cry = true]], ["alarm", [= x, y]], ["level", [depth = 2]]
@@ -1305,6 +1305,32 @@ fun testWhatComesOfAStepWaitsForIt() {
   for what, about in [trap = [=], pod = [pod = "pods"], splashes = [=], makes = [move = "howl", cry = true], pickup = [item = [key = "longbow", category = "weapon", count = 1]]] {
     var shown = more(what, about);
     assert(shown == if what == "pickup" { "1 1 1" } else if what == "pod" { "0 0 4" } else { "0 0 1" }, "%(what): %(shown)");
+  }
+}
+
+// Where fire goes it burns, the farther the later, and lightning runs over the ground
+// as over water, but neither on a wall; of a flask only what was in it flies.
+fun testWhatFlashesShowsWhereItCanBe() {
+  var more = fun(tiles, about) {
+    var made = row(tiles);
+    made.shows(5);
+    var still = voxel.count();
+    about.cells = for i in range(1, #tiles + 1) { [made.hero.x + i, made.hero.y] };
+    assert(voxels.happens(made.world, "flashes", about));
+    var counts = [];
+    for part in [0.5, 1.5, 2.5] {
+      made.shows(5 + part * moments.POSE);
+      counts->push(voxel.count() - still);
+    }
+    return counts->join(" ");
+  };
+  var item = [key = "healing", category = "potion", seems = "crimson"];
+  for [name, open, walled, about] in [
+    ["a fireball", "2 4 4", "2 3 3", [bolt = "fireball"]], ["a jet", "1 2 3", "1 2 2", [bolt = "flames"]], ["a storm", "3 3 3", "2 2 2", [bolt = "lightning"]],
+    ["the current", "3 3 3", "2 2 2", [flash = "current", wait = 0]], ["a flask", "4 4 4", "4 4 4", [= item]]
+  ] {
+    var shown = [more(["floor", "floor", "floor"], about), more(["floor", "floor", "wall"], about)];
+    assert(same(shown, [open, walled]), "%(name): %(shown)");
   }
 }
 
