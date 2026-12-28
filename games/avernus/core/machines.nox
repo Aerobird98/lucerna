@@ -32,8 +32,8 @@ import core.rules;
 // - A blueprint that claims its site keeps it to itself: no other one
 //   that claims is built over it. What a level has is in its machines
 //   list, and the cells claimed are in its claimed field. One that is `away`
-//   is not where the hero starts, and one `aside` not on the way from there
-//   to the stairs.
+//   is not in the room where the hero starts, and one `aside` neither there
+//   nor in one on the way from there to the stairs.
 // - A blueprint may put another tile in place of a nook's door (gate): a
 //   locked door makes it a vault, a secret door a hiding place.
 // - A vault holds a few things on altars, known at sight and never
@@ -101,7 +101,7 @@ def BLUEPRINTS = [
   // The den of the big beast of a cave, which sleeps before what is there to
   // have.
   [
-    name = "bear's den", styles = [cave = 1], depth = [monsters.BREEDS.bear.depth, 99], site = "room", size = [30, 120], away = true, aside = true, claims = true,
+    name = "bear's den", styles = [cave = 1], depth = [monsters.BREEDS.bear.depth, 99], site = "room", size = [30, 120], aside = true, claims = true,
     count = fun(map, sites) { return 0.5; },
     features = [
       [mark = "claws", where = "face"],
@@ -115,7 +115,7 @@ def BLUEPRINTS = [
   // A chamber of a cave full of bats, asleep: one goes through quietly, if
   // the barrels there can wait.
   [
-    name = "bat colony", styles = [cave = 1], depth = [3, 99], site = "room", size = [30, 120], away = true, aside = true, claims = true,
+    name = "bat colony", styles = [cave = 1], depth = [3, 99], site = "room", size = [30, 120], aside = true, claims = true,
     count = fun(map, sites) { return 0.5; },
     features = [[tile = level.BARREL, where = "corner", count = 2], [item = true, where = "far"], [pack = true, breed = "bat", size = [5, 7], asleep = true]]
   ],
@@ -341,28 +341,24 @@ fun claimed(plan, site) {
 
 // The sites taken for a blueprint, in an order picked by chance.
 fun sitesOf(plan, blueprint) {
+  var map = plan.map;
   var sites = match blueprint.site {
     "room" { rooms(plan) }
     "corridor" { corridors(plan) }
     // (Not where a machine has another gate in place of the door.)
-    "nook" { for site in plan.deadEnds { if level.shut(plan.map->tile(site.gate[0], site.gate[1])) { site } } }
+    "nook" { for site in plan.deadEnds { if level.shut(map->tile(site.gate[0], site.gate[1])) { site } } }
   } else { [] };
   if blueprint.size != nil { sites = for site in sites { if #site.cells >= blueprint.size[0] and #site.cells <= blueprint.size[1] { site } }; }
+  // Where it keeps off: the room the hero starts in, or all on the way down.
+  var off = if blueprint.away or blueprint.aside { [map.start] } else { [] };
+  if blueprint.aside { off ..= rl.path(map.cost, map.start[0], map.start[1], map.stairs[0], map.stairs[1]); }
+  for at in off { sites = for site in sites { if not level.inside(site.room, at[0], at[1]) { site } }; }
   if blueprint.styles != nil { sites = for site in sites { if plan.dice->chance(blueprint.styles[site.style] or 0) { site } }; }
   return plan.dice->shuffle(sites);
 }
 
-// Whether a blueprint may be on the level,
+// Whether a blueprint may be on the level.
 fun suits(map, blueprint) { return architect.suits(blueprint, map.depth, map.depth == rules.levels.depths); }
-// and whether it may be built on a site.
-fun free(plan, blueprint, site) {
-  var map = plan.map;
-  if blueprint.claims and claimed(plan, site) { return false; }
-  if blueprint.away and level.inside(site.room, map.start[0], map.start[1]) { return false; }
-  if not blueprint.aside { return true; }
-  for at in rl.path(map.cost, map.start[0], map.start[1], map.stairs[0], map.stairs[1]) { if level.inside(site.room, at[0], at[1]) { return false; } }
-  return true;
-}
 
 // What a holder is built for: an item of the kind that opens a gate, known for
 // what it is.
@@ -451,8 +447,7 @@ fun hold(plan, kind) {
   plan.holding = kind;
   for holder in plan.dice->shuffle(for holder in HOLDERS { if holder.holds == kind and suits(plan.map, holder) { holder } }) {
     for site in sitesOf(plan, holder) {
-      if claimed(plan, site) or not free(plan, holder, site) { continue; }
-      if construct(plan, holder, site) { return true; }
+      if not claimed(plan, site) and construct(plan, holder, site) { return true; }
     }
   }
   return false;
@@ -471,7 +466,6 @@ fun build(game) {
   for blueprint in BLUEPRINTS {
     if not suits(map, blueprint) { continue; }
     var sites = sitesOf(plan, blueprint);
-    if #sites == 0 { continue; }
     // A count with a fraction is one more by that chance.
     var count = blueprint.count(map, #sites);
     var whole = math.floor(count);
@@ -480,16 +474,10 @@ fun build(game) {
     // sites again when there are more of them than sites.
     var at = 0;
     for i in range(whole) {
-      var site = nil;
-      if blueprint.claims {
-        for site == nil and at < #sites {
-          if free(plan, blueprint, sites[at]) { site = sites[at]; }
-          at += 1;
-        }
-      } else {
-        site = sites[i % #sites];
-      }
-      if site == nil { break; }
+      if blueprint.claims { for at < #sites and claimed(plan, sites[at]) { at += 1; } } else if at == #sites { at = 0; }
+      if at >= #sites { break; }
+      var site = sites[at];
+      at += 1;
       construct(plan, blueprint, site);
       // What it locked: its gate, or a chest on it.
       var locks = if site.gate != nil { [site.gate] } else { for cell in site.cells { if map->tile(cell[0], cell[1]) == level.LOCKED_CHEST { cell } } };

@@ -181,8 +181,9 @@ fun testABurningMeadowDriesTheRim() {
   var x = game.hero.x;
   var y = game.hero.y;
   for dy in range(-1, 5) { map->setTile(x + 1, y + dy, level.GRASS); }
-  elements.ignite(game, x + 1, y);
   for turn in range(60) {
+    // (For long enough, and then the fire goes out.)
+    for dy in if turn < 50 { range(-1, 5) } else { [] } { elements.ignite(game, x + 1, y + dy); }
     elements.burn(game);
     assert(#map.gas == 0 or not ("steam" in for _, gas in map.gas { gas.kind }), "steam rises");
   }

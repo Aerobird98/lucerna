@@ -4,6 +4,11 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.252.2 (2026-12-28)
+
+- No goblins around their loot, no locked chest and no dark room where the hero enters a level: one level in five began in the dark.
+- A bear's den and a bat colony lie off the way down in every room of them, and a new level is made a sixth faster.
+
 ## 0.252.1 (2026-12-28)
 
 - The rules are tidied up and play as before: gas, fire, acid, water and lightning have a file of their own, and what was said twice is said once.

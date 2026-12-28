@@ -497,25 +497,22 @@ fun strew(map, dice, taken) {
     if STYLES[key].strewn != nil { lists->push([STYLES[key].strewn, n]); }
   }
   for pair in lists {
-    var quarter = pair[1];
     for what in pair[0] {
-      var fits = fun(x, y) {
-        if quarter != nil and map.quarter->get(x, y) != quarter { return false; }
-        return nook(map, x, y, what) and (what.mark == nil or map.marks[map->index(x, y)] == nil) and not taken(x, y);
-      };
-      var cells = for cell in map.tiles->cells(what.on or level.FLOOR) { if fits(cell[0], cell[1]) { cell } };
       var left = chance.within(dice, what.count);
-      for cell in dice->shuffle(cells) {
+      for cell in dice->shuffle(map.tiles->cells(what.on or level.FLOOR)) {
         if left <= 0 { break; }
-        if not fits(cell[0], cell[1]) { continue; }
-        left -= 1;
+        var x = cell[0];
+        var y = cell[1];
+        if (pair[1] != nil and map.quarter->get(x, y) != pair[1]) or not nook(map, x, y, what) or taken(x, y) { continue; }
         if what.mark != nil {
-          map->setMark(cell[0], cell[1], what.mark);
-          continue;
+          if map.marks[map->index(x, y)] != nil { continue; }
+          map->setMark(x, y, what.mark);
+        } else {
+          map->setTile(x, y, what.tile);
+          var herb = level.stalkOf(what.tile);
+          if herb != nil { sprout(map, dice, x, y, herb, taken); }
         }
-        map->setTile(cell[0], cell[1], what.tile);
-        var herb = level.stalkOf(what.tile);
-        if herb != nil { sprout(map, dice, cell[0], cell[1], herb, taken); }
+        left -= 1;
       }
     }
   }
