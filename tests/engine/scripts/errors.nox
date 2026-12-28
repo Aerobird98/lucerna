@@ -1,0 +1,58 @@
+// What a script is told that gives the engine what it cannot take: which
+// argument of which function that is, and what is wrong with it.
+import rl;
+import screen;
+import sound;
+import store;
+import voxel;
+
+fun told(message, call) {
+  var said = "nothing";
+  try { call(); } else e { said = e.message; }
+  assert(said == "Bad argument " .. message, "%(said), not: %(message)");
+}
+
+// Options are told by where they are in the map.
+told("#1 to 'screen.open' (map expected, got number)", fun() { screen.open(5); });
+told("#1 to 'screen.open' (scale must be a whole number from 1 to 16)", fun() { screen.open([scale = 17]); });
+told("#1 to 'screen.open' (cols must be a whole number from 1 to 1000)", fun() { screen.open([cols = 2.5]); });
+told("#1 to 'screen.open' (title must be a string)", fun() { screen.open([title = 5]); });
+told("#1 to 'screen.open' (window must be true or false)", fun() { screen.open([window = 1]); });
+told("#1 to 'screen.open' (least must be [cols, rows], whole numbers from 1 to 1000)", fun() { screen.open([least = [1, 0]]); });
+told("#1 to 'screen.run' (draw must be a function)", fun() { screen.run([draw = 5]); });
+var rng = rl.rng(1);
+fun dig(options) { rl.dungeon(33, 33, rng, options); }
+told("#4 to 'rl.dungeon' (cavern must be a map)", fun() { dig([cavern = 5]); });
+told("#4 to 'rl.dungeon' (quarters must be a list of maps)", fun() { dig([quarters = [5]]); });
+told("#4 to 'rl.dungeon' (quarters[1].cavern.open must be a number from 0 to 1)", fun() { dig([quarters = [[=], [cavern = [open = 5]]]]); });
+told("#4 to 'rl.dungeon' (plans[0].rows must be a list of strings)", fun() { dig([plans = [[rows = [5]]]]); });
+told("#4 to 'rl.dungeon' (plans[0] is no plan: its rows must be of one length)", fun() { dig([plans = [[rows = ["###", "#.#", "#"]]]]); });
+told("#4 to 'rl.dungeon' (solid must be without '.', the floor of a plan)", fun() { dig([solid = "#."]); });
+
+// Files are told by the names the script gave them.
+told("#1 to 'screen.open' (no file missing.png)", fun() { screen.open([font = "missing.png"]); });
+told("#1 to 'screen.open' (font.txt is not a .png file)", fun() { screen.open([font = "font.txt"]); });
+told("#1 to 'voxel.model' (no file missing.vox)", fun() { voxel.model("missing.vox"); });
+told("#1 to 'sound.play' (no file missing.wav)", fun() { sound.play("missing.wav"); });
+told("#1 to 'store.write' (\"../up\" is not 1 to 64 letters, digits, '_', '-' and '.', with no '.' first)", fun() { store.write("../up", ""); });
+
+// Values by what they are not.
+told("#4 to 'screen.put' (not a colour: \"#rrggbb\", \"#rgb\" or a number 0xrrggbb)", fun() { screen.put(0, 0, "@", "yellow"); });
+told("#3 to 'screen.put' (not one character)", fun() { screen.put(0, 0, "ab"); });
+told("#2 to 'screen.put' (integer expected, got string)", fun() { screen.put(0, "0", "a"); });
+told("#2 to 'voxel.put' (16777216 is out of range)", fun() { voxel.put(voxel.model("cube.vox"), 1 << 24, 0); });
+told("#1 to 'voxel.put' (no model 77: voxel.model gives their numbers)", fun() { voxel.put(77, 0, 0); });
+told("#1 to 'rl.field' (at least 1 by 1 and at most 16777216 cells expected, got 0 by 5)", fun() { rl.field(0, 5); });
+
+// Items of lists and maps by what each must be, and methods as functions of
+// their object.
+var field = rl.field(4, 4);
+told("#2 to 'rl.dijkstra' (item 1 is not [x, y, value?])", fun() { rl.dijkstra(field, [[0, 0], [0]]); });
+told("#2 to 'rl.light' (item 0 is not [x, y, radius, colour])", fun() { rl.light(field, [[0, 0, 5, "pink"]]); });
+told("#3 to 'rl.light' (the light of a map of another size)", fun() { rl.light(field, [], rl.light(rl.field(3, 3), [])); });
+told("#5 to 'screen.shade' (not a light that rl.light gave)", fun() { screen.shade(0, 0, 1, 1, field, 0, 0); });
+told("#9 to 'screen.lay' (a map from numbers to looks, each [glyph, fg, bg?], expected)", fun() { screen.lay(0, 0, 1, 1, field, 0, 0, nil, [[0] = "a"]); });
+told("#2 to 'field.changed' (a field of 4 by 4 cells was none of 3 by 3)", fun() { field->changed(rl.field(3, 3)); });
+told("#3 to 'rng.int' (1 is less than 5)", fun() { rng->int(5, 1); });
+told("#2 to 'rng.int' (integer expected)", fun() { rng->int(0.5, 1); });
+told("#2 to 'rng.weighted' (list or map expected, got number)", fun() { rng->weighted(5); });

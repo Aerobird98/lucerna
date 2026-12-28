@@ -21,14 +21,18 @@ void Overdraw::begin(int cols, int rows) {
     written_.clear();
 }
 
+bool Overdraw::holds(int x, int y, long long width, long long height) const {
+    const Area part = texts_.part(x, y, width, height);
+    return part.width == width && part.height == height;
+}
+
 std::string Overdraw::put(int x, int y) const {
     return texts_.inside(x, y) ? "" : "put off the grid at " + at(x, y);
 }
 
 std::string Overdraw::print(int x, int y, std::u32string_view text, bool covers) {
     if (text.empty()) return "";
-    int last = x + static_cast<int>(text.size()) - 1;
-    if (!texts_.inside(x, y) || !texts_.inside(last, y)) return "text off the grid at " + at(x, y) + ": " + utf8(text);
+    if (!holds(x, y, static_cast<long long>(text.size()), 1)) return "text off the grid at " + at(x, y) + ": " + utf8(text);
     int id = static_cast<int>(written_.size());
     written_.emplace_back(text);
     std::string fault;
@@ -45,7 +49,7 @@ std::string Overdraw::print(int x, int y, std::u32string_view text, bool covers)
 
 std::string Overdraw::fill(int x, int y, int width, int height) {
     if (width <= 0 || height <= 0) return "";
-    if (!texts_.inside(x, y) || !texts_.inside(x + width - 1, y + height - 1)) {
+    if (!holds(x, y, width, height)) {
         return "fill off the grid at " + at(x, y) + " " + std::to_string(width) + "x" + std::to_string(height);
     }
     for (Point at : Area{x, y, width, height}) texts_.at(at) = -1;

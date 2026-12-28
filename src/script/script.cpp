@@ -41,14 +41,7 @@ struct VMHooks {
         return found == files.end() ? nullptr : found->second.c_str();
     }
 
-    static void write(NoxVM *vm, const char *text) {
-        Script &script = Script::of(vm);
-        if (script.printer_) {
-            script.printer_(text);
-        } else {
-            std::fputs(text, stdout);
-        }
-    }
+    static void write(NoxVM *vm, const char *text) { Script::of(vm).print(text); }
 
     // `import a.b;` reads a/b.nox beside the main script.
     static bool loadModule(NoxVM *vm, const char *name) {
@@ -66,14 +59,11 @@ struct VMHooks {
         }
         // Then the engine's own modules, named by where they are in its
         // sources.
-        for (const LibraryModule *module = kLibrary; module->name != nullptr; module++) {
-            if (relative == module->name) {
-                script.files_[name] = "lib/" + relative + ".nox";
-                nox_push_string(vm, module->source);
-                return true;
-            }
-        }
-        return false;
+        const char *own = librarySource(relative);
+        if (own == nullptr) return false;
+        script.files_[name] = "lib/" + relative + ".nox";
+        nox_push_string(vm, own);
+        return true;
     }
 };
 
@@ -130,6 +120,26 @@ bool Script::read(const std::filesystem::path &path, std::string &out) const {
     return reader_ ? reader_(path, out) : readWhole(path, out);
 }
 
+std::string Script::fileArg(int arg, const std::string &name, const char *extension, std::string &bytes) const {
+    const std::filesystem::path path = root_ / pathOf(name);
+    if (path.extension() != extension) {
+        nox_error_argument(vm_, arg, "%s is not a %s file", name.c_str(), extension);
+    } else if (!read(path, bytes)) {
+        nox_error_argument(vm_, arg, "no file %s", name.c_str());
+    } else {
+        return textOf(path.generic_u8string());
+    }
+    return "";
+}
+
+void Script::print(const std::string &text) const {
+    if (printer_) {
+        printer_(text.c_str());
+    } else {
+        std::fputs(text.c_str(), stdout);
+    }
+}
+
 Script::~Script() { close(); }
 
 Script &Script::of(NoxVM *vm) { return *static_cast<Script *>(nox_get_userdata(vm)); }
@@ -157,7 +167,8 @@ void Script::close() {
     }
     if (nox_profile_stop(vm_, 0)) {
         std::string report = popText(vm_);
-        if (profile_) std::cerr << '\n' << report;
+        if (profile_) std::cerr << '\n'
+                                << report;
     }
     Recorder::scripts(nullptr);
     nox_free(vm_);
@@ -193,6 +204,7 @@ bool Script::open(const std::filesystem::path &main, std::string &source) {
     grid_.resize(config_.cols, config_.rows);
     scene_.renew();
     models_.clear();
+    sounds_.clear();
 
     if (!read(main, source)) {
         error_ = "Cannot read " + main.string() + "\n";
@@ -320,13 +332,7 @@ bool Script::tell(Callback which, std::initializer_list<Told> told) {
     if (failed() || callbacks_[which] == nullptr) return true;
     nox_push_ref(vm_, callbacks_[which]);
     for (const Told &one : told) {
-        if (const double *number = std::get_if<double>(&one)) {
-            nox_push_number(vm_, *number);
-        } else if (const std::string_view *text = std::get_if<std::string_view>(&one)) {
-            nox_push_lstring(vm_, text->data(), text->size());
-        } else {
-            nox_push_nil(vm_);
-        }
+        std::visit([&](const auto &value) { pushValue(vm_, value); }, one);
     }
     return call(static_cast<int>(told.size()));
 }
@@ -352,7 +358,7 @@ std::vector<std::vector<std::string>> Script::offered() {
         int x = 0, y = 0;
         if (nox_is_string(vm_, at)) {
             found.push_back({tape::key(textAt(vm_, at))});
-        } else if (nox_is_list(vm_, at) && nox_len(vm_, at) == 2 && numberItem(vm_, at, 0, x) && numberItem(vm_, at, 1, y)) {
+        } else if (itemsAt(vm_, at, 2, x, y)) {
             found.push_back({tape::hover(x, y), tape::click(x, y, "left")});
         } else {
             return false;
@@ -373,14 +379,13 @@ bool Script::update(double seconds) {
     return tell(kUpdate, {seconds});
 }
 
-// The mouse or a finger: cells are numbers, a button its name.
-bool Script::click(int x, int y, std::string_view button) { return tell(kClick, {1.0 * x, 1.0 * y, button}); }
-bool Script::hover(int x, int y) { return tell(kHover, {1.0 * x, 1.0 * y}); }
+bool Script::click(int x, int y, std::string_view button) { return tell(kClick, {x, y, button}); }
+bool Script::hover(int x, int y) { return tell(kHover, {x, y}); }
 // The pointer is over no cell: hover(nil, nil).
 bool Script::leave() { return tell(kHover, {std::monostate{}, std::monostate{}}); }
-bool Script::hold(int x, int y) { return tell(kHold, {1.0 * x, 1.0 * y}); }
-bool Script::dragging(int fromX, int fromY, int x, int y) { return tell(kDragging, {1.0 * fromX, 1.0 * fromY, 1.0 * x, 1.0 * y}); }
-bool Script::drag(int fromX, int fromY, int x, int y) { return tell(kDrag, {1.0 * fromX, 1.0 * fromY, 1.0 * x, 1.0 * y}); }
+bool Script::hold(int x, int y) { return tell(kHold, {x, y}); }
+bool Script::dragging(int fromX, int fromY, int x, int y) { return tell(kDragging, {fromX, fromY, x, y}); }
+bool Script::drag(int fromX, int fromY, int x, int y) { return tell(kDrag, {fromX, fromY, x, y}); }
 bool Script::slide(double x, double y) { return tell(kSlide, {x, y}); }
 
 bool Script::setDisplay(const Display &display) {

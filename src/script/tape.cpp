@@ -69,12 +69,18 @@ std::string away() { return "away"; }
 
 std::string pointer(const PointerEvent &e) {
     switch (e.kind) {
-        case PointerEvent::Kind::Hover: return hover(e.x, e.y);
-        case PointerEvent::Kind::Leave: return leave();
-        case PointerEvent::Kind::Click: return click(e.x, e.y, e.button);
-        case PointerEvent::Kind::Hold: return hold(e.x, e.y);
-        case PointerEvent::Kind::Dragging: return dragging(e.fromX, e.fromY, e.x, e.y);
-        case PointerEvent::Kind::Drag: return drag(e.fromX, e.fromY, e.x, e.y);
+        case PointerEvent::Kind::Hover:
+            return hover(e.x, e.y);
+        case PointerEvent::Kind::Leave:
+            return leave();
+        case PointerEvent::Kind::Click:
+            return click(e.x, e.y, e.button);
+        case PointerEvent::Kind::Hold:
+            return hold(e.x, e.y);
+        case PointerEvent::Kind::Dragging:
+            return dragging(e.fromX, e.fromY, e.x, e.y);
+        case PointerEvent::Kind::Drag:
+            return drag(e.fromX, e.fromY, e.x, e.y);
     }
     return {};
 }

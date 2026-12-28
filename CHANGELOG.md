@@ -5,6 +5,14 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.260.0 (2026-12-28)
+
+- An error of the engine's functions names the function and the argument, as Nox's own do: `Bad argument #3 to 'screen.put' (not one character)`.
+- What is wrong in a map of options is told by its place in it, such as `quarters[1].cavern.open must be a number from 0 to 1`.
+- `screen.put` and `rng->shuffle` take about a tenth less work.
+- Scripts run in Nox 0.117.0, which finds the methods of an object faster ([its changelog](https://github.com/Aerobird98/nox/blob/master/CHANGELOG.md)).
+- What a script may have to change: the name of a type in a variable is compared, `type(x) == name`, as `is` takes one in quotes only.
+
 ## 0.257.0 (2026-12-28)
 
 - `rl.downhill` goes straight on where that is as low as any other step, if it is given the step before.

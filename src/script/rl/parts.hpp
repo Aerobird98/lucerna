@@ -13,6 +13,12 @@
 namespace lucerna {
 
 inline constexpr int kMaxCells = 1 << 24;
+// Whether there may be a field so large, of so many cells a side at the least.
+inline bool canHold(Point size, int least = 1) {
+    return size.x >= least && size.y >= least && static_cast<long long>(size.x) * size.y <= kMaxCells;
+}
+// Arguments 1 and 2, the width and the height of such a field to make.
+Point sizeArg(NoxVM *vm, int least = 1);
 
 // A value of the engine's as a userdata of a script, which owns it: the
 // userdata holds where it is.
@@ -29,9 +35,14 @@ T *owned(void *slot) {
     return slot != nullptr ? static_cast<T *>(*static_cast<void **>(slot)) : nullptr;
 }
 
-// Leaves one on the stack, the script's from now on.
+// Leaves one on the stack, the script's from now on; or in a field of the map
+// at the top.
 Field *push(NoxVM *vm, Field field);
 Rng *push(NoxVM *vm, Rng rng);
+inline void setField(NoxVM *vm, const char *name, Field field) {
+    push(vm, std::move(field));
+    nox_set_field(vm, -2, name);
+}
 // The field at [index] of the stack, if a field is there.
 Field *toField(NoxVM *vm, int index);
 // Argument [arg], which must be a generator: null with the error raised.

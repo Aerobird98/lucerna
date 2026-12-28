@@ -1,7 +1,6 @@
 #include "../../core/sight.hpp"
 
 #include <optional>
-#include <utility>
 #include <vector>
 
 #include "../args.hpp"
@@ -14,53 +13,35 @@ namespace lucerna {
 // only if its brightness is at least least (0.5 if left out).
 int fov(NoxVM *vm, int) {
     Field *opaque = fieldArg(vm, 1);
-    int x = nox_check_integer(vm, 2);
-    int y = nox_check_integer(vm, 3);
+    const Point from = cellArg(vm, 2);
     int radius = nox_check_integer(vm, 4);
     Field *brightness = given(vm, 5) ? fieldArg(vm, 5) : nullptr;
     double least = nox_opt_number(vm, 6, 0.5);
     double darkvision = nox_opt_number(vm, 7, 0);
     if (nox_has_error(vm)) return 0;
     if (brightness != nullptr) {
-        push(vm, fieldOfView(*opaque, {x, y}, radius, *brightness, least, darkvision));
+        push(vm, fieldOfView(*opaque, from, radius, *brightness, least, darkvision));
     } else {
-        push(vm, fieldOfView(*opaque, {x, y}, radius));
+        push(vm, fieldOfView(*opaque, from, radius));
     }
     return 1;
 }
 
 std::optional<std::vector<Light>> lightsArg(NoxVM *vm, int arg) {
-    if (!nox_is_list(vm, arg)) {
-        nox_error_kind(vm, "argument", "argument %d must be a list of lights", arg);
-        return std::nullopt;
-    }
     std::vector<Light> lights;
-    bool fine = readList(vm, arg, [&](int i, int at) {
-        Light light;
-        bool ok = nox_is_list(vm, at) && nox_len(vm, at) == 4 && numberItem(vm, at, 0, light.at.x) &&
-                  numberItem(vm, at, 1, light.at.y) && numberItem(vm, at, 2, light.radius);
-        if (ok) {
-            nox_push_number(vm, 3);
-            nox_get_index(vm, at);
-            std::optional<Color> color = colorAt(vm, -1);
-            ok = color.has_value();
-            light.color = color.value_or(kBlack);
-        }
-        if (!ok) nox_error_kind(vm, "argument", "light %d is not [x, y, radius, colour]", i);
-        lights.push_back(light);
-        return ok;
+    const bool fine = listArg(vm, arg, "[x, y, radius, colour]", [&](int at) {
+        Light &light = lights.emplace_back();
+        return itemsAt(vm, at, 4, light.at.x, light.at.y, light.radius, light.color);
     });
     return fine ? std::optional(std::move(lights)) : std::nullopt;
 }
 
 int pushLight(NoxVM *vm, Lighting lit) {
     nox_new_map(vm);
-    std::pair<const char *, Field *> fields[] = {
-        {"red", &lit.red}, {"green", &lit.green}, {"blue", &lit.blue}, {"brightness", &lit.brightness}};
-    for (auto [name, field] : fields) {
-        push(vm, std::move(*field));
-        nox_set_field(vm, -2, name);
-    }
+    setField(vm, "red", std::move(lit.red));
+    setField(vm, "green", std::move(lit.green));
+    setField(vm, "blue", std::move(lit.blue));
+    setField(vm, "brightness", std::move(lit.brightness));
     return 1;
 }
 
@@ -79,7 +60,7 @@ int light(NoxVM *vm, int) {
     const std::optional<LitFields> ambient = lightArg(vm, 3);
     if (!ambient) return 0;
     const auto &[red, green, blue] = *ambient;
-    if (!red->fits(*opaque)) return nox_error_kind(vm, "argument", "argument 3 is a light of a map of another size");
+    if (!red->fits(*opaque)) return nox_error_argument(vm, 3, "the light of a map of another size");
     return pushLight(vm, lighting(*opaque, *lights, Lighting{*red, *green, *blue}));
 }
 
@@ -96,7 +77,7 @@ std::optional<LitFields> lightArg(NoxVM *vm, int arg) {
         const Field *blue = part("blue");
         if (red != nullptr && green != nullptr && blue != nullptr && red->fits(*green) && red->fits(*blue)) return LitFields{red, green, blue};
     }
-    nox_error_kind(vm, "argument", "argument %d is not a light that rl.light gave", arg);
+    nox_error_argument(vm, arg, "not a light that rl.light gave");
     return std::nullopt;
 }
 

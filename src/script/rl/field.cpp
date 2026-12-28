@@ -16,22 +16,18 @@ constexpr const char *kFieldTag = "rl.field";
 // field->get(x, y): nil outside the field.
 int fieldGet(NoxVM *vm, int) {
     Field *field = fieldArg(vm, 1);
-    int x = nox_check_integer(vm, 2);
-    int y = nox_check_integer(vm, 3);
-    if (nox_has_error(vm)) return 0;
-    if (!field->inside(x, y)) return 0;
-    nox_push_number(vm, field->at(x, y));
+    const Point at = cellArg(vm, 2);
+    if (nox_has_error(vm) || !field->inside(at)) return 0;
+    nox_push_number(vm, field->at(at));
     return 1;
 }
 
 // field->set(x, y, value): nothing outside the field.
 int fieldSet(NoxVM *vm, int) {
     Field *field = fieldArg(vm, 1);
-    int x = nox_check_integer(vm, 2);
-    int y = nox_check_integer(vm, 3);
-    double value = nox_check_number(vm, 4);
-    if (nox_has_error(vm)) return 0;
-    if (field->inside(x, y)) field->at(x, y) = value;
+    const Point at = cellArg(vm, 2);
+    const double value = nox_check_number(vm, 4);
+    if (!nox_has_error(vm) && field->inside(at)) field->at(at) = value;
     return 0;
 }
 
@@ -44,7 +40,7 @@ int fieldFill(NoxVM *vm, int argc) {
     if (argc == 3 && nox_is_map(vm, 2)) {
         Field *other = fieldArg(vm, 3);
         if (nox_has_error(vm)) return 0;
-        ByNumber<double> values(vm, 2, "a number for a number", [&](int at) { return nox_is_number(vm, at) ? std::optional(nox_to_number(vm, at)) : std::nullopt; });
+        ByNumber<double> values(vm, 2, "numbers", [&](int at) { return valueAt<double>(vm, at); });
         if (nox_has_error(vm)) return 0;
         field->fill(*other, [&](double there) {
             const double *value = values.find(there);
@@ -111,13 +107,12 @@ int fieldCells(NoxVM *vm, int) {
 // `reach` of one, itself among them.
 int fieldCount(NoxVM *vm, int) {
     Field *field = fieldArg(vm, 1);
-    int x = nox_check_integer(vm, 2);
-    int y = nox_check_integer(vm, 3);
+    const Point middle = cellArg(vm, 2);
     int reach = nox_check_integer(vm, 4);
     double value = nox_check_number(vm, 5);
     if (nox_has_error(vm)) return 0;
     int found = 0;
-    for (Point at : field->about({x, y}, reach)) found += field->at(at) == value ? 1 : 0;
+    for (Point at : field->about(middle, reach)) found += field->at(at) == value ? 1 : 0;
     nox_push_number(vm, found);
     return 1;
 }
@@ -130,8 +125,8 @@ int fieldChanged(NoxVM *vm, int) {
     int reach = nox_opt_integer(vm, 3, 0);
     if (nox_has_error(vm)) return 0;
     if (!before->fits(*field)) {
-        return nox_error_kind(vm, "argument", "a field of %d by %d cells was none of %d by %d", field->width(), field->height(),
-                              before->width(), before->height());
+        return nox_error_argument(vm, 2, "a field of %d by %d cells was none of %d by %d", field->width(), field->height(),
+                                  before->width(), before->height());
     }
     Cells<char> found(field->width(), field->height());
     for (Point at : field->area()) {
@@ -143,89 +138,57 @@ int fieldChanged(NoxVM *vm, int) {
 
 // What clone and serial (Nox's snapshots) use: field.clone(field) is
 // field->copy(); field.save(field) is plain data, [width, height] and
-// then runs of [value, count], with "inf", "-inf" and "nan" as strings
-// (JSON has no such numbers); field.load(data) makes the field again.
-void pushCellValue(NoxVM *vm, double value) {
-    if (std::isfinite(value)) {
-        nox_push_number(vm, value);
-    } else {
-        nox_push_string(vm, std::isnan(value) ? "nan" : value > 0 ? "inf"
-                                                                  : "-inf");
-    }
+// then runs of [value, count], with a string for what is no number in JSON;
+// field.load(data) makes the field again.
+const char *nameOf(double value) {
+    if (std::isnan(value)) return "nan";
+    return value > 0 ? "inf" : "-inf";
 }
 
 int fieldSave(NoxVM *vm, int) {
     Field *field = fieldArg(vm, 1);
     if (nox_has_error(vm)) return 0;
     nox_new_list(vm);
-    nox_push_number(vm, field->width());
-    nox_append(vm, -2);
-    nox_push_number(vm, field->height());
-    nox_append(vm, -2);
+    bool room = addItem(vm, field->width()) && addItem(vm, field->height());
     std::span<const double> cells = field->all();
-    for (std::size_t i = 0; i < cells.size();) {
-        double value = cells[i];
+    while (room && !cells.empty()) {
+        const double value = cells.front();
         std::size_t run = 1;
-        auto same = [&](double other) { return other == value || (std::isnan(other) && std::isnan(value)); };
-        while (i + run < cells.size() && same(cells[i + run])) run++;
-        pushCellValue(vm, value);
-        if (!nox_append(vm, -2)) return nox_error_kind(vm, "memory", "out of memory");
-        nox_push_number(vm, static_cast<double>(run));
-        if (!nox_append(vm, -2)) return nox_error_kind(vm, "memory", "out of memory");
-        i += run;
+        while (run < cells.size() && (cells[run] == value || (std::isnan(cells[run]) && std::isnan(value)))) run++;
+        room = (std::isfinite(value) ? addItem(vm, value) : addItem(vm, nameOf(value))) && addItem(vm, run);
+        cells = cells.subspan(run);
     }
     return 1;
 }
 
 int fieldLoad(NoxVM *vm, int) {
-    int width = 0, height = 0;
-    if (!nox_is_list(vm, 1) || !numberItem(vm, 1, 0, width) || !numberItem(vm, 1, 1, height) || width < 1 || height < 1 ||
-        static_cast<long long>(width) * height > kMaxCells) {
-        return nox_error_kind(vm, "argument", "not what field.save gave");
-    }
-    std::span<double> left = push(vm, Field(width, height))->all();
-    int length = nox_len(vm, 1);
-    for (int i = 2; i + 1 < length; i += 2) {
-        nox_push_number(vm, i);
-        nox_get_index(vm, 1);
-        double value = 0;
-        bool ok = true;
-        if (nox_is_number(vm, -1)) {
-            value = nox_to_number(vm, -1);
-        } else {
-            std::string_view name = textAt(vm, -1);
-            if (name == "inf")
-                value = INFINITY;
-            else if (name == "-inf")
-                value = -INFINITY;
-            else if (name == "nan")
-                value = NAN;
-            else
-                ok = false;
+    auto wrong = [&] { return nox_error_argument(vm, 1, "not what field.save gave"); };
+    if (!typeArg(vm, 1, NOX_TYPE_LIST)) return 0;
+    const Point size{itemAt<int>(vm, 1, 0).value_or(0), itemAt<int>(vm, 1, 1).value_or(0)};
+    if (!canHold(size)) return wrong();
+    std::span<double> left = push(vm, Field(size.x, size.y))->all();
+    int next = 2;
+    for (; !left.empty(); next += 2) {
+        pushItem(vm, 1, next);
+        std::optional<double> value = valueAt<double>(vm, -1);
+        for (double named : {INFINITY, -INFINITY, NAN}) {
+            if (textAt(vm, -1) == nameOf(named)) value = named;
         }
         nox_pop(vm, 1);
-        int run = 0;
-        if (!ok || !numberItem(vm, 1, i + 1, run) || run < 1 || static_cast<std::size_t>(run) > left.size()) {
-            return nox_error_kind(vm, "argument", "not what field.save gave");
-        }
-        std::fill_n(left.begin(), run, value);
-        left = left.subspan(static_cast<std::size_t>(run));
+        const auto run = static_cast<std::size_t>(std::max(0, itemAt<int>(vm, 1, next + 1).value_or(0)));
+        if (!value || run == 0 || run > left.size()) return wrong();
+        std::fill_n(left.begin(), run, *value);
+        left = left.subspan(run);
     }
-    if (!left.empty() || length % 2 != 0) return nox_error_kind(vm, "argument", "not what field.save gave");
-    return 1;
+    return next == nox_len(vm, 1) ? 1 : wrong();
 }
 
 // field.width, field.height
 int fieldAccess(NoxVM *vm, int) {
-    Field *field = fieldArg(vm, 1);
-    std::string_view name = textAt(vm, 2);
-    if (name == "width") {
-        nox_push_number(vm, field->width());
-    } else if (name == "height") {
-        nox_push_number(vm, field->height());
-    } else {
-        return 0;
-    }
+    const Field *field = fieldArg(vm, 1);
+    const std::string_view name = textAt(vm, 2);
+    if (name != "width" && name != "height") return 0;
+    pushValue(vm, name == "width" ? field->width() : field->height());
     return 1;
 }
 
@@ -233,13 +196,9 @@ int fieldAccess(NoxVM *vm, int) {
 
 // rl.field(width, height, value = 0)
 int newField(NoxVM *vm, int) {
-    int width = nox_check_integer(vm, 1);
-    int height = nox_check_integer(vm, 2);
-    double value = nox_opt_number(vm, 3, 0);
+    const auto [width, height] = sizeArg(vm);
+    const double value = nox_opt_number(vm, 3, 0);
     if (nox_has_error(vm)) return 0;
-    if (width < 1 || height < 1 || static_cast<long long>(width) * height > kMaxCells) {
-        return nox_error_kind(vm, "argument", "a field is 1 to %d cells, not %d by %d", kMaxCells, width, height);
-    }
     push(vm, Field(width, height, value));
     return 1;
 }

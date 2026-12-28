@@ -26,6 +26,9 @@ class Overdraw {
     bool fits(int cols, int rows) const { return cols == texts_.width() && rows == texts_.height(); }
 
    private:
+    // Whether so many cells from there on are all on the grid.
+    bool holds(int x, int y, long long width, long long height) const;
+
     Cells<int> texts_{0, 0};               // For each cell, which text is on it; -1: none.
     std::vector<std::u32string> written_;  // The texts of the picture.
 };

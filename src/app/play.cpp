@@ -233,7 +233,7 @@ class Run {
                 apply(shown_);
             }
             failure();
-            screens.frame(frame, grid_);
+            if (testRun_ || !options_.screens.empty()) screens.frame(frame, grid_);
             if (!options_.picture.empty() && (frame + 1 == options_.frames || !running_)) view_.keepNext(options_.picture.string());
             if (!view_.draw(grid_, script_.animations(), script_.letters(), script_.scene(), script_.time())) {
                 std::cerr << view_.error() << "\n";

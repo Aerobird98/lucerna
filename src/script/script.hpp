@@ -304,11 +304,24 @@ class Script {
    private:
     // The callbacks given to screen.run, each by its place in the names of
     // them (kCallbacks): the one list there is of them.
-    enum Callback { kKey, kUpdate, kDraw, kClick, kHover, kHold, kDragging, kDrag, kSlide, kResize, kClose, kBack, kMonkey, kCallbackCount };
+    enum Callback { kKey,
+                    kUpdate,
+                    kDraw,
+                    kClick,
+                    kHover,
+                    kHold,
+                    kDragging,
+                    kDrag,
+                    kSlide,
+                    kResize,
+                    kClose,
+                    kBack,
+                    kMonkey,
+                    kCallbackCount };
     static constexpr const char *kCallbacks[kCallbackCount] = {"key", "update", "draw", "click", "hover", "hold", "dragging",
                                                                "drag", "slide", "resize", "close", "back", "monkey"};
     // What a callback is told: numbers, texts, and nothing (nil).
-    using Told = std::variant<std::monostate, double, std::string_view>;
+    using Told = std::variant<std::monostate, int, double, std::string_view>;
     // Calls a callback with what it is told. It does nothing once the
     // script has failed or where the script gave none, and returns false
     // when this call made the script fail.
@@ -325,6 +338,12 @@ class Script {
     // Runs the main script in a fresh VM, [kept] there for screen.kept().
     bool run(const std::filesystem::path &main, std::string kept);
     bool read(const std::filesystem::path &path, std::string &out) const;
+    // Reads the file that argument [arg] names, [name] beside the main script, which
+    // must end with [extension]: its path as the host takes it, or empty with the
+    // error raised.
+    std::string fileArg(int arg, const std::string &name, const char *extension, std::string &bytes) const;
+    // Prints for the scripts (see setPrinter).
+    void print(const std::string &text) const;
     void releaseCallbacks();
 
     // The modules the scripts have of the engine, each in the file of its
@@ -367,15 +386,15 @@ class Script {
     GamesLister lister_;
     GamesAdder adder_;
     std::string gamesFolder_;
-    std::string run_;                      // The game games.run asked for.
-    std::string kept_;                     // What the script before kept over a reload, as JSON.
+    std::string run_;   // The game games.run asked for.
+    std::string kept_;  // What the script before kept over a reload, as JSON.
     struct Looped {
         double volume = 1;
         double pitch = 1;
     };
-    std::map<std::string, Looped> loops_;  // The loops playing, and how loud and high each was asked to be.
-    std::set<std::string> sounds_;         // The sound files known to be there.
-    double volume_ = 1;                    // How loud every sound is, 0 to 1.
+    std::map<std::string, Looped> loops_;        // The loops playing, and how loud and high each was asked to be.
+    std::map<std::string, std::string> sounds_;  // The paths of the sounds known to be there, by the scripts' names of them.
+    double volume_ = 1;                          // How loud every sound is, 0 to 1.
     std::string error_;
     long stepLimit_ = 0;
     bool strict_ = false;

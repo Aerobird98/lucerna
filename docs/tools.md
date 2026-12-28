@@ -47,8 +47,8 @@ The fourth is the folder of the engine's modules written in Nox (`lib`, where `t
 ```json
 {
     "nox.path": "C:\\tools\\nox\\nox.exe",
-    "nox.modules": ["screen", "store", "games", "sound", "rl"],
-    "nox.documents": ["docs/screen.md", "docs/store.md", "docs/sound.md", "docs/rl.md", "docs/package.md"],
+    "nox.modules": ["screen", "store", "games", "sound", "rl", "terminal", "voxel"],
+    "nox.documents": ["docs/screen.md", "docs/store.md", "docs/sound.md", "docs/rl.md", "docs/package.md", "docs/terminal.md", "docs/voxel.md"],
     "nox.libraries": ["lib"],
     "nox.testCommand": "C:\\lucerna\\build\\lucerna.exe"
 }
