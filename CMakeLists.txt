@@ -238,6 +238,13 @@ if(LUCERNA_BUILD_TESTS)
         add_test(NAME format COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/extern/nox/tools/format.py
                  --check --root ${CMAKE_CURRENT_SOURCE_DIR} $<TARGET_FILE:nox_cli>)
     endif()
+    # And the engine's C++ the one way .clang-format says, where the version
+    # is found that wrote it: each version writes some things its own way.
+    find_program(LUCERNA_CLANG_FORMAT clang-format-18)
+    if(LUCERNA_CLANG_FORMAT)
+        file(GLOB_RECURSE sources CONFIGURE_DEPENDS src/*.cpp src/*.hpp tests/*.cpp tests/*.hpp)
+        add_test(NAME format_cpp COMMAND ${LUCERNA_CLANG_FORMAT} --dry-run --Werror ${sources})
+    endif()
     # Every text the game asks for is in its languages, with its values, and
     # the game's own modules import none of its outputs.
     if(Python3_FOUND)

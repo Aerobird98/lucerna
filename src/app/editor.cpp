@@ -1,20 +1,20 @@
 // What an editor runs the program for (modes.hpp): its debugger, and the
 // tests of files.
 #ifdef LUCERNA_DAP
-#include <cstdlib>
-#include <filesystem>
-#include <memory>
-#include <string>
+    #include <cstdlib>
+    #include <filesystem>
+    #include <memory>
+    #include <string>
 
-#include "../core/disk.hpp"
-#include "../core/grid.hpp"
-#include "../script/script.hpp"
-#include "modes.hpp"
-#include "options.hpp"
+    #include "../core/disk.hpp"
+    #include "../core/grid.hpp"
+    #include "../script/script.hpp"
+    #include "modes.hpp"
+    #include "options.hpp"
 
 extern "C" {
-#include "dap.h"
-#include "test.h"
+    #include "dap.h"
+    #include "test.h"
 }
 
 namespace lucerna {

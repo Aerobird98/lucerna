@@ -9,6 +9,7 @@ For whoever changes the engine itself: what `ctest` runs, the sanitizers and fuz
 
 - `format`: every Nox script of the repository must be formatted as `nox -f` formats it.
   Nox's `tools/format.py` checks it with the nox command the build makes (`build/extern/nox/nox`); without `--check` it formats them all.
+- `format_cpp`: the engine's C++ must be as `.clang-format` says, checked where `clang-format-18` is found.
 - The core's tests.
 - Every script in `tests/engine/scripts`.
   Each `name.nox` runs as a game and gets the keys in `name.keys`, one frame (1/60 of a second) at a time.
