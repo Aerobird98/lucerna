@@ -20,21 +20,17 @@ def STEPS = [up = [0, -1], down = [0, 1], left = [-1, 0], right = [1, 0]];
 screen.run([
   key = fun(name) {
     if name == "escape" { screen.quit(); }
-    var step = STEPS[name];
-    if step != nil and walls->get(hero.x + step[0], hero.y + step[1]) == 0 {
-      hero.x += step[0];
-      hero.y += step[1];
+    var [dx, dy] = STEPS[name] or [0, 0];
+    if walls->get(hero.x + dx, hero.y + dy) == 0 {
+      hero.x += dx;
+      hero.y += dy;
     }
   },
   draw = fun() {
     screen.clear();
     var seen = rl.fov(walls, hero.x, hero.y, 8);
     for y in range(9) {
-      for x in range(20) {
-        if seen->get(x, y) == 1 {
-          screen.put(x, y, if walls->get(x, y) == 1 { "#" } else { "." }, "#998a71");
-        }
-      }
+      for x in range(20) if seen->get(x, y) == 1 { screen.put(x, y, if walls->get(x, y) == 1 { "#" } else { "." }, "#998a71"); }
     }
     screen.put(hero.x, hero.y, "@", "#ffd579");
   }

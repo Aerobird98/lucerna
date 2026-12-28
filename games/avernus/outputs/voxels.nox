@@ -38,7 +38,7 @@ var most = 2;             // and at the nearest.
 var wideness = 2 * SPAN;  // How many cells of the grid a cell of the level is wide.
 fun pixels() {
   var own = settings.get("zoom");
-  return math.max(1, math.min(most, suits + if type(own) == "number" { math.floor(own) } else { 0 }));
+  return math.max(1, math.min(most, suits + if own is "number" { math.floor(own) } else { 0 }));
 }
 // Finds them for a part of the grid of so many cells.
 fun measure(width, height) {
@@ -54,24 +54,24 @@ fun nearer(by) { settings.set("zoom", math.max(1, math.min(most, pixels() + by))
 fun centre(world) {
   var at = eye.at(world);
   if eye.away(world) { return at; }
-  var hero = poses.walks([kind = "hero", x = at.x, y = at.y]);
-  return [x = hero[0], y = hero[1]];
+  var [x, y] = poses.walks([kind = "hero", x = at.x, y = at.y]);
+  return [= x, y];
 }
 // How far on the level it is so far over the grid, as in the tile view: the
 // level lies aslant in it.
-fun way(dx, dy) { return [(2 * dy + dx) / wideness, (2 * dy - dx) / wideness]; }
+fun way(dx, dy) { [(2 * dy + dx) / wideness, (2 * dy - dx) / wideness] }
 
 // From the level to the screen and back, as in the tile view. What stands up
 // shows before the ground behind it: of the cells whose things or creatures show
 // in one of the grid's, that of which the most does is the first, and the one
 // whose ground is there the last. (The hero is in no one's way.)
-fun shown(world, x, y) { return voxel.shown(x, y); }
+fun shown(world, x, y) { voxel.shown(x, y) }
 fun onLevel(world, x, y) {
-  var at = for one in voxel.seen(x, y) { if one[2] < laid { [x = one[0], y = one[1]] } else { whose[one[2] - laid] } };
+  var at = for [cx, cy, id] in voxel.seen(x, y) { if id < laid { [x = cx, y = cy] } else { whose[id - laid] } };
   var ground = voxel.under(x, y);
   if ground != nil { at->push([x = ground[0], y = ground[1]]); }
-  return for one in at {
-    if one != nil and one.kind != "hero" and one.x >= 0 and one.y >= 0 and one.x < world.width and one.y < world.height { [x = one.x, y = one.y] }
+  return for one in at if one != nil and one.kind != "hero" and one.x >= 0 and one.y >= 0 and one.x < world.width and one.y < world.height {
+    [x = one.x, y = one.y]
   };
 }
 // A cell stands out in a colour.
@@ -107,10 +107,7 @@ fun lay(world) {
   var falls = [];
   // (Only what can be in the picture: however much is known, it costs the
   // same.)
-  for cell in voxel.cells(tile) {
-    var x = cell[0];
-    var y = cell[1];
-    if passing.hidden(x, y) { continue; }
+  for [x, y] in voxel.cells(tile) if not passing.hidden(x, y) {
     var sees = seen->get(x, y) == 1;
     for one in beside.lies(world, x, y) {
       voxel.put(one[0], x, y, UNDER - one[3], one[1], if sees { "lit" } else { "memory" }, one[2]);
@@ -119,17 +116,17 @@ fun lay(world) {
     if not sees { continue; }
     // (Blood lies on whatever the tile is.)
     if blood->get(x, y) == 1 {
-      var stain = forms.blood(x, y);
-      voxel.stain(stain[0], x, y, stain[1]);
+      var [model, turn] = forms.blood(x, y);
+      voxel.stain(model, x, y, turn);
     }
     if fire->get(x, y) == 1 {
       var burns = 0;
-      for side in forms.SIDES { burns += fire->get(x + side[0], y + side[1]) or 0; }
-      var flames = if burns > 2 { forms.blaze(x, y) } else { forms.fire(x, y) };
-      voxel.put(flames[0], x, y, beside.lift(world, x, y), flames[1], "lit", x * 5 + y * 3);
+      for [dx, dy] in forms.SIDES { burns += fire->get(x + dx, y + dy) or 0; }
+      var [model, turn] = if burns > 2 { forms.blaze(x, y) } else { forms.fire(x, y) };
+      voxel.put(model, x, y, beside.lift(world, x, y), turn, "lit", x * 5 + y * 3);
     } else if world->at("gas", x, y) != nil {
-      var cloud = forms.gas(world->at("gas", x, y), volume->get(x, y), x, y);
-      voxel.put(cloud[0], x, y, beside.lift(world, x, y), cloud[1], "lit", x * 3 + y);
+      var [model, turn] = forms.gas(world->at("gas", x, y), volume->get(x, y), x, y);
+      voxel.put(model, x, y, beside.lift(world, x, y), turn, "lit", x * 3 + y);
     }
   }
   passing.falls(falls);
@@ -138,10 +135,9 @@ fun lay(world) {
 // The cells that someone is seen to stand on. (Who floats is over them.)
 fun trodden(world) {
   var cells = [=];
-  for one in world.things .. wounds.gone() {
-    if one.kind == "item" or one.seen == false or forms.has(one, "floating") { continue; }
-    var over = poses.over(one);
-    cells[over[1] * world.width + over[0]] = true;
+  for one in world.things .. wounds.gone() if one.kind != "item" and one.seen != false and not forms.has(one, "floating") {
+    var [x, y] = poses.over(one);
+    cells[y * world.width + x] = true;
   }
   return cells;
 }
@@ -153,12 +149,11 @@ fun stand(world) {
   whose = [];
   var are = fun(one) { for #whose < voxel.count() - laid { whose->push(one); } };
   var under = trodden(world);
-  for one in world.things .. wounds.gone() {
-    if one.kind == "item" and under[one.y * world.width + one.x] { continue; }
+  for one in world.things .. wounds.gone() if not (one.kind == "item" and under[one.y * world.width + one.x]) {
     thing(world, one);
     are(one);
   }
-  passing.put(fun(x, y) { return beside.lift(world, x, y); });
+  passing.put(fun(x, y) { beside.lift(world, x, y) });
   are(nil);
   voxel.rings(passing.rings());
 }
@@ -175,9 +170,7 @@ fun draw(world, left, top, width, height, time) {
   }
   var changed = moments.goes(time);
   if made[1] != world.changes {
-    for one in poses.sees(world.things) {
-      if not forms.has(one, "floating") { happens.comes(world, one.x, one.y, poses.arrives(one)); }
-    }
+    for one in poses.sees(world.things) if not forms.has(one, "floating") { happens.comes(world, one.x, one.y, poses.arrives(one)); }
   }
   measure(width, height);
   var cols = screen.cols();
@@ -186,14 +179,14 @@ fun draw(world, left, top, width, height, time) {
   var across = cols / 2 - left - width / 2;
   var down = rows / 2 - top - height / 2;
   var middle = centre(world);
-  var off = way(across, down);
+  var [dx, dy] = way(across, down);
   // (The eye goes by two voxels at a time, which are whole pixels both ways.)
-  var whole = fun(value) { return math.round(value * SPAN / 2) * 2 / SPAN; };
-  voxel.show(0, 0, cols, rows, whole(middle.x + off[0]), whole(middle.y + off[1]), wideness);
+  var whole = fun(value) { math.round(value * SPAN / 2) * 2 / SPAN };
+  voxel.show(0, 0, cols, rows, whole(middle.x + dx), whole(middle.y + dy), wideness);
   var over = eye.at(world);
   var now = [world, world.changes, cols, rows, across, down, math.round(over.x), math.round(over.y), wideness, #wounds.gone(), passing.hiding(), #beside.left(world, world.things)];
   var other = false;
-  for i, one in now { if one != made[i] { other = true; } }
+  for i, one in now if one != made[i] { other = true; }
   if other {
     lay(world);
     made = now;
@@ -201,4 +194,4 @@ fun draw(world, left, top, width, height, time) {
   if other or changed { stand(world); }
 }
 
-return [draw = draw, centre = centre, way = way, nearer = nearer, shown = shown, onLevel = onLevel, happens = happens.happens, mark = mark];
+return [= draw, centre, way, nearer, shown, onLevel, happens = happens.happens, mark];

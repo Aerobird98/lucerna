@@ -16,8 +16,6 @@ class Course {
   var snapshots = [=];  // Copies of the game by action (see keep).
   var ears;             // Who hears the games made of it (Game.listen).
 
-  fun init(self, ears) { self.ears = ears; }
-
   // Before every SNAPSHOT_EVERY-th action of the hero, a copy of the game
   // (Game.snapshot), once: given when it is a new one. A replay goes back
   // to the last one before where it goes, and a game is loaded from the
@@ -33,9 +31,7 @@ class Course {
   // actions of the course, or 0.
   fun before(self, actions, action) {
     var at = 0;
-    for key in self.snapshots->keys() {
-      if num(key) <= action and num(key) > at and num(key) <= #actions { at = num(key); }
-    }
+    for key in self.snapshots->keys() if num(key) <= action and num(key) > at and num(key) <= #actions { at = num(key); }
     return at;
   }
 
@@ -50,7 +46,7 @@ class Course {
 
   // The course ends after so many actions: the game may go on otherwise.
   fun cut(self, count) {
-    for key in self.snapshots->keys() { if num(key) > count { self.snapshots[key] = nil; } }
+    for key in self.snapshots->keys() if num(key) > count { self.snapshots[key] = nil; }
   }
 }
 
@@ -134,7 +130,7 @@ class Replay {
   // map does not blink.
   fun catchUp(self) {
     var game = self.game;
-    var deep = fun() { return self.seekDepth != nil and game.level.depth >= self.seekDepth; };
+    var deep = fun() { self.seekDepth != nil and game.level.depth >= self.seekDepth };
     var near = self.seekDepth == nil and self.seek - game.next <= SNAPSHOT_EVERY;
     for i in range(if near { SNAPSHOT_EVERY + 1 } else { SEEK_STEPS }) {
       if game.next >= self.seek or game->caughtUp() or deep() { break; }
@@ -167,4 +163,4 @@ def CONTROLS = [
   seek = fun(replay, at) { replay->seekTo(at); }
 ];
 
-return [Course = Course, Replay = Replay, CONTROLS = CONTROLS];
+return [= Course, Replay, CONTROLS];

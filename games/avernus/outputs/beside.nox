@@ -39,8 +39,8 @@ var piles = [=];  // and what lies on each cell that was asked for.
 fun keysOf(world, tile, decor) {
   var keys = tile->copy();
   for at in decor->cells() {
-    var mark = decor->get(at[0], at[1]);
-    if not forms.about(world->name(mark)).hangs { keys->set(at[0], at[1], mark); }
+    var mark = decor->get(..at);
+    if not forms.about(world->name(mark)).hangs { keys->set(..at, mark); }
   }
   return keys;
 }
@@ -62,9 +62,9 @@ fun standing(world, things) {
 }
 
 // Who or what is on a cell, nil for nothing.
-fun on(x, y) { return ON[was.on->get(x, y) or 0]; }
+fun on(x, y) { ON[was.on->get(x, y) or 0] }
 // The key of the tile known on a cell, or of the decor on it, nil for none.
-fun known(world, x, y) { return world->name(was.key->get(x, y)); }
+fun known(world, x, y) { world->name(was.key->get(x, y)) }
 // The cells that someone who goes on is seen over still, of those that are not the
 // same with no one on them: they stay as they were as long, so that no door shuts on
 // them. (What grows closes over them.)
@@ -72,8 +72,8 @@ fun left(world, things) {
   var cells = [];
   for one in things {
     var over = poses.over(one);
-    if over[0] == one.x and over[1] == one.y { continue; }
-    var key = known(world, over[0], over[1]);
+    if same(over, [one.x, one.y]) { continue; }
+    var key = known(world, ..over);
     if key != nil and forms.about(key).low != nil and not forms.about(key).grows { cells->push(over); }
   }
   return cells;
@@ -81,24 +81,24 @@ fun left(world, things) {
 
 // A level is to be laid anew, with these `things` on it.
 fun begin(world, things) {
-  var before = if whose == world { was } else { nil };
+  var before = if whose == world { was };
   var tile = world->layer("tile");
   var decor = world->layer("decor");
   // (What is known changes seldom, next to what stands on it.)
-  var same = before != nil and #tile->changed(before.tile) == 0 and #decor->changed(before.decor) == 0;
+  var stands = before != nil and #tile->changed(before.tile) == 0 and #decor->changed(before.decor) == 0;
   var stays = if before == nil { [] } else { left(world, things) };
   whose = world;
   was = [
     tile = tile->copy(), decor = decor->copy(), trap = world->layer("trap")->copy(), on = standing(world, things),
-    keys = if same { before.keys } else { keysOf(world, tile, decor) }, damp = if same { before.damp } else { dampOf(world, tile) }
+    keys = if stands { before.keys } else { keysOf(world, tile, decor) }, damp = if stands { before.damp } else { dampOf(world, tile) }
   ];
   was.key = if #stays > 0 { was.keys->copy() } else { was.keys };
-  for at in stays { for field in ["key", "on"] { was[field]->set(at[0], at[1], before[field]->get(at[0], at[1])); } }
+  for at in stays { for field in ["key", "on"] { was[field]->set(..at, before[field]->get(..at)); } }
   if before == nil { piles = [=]; return; }
   var other = was.on->changed(before.on, 1) .. was.trap->changed(before.trap) .. was.damp->changed(before.damp) .. was.key->changed(before.key, 1);
-  for at in was.key->changed(before.key, REACH) { if not forms.about(known(world, at[0], at[1])).ground { other->push(at); } }
-  for at in was.on->changed(before.on, BEHIND) { if forms.kin(known(world, at[0], at[1])) == "wall" { other->push(at); } }
-  for at in other { piles[at[1] * world.width + at[0]] = nil; }
+  for at in was.key->changed(before.key, REACH) if not forms.about(known(world, ..at)).ground { other->push(at); }
+  for at in was.on->changed(before.on, BEHIND) if forms.kin(known(world, ..at)) == "wall" { other->push(at); }
+  for [x, y] in other { piles[y * world.width + x] = nil; }
 }
 
 // Whether open ground is known on a cell, and whether it joins a wall.
@@ -107,13 +107,13 @@ fun open(world, x, y) {
   return key != nil and forms.kin(key) != "wall";
 }
 // Whether a wall would hide open ground that is known.
-fun hides(world, x, y) { return open(world, x - 1, y) or open(world, x, y - 1) or open(world, x - 1, y - 1); }
+fun hides(world, x, y) { open(world, x - 1, y) or open(world, x, y - 1) or open(world, x - 1, y - 1) }
 // Whether a wall is cut low: where it would hide something, and where all that is
 // known beside it are walls that do, or it would stand behind them like a tower.
 fun low(world, x, y) {
   if hides(world, x, y) { return true; }
-  var beside = for side in forms.SIDES { if known(world, x + side[0], y + side[1]) != nil { side } };
-  for side in beside { if open(world, x + side[0], y + side[1]) or not hides(world, x + side[0], y + side[1]) { return false; } }
+  var beside = for side in forms.SIDES if known(world, x + side[0], y + side[1]) != nil { side };
+  for [dx, dy] in beside if open(world, x + dx, y + dy) or not hides(world, x + dx, y + dy) { return false; }
   return #beside > 0;
 }
 
@@ -121,30 +121,29 @@ fun low(world, x, y) {
 // known yet.
 fun leads(world, x, y) {
   var key = known(world, x, y);
-  return if key == nil { nil } else { not (key in ["chasm", "deep"]) and forms.kin(key) != "wall" };
+  return if key != nil { key not in ["chasm", "deep"] and forms.kin(key) != "wall" };
 }
 // The sides they lead to: an unknown one if the one across from it does, or if
 // none is known to.
 fun ways(world, x, y) {
-  var known = for side in forms.SIDES { [leads(world, x + side[0], y + side[1])] };
-  var lost = true;
-  for one in known { if one[0] { lost = false; } }
-  return for i, one in known { if one[0] or (one[0] == nil and (lost or known[(i + 2) % 4][0])) { i } };
+  var known = for [dx, dy] in forms.SIDES { leads(world, x + dx, y + dy) };
+  var lost = true not in known;
+  return for i, on in known if on or (on == nil and (lost or known[(i + 2) % 4])) { i };
 }
 
 // What lies under a tile that is no ground: what dried of it, if that is beside
 // it, what its name tells, or else the grass or the puddle on most sides of it.
 fun under(world, key, x, y) {
   var dried = forms.about(key).dries;
-  for side in forms.SIDES { if dried != nil and known(world, x + side[0], y + side[1]) == dried { return dried; } }
+  for [dx, dy] in forms.SIDES if dried != nil and known(world, x + dx, y + dy) == dried { return dried; }
   if forms.about(key).on != nil { return forms.about(key).on; }
   var most = [sward = 0, puddle = 0];
-  for side in forms.SIDES {
-    var beside = known(world, x + side[0], y + side[1]);
+  for [dx, dy] in forms.SIDES {
+    var beside = known(world, x + dx, y + dy);
     var bed = if beside == nil or beside == "puddle" { beside } else { forms.about(beside).on };
     if bed != nil and most[bed] != nil { most[bed] += 1; }
   }
-  for bed, sides in most { if sides > 2 { return bed; } }
+  for bed, sides in most if sides > 2 { return bed; }
   return "floor";
 }
 
@@ -159,19 +158,19 @@ fun meets(world, with, x, y) {
 fun joined(world, key, x, y) {
   var with = forms.about(key).joins;
   if with == nil { return []; }
-  return for i, side in forms.SIDES { if meets(world, with, x + side[0], y + side[1]) { i } };
+  return for i, [dx, dy] in forms.SIDES if meets(world, with, x + dx, y + dy) { i };
 }
 // What a tile is with `what` on it: cut low or trodden down, but not where it
 // goes on.
-fun beneath(world, key, x, y, what) { return if what == nil or #joined(world, key, x, y) > 0 { key } else { forms.low(key, what) }; }
+fun beneath(world, key, x, y, what) { if what == nil or #joined(world, key, x, y) > 0 { key } else { forms.low(key, what) } }
 // How high someone or something is above the floor, or under it, wherever it is on
 // its way: on the ground as that is laid there, but where it swims.
 fun rise(world, one) {
   var over = poses.over(one);
-  var key = known(world, over[0], over[1]);
+  var key = known(world, ..over);
   if key == "deep" { return forms.swims(one); }
   var at = poses.walks(one);
-  return voxel.ground(at[0], at[1]) - if key == nil { 0 } else { forms.about(key).soft or 0 };
+  return voxel.ground(..at) - if key == nil { 0 } else { forms.about(key).soft or 0 };
 }
 
 // How much higher than over the floor all is that is in the air over a cell.
@@ -183,8 +182,8 @@ fun lift(world, x, y) {
 // The side at which whoever is in a wall leans out of it: that it looks to, or
 // else one where the ground is open. nil for one that is in no wall.
 fun leans(world, one, side) {
-  if not (known(world, one.x, one.y) in forms.WALLS) { return nil; }
-  for at in [side, 0, 1, 2, 3] { if open(world, one.x + forms.SIDES[at][0], one.y + forms.SIDES[at][1]) { return at; } }
+  if known(world, one.x, one.y) not in forms.WALLS { return nil; }
+  for at in [side, 0, 1, 2, 3] if open(world, one.x + forms.SIDES[at][0], one.y + forms.SIDES[at][1]) { return at; }
   return nil;
 }
 
@@ -195,26 +194,26 @@ fun clear(world, one, x, y) {
   var key = known(world, x, y);
   if key == nil or forms.kin(key) != "basin" or forms.size(one) != "broad" { return off; }
   var on = joined(world, key, x, y);
-  for i, side in forms.SIDES { if not (i in on) { for axis in range(2) { off[axis] -= side[axis] * CLEAR; } } }
+  for i, side in forms.SIDES if i not in on { for axis in range(2) { off[axis] -= side[axis] * CLEAR; } }
   return off;
 }
 
 // How what shuts a way is turned, in the wall it is of: with its front, which
 // the model has toward y, to the eye.
-fun across(world, x, y) { return if open(world, x - 1, y) or open(world, x + 1, y) { 3 } else { 0 }; }
+fun across(world, x, y) { if open(world, x - 1, y) or open(world, x + 1, y) { 3 } else { 0 } }
 // Which way a tile is turned that faces something. (The eye sees two sides of
 // it: it shows its front on one before which nothing stands.)
 fun turned(world, faces, x, y) {
   if faces == "way" { return across(world, x, y); }
   if faces == "eye" { return if open(world, x, y + 1) and (forms.chance(x, y, "faces") % 2 == 0 or not open(world, x + 1, y)) { 0 } else { 3 }; }
-  for i, side in forms.SIDES { if known(world, x + side[0], y + side[1]) == faces { return i; } }
+  for i, [dx, dy] in forms.SIDES if known(world, x + dx, y + dy) == faces { return i; }
   return forms.chance(x, y, "faces") % 4;
 }
 // The style a cell is built in. A wall is built as the ground behind it, which
 // it is cut low for, or else as that before it: so a row of them is alike.
 fun style(world, x, y) {
   if not open(world, x, y) {
-    for side in AROUND { if open(world, x + side[0], y + side[1]) { return world->at("style", x + side[0], y + side[1]); } }
+    for [dx, dy] in AROUND if open(world, x + dx, y + dy) { return world->at("style", x + dx, y + dy); }
   }
   return world->at("style", x, y);
 }
@@ -229,13 +228,13 @@ fun alone(world, key, x, y) {
 // is cut low, shows both or neither, or ends beside a wall cut low, and for
 // whatever else is there.
 fun face(world, x, y) {
-  if not (known(world, x, y) in ["wall", "secretDoor"]) or low(world, x, y) { return nil; }
-  var sides = for side in [0, 1] { if open(world, x + forms.SIDES[side][0], y + forms.SIDES[side][1]) { side } };
+  if known(world, x, y) not in ["wall", "secretDoor"] or low(world, x, y) { return nil; }
+  var sides = for side in [0, 1] if open(world, x + forms.SIDES[side][0], y + forms.SIDES[side][1]) { side };
   if #sides != 1 { return nil; }
-  var along = forms.SIDES[1 - sides[0]];
+  var [dx, dy] = forms.SIDES[1 - sides[0]];
   for way in [-1, 1] {
-    var at = [x + along[0] * way, y + along[1] * way];
-    if known(world, at[0], at[1]) in forms.WALLS and low(world, at[0], at[1]) { return nil; }
+    var at = [x + dx * way, y + dy * way];
+    if known(world, ..at) in forms.WALLS and low(world, ..at) { return nil; }
   }
   return sides[0];
 }
@@ -243,33 +242,33 @@ fun face(world, x, y) {
 // there but at the cell between them, of which `ends` tells: so far as one of the
 // cells at those sides is known, or nothing would lead there.
 fun corners(world, sides, ends, x, y) {
-  var told = for side in forms.SIDES { known(world, x + side[0], y + side[1]) != nil };
-  return for i, at in CORNERS { if not (i in sides or (i + 1) % 4 in sides) and (told[i] or told[(i + 1) % 4]) and ends(x + at[0], y + at[1]) { i } };
+  var told = for [dx, dy] in forms.SIDES { known(world, x + dx, y + dy) != nil };
+  return for i, [dx, dy] in CORNERS if not (i in sides or (i + 1) % 4 in sides) and (told[i] or told[(i + 1) % 4]) and ends(x + dx, y + dy) { i };
 }
 // Those that a tile goes round: it goes on at both sides there, but not into the
 // cell between them.
 fun rounds(world, key, x, y) {
   var with = joined(world, key, x, y);
-  var ends = fun(atX, atY) { return known(world, atX, atY) != nil and not meets(world, forms.about(key).joins, atX, atY); };
-  return corners(world, for side in range(4) { if not (side in with) { side } }, ends, x, y);
+  var ends = fun(atX, atY) { known(world, atX, atY) != nil and not meets(world, forms.about(key).joins, atX, atY) };
+  return corners(world, for side in range(4) if side not in with { side }, ends, x, y);
 }
 // Whether what is built on a cell is cut low. A door is as the walls beside it
 // are, and where someone or something is in it or right behind it; and as any
 // wall is, as long as its front is not known.
 fun cutLow(world, x, y) {
-  if not (known(world, x, y) in DOORS) { return low(world, x, y); }
-  for at in [[x, y], [x - 1, y], [x, y - 1], [x - 1, y - 1]] { if on(at[0], at[1]) != nil { return true; } }
-  var way = if across(world, x, y) == 0 { [1, 0] } else { [0, 1] };
-  if not open(world, x + way[1], y + way[0]) { return hides(world, x, y); }
-  return low(world, x - way[0], y - way[1]) and low(world, x + way[0], y + way[1]);
+  if known(world, x, y) not in DOORS { return low(world, x, y); }
+  for at in [[x, y], [x - 1, y], [x, y - 1], [x - 1, y - 1]] if on(..at) != nil { return true; }
+  var [dx, dy] = if across(world, x, y) == 0 { [1, 0] } else { [0, 1] };
+  if not open(world, x + dy, y + dx) { return hides(world, x, y); }
+  return low(world, x - dx, y - dy) and low(world, x + dx, y + dy);
 }
 // Whether what is built beside a cell, itself cut low or not (`lies`), ends at
 // it: at open ground, and one that is not cut low before one that is.
-fun ends(world, lies, x, y) { return open(world, x, y) or (not lies and forms.kin(known(world, x, y)) == "wall" and cutLow(world, x, y)); }
+fun ends(world, lies, x, y) { open(world, x, y) or (not lies and forms.kin(known(world, x, y)) == "wall" and cutLow(world, x, y)) }
 // The sides at which it does.
-fun brinks(world, lies, x, y) { return for i, side in forms.SIDES { if ends(world, lies, x + side[0], y + side[1]) { i } }; }
+fun brinks(world, lies, x, y) { for i, [dx, dy] in forms.SIDES if ends(world, lies, x + dx, y + dy) { i } }
 // The corners at which it has a face as the one beside it goes on there.
-fun nooks(world, lies, faces, x, y) { return corners(world, faces, fun(atX, atY) { return ends(world, lies, atX, atY); }, x, y); }
+fun nooks(world, lies, faces, x, y) { corners(world, faces, fun(atX, atY) { ends(world, lies, atX, atY) }, x, y) }
 // All the `pieces` of what is built on a cell, and over them the pale line along
 // those of its `faces` that they have no face for, but at `sides` alone: every
 // upper edge of a wall is in the light.
@@ -287,8 +286,8 @@ fun bay(world, x, y) {
   var toX = if side == 0 { x } else { x + 1 - x % 2 * 2 };
   var toY = if side == 0 { y + 1 - y % 2 * 2 } else { y };
   if known(world, toX, toY) != nil and (face(world, toX, toY) != side or style(world, toX, toY) != style(world, x, y)) { return nil; }
-  var back = forms.SIDES[side + 2];
-  var thin = ends(world, false, x + back[0], y + back[1]) or ends(world, false, toX + back[0], toY + back[1]);
+  var [dx, dy] = forms.SIDES[side + 2];
+  var thin = ends(world, false, x + dx, y + dy) or ends(world, false, toX + dx, toY + dy);
   return forms.bay(style(world, x, y), side, thin, x, y);
 }
 // All that a wall is, cut low where it stands before open ground. What is cut
@@ -334,7 +333,7 @@ fun door(world, key, x, y) {
   var lies = cutLow(world, x, y);
   var faces = brinks(world, lies, x, y);
   var sides = brinks(world, true, x, y);
-  var way = fun(kind) { return forms.tile(if lies { "low%(kind)" } else { kind }, nil, x, y, made)[0]; };
+  var way = fun(kind) { forms.tile(if lies { "low%(kind)" } else { kind }, nil, x, y, made)[0] };
   var back = #sides == 1 and sides[0] != forms.sideOf(1, turn);
   var form = if #sides > 1 { [way("passage"), turn] } else { [way("doorway"), if back { (turn + 2) % 4 } else { turn }] };
   var others = for corner in nooks(world, lies, faces, x, y) { [corner, [way("passage"), turn]] };
@@ -347,15 +346,15 @@ fun door(world, key, x, y) {
 def EVEN = [low = [], high = []];
 fun heaves(world, key, x, y) {
   if forms.about(key).heaves == nil { return EVEN; }
-  var same = fun(i, j) { return known(world, x + i, y + j) == key; };
-  var how = for at in CORNERS {
-    if same(at[0], 0) and same(0, at[1]) and same(at[0], at[1]) { forms.heave(x + math.max(0, at[0]), y + math.max(0, at[1])) } else { nil }
+  var alike = fun(i, j) { known(world, x + i, y + j) == key };
+  var how = for [dx, dy] in CORNERS {
+    if alike(dx, 0) and alike(0, dy) and alike(dx, dy) { forms.heave(x + math.max(0, dx), y + math.max(0, dy)) } else { nil }
   };
-  return [low = for i, one in how { if one == "low" { i } }, high = for i, one in how { if one == "high" { i } }];
+  return [low = for i, one in how if one == "low" { i }, high = for i, one in how if one == "high" { i }];
 }
 
 // What a water or a pool has about such corners.
-fun rounded(kind, all, x, y) { return for i in all { forms.sided("%(kind)corner", [i, (i + 1) % 4], x, y) }; }
+fun rounded(kind, all, x, y) { for i in all { forms.sided("%(kind)corner", [i, (i + 1) % 4], x, y) } }
 
 // Adds a tile to `pile`, over what lies under it and with what it bears on it,
 // but for one that is `covered` by another.
@@ -369,7 +368,7 @@ fun heap(world, pile, key, x, y, late, covered = false) {
   var pool = forms.about(key).flows != nil;
   if pool and #sides - #round < 4 { heap(world, pile, forms.about(key).on, x, y, late, true); }
   var ground = heaves(world, key, x, y);
-  var laid = fun(what, nook = false) { return if #sides > 0 or forms.about(key).leads { forms.sided(what, sides, x, y, nil, ground.low, nook) } else { alone(world, what, x, y) }; };
+  var laid = fun(what, nook = false) { if #sides > 0 or forms.about(key).leads { forms.sided(what, sides, x, y, nil, ground.low, nook) } else { alone(world, what, x, y) } };
   var own = laid(key);
   for one in forms.pieced(own, for corner in round { [corner, laid(key, true)] }) { pile->push(one .. [if lies { late } else { 0 }, forms.sunk(key)]); }
   if #ground.high > 0 { pile->push(forms.sided(forms.about(key).heaves, [], x, y, nil, ground.high) .. [late, forms.sunk(key)]); }
@@ -382,14 +381,14 @@ fun heap(world, pile, key, x, y, late, covered = false) {
 // Whether there is land on a cell, at which a water beside it runs out.
 fun land(world, x, y) {
   var key = known(world, x, y);
-  return key != nil and not (forms.kin(key) in ["water", "chasm"]);
+  return key != nil and forms.kin(key) not in ["water", "chasm"];
 }
 // The shallows of a water by the sides at which it runs out, and about every
 // corner of the land that is all of it beside the cell.
 fun shallows(world, ground, x, y) {
   var kind = if ground == "deep" { "shelf" } else { "shore" };
-  var ends = fun(atX, atY) { return land(world, atX, atY); };
-  var sides = for i, side in forms.SIDES { if ends(x + side[0], y + side[1]) { i } };
+  var ends = fun(atX, atY) { land(world, atX, atY) };
+  var sides = for i, [dx, dy] in forms.SIDES if ends(x + dx, y + dy) { i };
   return (if #sides > 0 { [forms.sided(kind, sides, x, y)] } else { [] }) .. rounded(kind, corners(world, sides, ends, x, y), x, y);
 }
 
@@ -424,7 +423,7 @@ fun heaped(world, x, y) {
   } else if ground == "floor" {
     for side in range(4) {
       var beside = bounds(world, x, y, side);
-      var gathers = if beside == nil or (forms.about(key).bare and beside != "sill") { nil } else { forms.edge(beside, was.damp->get(x, y) == 1, side, x, y, style(world, x, y)) };
+      var gathers = if beside != nil and not (forms.about(key).bare and beside != "sill") { forms.edge(beside, was.damp->get(x, y) == 1, side, x, y, style(world, x, y)) };
       if gathers != nil { pile->push(gathers .. [late, 0]); }
     }
   }
@@ -446,10 +445,10 @@ fun lies(world, x, y) {
 // is empty as soon as the world begins anew. (What is not known stops it, so that none
 // comes out of that.)
 fun light(world) {
-  var copy = fun(name) { return world->layer(name)->copy(); };
+  var copy = fun(name) { world->layer(name)->copy() };
   var stops = copy("solid");
   stops->fill(1, world->layer("tile"), 0);
-  return [fields = [red = copy("red"), green = copy("green"), blue = copy("blue")], dark = forms.dark(world.facts), stops = stops, lamps = world.facts.lamps];
+  return [= fields = [red = copy("red"), green = copy("green"), blue = copy("blue")], dark = forms.dark(world.facts), stops, lamps = world.facts.lamps];
 }
 
-return [light = light, begin = begin, left = left, lies = lies, rise = rise, lift = lift, known = known, leans = leans, clear = clear];
+return [= light, begin, left, lies, rise, lift, known, leans, clear];

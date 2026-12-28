@@ -29,14 +29,14 @@ Nox's own modules (`math`, `string`, `list`, `map`, `json`, `serial`, `time` and
 ## Modules of its own
 
 `import name;` loads `name.nox` beside the main script, and `import folder.name;` loads `folder/name.nox`.
-A module is a script that ends in `return [...]`, a map of what it gives:
+A module is a script that ends in `return [= ...]`, a map of what it gives, each by its own name:
 
 ```
 // dice.nox
 import rl;
 var dice = rl.rng();
-fun roll(sides) { return dice->int(1, sides); }
-return [roll = roll];
+fun roll(sides) { dice->int(1, sides) }
+return [= roll];
 ```
 
 The engine's modules written in Nox, such as `turn`, are used when the game has no module of that name.

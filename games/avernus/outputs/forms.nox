@@ -154,12 +154,12 @@ def PLAIN = [=];
 def STANDS = [casts = true];  // What a figure is to the light, and an item.
 // The number of a model by its name, read the first time: one of what `its` is, a
 // table as those of TILES.
-fun model(name, its = PLAIN) { return voxel.model("voxels/%(name).vox", its.casts, its.ground or its.firm); }
+fun model(name, its = PLAIN) { voxel.model("voxels/%(name).vox", its.casts, its.ground or its.firm) }
 
-fun about(key) { return TILES[key] or PLAIN; }
-fun kin(key) { return about(key).kin or "floor"; }
-fun lift(key) { return about(key).lifts or 0; }
-fun sunk(key) { return about(key).sunk or 0; }
+fun about(key) { TILES[key] or PLAIN }
+fun kin(key) { about(key).kin or "floor" }
+fun lift(key) { about(key).lifts or 0 }
+fun sunk(key) { about(key).sunk or 0 }
 
 // Which way a model is turned: the sides of a cell, beginning with the one it
 // shows toward x.
@@ -192,14 +192,14 @@ fun chance(x, y, what, which = 0) {
 fun pick(x, y, what, many) {
   var one = chance(x, y, what) % many;
   if (x + y) % 2 != 0 {
-    var taken = for side in SIDES { chance(x + side[0], y + side[1], what) % many };
-    for i in range(many) { if one in taken { one = (one + 1) % many; } }
+    var taken = for [dx, dy] in SIDES { chance(x + dx, y + dy, what) % many };
+    for i in range(many) if one in taken { one = (one + 1) % many; }
   }
   return one;
 }
 // One of `many` for a cell, from 1, that runs on over many cells.
 fun hue(x, y, many) {
-  var at = fun(a, b) { return chance(a, b, "hue") % 100 / 100; };
+  var at = fun(a, b) { chance(a, b, "hue") % 100 / 100 };
   var i = x \ 5;
   var j = y \ 5;
   var u = x % 5 / 5;
@@ -214,26 +214,26 @@ fun hue(x, y, many) {
 def WAYS = [0, 4, 2, 6, 1, 5, 3, 7];
 // The side at which that lies which a model has at `side`, if it lies so; and
 // the ways in which what it has toward x lies at a side.
-fun sideOf(side, turn) { return ((if turn < 4 { side } else { 1 - side }) + turn) % 4; }
-fun aside(side) { return for way in WAYS { if sideOf(0, way) == side { way } }; }
+fun sideOf(side, turn) { ((if turn < 4 { side } else { 1 - side }) + turn) % 4 }
+fun aside(side) { for way in WAYS if sideOf(0, way) == side { way } }
 // The corner of a model that lies at a `corner` of the cell, if it lies so: 0
 // between the sides 0 and 1, and so on.
-fun cornerAt(corner, turn) { return (if turn < 4 { corner - turn } else { turn - corner }) % 4; }
+fun cornerAt(corner, turn) { (if turn < 4 { corner - turn } else { turn - corner }) % 4 }
 // The way in which a figure looks to a side. What it holds is in the far hand
 // where it shows its face, or it would cover that, and in the near one where it
 // shows its back, or that would hide it.
-fun turned(side) { return WAYS[side]; }
+fun turned(side) { WAYS[side] }
 
 // How one lies on a cell that has so `many` models of this name (nil for one
 // that is no number of them), and may lie in these `turns`: [model, turn].
 fun lay(name, many, turns, x, y, its = PLAIN) {
-  return [model("%(name)%(if many == nil { "" } else { pick(x, y, "model", many) + 1 })", its), turns[pick(x, y, "way", #turns)]];
+  [model("%(name)%(if many == nil { "" } else { pick(x, y, "model", many) + 1 })", its), turns[pick(x, y, "way", #turns)]]
 }
 // Where the models of what is built lie: in a folder of their style, that of
 // the halls where a level tells none.
-fun home(key, style) { return if about(key).built { "%(style or "halls")/%(key)" } else { key }; }
+fun home(key, style) { if about(key).built { "%(style or "halls")/%(key)" } else { key } }
 // What the models of a tile are named on a cell: what runs on, by its kind there.
-fun named(key, x, y, style) { return "tiles/%(home(key, style))%(if about(key).runs == nil { "" } else { hue(x, y, about(key).runs) })"; }
+fun named(key, x, y, style) { "tiles/%(home(key, style))%(if about(key).runs == nil { "" } else { hue(x, y, about(key).runs) })" }
 // How many bays there are for the walls of a style: each is two cells long and
 // another thing, built into a wall.
 def BAYS = [crypt = 4];
@@ -265,14 +265,14 @@ fun tile(key, trap, x, y, style = nil) {
 fun heave(x, y) {
   var high = hue(x + 23, y + 5, 10);
   if high <= 5 and (x % 2 != 0 or y % 2 != 0) and chance(x, y, "heave") % 5 != 0 { return "low"; }
-  return if high >= 8 { "high" } else { nil };
+  return if high >= 8 { "high" };
 }
 // The colour that the water of each style lets through. It is blue as it is made,
 // and so it is turquoise in a cave, black in a crypt and a murky green in a ruin.
 def WATERS = [halls = "#ffffff", cave = "#8cfad6", crypt = "#5c5780", ruin = "#b8c775"];
 // Whether a cell is in a grove: what grows wild does so in some parts of a
 // level, and in the others there is none.
-fun grove(x, y) { return hue(y + 41, x + 17, 8) > 4; }
+fun grove(x, y) { hue(y + 41, x + 17, 8) > 4 }
 
 // What gathers along the `side` of a floor where another tile lies beside it, nil
 // for nothing: reeds and rushes in groves where it is green, moss where a wall is
@@ -289,19 +289,19 @@ fun edge(beside, damp, side, x, y, style = nil) {
   return lay("edges/%(home(name, style))", EDGES, aside(side), x + side, y);
 }
 // The rock that goes down into a chasm under what is at a side of it.
-fun cliff(side, x, y) { return lay("tiles/cliff", about("cliff").many, aside(side), x + side, y); }
+fun cliff(side, x, y) { lay("tiles/cliff", about("cliff").many, aside(side), x + side, y) }
 
 // What a tile bears on a cell in this `style`: what runs on, only in a grove.
 fun borne(key, x, y, style = nil) {
   var many = about(key).bears or PLAIN;
-  return for i, name in many->keys() {
-    if chance(x, y, "bears", i) % 11 < many[name] and (about(name).only == nil or (style or "halls") in about(name).only) and (about(name).runs == nil or grove(x, y)) { name }
+  return for i, name in many->keys() if chance(x, y, "bears", i) % 11 < many[name] and (about(name).only == nil or (style or "halls") in about(name).only) and (about(name).runs == nil or grove(x, y)) {
+    name
   };
 }
 
 // How one of a kind lies on what bears it, each [model, turn]: right on that, if
 // its table says so (it is not turned then), else as high as it is made.
-fun upon(key, one, other) { return if about(key).atop == true { [voxel.atop(one[0], other[0], other[1]), one[1]] } else { one }; }
+fun upon(key, one, other) { if about(key).atop == true { [voxel.atop(one[0], ..other), one[1]] } else { one } }
 
 // How one of a kind made by its sides lies, if these are the `open` ones (0
 // toward x, 1 toward y, 2 and 3 against them): [model, turn], and any of the
@@ -312,12 +312,12 @@ fun upon(key, one, other) { return if about(key).atop == true { [voxel.atop(one[
 // have others of which a `nook` is taken: a quarter where it goes round a corner.
 fun sided(kind, open, x, y, style = nil, corners = [], nook = false) {
   for form in SIDED {
-    var turns = for way in WAYS { if #(for side in form.sides { if sideOf(side, way) in open { side } }) == #open { way } };
+    var turns = for way in WAYS if #(for side in form.sides if sideOf(side, way) in open { side }) == #open { way };
     if #turns == 0 { continue; }
-    if about(kind).ways == nil { turns = (for way in turns { if way < 4 { way } })[:1]; }
+    if about(kind).ways == nil { turns = (for way in turns if way < 4 { way })[:1]; }
     var name = if nook { "nook" } else { form.name };
     for of in if #corners == 0 { [] } else { SIDED } {
-      var fit = for way in turns { if #(for corner in corners { if cornerAt(corner, way) in of.sides { corner } }) == #corners { way } };
+      var fit = for way in turns if #(for corner in corners if cornerAt(corner, way) in of.sides { corner }) == #corners { way };
       if #fit > 0 {
         name = "%(name)-%(of.name)";
         turns = fit;
@@ -329,45 +329,45 @@ fun sided(kind, open, x, y, style = nil, corners = [], nook = false) {
 }
 
 // The quarters of a `form` at some `corners` of its cell.
-fun quarters(form, corners) { return [voxel.part(form[0], for corner in corners { cornerAt(corner, form[1]) }), form[1]]; }
+fun quarters([piece, turn], corners) { [voxel.part(piece, for corner in corners { cornerAt(corner, turn) }), turn] }
 // How a wall is, cut `low` or not, at a `corner` where open ground touches it and
 // no side of it does.
-fun nook(corner, low, style) { return [model("tiles/%(home(if low { "lownook" } else { "nook" }, style))"), corner]; }
+fun nook(corner, low, style) { [model("tiles/%(home(if low { "lownook" } else { "nook" }, style))"), corner] }
 // A `form` that is another at some corners of its cell: `others` are a corner and
 // the form there of each.
 fun pieced(form, others) {
   if #others == 0 { return [form]; }
-  var given = for one in others { one[0] };
-  return [quarters(form, for corner in range(4) { if not (corner in given) { corner } })] .. for one in others { quarters(one[1], [one[0]]) };
+  var given = for [corner, _] in others { corner };
+  return [quarters(form, for corner in range(4) if corner not in given { corner })] .. for [corner, other] in others { quarters(other, [corner]) };
 }
 // The pale line over a `piece` of a wall, along a `side` where what is beside
 // that is cut low and it has no face.
 fun brink(piece, side, style) {
-  return [voxel.fitted(model("tiles/%(home("brink", style))"), piece[0], piece[1] \ 4 * 4 + (piece[1] - side) % 4), side];
+  [voxel.fitted(model("tiles/%(home("brink", style))"), piece[0], piece[1] \ 4 * 4 + (piece[1] - side) % 4), side]
 }
 
 // Someone by how it looks (looksOf), and what it does: "idle", "move",
 // "strike", "asleep" or "fall" as it dies, or a move of its ACTS; the hero can
 // "shoot" too.
-fun figure(key, what) { return model("creatures/%(key)-%(what)", STANDS); }
+fun figure(key, what) { model("creatures/%(key)-%(what)", STANDS) }
 // What the hero wears, holds or has on its back, by its key, laid over its
 // figure as it does `what`.
-fun gear(key, what) { return model("gear/%(key)-%(what)", STANDS); }
+fun gear(key, what) { model("gear/%(key)-%(what)", STANDS) }
 // A fire, and a blaze: one amid others, with no ground to be seen between.
-fun fire(x, y) { return lay("air/fire", 2, WAYS, x, y); }
-fun blaze(x, y) { return lay("air/blaze", 2, WAYS, x, y); }
-fun blood(x, y) { return lay("air/blood", 4, WAYS, x, y); }
+fun fire(x, y) { lay("air/fire", 2, WAYS, x, y) }
+fun blaze(x, y) { lay("air/blaze", 2, WAYS, x, y) }
+fun blood(x, y) { lay("air/blood", 4, WAYS, x, y) }
 // What flies off someone or something: "blood", the key of a breed that has
 // none, or of the tile whose pods burst; "flask" is to be tinted.
-fun spray(what) { return model("air/spray-%(what)"); }
+fun spray(what) { model("air/spray-%(what)") }
 // What someone is to the tile it is on: "broad", or "someone".
-fun size(one) { return if one.breed in BROAD { "broad" } else { "someone" }; }
+fun size(one) { if one.breed in BROAD { "broad" } else { "someone" } }
 // What a tile is with "someone" on it, one that is "broad", a "fire", or an
 // "item" alone.
 fun low(key, on) {
   var tile = about(key);
   if tile.shuts and on == "item" { return key; }
-  return (if on == "broad" { tile.shoved } else { nil }) or tile.low or key;
+  return (if on == "broad" { tile.shoved }) or tile.low or key;
 }
 // A kind of item: its own model, or that of what it seems made of.
 fun kind(key, category, seems) {
@@ -389,19 +389,19 @@ fun lies(item, x, y) {
 // category and seems; a bolt has only its key, which may be that of a scroll or
 // a potion too.
 fun flight(item, dx, dy) {
-  if item.category != nil and not (item.key in MISSILES) { return [model = kind(item.key, item.category, item.seems), turn = 0, rise = HAND]; }
+  if item.category != nil and item.key not in MISSILES { return [model = kind(item.key, item.category, item.seems), turn = 0, rise = HAND]; }
   var slant = 2 * math.min(math.abs(dx), math.abs(dy)) >= math.max(math.abs(dx), math.abs(dy)) and dx != 0;
   var turn = if not slant { toward(dx, dy) } else if dy > 0 { if dx > 0 { 0 } else { 1 } } else if dx < 0 { 2 } else { 3 };
   var name = "flights/%(item.key)-%(if slant { "slant" } else { "straight" })";
-  return [model = model(name), tail = if item.category == nil { model("%(name)-tail") } else { nil }, turn = turn, rise = 0];
+  return [= model = model(name), tail = if item.category == nil { model("%(name)-tail") }, turn, rise = 0];
 }
 // What shows for a moment on a cell: "burst", "current", "notice", or a ring
 // that runs out ("splash", "trap", "howl", "alarm").
-fun air(name) { return model("air/%(name)"); }
+fun air(name) { model("air/%(name)") }
 
 // Whether someone is known to have a condition (of one only felt nothing is).
 fun has(one, key) {
-  for condition in one.conditions or [] { if condition.key == key { return true; } }
+  for condition in one.conditions or [] if condition.key == key { return true; }
   return false;
 }
 // Whose figure someone has: that of its breed, or another for a bat that is
@@ -417,7 +417,7 @@ fun figureOf(one, what) {
   return figure("%(if what == "fall" { one.breed or "hero" } else { looksOf(one) })%(if coat == 0 { "" } else { coat + 1 })", what);
 }
 // How high someone is.
-fun top(one) { return HEADS[looksOf(one)][2]; }
+fun top(one) { HEADS[looksOf(one)][2] }
 // How far under the floor someone or something is that is in deep water: a thing
 // floats, and the back of one that is flat shows.
 fun swims(one) {
@@ -427,17 +427,17 @@ fun swims(one) {
 // What shows a condition on someone: [model, x, y, z], beside its cell by
 // parts of it and over its foot, for one that looks to a side; nil for one not
 // worn.
-fun worn(key) { return model("worn/%(key)"); }
+fun worn(key) { model("worn/%(key)") }
 fun wears(one, key, side) {
   if WORN[key] == nil { return nil; }
   if WORN[key] == "feet" { return [worn(key), 0, 0, 0]; }
   // (The models are made for the hero.)
   if WORN[key] == "body" { return [worn(key), 0, 0, (top(one) - HEADS.hero[2]) \ 2]; }
-  var head = HEADS[looksOf(one)];
-  var way = SIDES[side];
-  return [worn(key), way[0] * head[0] / 32, way[1] * head[0] / 32, (if one.asleep == true { math.min(head[1], 8) } else { head[1] }) - BROW];
+  var [ahead, high, _] = HEADS[looksOf(one)];
+  var [dx, dy] = SIDES[side];
+  return [worn(key), dx * ahead / 32, dy * ahead / 32, (if one.asleep == true { math.min(high, 8) } else { high }) - BROW];
 }
-fun skin(key) { return key in SKIN; }
+fun skin(key) { key in SKIN }
 // The light where no lamp reaches, and the hue of what is remembered: the
 // blue of the night on the first level, and on the way down to the last the
 // more of the hue of wine. All are as bright.
@@ -451,11 +451,11 @@ fun dark(facts) {
   if facts.swimming { return WATER; }
   if facts.dreaming { return DREAM; }
   var place = facts.place;
-  var own = looks.between(DARK[0], DARK[1], (place.depth - 1) / (place.depths - 1));
+  var own = looks.between(..DARK, (place.depth - 1) / (place.depths - 1));
   return if MOODS[place.mood] == nil { own } else { looks.between(own, MOODS[place.mood], 0.5) };
 }
 
 // A gas is as many clouds as there is of it, and turned another way on every cell.
-fun gas(key, volume, x, y) { return lay("air/%(key)%(if volume <= 3 { 1 } else if volume <= 6 { 2 } else { 3 })", nil, WAYS, x, y); }
+fun gas(key, volume, x, y) { lay("air/%(key)%(if volume <= 3 { 1 } else if volume <= 6 { 2 } else { 3 })", nil, WAYS, x, y) }
 
-return [ACTS = ACTS, COATS = COATS, WALLS = WALLS, BAYS = BAYS, bay = bay, SIDES = SIDES, sideOf = sideOf, cornerAt = cornerAt, turned = turned, toward = toward, about = about, kin = kin, chance = chance, tile = tile, edge = edge, WATERS = WATERS, cliff = cliff, sunk = sunk, borne = borne, upon = upon, heave = heave, sided = sided, figure = figure, figureOf = figureOf, quarters = quarters, nook = nook, pieced = pieced, brink = brink, fire = fire, blaze = blaze, blood = blood, spray = spray, lift = lift, size = size, low = low, gas = gas, kind = kind, flight = flight, lies = lies, air = air, top = top, worn = worn, wears = wears, skin = skin, dark = dark, has = has, looksOf = looksOf, gear = gear, swims = swims, DEEPLINGS = DEEPLINGS, NECK = NECK];
+return [= ACTS, COATS, WALLS, BAYS, bay, SIDES, sideOf, cornerAt, turned, toward, about, kin, chance, tile, edge, WATERS, cliff, sunk, borne, upon, heave, sided, figure, figureOf, quarters, nook, pieced, brink, fire, blaze, blood, spray, lift, size, low, gas, kind, flight, lies, air, top, worn, wears, skin, dark, has, looksOf, gear, swims, DEEPLINGS, NECK];

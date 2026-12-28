@@ -7,8 +7,8 @@ import core.level;
 import core.texts;
 
 // An actor by its name, and by where it is, for what is found wrong.
-fun called(actor) { return texts.say(actor->named()); }
-fun placed(actor) { return "%(called(actor)) at %(actor.x),%(actor.y)"; }
+fun called(actor) { texts.say(actor->named()) }
+fun placed(actor) { "%(called(actor)) at %(actor.x),%(actor.y)" }
 
 // The faults of a game as it is now; an empty list if there are none.
 fun faults(game) {
@@ -23,8 +23,7 @@ fun faults(game) {
   // is not in the way).
   var at = [=];
   var actors = [hero] .. game.monsters;
-  for actor in actors {
-    if not actor->alive() { continue; }
+  for actor in actors if actor->alive() {
     if actor.hp > actor.maxHp { found->push("%(placed(actor)) has %(actor.hp) of %(actor.maxHp) hp"); }
     if map->tile(actor.x, actor.y) == nil {
       found->push("%(placed(actor)) is off the level");
@@ -72,4 +71,4 @@ fun check(game) {
   if #found > 0 { error("broken in seed %(game.seed), action %(game.next): " .. found->join("; ")); }
 }
 
-return [faults = faults, check = check];
+return [= faults, check];

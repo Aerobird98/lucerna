@@ -25,7 +25,7 @@ fun rooms(seed = 5) {
   game.hero.x = 7;
   game.hero.y = 5;
   game->look();
-  return [game = game, x = 8, y = 5];
+  return [= game, x = 8, y = 5];
 }
 
 // A turn of an actor's: a step, and what follows on every turn.
@@ -41,7 +41,7 @@ fun testOneStepGoesThroughADoorAndItShutsBehind() {
   var made = rooms();
   var game = made.game;
   var hero = game.hero;
-  var door = fun() { return game.level->tile(made.x, made.y); };
+  var door = fun() { game.level->tile(made.x, made.y) };
   assert(walks(game, hero, 1, 0) and hero.x == made.x and door() == level.OPEN_DOOR, "the hero is not in the door: %(hero.x)");
   assert(game.seen->get(made.x + 4, made.y) == 1 and game.seen->get(made.x - 4, made.y) == 1, "the doorway shows but one of its rooms");
   assert(walks(game, hero, 1, 0) and door() == level.DOOR, "the door stays open behind the hero");
@@ -66,8 +66,7 @@ fun testASecretDoorOpensToWhoKnowsOfIt() {
 // A beast stays behind a shut door, whatever it would there; an open one is
 // a way for all.
 fun testAShutDoorKeepsABeastOut() {
-  for key, breed in monsters.BREEDS {
-    if breed.lives != nil { continue; }
+  for key, breed in monsters.BREEDS if breed.lives == nil {
     var made = rooms();
     var game = made.game;
     var one = scene.put(game, key, made.x + 1, made.y);
@@ -117,7 +116,7 @@ fun testNothingSlidesThroughAShutDoor() {
     var game = made.game;
     game.level->setTile(made.x, made.y, tile);
     var put = 0;
-    for n in range(40) { if game->place(items.Item("dagger"), made.x - 1, made.y) { put += 1; } }
+    for n in range(40) if game->place(items.Item("dagger"), made.x - 1, made.y) { put += 1; }
     // (The room is five cells by five, less the hero's; the one it is put
     // on holds one all the same.)
     assert(put == 25, "%(put) things fit into the room");
@@ -145,10 +144,10 @@ fun testADoorOutOfSightDoesNotTellWhoGoesThrough() {
   var goblin = scene.put(game, "goblin", made.x + 1, made.y);
   walks(game, goblin, -1, 0);
   game->look();
-  assert("%(tile())" == "%(["openDoor", 0])", "a goblin in the door does not show: %(tile())");
+  assert(same(tile(), ["openDoor", 0]), "a goblin in the door does not show: %(tile())");
   // The same with the hero walled in elsewhere.
   for x in range(17, 20) { for y in range(4, 7) { game.level->setTile(x, y, if x == 18 and y == 5 { level.FLOOR } else { level.WALL }); } }
   hero.x = 18;
   game->look();
-  assert(game.seen->get(made.x, made.y) == 0 and "%(tile())" == "%(["door", 1])", "the door tells who is in it: %(tile())");
+  assert(game.seen->get(made.x, made.y) == 0 and same(tile(), ["door", 1]), "the door tells who is in it: %(tile())");
 }

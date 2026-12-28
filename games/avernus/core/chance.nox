@@ -4,7 +4,7 @@
 // The key of one of `kinds` (a map or a list), each as likely as its
 // `frequency` says beside the others', or as `weigh`, a fun(key, kind),
 // does: nil for one that cannot be. Nil when none can.
-fun pick(dice, kinds, weigh = fun(key, kind) { return kind.frequency; }) {
+fun pick(dice, kinds, weigh = fun(key, kind) { kind.frequency }) {
   var weights = [=];
   for key, kind in kinds {
     var weight = weigh(key, kind);
@@ -14,6 +14,6 @@ fun pick(dice, kinds, weigh = fun(key, kind) { return kind.frequency; }) {
 }
 
 // A whole number of a range [least, most], each as likely.
-fun within(dice, span) { return dice->int(span[0], span[1]); }
+fun within(dice, span) { dice->int(..span) }
 
-return [pick = pick, within = within];
+return [= pick, within];

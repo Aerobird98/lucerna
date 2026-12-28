@@ -74,9 +74,7 @@ fun counts(tally, what, wanted = nil) {
     if values[0] != what { continue; }
     var fits = true;
     if wanted != nil {
-      for at, part in parts {
-        if wanted[part] != nil and wanted[part] != values[at + 1] { fits = false; }
-      }
+      for at, part in parts if wanted[part] != nil and wanted[part] != values[at + 1] { fits = false; }
     }
     if fits { out->push(count); }
   }
@@ -91,7 +89,7 @@ fun counted(tally, what, wanted = nil) {
 // The count of it, if it is counted: the first thing every game does
 // with what happens in it (see play.HEEDS).
 fun count(game, what, actor, about) {
-  var parts = if what != nil { COUNTS[what] } else { nil };
+  var parts = if what != nil { COUNTS[what] };
   if parts == nil { return; }
   var key = what;
   for part in parts {
@@ -101,8 +99,6 @@ fun count(game, what, actor, about) {
       if actor != nil and actor->heroic() { "hero" } else { "monster" }
     } else if about != nil {
       about[part]
-    } else {
-      nil
     };
     key ..= BETWEEN .. match type(value) {
       "object" { game->who(value) }
@@ -113,4 +109,4 @@ fun count(game, what, actor, about) {
   game->count(key);
 }
 
-return [COUNTS = COUNTS, counts = counts, counted = counted, count = count];
+return [= COUNTS, counts, counted, count];

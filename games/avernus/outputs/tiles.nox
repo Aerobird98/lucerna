@@ -30,7 +30,7 @@ fun centre(world) {
 }
 // How far on the level it is so many cells across the grid and down, or parts of
 // them, as [x, y].
-fun way(dx, dy) { return [dx, dy]; }
+fun way(dx, dy) { [dx, dy] }
 // (A sign has one size.)
 fun nearer(by) {}
 // The cell of the level at the top left of the grid, which may lie beyond its
@@ -46,22 +46,24 @@ fun camera(world) {
 fun shown(world, x, y) {
   if part.width == 0 { return nil; }
   var from = camera(world);
-  var at = [x - from.x, y - from.y];
-  return if at[0] < 0 or at[1] < 0 or at[0] >= screen.cols() or at[1] >= screen.rows() { nil } else { at };
+  x -= from.x;
+  y -= from.y;
+  return if 0 <= x < screen.cols() and 0 <= y < screen.rows() { [x, y] };
 }
 fun onLevel(world, x, y) {
   if part.width == 0 { return []; }
   var from = camera(world);
-  var at = [x = x + from.x, y = y + from.y];
-  return if at.x < 0 or at.y < 0 or at.x >= world.width or at.y >= world.height { [] } else { [at] };
+  x += from.x;
+  y += from.y;
+  return if 0 <= x < world.width and 0 <= y < world.height { [[= x, y]] } else { [] };
 }
 // Something happened (an event of the world): the signs of sights.nox alone
 // show it here.
-fun happens(world, name, about) { return false; }
+fun happens(world, name, about) { false }
 // A cell stands out in a colour behind what is on it.
 fun mark(world, x, y, color) {
   var at = shown(world, x, y);
-  if at != nil { screen.put(at[0], at[1], nil, nil, color); }
+  if at != nil { screen.put(..at, nil, nil, color); }
 }
 
 // The view draws a world (lib/world.nox) and reads nothing of the game:
@@ -96,7 +98,7 @@ fun signs(world) {
 // from `left`, `top`, which nothing else on the screen takes. `time` is the
 // seconds gone by, for what moves by itself.
 fun draw(world, left, top, width, height, time) {
-  part = [left = left, top = top, width = width, height = height];
+  part = [= left, top, width, height];
   var beat = math.floor(time * 5);
   var from = camera(world);
   var cols = screen.cols();
@@ -110,15 +112,15 @@ fun draw(world, left, top, width, height, time) {
   lay("known", nil, nil);
   lay("seen", world->layer("seen"), nil);
   lay("seen", world->layer("blood"), palette.blood);
-  var on = fun(layer) { return world->layer(layer)->cells(nil, from.x, from.y, cols, rows); };
+  var on = fun(layer) { world->layer(layer)->cells(nil, from.x, from.y, cols, rows) };
   var dreaming = world.facts.dreaming;
   var under = world.facts.swimming;
-  for at in if dreaming or under { on("seen") } else { [] } {
-    screen.put(at[0] - from.x, at[1] - from.y, nil, looks.sway(at[0], at[1], beat, dreaming, under), if under { palette.blue0 } else { nil });
+  for [x, y] in if dreaming or under { on("seen") } else { [] } {
+    screen.put(x - from.x, y - from.y, nil, looks.sway(x, y, beat, dreaming, under), if under { palette.blue0 });
   }
   // What is on a cell: a flame over the tile, or a gas's colour behind it.
-  for at in on("fire") { screen.put(at[0] - from.x, at[1] - from.y, looks.FIRE, looks.flame(flicker)); }
-  for at in on("gas") { screen.put(at[0] - from.x, at[1] - from.y, nil, nil, looks.gas(world->at("gas", at[0], at[1]), world->layer("volume")->get(at[0], at[1]))); }
+  for [x, y] in on("fire") { screen.put(x - from.x, y - from.y, looks.FIRE, looks.flame(flicker)); }
+  for [x, y] in on("gas") { screen.put(x - from.x, y - from.y, nil, nil, looks.gas(world->at("gas", x, y), world->layer("volume")->get(x, y))); }
   // The things, in the order the world has them, where they are on the grid.
   for thing in world.things {
     var x = thing.x;
@@ -156,4 +158,4 @@ fun draw(world, left, top, width, height, time) {
   screen.shade(0, 0, cols, rows, [red = world->layer("red"), green = world->layer("green"), blue = world->layer("blue")], from.x, from.y, world->layer("seen"), DARK);
 }
 
-return [draw = draw, centre = centre, way = way, nearer = nearer, shown = shown, onLevel = onLevel, happens = happens, mark = mark];
+return [= draw, centre, way, nearer, shown, onLevel, happens, mark];

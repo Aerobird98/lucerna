@@ -12,20 +12,20 @@ var keepers = [];
 
 // One more who keeps what shows for a moment: `goes` lets go what is over and
 // says whether anything shows other than before, `forget` lets go of all.
-fun keeps(goes, forget) { keepers->push([goes, forget]); }
+fun keeps(goes, forget) { keepers->push([= goes, forget]); }
 
-fun now() { return clock; }
+fun now() { clock }
 // How many poses have gone by since then.
-fun poses(since) { return math.floor((clock - since) / POSE + 0.001); }
+fun poses(since) { math.floor((clock - since) / POSE + 0.001) }
 
 // It is so many seconds. Whether anything shows other than before.
 fun goes(time) {
   clock = time;
   var changed = false;
-  for one in keepers { if one[0]() { changed = true; } }
+  for keeper in keepers { changed = keeper.goes() or changed; }
   return changed;
 }
 // Another world, with others in it.
-fun forget() { for one in keepers { one[1](); } }
+fun forget() { for keeper in keepers { keeper.forget(); } }
 
-return [POSE = POSE, TICK = TICK, keeps = keeps, now = now, poses = poses, goes = goes, forget = forget];
+return [= POSE, TICK, keeps, now, poses, goes, forget];

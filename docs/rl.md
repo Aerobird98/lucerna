@@ -164,10 +164,8 @@ var made = rl.dungeon(81, 41, dice, [
     ]]
   ]
 ]);
-for room in made.rooms {
-  if room.shape == "plan" {
-    for mark in room.marks { print(room.plan, mark[0], mark[1], mark[2]); }
-  }
+for room in made.rooms if room.shape == "plan" {
+  for [x, y, sign] in room.marks { print(room.plan, x, y, sign); }
 }
 ```
 
@@ -216,8 +214,8 @@ A level need not be built one way all over.
 `quarters` is a list of ways to build, each a map of what is otherwise there:
 
 ```
-var made = rl.dungeon(81, 41, dice, [
-  roomSize = 3, planned = 0.3, plans = plans,
+var made = rl.dungeon(81, 41, dice, [=
+  roomSize = 3, planned = 0.3, plans,
   quarters = [
     [roomSize = 1, winding = 0.9, planned = 0.1],
     [roomSize = 5, caves = 0.5, group = "hall"]

@@ -52,8 +52,8 @@ A table of content holds no words of its own: `texts.dress(KINDS, "item")` puts 
 So a new potion is an entry in `items.KINDS` and its `name` and `about` in `languages/english.nox` under the same key.
 
 What the game tells the hero it says by path and values too, never in words of its own.
-It says `game->say("message.find.door", [=])`, or `game->told(actor, "message.dive.under", [=])` for the `you` or the `it` of it.
-`turn.fail(texts.line("message.item.noCharge", [=]))` says why an action cannot be done.
+It says `game->say("message.find.door")`, or `game->told(actor, "message.dive.under")` for the `you` or the `it` of it.
+`turn.fail(texts.line("message.item.noCharge"))` says why an action cannot be done.
 
 The log keeps what was said, not its words: a line is its path and its values (`texts.line`).
 Whoever reads it puts it into words (`texts.say`), so a game reads in the language it is read in.

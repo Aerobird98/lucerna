@@ -52,13 +52,13 @@ class Sights {
     self.hidden->update(seconds);
     if not self->busy() { self.world->release("sights"); }
   }
-  fun busy(self) { return self.acts->busy() or self.hidden->busy(); }
+  fun busy(self) { self.acts->busy() or self.hidden->busy() }
   // An effect of what happens now begins.
   fun show(self, effect) { (if self.own { self.hidden } else { self.acts })->show(effect); }
   // Draws the effects playing, where the view has their cells.
   fun draw(self) {
     var world = self.world;
-    self.acts->draw(fun(x, y) { return views.now().shown(world, x, y); });
+    self.acts->draw(fun(x, y) { views.now().shown(world, x, y) });
   }
   // Nothing plays any more: the game is elsewhere.
   fun clear(self) {
@@ -68,8 +68,8 @@ class Sights {
   }
 
   // Whether a cell is in sight, and whether the view shows it.
-  fun seen(self, x, y) { return self.world->layer("seen")->get(x, y) == 1; }
-  fun shown(self, x, y) { return views.now().shown(self.world, x, y) != nil; }
+  fun seen(self, x, y) { self.world->layer("seen")->get(x, y) == 1 }
+  fun shown(self, x, y) { views.now().shown(self.world, x, y) != nil }
 
   // A sign on a cell of the level for a while, after a wait; nothing where
   // the cell is not on the screen.
@@ -112,7 +112,7 @@ class Sights {
       var length = math.sqrt(dx * dx + dy * dy);
       var speed = sparks->int(math.round(pace.speed[0] * 100), math.round(pace.speed[1] * 100)) / 100;
       var path = [];
-      for frame in range(1, sparks->int(pace.frames[0], pace.frames[1]) + 1) {
+      for frame in range(1, sparks->int(..pace.frames) + 1) {
         var x = math.floor(x0 + 0.5 + dx / length * speed * frame);
         var y = math.floor(y0 + 0.5 + dy / length * speed * frame);
         // A drop stops at what stops a look, and out of sight.
@@ -134,16 +134,14 @@ SIGHTS = [
   // rules.pace.flight seconds.
   flies = fun(sights, about) {
     var look = looks.flight(about);
-    sights->show(stage.Missile(about.path, look[0], look[1], rules.pace.flight));
+    sights->show(stage.Missile(about.path, ..look, rules.pace.flight));
   },
   // Cells light up in a colour where the hero sees them: a blow, a bolt
   // and where it bursts, lightning, a flask that shatters. [cells, what they
   // are of: bolt, item or flash, and wait: the seconds until then, if any].
   flashes = fun(sights, about) {
     var color = looks.flash(about);
-    for cell in about.cells {
-      if sights->seen(cell[0], cell[1]) { sights->flash(cell[0], cell[1], color, about.wait or 0); }
-    }
+    for cell in about.cells if sights->seen(..cell) { sights->flash(..cell, color, about.wait or 0); }
   },
   // A monster notices the hero: "!" above it.
   notices = fun(sights, about) {
@@ -159,7 +157,7 @@ SIGHTS = [
     var at = about.at;
     if at == nil or not sights->shown(at.x, at.y - 2) { return; }
     var look = looks.kind(about.item.key, about.item.category, about.item.seems);
-    sights->show(stage.Missile([[at.x, at.y - 1], [at.x, at.y - 2]], look[0], look[1], PACE.sign / 2));
+    sights->show(stage.Missile([[at.x, at.y - 1], [at.x, at.y - 2]], ..look, PACE.sign / 2));
   },
   // Someone goes into deep water or comes out, or under it or up: a ring
   // of ripples.
@@ -167,9 +165,7 @@ SIGHTS = [
     var at = about.at;
     if at == nil { return; }
     for dy in range(-1, 2) {
-      for dx in range(-1, 2) {
-        if dx != 0 or dy != 0 { sights->sign(at.x + dx, at.y + dy, "~", palette.blue3, 0, PACE.sign); }
-      }
+      for dx in range(-1, 2) if dx != 0 or dy != 0 { sights->sign(at.x + dx, at.y + dy, "~", palette.blue3, 0, PACE.sign); }
     }
   },
   // A trap goes off: its sign flashes where it was, or above whoever
@@ -187,7 +183,7 @@ SIGHTS = [
   // Swamp gas explodes: the cells it burns in flash in the colours of
   // fire.
   explode = fun(sights, about) {
-    for cell in about.cells { sights->flash(cell[0], cell[1], looks.flame(sights.sparks), 0); }
+    for cell in about.cells { sights->flash(..cell, looks.flame(sights.sparks), 0); }
   },
   // A monster dies in sight: drops fly apart, red from one of flesh, its
   // own colour from another.
@@ -201,8 +197,8 @@ SIGHTS = [
   heals = fun(sights, about) {
     var who = about.who;
     if who == nil { return; }
-    for at in [[-1, 0, "-"], [1, 0, "-"], [0, -1, "|"], [0, 1, "|"]] {
-      sights->sign(who.x + at[0], who.y + at[1], at[2], palette.green3, 0, PACE.sign);
+    for [dx, dy, sign] in [[-1, 0, "-"], [1, 0, "-"], [0, -1, "|"], [0, 1, "|"]] {
+      sights->sign(who.x + dx, who.y + dy, sign, palette.green3, 0, PACE.sign);
     }
   },
   // Someone the hero knows of is elsewhere at once: drops fly from
@@ -211,7 +207,7 @@ SIGHTS = [
     var who = about.who;
     if who == nil { return; }
     var from = about.from;
-    var path = for cell in rl.line(from[0], from[1], who.x, who.y)[1:] { if sights->shown(cell[0], cell[1]) { cell } };
+    var path = for cell in rl.line(..from, who.x, who.y)[1:] if sights->shown(..cell) { cell };
     if #path == 0 { return; }
     var colors = [palette.sky3, palette.blue3, palette.violet3, palette.grey4];
     for i, color in colors {
@@ -224,10 +220,9 @@ SIGHTS = [
   mapped = fun(sights, about) {
     var at = about.at;
     var cells = [];
-    for cell in about.cells {
-      if not sights->shown(cell[0], cell[1]) { continue; }
-      var far = rl.steps(cell[0], cell[1], at.x, at.y);
-      cells->push([cell[0], cell[1], math.min(PACE.map, far * PACE.mapStep)]);
+    for [x, y] in about.cells if sights->shown(x, y) {
+      var far = rl.steps(x, y, at.x, at.y);
+      cells->push([x, y, math.min(PACE.map, far * PACE.mapStep)]);
     }
     if #cells > 0 { sights->show(stage.Curtain(cells)); }
   },
@@ -242,8 +237,8 @@ SIGHTS = [
   // A bell rings: the same in gold, where it was set off.
   alarm = fun(sights, about) {
     if about.x == nil or not sights->seen(about.x, about.y) { return; }
-    for at in [[-1, ">"], [1, "<"]] { sights->sign(about.x + at[0], about.y, at[1], palette.gold3, 0, PACE.sign); }
+    for [dx, sign] in [[-1, ">"], [1, "<"]] { sights->sign(about.x + dx, about.y, sign, palette.gold3, 0, PACE.sign); }
   }
 ];
 
-return [Sights = Sights, SIGHTS = SIGHTS];
+return [= Sights, SIGHTS];

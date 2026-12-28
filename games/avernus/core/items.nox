@@ -399,8 +399,7 @@ class Lore {
     self.looks = [=];
     if dice == nil { return; }
     var left = [=];  // The looks of a category not given out yet.
-    for name, category in CATEGORIES {
-      if category.looks == nil or category.titled { continue; }
+    for name, category in CATEGORIES if category.looks != nil and not category.titled {
       left[name] = category.looks[:];
       dice->shuffle(left[name]);
     }
@@ -431,7 +430,7 @@ class Lore {
   }
 
   // (A plain kind is known to all from the start.)
-  fun knows(self, key) { return self.known[key] == true or KINDS[key].plain == true; }
+  fun knows(self, key) { self.known[key] == true or KINDS[key].plain == true }
   fun learn(self, key) { if self.learns { self.known[key] = true; } }
 }
 
@@ -445,33 +444,36 @@ fun enchantOf(item, strength) {
 }
 
 // Every enchantment is worth 6.5% more, as in Brogue.
-fun bonus(item, strength) { return rules.combat.enchant ** enchantOf(item, strength); }
+fun bonus(item, strength) { rules.combat.enchant ** enchantOf(item, strength) }
 // The damage of an item, from a [least, most] of its kind: as strong as
 // its enchantment and its magic make it, and at least 1.
 fun dealt(item, strength, damage) {
-  return for n in damage { math.max(1, math.round(magic.own(item, "damage", n * bonus(item, strength)))) };
+  for n in damage { math.max(1, math.round(magic.own(item, "damage", n * bonus(item, strength)))) }
 }
-fun damageOf(item, strength) { return dealt(item, strength, item.kind.damage); }
+fun damageOf(item, strength) { dealt(item, strength, item.kind.damage) }
 // The damage of a weapon thrown: its `thrown`, if it is made for it.
-fun thrownOf(item, strength) { return dealt(item, strength, item.kind.thrown or item.kind.damage); }
+fun thrownOf(item, strength) { dealt(item, strength, item.kind.thrown or item.kind.damage) }
 // The damage of a shot from a weapon that shoots.
-fun shotOf(item, strength) { return dealt(item, strength, item.kind.shot); }
-fun accuracyOf(item, strength) { return math.round(magic.own(item, "accuracy", item.kind.accuracy * bonus(item, strength))); }
-fun armourOf(item, strength) { return math.max(0, math.round(magic.own(item, "armour", item.kind.armour + enchantOf(item, strength)))); }
+fun shotOf(item, strength) { dealt(item, strength, item.kind.shot) }
+fun accuracyOf(item, strength) { math.round(magic.own(item, "accuracy", item.kind.accuracy * bonus(item, strength))) }
+fun armourOf(item, strength) { math.max(0, math.round(magic.own(item, "armour", item.kind.armour + enchantOf(item, strength)))) }
+
+// A line that tells how much at least and at most, with what else it tells.
+fun spanned(key, [least, most], values = [=]) { texts.line(key, [= least, most] .. values) }
 
 // What an item weighs: a heap, as many as are in it.
-fun weightOf(item) { return item.count * magic.own(item, "weight", item.kind.weight or WEIGHTS[item.kind.category]); }
+fun weightOf(item) { item.count * magic.own(item, "weight", item.kind.weight or WEIGHTS[item.kind.category]) }
 
 // Whether those of a kind stack: lie in one heap, one place in the
 // backpack. They are alike to the last (a potion's or scroll's look is
 // its kind's), unlike a weapon of its own magic or a wand of its own
 // charges. What comes in numbers (a kind's `count`) stacks too.
-fun stacks(kind) { return kind.count != nil or CATEGORIES[kind.category].stacks == true; }
+fun stacks(kind) { kind.count != nil or CATEGORIES[kind.category].stacks == true }
 
 // Whether each use of a kind takes a charge; and whether one learns what
 // a kind is by using it on oneself (what takes charges is for others).
-fun charges(kind) { return CATEGORIES[kind.category].charges == true; }
-fun tried(kind) { return CATEGORIES[kind.category].looks != nil and not charges(kind); }
+fun charges(kind) { CATEGORIES[kind.category].charges == true }
+fun tried(kind) { CATEGORIES[kind.category].looks != nil and not charges(kind) }
 
 // What an actor carries all together.
 fun carried(actor) {
@@ -482,22 +484,22 @@ fun carried(actor) {
 
 // Whether an actor can take up one more item and still move: the rule for
 // everyone. burdens: whether it would slow the actor down.
-fun canCarry(actor, item) { return actor.load + weightOf(item) < actor.strength * IMMOBILE; }
-fun burdens(actor, item) { return actor.load + weightOf(item) > actor.strength; }
-fun immobile(actor) { return actor.load >= actor.strength * IMMOBILE; }
+fun canCarry(actor, item) { actor.load + weightOf(item) < actor.strength * IMMOBILE }
+fun burdens(actor, item) { actor.load + weightOf(item) > actor.strength }
+fun immobile(actor) { actor.load >= actor.strength * IMMOBILE }
 
 // The first of some things that `fits`, a fun(item), if given; or nil.
 fun first(things, fits = nil) {
-  for item in things { if fits == nil or fits(item) { return item; } }
+  for item in things if fits == nil or fits(item) { return item; }
   return nil;
 }
 
 // The key an actor carries, if any.
-fun keyOf(actor) { return first(actor.backpack, fun(item) { return item.kind.category == "key"; }); }
+fun keyOf(actor) { first(actor.backpack, fun(item) { item.kind.category == "key" }) }
 
 // What an actor carries that breaks a barricade down (`clears`), or nil:
 // it need not be in hand.
-fun breakerOf(actor) { return first(actor.backpack, fun(item) { return item.kind.clears; }); }
+fun breakerOf(actor) { first(actor.backpack, fun(item) { item.kind.clears }) }
 
 // How an actor has an item in use, by the word the pack has for it (a text
 // of `pack`), or nil: every place there is for one.
@@ -509,11 +511,11 @@ fun using(actor, item) {
   if item == actor.quiver { return "inQuiver"; }
   return nil;
 }
-fun inUse(actor, item) { return using(actor, item) != nil; }
+fun inUse(actor, item) { using(actor, item) != nil }
 
 // Whether something is shot from a weapon.
 fun fits(ammo, weapon) {
-  return ammo.kind.category == "ammo" and weapon.kind.shoots != nil and (ammo.key == weapon.kind.shoots or ammo.kind.fits == weapon.kind.shoots);
+  ammo.kind.category == "ammo" and weapon.kind.shoots != nil and (ammo.key == weapon.kind.shoots or ammo.kind.fits == weapon.kind.shoots)
 }
 
 // What an actor shoots with, and what: [weapon, ammo], or nil if it has
@@ -526,10 +528,10 @@ fun loaded(actor) {
 }
 
 // What a kind of item does, as a line: what a ring does is its suffix's.
-fun about(kind) { return texts.word(if kind.category == "ring" { magic.SUFFIXES[kind.key] } else { kind }, "about"); }
+fun about(kind) { texts.word(if kind.category == "ring" { magic.SUFFIXES[kind.key] } else { kind }, "about") }
 
 // A number with its sign.
-fun signed(number) { return if number < 0 { "%(number)" } else { "+%(number)" }; }
+fun signed(number) { if number < 0 { "%(number)" } else { "+%(number)" } }
 
 class Item {
   var key, kind;
@@ -566,14 +568,14 @@ class Item {
 
   // Whether the hero has all there is to know about it.
   fun known(self, lore) {
-    return self.revealed and (CATEGORIES[self.kind.category].looks == nil or lore->knows(self.key));
+    self.revealed and (CATEGORIES[self.kind.category].looks == nil or lore->knows(self.key))
   }
 
   // The name of the item to one who knows of it what `lore` does, in
   // words; `named` is the same as it is said (a line of lines, see
   // texts.line), which the log keeps and whoever reads it words.
-  fun name(self, lore) { return texts.say(self->named(lore)); }
-  fun named(self, lore) { return self->called(lore, true); }
+  fun name(self, lore) { texts.say(self->named(lore)) }
+  fun named(self, lore) { self->called(lore, true) }
 
   // `whole`: with the charges it shows in brackets, which what the log
   // says of a thing used leaves out.
@@ -600,17 +602,17 @@ class Item {
       if not whole { return what; }
       // The charges a staff has now, of those it has at its best; what is
       // left in a wand shows once it is known what it is.
-      if kind.category == "staff" { return texts.line("naming.staff.charges", [what = what, now = self.charges, most = self.enchant]); }
-      return if kind.category == "wand" and known { texts.line("naming.wand.left", [what = what, count = self.charges]) } else { what };
+      if kind.category == "staff" { return texts.line("naming.staff.charges", [= what, now = self.charges, most = self.enchant]); }
+      return if kind.category == "wand" and known { texts.line("naming.wand.left", [= what, count = self.charges]) } else { what };
     }
     if stacks(kind) {
       if not many { return texts.a(its); }
       return texts.line("naming.many", [count = self.count, names = if kind.plural != nil { texts.word(kind, "plural") } else { texts.many(its) }]);
     }
     var name = its;
-    if self.prefix != nil { name = texts.line("naming.prefixed", [prefix = texts.name(magic.PREFIXES[self.prefix]), name = name]); }
-    if self.enchant != 0 { name = texts.line("naming.enchanted", [enchant = signed(self.enchant), name = name]); }
-    if self.suffix != nil and self.revealed { name = texts.line("naming.suffixed", [name = name, suffix = magic.suffixNamed(self)]); }
+    if self.prefix != nil { name = texts.line("naming.prefixed", [= prefix = texts.name(magic.PREFIXES[self.prefix]), name]); }
+    if self.enchant != 0 { name = texts.line("naming.enchanted", [= enchant = signed(self.enchant), name]); }
+    if self.suffix != nil and self.revealed { name = texts.line("naming.suffixed", [= name, suffix = magic.suffixNamed(self)]); }
     return if kind.uncounted { name } else { texts.a(name) };
   }
 
@@ -656,15 +658,9 @@ class Item {
       said->push(texts.line("describe.armour", [armour = armourOf(self, strength)]));
       return said;
     }
-    var damage = damageOf(self, strength);
-    said->push(texts.line("describe.weapon", [least = damage[0], most = damage[1], accuracy = accuracyOf(self, strength)]));
-    if kind.thrown != nil {
-      var far = thrownOf(self, strength);
-      said->push(texts.line("describe.thrown", [least = far[0], most = far[1]]));
-    } else if kind.shoots != nil {
-      var far = shotOf(self, strength);
-      said->push(texts.line("describe.shot", [least = far[0], most = far[1]]));
-    }
+    said->push(spanned("describe.weapon", damageOf(self, strength), [accuracy = accuracyOf(self, strength)]));
+    if kind.thrown != nil { said->push(spanned("describe.thrown", thrownOf(self, strength))); }
+    if kind.shoots != nil { said->push(spanned("describe.shot", shotOf(self, strength))); }
     return said;
   }
 }
@@ -678,12 +674,9 @@ fun against(item, other, lore, strength) {
     return texts.line("describe.worn", [name = other->named(lore), armour = armourOf(other, strength)]);
   }
   if item.kind.category != "weapon" { return nil; }
-  if other.kind.shoots != nil {
-    var far = shotOf(other, strength);
-    return texts.line("describe.shooting", [name = other->named(lore), least = far[0], most = far[1]]);
-  }
-  var damage = damageOf(other, strength);
-  return texts.line("describe.held", [name = other->named(lore), least = damage[0], most = damage[1], accuracy = accuracyOf(other, strength)]);
+  var name = other->named(lore);
+  if other.kind.shoots != nil { return spanned("describe.shooting", shotOf(other, strength), [= name]); }
+  return spanned("describe.held", damageOf(other, strength), [= name, accuracy = accuracyOf(other, strength)]);
 }
 
 // The bolt a thing casts: its kind's, and for a staff stronger by its
@@ -697,7 +690,7 @@ fun boltOf(item) {
   var times = 1 + rules.items.staffPower * (item.enchant - rules.items.staff);
   if times == 1 { return bolt; }
   var own = clone(bolt);
-  if bolt.damage != nil { own.damage = [math.round(bolt.damage[0] * times), math.round(bolt.damage[1] * times)]; }
+  if bolt.damage != nil { own.damage = for n in bolt.damage { math.round(n * times) }; }
   if bolt.turns != nil { own.turns = math.round(bolt.turns * times); }
   if bolt.volume != nil { own.volume = math.round(bolt.volume * times); }
   return own;
@@ -705,11 +698,11 @@ fun boltOf(item) {
 
 // How what an actor aims flies, as far as it knows (see Game.flight): as
 // its bolt does, or, not known yet, as anything thrown.
-fun flies(actor, item) { return if actor.lore->knows(item.key) { boltOf(item) } else { [=] }; }
+fun flies(actor, item) { if actor.lore->knows(item.key) { boltOf(item) } else { [=] } }
 
 // Whether a thing that casts has something left to cast with: a staff a
 // charge, a wand one of its count; anything else always.
-fun charged(item) { return not charges(item.kind) or item.charges > 0; }
+fun charged(item) { not charges(item.kind) or item.charges > 0 }
 
 // A turn of the world goes by for a staff: a charge it lacks comes back
 // after rules.items.recharge turns divided by its level.
@@ -724,9 +717,9 @@ fun recharge(item) {
 
 // How good a weapon is in an actor's hands, by what a blow with it or a shot
 // from it does: the average damage times the chance to hit.
-fun worthOf(item, strength, damage) { return (damage[0] + damage[1]) * accuracyOf(item, strength); }
-fun worth(item, strength) { return worthOf(item, strength, damageOf(item, strength)); }
-fun shotWorth(item, strength) { return worthOf(item, strength, shotOf(item, strength)); }
+fun worthOf(item, strength, [least, most]) { (least + most) * accuracyOf(item, strength) }
+fun worth(item, strength) { worthOf(item, strength, damageOf(item, strength)) }
+fun shotWorth(item, strength) { worthOf(item, strength, shotOf(item, strength)) }
 
 // An item that is never for the worse (what a vault or a locked chest
 // keeps): neither its enchantment nor what it carries.
@@ -739,7 +732,7 @@ fun purify(item) {
 }
 
 // What a new item is enchanted by: for the worse with a chance of `cursed`.
-fun enchanted(dice, cursed) { return chance.within(dice, rules.items.enchant) * (if dice->chance(cursed) { -1 } else { 1 }); }
+fun enchanted(dice, cursed) { chance.within(dice, rules.items.enchant) * (if dice->chance(cursed) { -1 } else { 1 }) }
 
 // A random item for a level, weighted by frequency (bows and arrows
 // only from where there is someone to learn shooting from). Three in
@@ -750,7 +743,7 @@ fun enchanted(dice, cursed) { return chance.within(dice, rules.items.enchant) * 
 fun random(dice, depth, kinds, only = nil) {
   // (A kind with a depth is found from that depth on.)
   var key = chance.pick(dice, KINDS, fun(key, kind) {
-    return if (only == nil or kind.category in only) and depth >= (kind.depth or 1) { kind.frequency } else { nil };
+    if (only == nil or kind.category in only) and depth >= (kind.depth or 1) { kind.frequency }
   });
   var kind = KINDS[key];
   var item = Item(key);
@@ -775,9 +768,9 @@ fun random(dice, depth, kinds, only = nil) {
   return item;
 }
 
-return [
-  CATEGORIES = CATEGORIES, KINDS = KINDS, BOLTS = BOLTS, COLOURS = COLOURS, GEMS = GEMS, WOODS = WOODS, METALS = METALS, Item = Item, Lore = Lore, about = about, random = random, purify = purify,
-  first = first, keyOf = keyOf, breakerOf = breakerOf, using = using, inUse = inUse, stacks = stacks, charges = charges, tried = tried, charged = charged, recharge = recharge,
-  weightOf = weightOf, carried = carried, canCarry = canCarry, burdens = burdens, immobile = immobile,
-  fits = fits, loaded = loaded, boltOf = boltOf, flies = flies, against = against, worth = worth, shotWorth = shotWorth, shotOf = shotOf, thrownOf = thrownOf, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
+return [=
+  CATEGORIES, KINDS, BOLTS, COLOURS, GEMS, WOODS, METALS, Item, Lore, about, random, purify,
+  first, keyOf, breakerOf, using, inUse, stacks, charges, tried, charged, recharge,
+  weightOf, carried, canCarry, burdens, immobile,
+  fits, loaded, boltOf, flies, against, worth, shotWorth, shotOf, thrownOf, damageOf, accuracyOf, armourOf
 ];

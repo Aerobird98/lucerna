@@ -31,7 +31,7 @@ fun testAMoveSeenOftenEnoughIsLearnedOnce() {
   var hero = g.hero;
   var one = jackal(g, "howl");
   for i in range(moves.MOVES.howl.learn - 1) { assert(howl(g, one).ok, "the howl failed"); }
-  assert(not ("howl" in hero.moves), "learned too soon");
+  assert("howl" not in hero.moves, "learned too soon");
   howl(g, one);
   assert("howl" in hero.moves and "howl" in hero.slots, "not learned, or not in use");
   for i in range(5) { howl(g, one); }
@@ -56,9 +56,9 @@ fun testTheSlotsHoldSoManyMoves() {
   assert(not moves.Slot(outside)->perform(g, hero).ok, "a move went into a full row");
   // In the place of one that is named, it does.
   assert(moves.Slot(outside, keys[1])->perform(g, hero).ok, "a move did not go in instead of another");
-  assert(hero.slots[1] == outside and not (keys[1] in hero.slots) and #hero.slots == SLOTS, "the move is not where the other was");
+  assert(hero.slots[1] == outside and keys[1] not in hero.slots and #hero.slots == SLOTS, "the move is not where the other was");
   moves.Slot(keys[0])->perform(g, hero);
-  assert(not (keys[0] in hero.slots), "a move did not come out");
+  assert(keys[0] not in hero.slots, "a move did not come out");
   moves.Slot(keys[1])->perform(g, hero);
   assert(keys[1] in hero.slots, "a move did not go in");
   assert(not moves.Slot("nothing")->perform(g, hero).ok, "an unknown move went in");
@@ -75,8 +75,7 @@ fun testOneThatPlaysByItselfUsesItsBestMoves() {
     moves.Slot(next)->perform(g, hero);
   }
   for key in hero.slots { assert(moves.MOVES[key].worth > 0, "%(key) is worth nothing and in use"); }
-  for key in hero.moves {
-    if key in hero.slots { continue; }
+  for key in hero.moves if key not in hero.slots {
     for used in hero.slots { assert(moves.MOVES[key].worth <= moves.MOVES[used].worth, "%(key) is left out for %(used)"); }
   }
 }
@@ -114,10 +113,10 @@ fun testAHurlingBlow() {
   var troll = scene.put(game, "troll", hero.x + 1, hero.y);
   var x = troll.x;
   hero.slots = ["hurl"];
-  for blow in range(100) { if troll.x == x { moves.hit(game, hero, troll); } }
+  for blow in range(100) if troll.x == x { moves.hit(game, hero, troll); }
   assert(troll.x == x + 1 and troll.y == hero.y, "the blow does not hurl one step");
   game.level->setTile(x + 2, hero.y, level.CHASM);
-  for blow in range(100) { if not troll.away { moves.hit(game, hero, troll); } }
+  for blow in range(100) if not troll.away { moves.hit(game, hero, troll); }
   assert(troll.away, "the blow does not hurl over the edge");
 }
 
@@ -254,7 +253,7 @@ fun testAThiefTakesWhatIsNotInUse() {
   var sword = g->give(hero, items.Item("sword"));
   hero.weapon = sword;
   g->give(hero, items.Item("healing"));
-  for blow in range(100) { if not thief.loot { moves.hit(g, thief, hero); } }
+  for blow in range(100) if not thief.loot { moves.hit(g, thief, hero); }
   assert(thief.loot and #hero.backpack == 1 and hero.backpack[0] == sword, "not the loose thing was stolen");
 }
 
@@ -284,8 +283,7 @@ fun testAFriendIsHelped() {
 // Every move that is aimed is made at a cell it reaches: a bolt cast, a
 // cloud let out, a staff overcharged with no charge of it spent.
 fun testEveryAimedMoveIsMade() {
-  for key, move in moves.MOVES {
-    if move.aim != "far" or move.shoots { continue; }
+  for key, move in moves.MOVES if move.aim == "far" and not move.shoots {
     var g = scene.alone(3);
     var hero = g.hero;
     var one = scene.put(g, "goblin", hero.x + 2, hero.y);

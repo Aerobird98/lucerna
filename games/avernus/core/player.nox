@@ -79,39 +79,39 @@ fun travel(game, x, y) {
 // What each of the commands that are no single action does: given the
 // game and the values, it says whether it fits. Another is an entry here
 // and a line of COMMANDS.
-def PILOTS = [
-  stop = fun(game, values) {
+def PILOTS = [=
+  stop = fun(game) {
     game.hero.pilot = nil;
     return true;
   },
-  explore = fun(game, values) {
+  explore = fun(game) {
     game->autopilot(autopilot.Explore());
     return true;
   },
-  auto = fun(game, values) {
+  auto = fun(game) {
     game->auto();
     return true;
   },
   // Rests until it is healed.
-  recover = fun(game, values) {
+  recover = fun(game) {
     game->autopilot(autopilot.Rest());
     return true;
   },
-  run = fun(game, values) { return setOut(game, values[0], values[1], autopilot.Run(values[0], values[1])); },
-  travel = fun(game, values) { return travel(game, values[0], values[1]); },
+  run = fun(game, dx, dy) { setOut(game, dx, dy, autopilot.Run(dx, dy)) },
+  travel,
   // Takes the stairs: down them where the hero stands on them, or else to
   // them.
-  stairs = fun(game, values) {
+  stairs = fun(game) {
     var map = game.level;
     var stairs = map.stairs;
     if game.hero->at(stairs) { return game.hero->obey("descend", []); }
-    if map->known(stairs[0], stairs[1]) { return travel(game, stairs[0], stairs[1]); }
+    if map->known(..stairs) { return travel(game, ..stairs); }
     game->say("message.command.noStairs");
     return false;
   },
   // Fights the creature in sight on a cell.
-  fight = fun(game, values) {
-    var other = game->actorAt(values[0], values[1]);
+  fight = fun(game, x, y) {
+    var other = game->actorAt(x, y);
     if other == nil or other == game.hero or not senses.sees(game, other) {
       game->say("message.command.noOne");
       return false;
@@ -151,14 +151,12 @@ fun atHand(game) {
   var map = game.level;
   if map->tile(hero.x, hero.y) == level.STAIRS { return ["descend"]; }
   var seen = senses.visible(game);
-  seen->sort(fun(a, b) { return rl.steps(hero.x, hero.y, a.x, a.y) < rl.steps(hero.x, hero.y, b.x, b.y); });
-  var awake = items.first(seen, fun(monster) { return not monster.asleep; });
+  seen->sort(fun(a, b) { rl.steps(hero.x, hero.y, a.x, a.y) < rl.steps(hero.x, hero.y, b.x, b.y) });
+  var awake = items.first(seen, fun(monster) { not monster.asleep });
   if awake != nil { return ["fight", awake.x, awake.y]; }
-  var does = fun(x, y) { return actions.does(hero, map->tile(x, y)) or (map->tile(x, y) == level.ALTAR and game->itemAt(x, y) != nil); };
-  var beside = for at in rl.around(hero.x, hero.y, 1, false) {
-    if map->known(at[0], at[1]) and game->actorAt(at[0], at[1]) == nil and does(at[0], at[1]) { at }
-  };
-  if #beside == 1 { return pointed(game, beside[0][0], beside[0][1]); }
+  var does = fun(x, y) { actions.does(hero, map->tile(x, y)) or (map->tile(x, y) == level.ALTAR and game->itemAt(x, y) != nil) };
+  var beside = for at in rl.around(hero.x, hero.y, 1, false) if map->known(..at) and game->actorAt(..at) == nil and does(..at) { at };
+  if #beside == 1 { return pointed(game, ..beside[0]); }
   if #beside == 0 and #seen > 0 { return ["fight", seen[0].x, seen[0].y]; }
   game->say(if #beside > 0 { "message.command.which" } else { "message.command.nothing" });
   return nil;
@@ -168,10 +166,10 @@ fun atHand(game) {
 // in the game as it stands, [name, values...], or nil where it has said
 // that there is none.
 def MEANS = [
-  travel = fun(game, values) { return if type(values[0]) == "number" and type(values[1]) == "number" { pointed(game, values[0], values[1]) } else { nil }; },
-  act = fun(game, values) { return atHand(game); }
+  travel = fun(game, x, y) { if x is "number" and y is "number" { pointed(game, x, y) } },
+  act = atHand
 ];
-fun meant(game, name, values) { return if MEANS[name] == nil { [name] .. values } else { MEANS[name](game, values) }; }
+fun meant(game, name, values) { if MEANS[name] == nil { [name] .. values } else { MEANS[name](game, ..values) } }
 
 // What the hero is, as a monster is its breed (the Type Object pattern):
 // whatever the rules ask of anyone's kind they ask of the hero's too,
@@ -185,8 +183,9 @@ def KINDS = [hero = [key = "hero", flesh = true, throws = true, carries = true, 
 // (`command`), and is made again of it here (READS).
 def READS = actions.READS .. moves.READS;
 fun order(command, hero) {
-  if COMMANDS[command[0]] == nil or PILOTS[command[0]] != nil or #command != #COMMANDS[command[0]] + 1 { return nil; }
-  return READS[command[0]](command, hero);
+  var name = command[0];
+  if COMMANDS[name] == nil or PILOTS[name] != nil or #command != #COMMANDS[name] + 1 { return nil; }
+  return READS[name](hero, ..command[1:]);
 }
 
 // The hero acts on orders: a key, or what the autopilot gives.
@@ -198,7 +197,7 @@ fun order(command, hero) {
 // the order given last (a key, a click, a button) comes first, then the
 // step of the autopilot.
 class Played {
-  var order;
+  var order = nil;
 
   fun give(self, action) { self.order = action; }
 
@@ -234,13 +233,13 @@ class Hero is stats.Actor {
   var clock = 0;
   var ready = true;  // Whether the hero may act this frame: once a frame.
 
-  fun heroic(self) { return true; }
+  fun heroic(self) { true }
   // What the hero is called, as it is said (a line: see texts.line), and
   // the word for its blow that lands ("hit"), one that does not ("miss")
   // and one that kills ("kill").
-  fun named(self) { return texts.line("hero.name"); }
-  fun verb(self, how) { return texts.line("hero.%(how)"); }
-  fun ordered(self) { return true; }
+  fun named(self) { texts.line("hero.name") }
+  fun verb(self, how) { texts.line("hero.%(how)") }
+  fun ordered(self) { true }
   // An order from outside, for its control.
   fun command(self, action) { self.control->give(action); }
   // An end to what it does by itself, but for the pilot that plays: a key
@@ -263,10 +262,10 @@ class Hero is stats.Actor {
     self.maxHp = rules.hero.hp;
     self.accuracy = rules.hero.accuracy;
     self.defense = rules.hero.defense;
-    self.damage = [rules.hero.damage[0], rules.hero.damage[1]];
+    self.damage = rules.hero.damage->copy();
     // The hero's lamp: the light it carries everywhere.
     self.base = [
-      accuracy = rules.hero.accuracy, damage = [rules.hero.damage[0], rules.hero.damage[1]], defense = rules.hero.defense, speed = turn.NORMAL,
+      accuracy = rules.hero.accuracy, damage = rules.hero.damage->copy(), defense = rules.hero.defense, speed = turn.NORMAL,
       curiosity = rules.hero.curiosity, strength = rules.hero.strength, light = rules.hero.light, glow = lights.HERO
     ];
     self.curiosity = 0;
@@ -292,7 +291,6 @@ class Hero is stats.Actor {
     }
     return action;
   }
-
 }
 
-return [KINDS = KINDS, COMMANDS = COMMANDS, PILOTS = PILOTS, meant = meant, order = order, Hero = Hero];
+return [= KINDS, COMMANDS, PILOTS, meant, order, Hero];

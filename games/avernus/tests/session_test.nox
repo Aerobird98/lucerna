@@ -115,7 +115,7 @@ fun testAReplayGoesBackLevelByLevel() {
   later->advance(0.016);
   later->watchReplay();
   var steps = for control in ["end", "levelBack", "levelBack", "levelBack", "levelOn"] { watch(later, control) };
-  assert("%(steps)" == "%([5, 2, 0, 0, 2])", "%(steps)");
+  assert(same(steps, [5, 2, 0, 0, 2]), "%(steps)");
 }
 
 fun testAStepBackIsTheGameBeforeTheLastAction() {
@@ -123,11 +123,9 @@ fun testAStepBackIsTheGameBeforeTheLastAction() {
   var table = played(5);
   assert(table->back(), "no way back in a game played");
   var arrived = false;
-  for i in range(200) {
-    if table->advance(0.016) {
-      arrived = true;
-      break;
-    }
+  for i in range(200) if table->advance(0.016) {
+    arrived = true;
+    break;
   }
   assert(arrived and table->mine(), "the game gone back in never arrived");
   assert(state(table.game) == state(before.game), "%(state(table.game)) / %(state(before.game))");
@@ -146,12 +144,10 @@ fun testAGameLeftIsGoneOnWithAtOnce() {
   later->advance(0.016);
   assert(later->mine() and state(later.game) == state(table.game), "%(state(later.game)) / %(state(table.game))");
   later->back();
-  for i in range(200) {
-    if later->advance(0.016) { break; }
-  }
-  for side in level.SIDES {
+  for i in range(200) if later->advance(0.016) { break; }
+  for [dx, dy] in level.SIDES {
     if #later.game.record == 5 { break; }
-    act(later, "walk", [side[0], side[1], false]);
+    act(later, "walk", [dx, dy, false]);
   }
   later.game->save();
   var last = session.Session();
@@ -183,9 +179,7 @@ fun testAGameOfAnOlderVersionIsPlayedOn() {
   assert(#last.game.record == 3 and state(last.game) == state(table.game), "played again from where it began here it is another: %(state(last.game))");
   assert(scene.said(last.game)->join(" ") == "message.game.back", "it is told again: %(scene.said(last.game))");
   last->back();
-  for i in range(200) {
-    if last->advance(0.016) { break; }
-  }
+  for i in range(200) if last->advance(0.016) { break; }
   assert(#last.game.record == 2, "a step back in it is not one: %(#last.game.record)");
   var before = saver.record();
   last->leaveBehind();
@@ -249,7 +243,7 @@ fun testWhatFliesIsThereBeforeWhatComesOfIt() {
     var game = table.game;
     var hero = game.hero;
     // (Lightning leaps on to the other one, near whom it struck.)
-    var goblins = for at in [[5, 0], [if back { 0 } else { 5 }, 2]] { scene.put(game, "goblin", hero.x + at[0], hero.y + at[1], true) };
+    var goblins = for [dx, dy] in [[5, 0], [if back { 0 } else { 5 }, 2]] { scene.put(game, "goblin", hero.x + dx, hero.y + dy, true) };
     for one in goblins {
       one.maxHp = 1000;
       one.hp = 1000;
@@ -269,7 +263,7 @@ fun testWhatFliesIsThereBeforeWhatComesOfIt() {
     }
     var flights = 0;
     table->world()->listen(fun(name, about) { if name == "flies" { flights += 1; } });
-    var harm = fun() { return 2000 - goblins[0].hp - goblins[1].hp + #game.level.fire; };
+    var harm = fun() { 2000 - goblins[0].hp - goblins[1].hp + #game.level.fire };
     var on = [hero.x + 5, hero.y];
     table->attend();
     table->offer();
@@ -292,8 +286,8 @@ fun testWhatFliesIsThereBeforeWhatComesOfIt() {
     return "%(state(game)) %(goblins[0].hp) %(goblins[1].hp) %(game.dice->int(0, 1000000)) " .. (for one in game.log.lines { texts.say(one.line) })->join(" ");
   };
   for how in [["throw", "javelins", false], ["throw", "incineration", false], ["use", "fireballwand", false], ["use", "lightningstaff", false], ["use", "lightningstaff", true]] {
-    var watched = goes(how[0], how[1], how[2], true);
-    var unwatched = goes(how[0], how[1], how[2], false);
+    var watched = goes(..how, true);
+    var unwatched = goes(..how, false);
     assert(watched == unwatched, "%(how[1]) goes otherwise watched: %(watched)\nnot %(unwatched)");
   }
 }

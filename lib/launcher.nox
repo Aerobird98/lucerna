@@ -35,18 +35,18 @@ fun lay() {
   cols = math.max(LEAST, display.width \ (UNIT * scale));
   rows = math.max(12, display.height \ (UNIT * scale));
   tall = if display.touch { 3 } else { 1 };
-  screen.open([cols = cols, rows = rows, scale = scale, window = false, least = [LEAST, 12], title = "Lucerna"]);
+  screen.open([= cols, rows, scale, window = false, least = [LEAST, 12], title = "Lucerna"]);
 }
 
 def TOP = 4;  // The row of the first game.
-fun room() { return math.max(1, (rows - TOP - 2) \ tall); }
+fun room() { math.max(1, (rows - TOP - 2) \ tall) }
 // The first game shown, so that the chosen one is in the room there is.
-fun first() { return math.max(0, math.min(cursor - room() \ 2, #list - room())); }
+fun first() { math.max(0, math.min(cursor - room() \ 2, #list - room())) }
 // The game of a row of the grid, or nil.
 fun at(y) {
   if y == nil or y < TOP { return nil; }
   var index = first() + (y - TOP) \ tall;
-  return if index < #list and (y - TOP) \ tall < room() { index } else { nil };
+  return if index < #list and (y - TOP) \ tall < room() { index };
 }
 
 fun run(index) {

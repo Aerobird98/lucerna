@@ -34,7 +34,7 @@ def GRIDS = [
 // The grid in use, as the window of a game would have it.
 var grid = [80, 34];
 fun arrange(input, own) {
-  var frame = layout.lay(input, grid[0], grid[1]);
+  var frame = layout.lay(input, ..grid);
   screen.open([cols = frame.cols, rows = frame.rows]);
 }
 
@@ -47,15 +47,13 @@ fun table() {
   var game = played.game;
   var hero = game.hero;
   for kind in ["mapping", "shortbow", "arrows", "mace"] { game->give(hero, items.Item(kind)); }
-  for kind, about in items.KINDS {
-    if about.category == "scroll" or about.category == "potion" { game->give(hero, items.Item(kind)); }
-  }
+  for kind, about in items.KINDS if about.category == "scroll" or about.category == "potion" { game->give(hero, items.Item(kind)); }
   for name, move in moves.MOVES {
     if #hero.moves < 3 { hero.moves->push(name); } else { hero.watched[name] = 1; }
   }
   hero.slots = hero.moves[:2];
-  var near = for at in rl.around(hero.x, hero.y, 1) { if game.level->passable(at[0], at[1]) and game->actorAt(at[0], at[1]) == nil { at } };
-  var rat = scene.put(game, "rat", near[0][0], near[0][1]);
+  var near = for at in rl.around(hero.x, hero.y, 1) if game.level->passable(..at) and game->actorAt(..at) == nil { at };
+  var rat = scene.put(game, "rat", ..near[0]);
   for one in [hero, rat] {
     for condition in ["poisoned", "slowed", "confused"] { stats.afflict(one, condition, 20); }
   }
@@ -65,7 +63,7 @@ fun table() {
 }
 
 // The screens over a session, from the title on if it is `titled`.
-fun begun(played, titled) { screens.begin(played, sights.Sights(played.known.world), [arrange = arrange, resized = fun() { return; }, size = fun() { return nil; }], titled); }
+fun begun(played, titled) { screens.begin(played, sights.Sights(played.known.world), [= arrange, resized = fun() { return; }, size = fun() { nil }], titled); }
 
 // The pictures: what each is called, the screen that is then in front
 // (nil: the map), and what is done before it: presses, as a player's.
@@ -169,8 +167,8 @@ def SCENES = [
 fun atTheEdge() {
   var out = [];
   for y in range(layout.FRAME.rows) {
-    for x in if y in [0, layout.FRAME.rows - 1] { range(layout.FRAME.cols) } else { [0, layout.FRAME.cols - 1] } {
-      if widgets.areaAt(x, y) != nil and (screen.get(x, y) or " ") != " " { out->push("%(screen.get(x, y)) on %(x), %(y)"); }
+    for x in if y in [0, layout.FRAME.rows - 1] { range(layout.FRAME.cols) } else { [0, layout.FRAME.cols - 1] } if widgets.areaAt(x, y) != nil and (screen.get(x, y) or " ") != " " {
+      out->push("%(screen.get(x, y)) on %(x), %(y)");
     }
   }
   return out;
@@ -186,12 +184,12 @@ fun everyScreen() {
       arrange(input, true);
       var played = table();
       begun(played, true);
-      for scene in SCENES {
-        var name = "%(scene[0]) for %(input) on %(size)";
-        scene[2](played);
+      for [called, expected, begins] in SCENES {
+        var name = "%(called) for %(input) on %(size)";
+        begins(played);
         var front = screens.front();
-        var mode = if front == nil { nil } else { front.mode };
-        assert(mode == scene[1], "%(name): the screen in front is %(mode)");
+        var mode = if front != nil { front.mode };
+        assert(mode == expected, "%(name): the screen in front is %(mode)");
         var fault = nil;
         try { screens.draw(0, nil); } else e { fault = e; }
         assert(fault == nil, "%(name): %(fault)");
@@ -244,7 +242,7 @@ fun testAPressWhileTheHeroGoesByItselfOnlyStopsIt() {
   var at = [hero.x, hero.y];
   pressed("d");
   played->advance(10);
-  assert(hero.pilot == nil and "%([hero.x, hero.y])" == "%(at)", "a way pressed to stop it took a step as well");
+  assert(hero.pilot == nil and same([hero.x, hero.y], at), "a way pressed to stop it took a step as well");
 }
 
 // A thing that asks for another is given one it works on, and no other;
@@ -263,7 +261,7 @@ fun testAThingIsGivenWhatItAsksFor() {
   }
   game.loop.acts += 1;
   begun(played, false);
-  var slot = fun(kind) { return (for i, item in hero.backpack { if item.key == kind { i } })[0]; };
+  var slot = fun(kind) { (for i, item in hero.backpack if item.key == kind { i })[0] };
   var use = fun(kind) {
     screens.show([mode = "item", slot = slot(kind), page = 0]);
     press(["u"]);
@@ -276,7 +274,7 @@ fun testAThingIsGivenWhatItAsksFor() {
   assert(screens.front() != nil and #played->world()->take() == 0, "a scroll is made better");
   press(["abcd"[slot("mace")]]);
   var sent = for command in played->world()->take() { [command.name, command.values] };
-  assert(screens.front() == nil and "%(sent)" == "%([["use", [slot("enchanting"), ["item", slot("mace")]]]])", "it is not used on the mace: %(sent)");
+  assert(screens.front() == nil and same(sent, [["use", [slot("enchanting"), ["item", slot("mace")]]]]), "it is not used on the mace: %(sent)");
 }
 
 // A game that is over: with its end in front.
@@ -333,7 +331,7 @@ fun testTheEndIsChosenAsAnyScreenIs() {
     over(played);
     press(["down"]);
     assert(widgets.choice(screens.front().cursor) == "r", "%(input): down is %(screens.front())");
-    var again = (for one in widgets.targets() { if one.key == "n" { one } })[0];
+    var again = (for one in widgets.targets() if one.key == "n" { one })[0];
     screens.hover(again.x, again.top);
     assert(widgets.choice(screens.front().cursor) == "n", "%(input): the mouse is on %(screens.front())");
     screens.draw(0, nil);
@@ -366,7 +364,7 @@ fun testTheEndOfAReplayIsPartOfIt() {
   assert(screens.front().mode == "ending" and "t" not in (for one in widgets.targets() { one.key }), "its end is %(screens.front())");
   press(["right"]);
   assert(screens.front().page == 1, "a step on does not turn the page");
-  screens.click((for one in widgets.targets() { if one.key == "do:following" { one.x } })[0], (for one in widgets.targets() { if one.key == "do:following" { one.top } })[0], "left");
+  screens.click((for one in widgets.targets() if one.key == "do:following" { one.x })[0], (for one in widgets.targets() if one.key == "do:following" { one.top })[0], "left");
   assert(screens.front().page != 1, "a click does not turn the page");
   press(["do:sheet"]);
   assert(screens.front().mode == "sheet", "the line of the hero does not open its sheet");
@@ -445,8 +443,7 @@ fun testWhatIsInSightAroundAScreenCanBePressed() {
       screens.settle();
       screens.draw(0, nil);
       var front = screens.front();
-      for target in widgets.targets() {
-        if around["%(target)"] == nil { continue; }
+      for target in widgets.targets() if around["%(target)"] != nil {
         screens.show(front);
         screens.draw(0, nil);
         played->world()->take();
@@ -466,7 +463,7 @@ fun testWhatIsInSightAroundAScreenCanBePressed() {
     screens.show(nil);
     played->watchReplay();
     screens.draw(0, nil);
-    var line = for target in widgets.targets() { if target.key == "do:sheet" { target } };
+    var line = for target in widgets.targets() if target.key == "do:sheet" { target };
     screens.click(line[0].x, line[0].top, "left");
     assert(screens.front().mode == "sheet" and played->replaying().paused, "a replay does not stand still for the sheet of the hero");
   }
@@ -474,8 +471,7 @@ fun testWhatIsInSightAroundAScreenCanBePressed() {
 
 // And in every other language there is: its words are of other lengths.
 fun testEveryScreenFitsEveryGridInEveryLanguage() {
-  for name in texts.LANGUAGES {
-    if name == "en" { continue; }
+  for name in texts.LANGUAGES if name != "en" {
     texts.use(name);
     var fault = nil;
     try { everyScreen(); } else e { fault = e; }
@@ -489,14 +485,14 @@ fun testEveryScreenFitsEveryGridInEveryLanguage() {
 // on its side, less the picture before the name and a cell of air after it.
 fun testEveryCommandOfTheHandHasANameThatFitsItsButton() {
   var played = table();
-  layout.lay("finger", GRIDS.finger[0][0], GRIDS.finger[0][1]);
+  layout.lay("finger", ..GRIDS.finger[0]);
   var room = layout.INPUTS.finger.wide.edge - 4;
   for name in texts.LANGUAGES {
     texts.use(name);
     var names = for command in side.sideCommands(played->world())[0] .. side.replayCommands()[0] { command[3] };
-    for does in ["look", "move", "use", "throw"] { names ..= for command in ui.aimCommands([does = does]) { command[3] }; }
+    for does in ["look", "move", "use", "throw"] { names ..= for command in ui.aimCommands([= does]) { command[3] }; }
     names ..= for next in ["again", "replay", "title"] { texts.get("ending.%(next)") };
-    var long = for one in names { if texts.wide(one) > room { one } };
+    var long = for one in names if texts.wide(one) > room { one };
     texts.use("en");
     assert(#long == 0, "in %(name), longer than %(room): %(long)");
   }
@@ -513,7 +509,7 @@ fun testWhatIsToldTakesTheRoomThereIs() {
   side.parts(played->now(), told, false, side.sideCommands(played->world()));
   var shown = "";
   for y in range(grid[1]) { for x in range(grid[0]) { shown ..= screen.get(x, y) or " "; } }
-  assert("word 0" in shown and "..." in shown and not ("word 199" in shown), "the words do not end where the room does");
+  assert("word 0" in shown and "..." in shown and "word 199" not in shown, "the words do not end where the room does");
 }
 
 // A sign and a letter never share a character: the screen draws a
@@ -525,26 +521,26 @@ fun testNoSignIsALetter() {
   var letters = [=];
   var read = nil;
   read = fun(entry, found) {
-    if type(entry) == "string" {
+    if entry is "string" {
       found(entry);
-    } else if type(entry) == "list" or type(entry) == "map" {
+    } else if entry is "list" or entry is "map" {
       for key, inner in entry { read(inner, found); }
     }
   };
   for language in [english, hungarian] {
     read(language.texts, fun(text) {
-      for letter in utf8.chars(text) { if letter > "~" { letters[letter] = true; } }
+      for letter in utf8.chars(text) if letter > "~" { letters[letter] = true; }
     });
   }
-  for pair in looks.LETTERS { letters[pair[0]] = true; }
+  for [letter, _] in looks.LETTERS { letters[letter] = true; }
   var shared = [];
   var sign = fun(text) {
-    if utf8.len(text) == 1 and letters[text] == true and not (text in shared) { shared->push(text); }
+    if utf8.len(text) == 1 and letters[text] == true and text not in shared { shared->push(text); }
   };
   for name in ["TILES", "DECOR", "TRAPS", "BREEDS", "ITEMS", "CATEGORIES", "CONDITIONS", "GASES", "BOLTS"] { read(looks[name], sign); }
   var played = table();
   for input in ["keys", "finger"] {
-    layout.lay(input, GRIDS[input][0][0], GRIDS[input][0][1]);
+    layout.lay(input, ..GRIDS[input][0]);
     for command in side.sideCommands(played->world())[0] { read(command[2], sign); }
   }
   assert(#shared == 0, "signs that are letters too: %(shared)");
@@ -573,7 +569,7 @@ fun testNumbersStandInColumnsOnEveryGrid() {
         var rows = 0;
         for y in range(frame.rows) {
           var last = nil;
-          for x in range(at.left, at.left + at.width) { if (screen.get(x, y) or " ") != " " { last = x; } }
+          for x in range(at.left, at.left + at.width) if (screen.get(x, y) or " ") != " " { last = x; }
           if last == nil or "0123456789"->find(screen.get(last, y)) == nil { continue; }
           rows += 1;
           if edge == nil { edge = last; }

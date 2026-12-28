@@ -12,11 +12,9 @@ var level = rl.dungeon(COLS, ROWS, rl.rng("wick"));
 var walls = rl.field(COLS, ROWS);
 var cost = rl.field(COLS, ROWS, 1);  // What a step into a cell costs; 0 is a wall.
 for y in range(ROWS) {
-  for x in range(COLS) {
-    if level.tiles->get(x, y) == 0 {
-      walls->set(x, y, 1);
-      cost->set(x, y, 0);
-    }
+  for x in range(COLS) if level.tiles->get(x, y) == 0 {
+    walls->set(x, y, 1);
+    cost->set(x, y, 0);
   }
 }
 var known = rl.field(COLS, ROWS);
@@ -27,22 +25,14 @@ class Creature is turn.Actor {
   var x, y, glyph, colour, name;
   var hp = 3;
 
-  fun init(self, x, y, glyph, colour, name) {
-    self.x = x;
-    self.y = y;
-    self.glyph = glyph;
-    self.colour = colour;
-    self.name = name;
-  }
-
-  fun alive(self) { return self.hp > 0; }
+  fun alive(self) { self.hp > 0 }
 }
 
 // The hero's actions are the player's orders: it waits for a key.
 class Hero is Creature {
-  var order;
+  var order = nil;
 
-  fun ordered(self) { return true; }
+  fun ordered(self) { true }
 
   fun nextAction(self, game) {
     def action = self.order;
@@ -54,7 +44,11 @@ class Hero is Creature {
 // A rat is slow, and comes down the Dijkstra map towards the hero.
 class Rat is Creature {
   fun init(self, x, y) {
-    Creature.init(self, x, y, "r", "#b08a6a", "the rat");
+    self.x = x;
+    self.y = y;
+    self.glyph = "r";
+    self.colour = "#b08a6a";
+    self.name = "the rat";
     self.speed = turn.NORMAL \ 2;
   }
 
@@ -69,11 +63,6 @@ class Rat is Creature {
 // One step, for anyone.
 class Walk {
   var dx, dy;
-
-  fun init(self, dx, dy) {
-    self.dx = dx;
-    self.dy = dy;
-  }
 
   fun perform(self, game, actor) {
     var x = actor.x + self.dx;
@@ -91,8 +80,6 @@ class Walk {
 class Attack {
   var target;
 
-  fun init(self, target) { self.target = target; }
-
   fun perform(self, game, actor) {
     self.target.hp -= 1;
     var verb = "hit";
@@ -109,18 +96,11 @@ class Game {
   var hero, creatures;
   var news = "";
 
-  fun init(self, hero, creatures) {
-    self.hero = hero;
-    self.creatures = creatures;
-  }
-
   // A line of news, starting with a capital.
   fun tell(self, text) { self.news = text[0]->upper() .. text[1:]; }
 
   fun at(self, x, y) {
-    for creature in self.creatures {
-      if creature.x == x and creature.y == y { return creature; }
-    }
+    for creature in self.creatures if creature.x == x and creature.y == y { return creature; }
     return nil;
   }
 }
@@ -128,18 +108,18 @@ class Game {
 // A torch on the wall above the middle of every room.
 var torches = for room in level.rooms { [room.x + room.width \ 2, room.y - 1, 6, "#ff9840"] };
 
-fun middle(room) { return [room.x + room.width \ 2, room.y + room.height \ 2]; }
+fun middle(room) { [room.x + room.width \ 2, room.y + room.height \ 2] }
 
 def start = middle(level.rooms[0]);
 def lair = middle(level.rooms[1]);
-var hero = Hero(start[0], start[1], "@", "#ffd579", "you");
+var hero = Hero(..start, "@", "#ffd579", "you");
 hero.hp = 10;
-var game = Game(hero, [hero, Rat(lair[0], lair[1])]);
+var game = Game(hero, [hero, Rat(..lair)]);
 var loop = turn.Loop(game);
 for creature in game.creatures { loop->add(creature); }
 
 // What is kept of a game: plain data, which JSON can hold.
-fun saved() { return [x = hero.x, y = hero.y, hp = hero.hp]; }
+fun saved() { [x = hero.x, y = hero.y, hp = hero.hp] }
 
 fun restore(data) {
   hero.x = data.x;
@@ -168,7 +148,7 @@ fun pressed(name) {
     }
   }
   var step = STEPS[name];
-  if step != nil { hero.order = Walk(step[0], step[1]); }
+  if step != nil { hero.order = Walk(..step); }
 }
 
 // Draws what the hero sees and remembers, in the light there is.
@@ -188,22 +168,17 @@ fun draw() {
       }
     }
   }
-  for torch in torches {
-    if seen->get(torch[0], torch[1]) == 1 { screen.put(torch[0], torch[1], "*", "#ffffff"); }
-  }
+  for torch in torches if seen->get(torch[0], torch[1]) == 1 { screen.put(torch[0], torch[1], "*", "#ffffff"); }
   screen.shade(0, 0, COLS, ROWS, light, 0, 0, seen);
-  for creature in game.creatures {
-    if seen->get(creature.x, creature.y) == 1 {
-      screen.put(creature.x, creature.y, creature.glyph, creature.colour);
-    }
+  for creature in game.creatures if seen->get(creature.x, creature.y) == 1 {
+    screen.put(creature.x, creature.y, creature.glyph, creature.colour);
   }
   screen.print(0, ROWS, game.news, "#d8d0c0");
-
 }
 
-screen.run([
+screen.run([=
   key = pressed,
   update = fun(seconds) { loop->update(seconds); },
-  close = fun() { return saved(); },
-  draw = draw
+  close = saved,
+  draw
 ]);

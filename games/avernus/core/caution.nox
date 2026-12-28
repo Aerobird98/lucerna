@@ -12,7 +12,7 @@ import rl;
 
 def NEVER = 1000;  // The turns until a fire is where nothing burns: more than any that are asked for.
 def TINDER = [=];  // The tiles that burn, each a turn for the fire to pass.
-for tile in level.TILES->keys() { if elements.burns(tile) { TINDER[tile] = 1; } }
+for tile in level.TILES->keys() if elements.burns(tile) { TINDER[tile] = 1; }
 
 // Whether an actor knows that something it has on keeps a thing from it
 // (runics.wards).
@@ -22,14 +22,14 @@ fun kept(actor, suffix) {
 }
 
 // Whether a condition does harm, and a gas (one of elements.GASES) to an actor.
-fun ails(condition) { return condition != nil and not stats.CONDITIONS[condition].good; }
+fun ails(condition) { condition != nil and not stats.CONDITIONS[condition].good }
 fun foul(actor, gas) {
   if gas.corrodes or (gas.scalds != nil and not actor.breed.fireproof) { return true; }
   return ails(gas.condition) and not actor.breed.breathes and not kept(actor, "respiration");
 }
 
 // Whether fire does nothing to an actor, for all it knows.
-fun unburnt(actor) { return actor.breed.fireproof or kept(actor, "dampening"); }
+fun unburnt(actor) { actor.breed.fireproof or kept(actor, "dampening") }
 // Whether it does an actor harm to be in a cell: the fire or the gas there
 // (elements.engulf).
 fun harmful(map, actor, x, y) {
@@ -64,7 +64,7 @@ fun harms(map, actor, turns = 0) {
   for kind in [map.gas, map.fire] {
     for i, there in kind {
       var at = map->cell(i);
-      if not harmful(map, actor, at[0], at[1]) { continue; }
+      if not harmful(map, actor, ..at) { continue; }
       var what = if kind == map.fire { "fire" } else { there.kind };
       if found[what] == nil { found[what] = []; }
       found[what]->push(at);
@@ -72,11 +72,11 @@ fun harms(map, actor, turns = 0) {
   }
   if turns == 0 or unburnt(actor) { return found; }
   var alight = for i, there in map.fire { map->cell(i) };
-  if actor->under("burning") { for at in map.tiles->cells(level.GRASS) { alight->push([at[0], at[1], 1]); } }
+  if actor->under("burning") { for [x, y] in map.tiles->cells(level.GRASS) { alight->push([x, y, 1]); } }
   if #alight == 0 { return found; }
   var when = rl.field(map.width, map.height, NEVER);
   when->fill(TINDER, map.tiles);
-  for i, there in map.gas { if elements.volatile(there) { when->set(map->cell(i)[0], map->cell(i)[1], 1); } }
+  for i, there in map.gas if elements.volatile(there) { when->set(map->cell(i)[0], map->cell(i)[1], 1); }
   when = rl.dijkstra(when, alight);
   found.soon = [];
   for turn in range(turns + 1) { found.soon ..= when->cells(turn); }
@@ -86,13 +86,13 @@ fun harms(map, actor, turns = 0) {
 // The ground of those that let the hero be while it keeps off (`neutral` of
 // monsters.BREEDS), as lists of [x, y]: around where the hero saw each last.
 fun grounds(game) {
-  return for one in game.monsters {
-    if one->alive() and not one->hostile() and not one->shies() and one.seenAt != nil { rl.around(one.seenAt[0], one.seenAt[1], one.breed.neutral) }
-  };
+  for one in game.monsters if one->alive() and not one->hostile() and not one->shies() and one.seenAt != nil {
+    rl.around(..one.seenAt, one.breed.neutral)
+  }
 }
 // Whether the hero is on it.
 fun trespasses(game) {
-  for cells in grounds(game) { for cell in cells { if game.hero->at(cell) { return true; } } }
+  for cells in grounds(game) { for cell in cells if game.hero->at(cell) { return true; } }
   return false;
 }
 
@@ -144,12 +144,12 @@ fun charted(map, cost) {
 fun way(game, hero, x, y, into = false) {
   var map = game.level;
   var other = game->actorAt(x, y);
-  var path = if other != nil and senses.sees(game, other) { rl.path(heedful(game, hero, true), hero.x, hero.y, x, y) } else { nil };
-  if path != nil or not map->known(x, y) { return [path = path, harm = nil]; }
+  var path = if other != nil and senses.sees(game, other) { rl.path(heedful(game, hero, true), hero.x, hero.y, x, y) };
+  if path != nil or not map->known(x, y) { return [= path, harm = nil]; }
   var last = if into { [[x, y]] } else { [] };
-  var by = fun(cost) { return rl.path(level.priced(charted(map, cost), last, 1), hero.x, hero.y, x, y); };
+  var by = fun(cost) { rl.path(level.priced(charted(map, cost), last, 1), hero.x, hero.y, x, y) };
   path = by(heedful(game, hero));
-  return [path = path, harm = if path == nil { by(map->knownWay(hero)) } else { nil }];
+  return [= path, harm = if path == nil { by(map->knownWay(hero)) }];
 }
 
 // The way to the cell nearest to x, y of those such a walk gets to, as the
@@ -172,7 +172,7 @@ fun near(game, hero, x, y) {
       }
     }
   }
-  return if best == nil { nil } else { rl.path(cost, hero.x, hero.y, best[0], best[1]) };
+  return if best != nil { rl.path(cost, hero.x, hero.y, ..best) };
 }
 
-return [harmful = harmful, awaits = awaits, harms = harms, trespasses = trespasses, wary = wary, heedful = heedful, way = way, near = near];
+return [= harmful, awaits, harms, trespasses, wary, heedful, way, near];

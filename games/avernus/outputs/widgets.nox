@@ -26,7 +26,7 @@ fun wrap(text, width) {
 // The icon of a command is a sign of the font: a string, or with its
 // colour a list of the two.
 fun sign(icon) {
-  return if type(icon) == "string" { [icon, palette.white] } else { icon };
+  if icon is "string" { [icon, palette.white] } else { icon }
 }
 
 // The buttons of a controller, in the order of their pictures among the
@@ -47,7 +47,7 @@ def PAD_BUTTONS = ["pad_a", "pad_b", "pad_x", "pad_y", "pad_lb", "pad_rb", "pad_
 // A press that is a command itself, as a button of the screen gives it:
 // DO and the command's name.
 def DO = "do:";
-fun does(command) { return DO .. command; }
+fun does(command) { DO .. command }
 
 // A hint is what to press for a line or a button: [the key as the
 // keyboard shows it, the button of a controller, a sign for it (see
@@ -60,21 +60,21 @@ fun hinted(context, command, icon = nil) {
 }
 // That of a line with a key of its own, which is what it writes on
 // every keyboard.
-fun signed(key, icon = nil) { return [key, nil, icon]; }
+fun signed(key, icon = nil) { [key, nil, icon] }
 // The lines of a menu as a box takes them: each of `entries` has its
 // `text`, the `key` that chooses it and the `sign` a finger sees for it.
 // What a line does is its owner's, who lists them once (screens.MENUS).
-fun offered(entries, color) { return for one in entries { [one.text, color, one.key, signed(one.key, one.sign)] }; }
+fun offered(entries, color) { for one in entries { [one.text, color, one.key, signed(one.key, one.sign)] } }
 // And as commands (see side.sideCommands), for a screen that has them in the
 // place of those of the map: chosen as the lines of a box are, the one at the
 // `cursor` is lit.
-fun asCommands(entries, cursor) { return for i, one in entries { [one.text, one.key, one.sign, one.text, signed(one.key, one.sign), false, i == cursor] }; }
+fun asCommands(entries, cursor) { for i, one in entries { [one.text, one.key, one.sign, one.text, signed(one.key, one.sign), false, i == cursor] } }
 
 // How many columns the hints of a list take, and one of them drawn.
 def BLANK = "            ";
 fun hintColumn(hints) {
   if layout.device() == "touch" {
-    for hint in hints { if hint[2] != nil { return 2; } }
+    for hint in hints if hint[2] != nil { return 2; }
     return 0;
   }
   if layout.device() == "pad" { return 2; }
@@ -82,14 +82,14 @@ fun hintColumn(hints) {
   for hint in hints { most = math.max(most, texts.wide(hint[0])); }
   return most + 2;
 }
-fun drawHint(x, y, hint, color) {
+fun drawHint(x, y, [key, button, icon], color) {
   if layout.device() == "keys" {
-    screen.print(x, y, hint[0], color);
-  } else if layout.device() == "pad" and hint[1] != nil {
-    screen.put(x, y, screen.tile(GLYPHS + marks + PAD_BUTTONS->find(hint[1])), palette.white);
-  } else if layout.device() == "touch" and hint[2] != nil {
-    var look = sign(hint[2]);
-    screen.put(x, y, look[0], look[1]);
+    screen.print(x, y, key, color);
+  } else if layout.device() == "pad" and button != nil {
+    screen.put(x, y, screen.tile(GLYPHS + marks + PAD_BUTTONS->find(button)), palette.white);
+  } else if layout.device() == "touch" and icon != nil {
+    var look = sign(icon);
+    screen.put(x, y, ..look);
   }
 }
 
@@ -103,14 +103,14 @@ def LETTER = "letter";
 // How many things of the pack a page holds: the rows of the grid less
 // the heading (3), the lines that turn the page and the one that goes
 // back, as the box counts them.
-fun perPage() { return math.max(1, math.min(#LETTERS, (layout.FRAME.rows - 7 - 3 * layout.arranged().tall) \ layout.arranged().tall)); }
+fun perPage() { math.max(1, math.min(#LETTERS, (layout.FRAME.rows - 7 - 3 * layout.arranged().tall) \ layout.arranged().tall)) }
 
 // Where the i-th item of the pack is: its letter, and its page if not the
 // first.
 fun label(i) {
   var letter = LETTERS[i % perPage()];
   var page = i \ perPage() + 1;
-  return if page == 1 { letter } else { texts.fill("pack.place", [letter = letter, page = page]) };
+  return if page == 1 { letter } else { texts.fill("pack.place", [= letter, page]) };
 }
 
 // What the mouse can click this frame: areas of the screen, each standing
@@ -127,24 +127,24 @@ fun begin(mouse) {
 
 fun over(x, y, width, rows = 1) {
   var m = clicks.mouse;
-  return m != nil and m[0] >= x and m[0] < x + width and m[1] >= y and m[1] < y + rows;
+  return m != nil and x <= m[0] < x + width and y <= m[1] < y + rows;
 }
 
-fun area(x, y, width, key) { clicks.areas->push([x = x, y = y, width = width, key = key]); }
+fun area(x, y, width, key) { clicks.areas->push([= x, y, width, key]); }
 
 fun areaAt(x, y) {
   for i in range(#clicks.areas - 1, -1, -1) {
     var a = clicks.areas[i];
-    if y == a.y and x >= a.x and x < a.x + a.width { return a.key; }
+    if y == a.y and a.x <= x < a.x + a.width { return a.key; }
   }
   return nil;
 }
 
 // The key of the i-th of what can be chosen on the screen drawn last, how
 // many there are, and which of them a cell of it is for, or nil.
-fun choice(i) { return if i != nil and i >= 0 and i < #clicks.choices { clicks.choices[i] } else { nil }; }
-fun choices() { return #clicks.choices; }
-fun choiceAt(x, y) { return clicks.choices->find(areaAt(x, y)); }
+fun choice(i) { if i != nil and 0 <= i < #clicks.choices { clicks.choices[i] } }
+fun choices() { #clicks.choices }
+fun choiceAt(x, y) { clicks.choices->find(areaAt(x, y)) }
 
 // The focus of a controller, for what is not a list: it steps over all
 // that a click would take, and presses the one it is on. A cell of that
@@ -154,12 +154,9 @@ var focus = nil;
 // What can be in focus: the areas, those of one button together.
 fun targets() {
   var out = [];
-  for a in clicks.areas {
-    if a.key == "none" { continue; }
+  for a in clicks.areas if a.key != "none" {
     var known = nil;
-    for t in out {
-      if t.key == a.key and t.x == a.x and t.width == a.width and a.y <= t.bottom + 1 and a.y >= t.top - 1 { known = t; }
-    }
+    for t in out if t.key == a.key and t.x == a.x and t.width == a.width and t.top - 1 <= a.y <= t.bottom + 1 { known = t; }
     if known == nil {
       out->push([key = a.key, x = a.x, width = a.width, top = a.y, bottom = a.y]);
     } else {
@@ -168,24 +165,22 @@ fun targets() {
     }
   }
   // Not what lies under a box.
-  return for t in out { if areaAt(t.x + t.width \ 2, (t.top + t.bottom) \ 2) == t.key { t } };
+  return for t in out if areaAt(t.x + t.width \ 2, (t.top + t.bottom) \ 2) == t.key { t };
 }
 
 fun inFocus() {
   if focus == nil or focus.x == nil { return nil; }
-  for t in targets() {
-    if focus.x >= t.x and focus.x < t.x + t.width and focus.y >= t.top and focus.y <= t.bottom { return t; }
-  }
+  for t in targets() if t.x <= focus.x < t.x + t.width and t.top <= focus.y <= t.bottom { return t; }
   return nil;
 }
 
-fun focused() { return focus != nil; }
+fun focused() { focus != nil }
 fun focusOff() { focus = nil; }
 // On the button of a key once it is drawn, or on the first there is.
 fun focusOn(key) { focus = [want = key or true]; }
 fun focusKey() {
   var t = inFocus();
-  return if t == nil { nil } else { t.key };
+  return if t != nil { t.key };
 }
 
 // A step of the focus: to the nearest button that way.
@@ -216,7 +211,7 @@ fun focusDraw() {
   if focus.want != nil {
     var all = targets();
     var found = nil;
-    for t in all { if found == nil and (focus.want == true or t.key == focus.want) { found = t; } }
+    for t in all if found == nil and (focus.want == true or t.key == focus.want) { found = t; }
     if found == nil and #all > 0 { found = all[0]; }
     if found == nil { return; }
     focus = [x = found.x, y = found.top];
@@ -242,7 +237,7 @@ fun ground(x, y, width, rows) {
 // A line of text that a click on works as a key; lit when chosen.
 fun line(x, y, width, text, color, key, lit) {
   if lit { screen.fill(x, y, width, 1, " ", nil, palette.slate0); }
-  screen.print(x, y, texts.cut(text, width), if lit { palette.white } else { color }, if lit { palette.slate0 } else { nil });
+  screen.print(x, y, texts.cut(text, width), if lit { palette.white } else { color }, if lit { palette.slate0 });
   area(x, y, width, key);
 }
 
@@ -259,8 +254,8 @@ fun bar(x, y, width, label, value, most, color, empty) {
   var filled = if most > 0 { width * value \ most } else { 0 };
   screen.fill(x, y, width, 1, " ", nil, empty);
   if filled > 0 { screen.fill(x, y, filled, 1, " ", nil, color); }
-  var text = texts.fill("side.bar", [label = label, value = value, most = most]);
-  if texts.wide(text) > width { text = texts.fill("side.barShort", [value = value, most = most]); }
+  var text = texts.fill("side.bar", [= label, value, most]);
+  if texts.wide(text) > width { text = texts.fill("side.barShort", [= value, most]); }
   screen.print(x + (width - texts.wide(text)) \ 2, y, text, palette.white);
 }
 
@@ -280,7 +275,7 @@ fun buttons(x, y, width, tall, per, commands) {
       screen.print(left + 1, middle, texts.cut(command[3], width - 2), color);
     } else {
       var icon = sign(command[2]);
-      screen.put(left + 1, middle, icon[0], icon[1]);
+      screen.put(left + 1, middle, ..icon);
       screen.print(left + 3, middle, texts.cut(command[3], width - 4), color);
     }
   }
@@ -290,16 +285,16 @@ fun buttons(x, y, width, tall, per, commands) {
 def CUT = "..";
 
 // A line of a box that is only a gap.
-fun empty(line) { return line[0] == "" and #line < 3; }
+fun empty(line) { line[0] == "" and #line < 3 }
 
 // The hint of a choice: that of its key, or the one the line has.
 fun hintOf(line) {
-  return if #line < 3 { nil } else if #line > 3 and line[3] != nil { line[3] } else { signed(if line[2] == LETTER { LETTERS[0] } else { line[2] }) };
+  if #line < 3 { nil } else if #line > 3 and line[3] != nil { line[3] } else { signed(if line[2] == LETTER { LETTERS[0] } else { line[2] }) }
 }
 
 // The lines that turn the page: which one it is, and to the next.
 fun pager(page, pages) {
-  return [["", nil], [texts.fill("screen.next", [page = page + 1, pages = pages]), palette.indigo2, does("following"), hinted("screen", "following")]];
+  [["", nil], [texts.fill("screen.next", [= page = page + 1, pages]), palette.indigo2, does("following"), hinted("screen", "following")]]
 }
 
 // How the lines of a box are set: in its width, with a column before a
@@ -308,7 +303,7 @@ class Setting {
   var width, column;
   fun init(self, width, lines) {
     self.width = width;
-    self.column = hintColumn(for line in lines { if hintOf(line) != nil { hintOf(line) } });
+    self.column = hintColumn(for line in lines if hintOf(line) != nil { hintOf(line) });
   }
   // The rows of a line's text. One of a list keeps to its place: what
   // does not fit there is cut, so that a page is as tall whatever is on
@@ -323,14 +318,14 @@ class Setting {
   }
   // A line to choose is as tall as the layout has it, or as its text if
   // that is more.
-  fun high(self, line) { return if #line > 2 { math.max(layout.arranged().tall, #self->parted(line)) } else { #self->parted(line) }; }
+  fun high(self, line) { if #line > 2 { math.max(layout.arranged().tall, #self->parted(line)) } else { #self->parted(line) } }
   // The rows of some lines, [text, colour, key, which choice, hint]; what
   // can be chosen of them is noted.
   fun rows(self, lines) {
     var rows = [];
     var last = nil;
     for line in lines {
-      var key = if #line > 2 { line[2] } else { nil };
+      var key = if #line > 2 { line[2] };
       var parts = self->parted(line);
       if key != nil and key != last { clicks.choices->push(key); }
       last = key;
@@ -338,7 +333,7 @@ class Setting {
       var tall = self->high(line);
       var above = (tall - #parts) \ 2;
       for i in range(above) { rows->push(["", line[1], key, #clicks.choices - 1, nil]); }
-      for i, part in parts { rows->push([if key == nil { part } else { BLANK[:self.column] .. part }, line[1], key, #clicks.choices - 1, if i == 0 { hintOf(line) } else { nil }]); }
+      for i, part in parts { rows->push([if key == nil { part } else { BLANK[:self.column] .. part }, line[1], key, #clicks.choices - 1, if i == 0 { hintOf(line) }]); }
       for i in range(tall - #parts - above) { rows->push(["", line[1], key, #clicks.choices - 1, nil]); }
     }
     return rows;
@@ -388,8 +383,7 @@ fun letter(pages, at) {
   var nth = 0;
   for n, page in pages {
     var k = 0;
-    for line in page {
-      if #line < 3 or line[2] != LETTER { continue; }
+    for line in page if #line >= 3 and line[2] == LETTER {
       if n == at {
         line[2] = LETTERS[k];
         clicks.picks[LETTERS[k]] = nth;
@@ -408,11 +402,9 @@ fun around(rows, room, menu) {
   clicks.scrolled = true;
   var chosen = 0;
   if menu != nil {
-    for i, row in rows {
-      if row[2] != nil and row[3] == menu.cursor {
-        chosen = i;
-        break;
-      }
+    for i, row in rows if row[2] != nil and row[3] == menu.cursor {
+      chosen = i;
+      break;
     }
   }
   var first = math.max(0, math.min(#rows - room, chosen - room \ 2));
@@ -421,19 +413,19 @@ fun around(rows, room, menu) {
 
 // Where a box of so many cells begins in a stretch of the grid, its edges
 // within it too: at `at`, or in the middle (nil).
-fun placed(at, cells, from, all) { return math.max(from + 1, math.min(at or from + (all - cells) \ 2, from + all - 1 - cells)); }
+fun placed(at, cells, from, all) { math.max(from + 1, math.min(at or from + (all - cells) \ 2, from + all - 1 - cells)) }
 
 // Draws the rows of a box.
 fun show(x, y, width, rows, menu) {
   ground(x - 1, y - 1, width + 2, #rows + 2);
-  for i, row in rows {
-    if row[2] == nil {
-      screen.print(x, y + i, row[0], row[1]);
+  for i, [text, color, key, which, hint] in rows {
+    if key == nil {
+      screen.print(x, y + i, text, color);
       continue;
     }
-    var lit = if menu != nil { row[3] == menu.cursor } else { over(x, y + i, width) };
-    line(x, y + i, width, row[0], row[1], row[2], lit);
-    if row[4] != nil { drawHint(x, y + i, row[4], if lit { palette.white } else { row[1] }); }
+    var lit = if menu != nil { which == menu.cursor } else { over(x, y + i, width) };
+    line(x, y + i, width, text, color, key, lit);
+    if hint != nil { drawHint(x, y + i, hint, if lit { palette.white } else { color }); }
   }
 }
 
@@ -460,17 +452,17 @@ fun box(x, y, width, lines, menu = nil, back = true, within = nil) {
   var room = within.height - 2;
   var foot = if menu != nil and back { [["", nil], [texts.get("common.back"), palette.indigo2, does("back"), hinted("screen", "back")]] } else { [] };
   var setting = Setting(width, lines .. pager(0, 1) .. foot);
-  var parts = headed(lines);
+  var [head, body] = headed(lines);
   // The lines that turn the page are counted in, so a page holds the same
   // whether there are more or not.
   var left = room;
-  for line in parts[0] .. pager(0, 1) .. foot { left -= setting->high(line); }
-  var pages = paginate(parts[1], left, setting);
+  for line in head .. pager(0, 1) .. foot { left -= setting->high(line); }
+  var pages = paginate(body, left, setting);
   var at = if menu == nil { 0 } else { (menu.page or 0) % #pages };
   clicks.pages = if menu == nil { 1 } else { #pages };
   letter(pages, at);
-  lines = parts[0] .. pages[at];
-  for #lines > 0 and empty(lines[#lines - 1]) { lines = lines[:#lines - 1]; }
+  lines = head .. pages[at];
+  for #lines > 0 and empty(lines[-1]) { lines = lines[:-1]; }
   if clicks.pages > 1 { lines ..= pager(at, #pages); }
   var rows = setting->rows(lines .. foot);
   if menu != nil { menu.cursor = math.max(0, math.min(#clicks.choices - 1, menu.cursor or 0)); }
@@ -479,9 +471,9 @@ fun box(x, y, width, lines, menu = nil, back = true, within = nil) {
 }
 
 // How many pages the box drawn last goes by (see box): 1 if it fits.
-fun paged() { return clicks.pages; }
+fun paged() { clicks.pages }
 // Which line of the lists of that box a letter of its page is, or nil.
-fun picked(key) { return clicks.picks[key]; }
+fun picked(key) { clicks.picks[key] }
 
 // Whether a box has had more rows than the grid since this was last
 // asked (it shows those around the choice then): a page of a list never
@@ -494,7 +486,7 @@ fun scrolled() {
 
 // The bare ground drawn so far takes no click any more: what is written on it
 // still does.
-fun bare() { clicks.areas = for a in clicks.areas { if a.key != "none" { a } }; }
+fun bare() { clicks.areas = for a in clicks.areas if a.key != "none" { a }; }
 
 // The two elements of the screens about things (the pack, what is known,
 // the moves): a list to choose one from, and the card of one.
@@ -506,7 +498,7 @@ fun list(menu, x, y, width, title, under, entries, none = nil) {
   var lines = [[title, palette.white]];
   if under != nil { lines->push(under); }
   lines->push(["", nil]);
-  for one in entries { lines->push([one[0], if one[1] { palette.grey4 } else { palette.grey2 }, LETTER, nil, true]); }
+  for [text, open] in entries { lines->push([text, if open { palette.grey4 } else { palette.grey2 }, LETTER, nil, true]); }
   if #entries == 0 and none != nil { lines->push([none, palette.grey2]); }
   box(x, y, width, lines, menu);
 }
@@ -515,12 +507,12 @@ fun list(menu, x, y, width, title, under, entries, none = nil) {
 // (`actions`, each [text, key]).
 fun card(menu, x, y, width, title, parts, actions) {
   var lines = [[title, palette.white]];
-  for part in parts {
+  for [text, color] in parts {
     lines->push(["", nil]);
-    for line in wrap(part[0], width) { lines->push([line, part[1]]); }
+    for line in wrap(text, width) { lines->push([line, color]); }
   }
   if #actions > 0 { lines->push(["", nil]); }
-  for action in actions { lines->push([action[0], palette.indigo2, action[1]]); }
+  for [text, key] in actions { lines->push([text, palette.indigo2, key]); }
   box(x, y, width, lines, menu);
 }
 
@@ -531,4 +523,4 @@ fun progress(x, y, width, done, all) {
   if filled > 0 { screen.fill(x, y, filled, 1, " ", nil, palette.slate1); }
 }
 
-return [focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, ground = ground, kind = kind, DO = DO, bare = bare, choice = choice, choices = choices, choiceAt = choiceAt, lights = lights, asCommands = asCommands, line = line, scrolled = scrolled, paged = paged, picked = picked, targets = targets, begin = begin, areaAt = areaAt, BLANK = BLANK, LETTER = LETTER, area = area, bar = bar, box = box, buttons = buttons, card = card, does = does, drawHint = drawHint, hintColumn = hintColumn, hinted = hinted, label = label, list = list, offered = offered, over = over, progress = progress, wrap = wrap];
+return [= focused, focusOn, focusOff, focusKey, focusMove, focusDraw, ground, kind, DO, bare, choice, choices, choiceAt, lights, asCommands, line, scrolled, paged, picked, targets, begin, areaAt, BLANK, LETTER, area, bar, box, buttons, card, does, drawHint, hintColumn, hinted, label, list, offered, over, progress, wrap];

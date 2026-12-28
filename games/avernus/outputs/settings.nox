@@ -12,13 +12,13 @@ var kept = nil;  // The choices, once read.
 fun all() {
   if kept == nil {
     kept = files.read(FILE);
-    if type(kept) != "map" { kept = [=]; }
+    if kept is not "map" { kept = [=]; }
   }
   return kept;
 }
 
 // A choice by its name, or nil where none was made.
-fun get(name) { return all()[name]; }
+fun get(name) { all()[name] }
 
 // Keeps a choice; nil forgets it.
 fun set(name, value) {
@@ -32,4 +32,4 @@ fun set(name, value) {
 // changed its files by hand (the tests).
 fun renew() { kept = nil; }
 
-return [FILE = FILE, get = get, set = set, renew = renew];
+return [= FILE, get, set, renew];

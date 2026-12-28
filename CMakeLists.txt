@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.255.0 LANGUAGES C CXX)
+project(lucerna VERSION 0.256.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -236,6 +236,14 @@ if(LUCERNA_BUILD_TESTS)
                  --root ${CMAKE_CURRENT_SOURCE_DIR})
         add_test(NAME format COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/extern/nox/tools/format.py
                  --check --root ${CMAKE_CURRENT_SOURCE_DIR} $<TARGET_FILE:nox_cli>)
+    endif()
+    # Every text the game asks for is in its languages, with its values, and
+    # the game's own modules import none of its outputs.
+    if(Python3_FOUND)
+        foreach(name texts layers)
+            add_test(NAME ${name}_avernus COMMAND Python3::Interpreter
+                     ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus/tools/${name}.py)
+        endforeach()
     endif()
 
     if(LUCERNA_BUILD_APP)

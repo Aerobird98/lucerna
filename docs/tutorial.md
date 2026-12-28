@@ -46,7 +46,8 @@ The screen is a grid of cells, counted from 0 at the top left.
 ## 2. Moving
 
 `key` is called with the name of each key pressed: `"up"`, `"a"`, `"enter"`.
-A map turns the arrows into steps.
+A map turns the arrows into steps, and `var [dx, dy]` takes a step apart.
+Any other key is a step of nothing.
 
 ```nox
 // tests/tutorial/2_moving.nox
@@ -60,11 +61,9 @@ def STEPS = [up = [0, -1], down = [0, 1], left = [-1, 0], right = [1, 0]];
 screen.run([
   key = fun(name) {
     if name == "escape" { screen.quit(); }
-    var step = STEPS[name];
-    if step != nil {
-      hero.x += step[0];
-      hero.y += step[1];
-    }
+    var [dx, dy] = STEPS[name] or [0, 0];
+    hero.x += dx;
+    hero.y += dy;
   },
   draw = fun() {
     screen.clear();
@@ -113,21 +112,17 @@ def STEPS = [up = [0, -1], down = [0, 1], left = [-1, 0], right = [1, 0]];
 screen.run([
   key = fun(name) {
     if name == "escape" { screen.quit(); }
-    var step = STEPS[name];
-    if step != nil and walls->get(hero.x + step[0], hero.y + step[1]) == 0 {
-      hero.x += step[0];
-      hero.y += step[1];
+    var [dx, dy] = STEPS[name] or [0, 0];
+    if walls->get(hero.x + dx, hero.y + dy) == 0 {
+      hero.x += dx;
+      hero.y += dy;
     }
   },
   draw = fun() {
     screen.clear();
     var seen = rl.fov(walls, hero.x, hero.y, 8);
     for y in range(9) {
-      for x in range(20) {
-        if seen->get(x, y) == 1 {
-          screen.put(x, y, if walls->get(x, y) == 1 { "#" } else { "." }, "#998a71");
-        }
-      }
+      for x in range(20) if seen->get(x, y) == 1 { screen.put(x, y, if walls->get(x, y) == 1 { "#" } else { "." }, "#998a71"); }
     }
     screen.put(hero.x, hero.y, "@", "#ffd579");
   }
@@ -167,9 +162,7 @@ screen.open([cols = COLS, rows = ROWS, title = "Lantern"]);
 var level = rl.dungeon(COLS, ROWS, rl.rng("wick"));
 var walls = rl.field(COLS, ROWS);
 for y in range(ROWS) {
-  for x in range(COLS) {
-    if level.tiles->get(x, y) == 0 { walls->set(x, y, 1); }
-  }
+  for x in range(COLS) if level.tiles->get(x, y) == 0 { walls->set(x, y, 1); }
 }
 // What the hero has seen once stays on the map, dimmer.
 var known = rl.field(COLS, ROWS);
@@ -182,10 +175,10 @@ def GLYPHS = ["#", ".", "+"];
 screen.run([
   key = fun(name) {
     if name == "escape" { screen.quit(); }
-    var step = STEPS[name];
-    if step != nil and walls->get(hero.x + step[0], hero.y + step[1]) == 0 {
-      hero.x += step[0];
-      hero.y += step[1];
+    var [dx, dy] = STEPS[name] or [0, 0];
+    if walls->get(hero.x + dx, hero.y + dy) == 0 {
+      hero.x += dx;
+      hero.y += dy;
     }
   },
   draw = fun() {
@@ -229,6 +222,9 @@ Its `nextAction` gives an action, an object with `perform`.
 The hero gives the player's orders and waits for a key; the rat walks down a Dijkstra map towards the hero.
 Its speed is half the hero's, so it moves every second turn.
 
+A class with no `init` of its own takes a value for every field left open.
+So `Walk(..step)` is a step that way: `..` hands over the values of a list one by one.
+
 ```nox
 // tests/tutorial/5_turns.nox
 import screen;
@@ -243,11 +239,9 @@ var level = rl.dungeon(COLS, ROWS, rl.rng("wick"));
 var walls = rl.field(COLS, ROWS);
 var cost = rl.field(COLS, ROWS, 1);  // What a step into a cell costs; 0 is a wall.
 for y in range(ROWS) {
-  for x in range(COLS) {
-    if level.tiles->get(x, y) == 0 {
-      walls->set(x, y, 1);
-      cost->set(x, y, 0);
-    }
+  for x in range(COLS) if level.tiles->get(x, y) == 0 {
+    walls->set(x, y, 1);
+    cost->set(x, y, 0);
   }
 }
 var known = rl.field(COLS, ROWS);
@@ -256,20 +250,13 @@ def GLYPHS = ["#", ".", "+"];
 // Whatever takes turns: the hero and the monsters alike.
 class Creature is turn.Actor {
   var x, y, glyph, colour;
-
-  fun init(self, x, y, glyph, colour) {
-    self.x = x;
-    self.y = y;
-    self.glyph = glyph;
-    self.colour = colour;
-  }
 }
 
 // The hero's actions are the player's orders: it waits for a key.
 class Hero is Creature {
-  var order;
+  var order = nil;
 
-  fun ordered(self) { return true; }
+  fun ordered(self) { true }
 
   fun nextAction(self, game) {
     def action = self.order;
@@ -281,7 +268,10 @@ class Hero is Creature {
 // A rat is slow, and comes down the Dijkstra map towards the hero.
 class Rat is Creature {
   fun init(self, x, y) {
-    Creature.init(self, x, y, "r", "#b08a6a");
+    self.x = x;
+    self.y = y;
+    self.glyph = "r";
+    self.colour = "#b08a6a";
     self.speed = turn.NORMAL \ 2;
   }
 
@@ -297,11 +287,6 @@ class Rat is Creature {
 class Walk {
   var dx, dy;
 
-  fun init(self, dx, dy) {
-    self.dx = dx;
-    self.dy = dy;
-  }
-
   fun perform(self, game, actor) {
     var x = actor.x + self.dx;
     var y = actor.y + self.dy;
@@ -316,25 +301,18 @@ class Walk {
 class Game {
   var hero, creatures;
 
-  fun init(self, hero, creatures) {
-    self.hero = hero;
-    self.creatures = creatures;
-  }
-
   fun at(self, x, y) {
-    for creature in self.creatures {
-      if creature.x == x and creature.y == y { return creature; }
-    }
+    for creature in self.creatures if creature.x == x and creature.y == y { return creature; }
     return nil;
   }
 }
 
-fun middle(room) { return [room.x + room.width \ 2, room.y + room.height \ 2]; }
+fun middle(room) { [room.x + room.width \ 2, room.y + room.height \ 2] }
 
 def start = middle(level.rooms[0]);
 def lair = middle(level.rooms[1]);
-var hero = Hero(start[0], start[1], "@", "#ffd579");
-var game = Game(hero, [hero, Rat(lair[0], lair[1])]);
+var hero = Hero(..start, "@", "#ffd579");
+var game = Game(hero, [hero, Rat(..lair)]);
 var loop = turn.Loop(game);
 for creature in game.creatures { loop->add(creature); }
 
@@ -344,7 +322,7 @@ screen.run([
   key = fun(name) {
     if name == "escape" { screen.quit(); }
     var step = STEPS[name];
-    if step != nil { hero.order = Walk(step[0], step[1]); }
+    if step != nil { hero.order = Walk(..step); }
   },
   update = fun(seconds) { loop->update(seconds); },
   draw = fun() {
@@ -359,10 +337,8 @@ screen.run([
         }
       }
     }
-    for creature in game.creatures {
-      if seen->get(creature.x, creature.y) == 1 {
-        screen.put(creature.x, creature.y, creature.glyph, creature.colour);
-      }
+    for creature in game.creatures if seen->get(creature.x, creature.y) == 1 {
+      screen.put(creature.x, creature.y, creature.glyph, creature.colour);
     }
   }
 ]);
@@ -398,11 +374,6 @@ A line under the map tells what happened.
 class Walk {
   var dx, dy;
 
-  fun init(self, dx, dy) {
-    self.dx = dx;
-    self.dy = dy;
-  }
-
   fun perform(self, game, actor) {
     var x = actor.x + self.dx;
     var y = actor.y + self.dy;
@@ -421,8 +392,6 @@ class Walk {
 // Walking into someone attacks it.
 class Attack {
   var target;
-
-  fun init(self, target) { self.target = target; }
 
   fun perform(self, game, actor) {
     self.target.hp -= 1;
@@ -445,18 +414,11 @@ class Game {
   var hero, creatures;
   var news = "";
 
-  fun init(self, hero, creatures) {
-    self.hero = hero;
-    self.creatures = creatures;
-  }
-
   // A line of news, starting with a capital.
   fun tell(self, text) { self.news = text[0]->upper() .. text[1:]; }
 
   fun at(self, x, y) {
-    for creature in self.creatures {
-      if creature.x == x and creature.y == y { return creature; }
-    }
+    for creature in self.creatures if creature.x == x and creature.y == y { return creature; }
     return nil;
   }
 }
@@ -519,17 +481,12 @@ fun draw() {
       }
     }
   }
-  for torch in torches {
-    if seen->get(torch[0], torch[1]) == 1 { screen.put(torch[0], torch[1], "*", "#ffffff"); }
-  }
+  for torch in torches if seen->get(torch[0], torch[1]) == 1 { screen.put(torch[0], torch[1], "*", "#ffffff"); }
   screen.shade(0, 0, COLS, ROWS, light, 0, 0, seen);
-  for creature in game.creatures {
-    if seen->get(creature.x, creature.y) == 1 {
-      screen.put(creature.x, creature.y, creature.glyph, creature.colour);
-    }
+  for creature in game.creatures if seen->get(creature.x, creature.y) == 1 {
+    screen.put(creature.x, creature.y, creature.glyph, creature.colour);
   }
   screen.print(0, ROWS, game.news, "#d8d0c0");
-
 }
 ```
 
@@ -566,7 +523,7 @@ What it returns, `screen.kept()` gives to the scripts loaded anew, so that a cha
 ```nox
 // tests/tutorial/8_saving.nox, in part
 // What is kept of a game: plain data, which JSON can hold.
-fun saved() { return [x = hero.x, y = hero.y, hp = hero.hp]; }
+fun saved() { [x = hero.x, y = hero.y, hp = hero.hp] }
 
 fun restore(data) {
   hero.x = data.x;
@@ -598,17 +555,17 @@ fun pressed(name) {
     }
   }
   var step = STEPS[name];
-  if step != nil { hero.order = Walk(step[0], step[1]); }
+  if step != nil { hero.order = Walk(..step); }
 }
 ```
 
 ```nox
 // tests/tutorial/8_saving.nox, in part
-screen.run([
+screen.run([=
   key = pressed,
   update = fun(seconds) { loop->update(seconds); },
-  close = fun() { return saved(); },
-  draw = draw
+  close = saved,
+  draw
 ]);
 ```
 

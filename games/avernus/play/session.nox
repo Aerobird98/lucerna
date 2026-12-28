@@ -71,7 +71,7 @@ class Session {
   // them when it is made (play.Game), so that its first level is heard
   // too, or later (Game.listen) when what it says as it is made is
   // nobody's to hear.
-  fun ears(self) { return [self.heard]; }
+  fun ears(self) { [self.heard] }
   // Plays a game from now on: the player's own, or else see `restoring`
   // and `replay`.
   fun take(self, game, restoring = false, watched = nil) {
@@ -83,7 +83,7 @@ class Session {
     self.known.world->take();
     return game;
   }
-  fun own(self) { return not self.restoring and self.replay == nil; }
+  fun own(self) { not self.restoring and self.replay == nil }
   // Another game is to come, not the one played so far over again:
   // nothing is kept of that one's course. (Before the game is made, which
   // is heard from its first level on.)
@@ -117,7 +117,7 @@ class Session {
     self->fresh(true);
     if seed != nil { return self->take(play.Game(seed, nil, self->ears())); }
     var start = saver.start();
-    return self->take(play.Game(if start != nil and type(start.seed) == "number" { math.floor(start.seed) } else { nil }, start, self->ears()));
+    return self->take(play.Game(if start != nil and start.seed is "number" { math.floor(start.seed) }, start, self->ears()));
   }
 
   // The saved game, played again at once if there is one; a new game if
@@ -179,7 +179,7 @@ class Session {
     // (What was done in another version, before it came over, counts.)
     if kept == nil or kept == false or (#kept.actions == 0 and not play.cameOver(kept.start)) { return; }
     var known = old != nil and self->own();
-    saver.archive(kept.seed, kept.start, kept.actions, if known { texts.line("message.archive.left", [depth = old.level.depth]) } else { texts.line("message.archive.unfinished") }, if known { old.hero.turns } else { nil });
+    saver.archive(kept.seed, kept.start, kept.actions, if known { texts.line("message.archive.left", [depth = old.level.depth]) } else { texts.line("message.archive.unfinished") }, if known { old.hero.turns });
     saver.left(kept);
     saver.forget();
   }
@@ -191,7 +191,7 @@ class Session {
   fun back(self) {
     var game = self.game;
     if not self->own() or #game.record == 0 { return false; }
-    var actions = game.record[:#game.record - 1];
+    var actions = game.record[:-1];
     self.course->cut(#actions);
     self->take(self.course->again(game.seed, game.start, actions, #actions), true);
     self.backed = true;
@@ -201,14 +201,14 @@ class Session {
   // A control of the replay by its command (replay.CONTROLS); any other is
   // none. `seek` goes to the action `at`.
   fun control(self, command, at = nil) {
-    var does = if command == nil { nil } else { replay.CONTROLS[command] };
+    var does = if command != nil { replay.CONTROLS[command] };
     if does == nil { return; }
     does(self.replay, at);
     self.game = self.replay.game;
   }
   // What a replay's bar shows, and whether it has nothing more to show.
-  fun replaying(self) { return self.replay->shows(); }
-  fun replayDone(self) { return self.game->caughtUp(); }
+  fun replaying(self) { self.replay->shows() }
+  fun replayDone(self) { self.game->caughtUp() }
 
   // The turns of the game wait while the world is held: for the sights.
   // (A loop is a new one on every level and after a snapshot.)
@@ -220,15 +220,15 @@ class Session {
       self.attended = game;
       if self.cleared != nil { self.cleared(); }
     }
-    game.loop.held = fun() { return self.known.world->held(); };
+    game.loop.held = fun() { self.known.world->held() };
     game.loop.waited = fun(seconds) { if self.waited != nil { self.waited(seconds); } };
   }
 
   // The world the game is told in: there before any game is.
-  fun world(self) { return self.known.world; }
-  fun send(self, name, values) { return self.known.world->send(name, values); }
+  fun world(self) { self.known.world }
+  fun send(self, name, values) { self.known.world->send(name, values) }
   // The world of the game as it is now.
-  fun now(self) { return self.known->update(self.game); }
+  fun now(self) { self.known->update(self.game) }
   // The game is left as it stands: nothing in it goes on by itself when
   // it is come back to.
   fun still(self) {
@@ -252,34 +252,34 @@ class Session {
       var at = self.replay->shows();
       catching = [restoring = false, depth = at.seekDepth, at = at.seek, done = math.max(0, at.next - at.seekFrom), all = math.max(1, (if at.seekDepth != nil { at.all } else { at.seek }) - at.seekFrom)];
     }
-    return [
+    return [=
       restoring = self.restoring, watching = self.replay != nil, ended = game->ended(), won = game.won == true,
-      piloted = hero != nil and hero.pilot != nil, acting = hero != nil and game.loop->acting() == hero, catching = catching
+      piloted = hero != nil and hero.pilot != nil, acting = hero != nil and game.loop->acting() == hero, catching
     ];
   }
   // Of the creatures in it, those in a fight with the hero that a blow of its
   // lands on: beside it, with no corner between.
   fun foes(self) {
     var hero = self.game.hero;
-    var lands = fun(one) { return rl.steps(hero.x, hero.y, one.x, one.y) == 1 and self.game.level->clear(hero.x, hero.y, one.x, one.y, "float"); };
-    return for one in self->now().things { if one.seen and (one.hunts or one.fleeing) and lands(one) { one } };
+    var lands = fun(one) { rl.steps(hero.x, hero.y, one.x, one.y) == 1 and self.game.level->clear(hero.x, hero.y, one.x, one.y, "float") };
+    return for one in self->now().things if one.seen and (one.hunts or one.fleeing) and lands(one) { one };
   }
   // The ways to them as a player sees them, and whose each is: as they are now,
   // and in one breath with the hero's last action as they were before it, for one
   // cannot have seen yet what came of it.
   fun ways(self) {
-    var to = fun(foes, from) { return for one in foes { [id = one.id, x = one.x - from.x, y = one.y - from.y] }; };
+    var to = fun(foes, from) { for one in foes { [id = one.id, x = one.x - from.x, y = one.y - from.y] } };
     return to(self->foes(), self.game.hero) .. if self.calm < rules.pace.seen { to(self.stood.foes, self.stood) } else { [] };
   }
   // The world, with where the hero is (facts.hero) as of now.
-  fun place(self) { return self.known->locate(self.game); }
+  fun place(self) { self.known->locate(self.game) }
   // What the hero knows of a cell: in words, the harm it knows a step
   // there to be (a line, or nil), and the way there by what it knows, its
   // own and that of what it lets fly (Percept.shot).
-  fun describe(self, x, y) { return self.known->describe(self.game, x, y); }
-  fun harm(self, x, y) { return self.known->harm(self.game, x, y); }
-  fun way(self, x, y) { return self.known->way(self.game, x, y); }
-  fun shot(self, x, y, does, what = nil) { return self.known->shot(self.game, x, y, does, what); }
+  fun describe(self, x, y) { self.known->describe(self.game, x, y) }
+  fun harm(self, x, y) { self.known->harm(self.game, x, y) }
+  fun way(self, x, y) { self.known->way(self.game, x, y) }
+  fun shot(self, x, y, does, what = nil) { self.known->shot(self.game, x, y, does, what) }
   // The game is left: saved, and with it a copy of it as it stands, so that
   // it is gone on with at once (see resume). (Only one that waits for the
   // hero can be copied.)
@@ -296,12 +296,12 @@ class Session {
   fun say(self, key) { self.game->say(key); }
   fun voice(self, line) { self.game->voice(line); }
   // Whether the game is the player's to play.
-  fun mine(self) { return self->own() and not self.game->ended(); }
+  fun mine(self) { self->own() and not self.game->ended() }
   // The numbers to read (numbers.groups): of all games, and, if `mine`,
   // of the game at hand beside them.
   fun numbers(self, mine) {
     var ended = saver.record();
-    var now = if mine { self.game.tally } else { nil };
+    var now = if mine { self.game.tally };
     // The game not yet ended counts among all: the one at hand, or the
     // one that waits to be gone on with.
     var going = if mine and self->mine() { now } else { saver.waiting() };
@@ -333,13 +333,13 @@ class Session {
     if means == nil or self.calm >= rules.pace.seen { return means; }
     var hero = self.game.hero;
     var pointed = sent.name == "travel";
-    var at = if pointed { sent.values } else if means[0] == "walk" { [hero.x + means[1], hero.y + means[2]] } else { nil };
+    var at = if pointed { sent.values } else if means[0] == "walk" { [hero.x + means[1], hero.y + means[2]] };
     if at == nil { return means; }
     var foes = self->foes();
-    var on = fun(x, y) { return for one in foes { if one.x == x and one.y == y { one.id } }; };
-    var gone = for one in self.stood.foes { if not (one.id in on(one.x, one.y)) and rl.steps(at[0], at[1], one.x, one.y) <= (if pointed { 1 } else { 0 }) { one.id } };
-    if #gone == 0 or #on(at[0], at[1]) > 0 { return means; }
-    for one in foes { if pointed and one.id in gone { return ["walk", one.x - hero.x, one.y - hero.y, false]; } }
+    var on = fun(x, y) { for one in foes if one.x == x and one.y == y { one.id } };
+    var gone = for one in self.stood.foes if one.id not in on(one.x, one.y) and rl.steps(..at, one.x, one.y) <= (if pointed { 1 } else { 0 }) { one.id };
+    if #gone == 0 or #on(..at) > 0 { return means; }
+    for one in foes if pointed and one.id in gone { return ["walk", one.x - hero.x, one.y - hero.y, false]; }
     return nil;
   }
 
@@ -352,9 +352,9 @@ class Session {
     var x = hero.x + dx;
     var y = hero.y + dy;
     var harm = self->harm(x, y);
-    var warned = self.warned;
-    if harm == nil or (warned != nil and warned[0] == x and warned[1] == y and warned[2] == hero.turns) { return false; }
-    self.warned = [x, y, hero.turns];
+    var warning = [x, y, hero.turns];
+    if harm == nil or same(self.warned, warning) { return false; }
+    self.warned = warning;
     self->voice(harm);
     return true;
   }
@@ -419,4 +419,4 @@ class Session {
   }
 }
 
-return [Session = Session, RESTORE_STEPS = RESTORE_STEPS];
+return [= Session, RESTORE_STEPS];

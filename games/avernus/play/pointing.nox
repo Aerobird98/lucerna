@@ -19,8 +19,8 @@ fun aim(session, does, what = nil) {
   var world = session->now();
   var targets = wording.foes(world);
   var first = if #targets > 0 { targets[0] } else { session->place().facts.hero };
-  var held = if type(what) == "number" { #world.facts.pack } else { nil };
-  return [mode = "target", does = does, what = what, held = held, turn = world.facts.sheet.turns, targets = targets, next = 1, x = first.x, y = first.y];
+  var held = if what is "number" { #world.facts.pack };
+  return [= mode = "target", does, what, held, turn = world.facts.sheet.turns, targets, next = 1, x = first.x, y = first.y];
 }
 
 // Looks around from a cell: the same cursor as aiming, but enter goes
@@ -45,8 +45,8 @@ fun useMove(session, place) {
   var one = wording.move(session->now(), "slot", place);
   if one != nil and one.aims { return aim(session, "move", one.key); }
   var hero = session->place().facts.hero;
-  session->send("move", [if one == nil { nil } else { one.key }, hero.x, hero.y]);
+  session->send("move", [if one != nil { one.key }, hero.x, hero.y]);
   return nil;
 }
 
-return [go = go, aim = aim, look = look, letGo = letGo, useMove = useMove];
+return [= go, aim, look, letGo, useMove];

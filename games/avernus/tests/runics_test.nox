@@ -17,7 +17,7 @@ fun fight() {
     one.hp = 1000;
     one.maxHp = 1000;
   }
-  return [game = game, hero = hero, rat = rat];
+  return [= game, hero, rat];
 }
 
 // An item of a kind with a suffix, at an enchantment.
@@ -89,7 +89,7 @@ fun testAbsorptionTakesSomeDamage() {
   f.hero.armour = runic("leather", "absorption", 5);
   var least = 10;
   for i in range(30) { least = math.min(least, runics.hurt(f.game, f.hero, f.rat, 10)); }
-  assert(least < 10 and least >= 5, "absorbed down to %(least)");
+  assert(5 <= least < 10, "absorbed down to %(least)");
 }
 
 fun testReprisalHurtsTheAttackerBeside() {
@@ -168,6 +168,6 @@ fun testImmolationSetsTheBearerAlight() {
   var map = f.game.level;
   for i in range(200) { runics.hurt(f.game, f.hero, f.rat, 1); }
   var burning = false;
-  for fire in map.fire { if fire != nil { burning = true; } }
+  for fire in map.fire if fire != nil { burning = true; }
   assert(burning, "immolation never burst into flame");
 }

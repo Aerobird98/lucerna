@@ -80,7 +80,7 @@ fun testIdentifyTeachesTheHeroTheKind() {
   g->listen(fun(g, what, actor, about) { if what == "identified" { news->push(about.item); } });
   use(g, "identify", potion);
   assert(g.lore->knows("descent") and potion.revealed, "not known after");
-  assert("%(news)" == "%(["descent"])", "what it told is no news to the deeds: %(news)");
+  assert(same(news, ["descent"]), "what it told is no news to the deeds: %(news)");
   // One who did not know the scroll named nothing: it tells of a thing it has.
   var ring = g->give(g.hero, items.Item("stealth"));
   use(g, "identify", nil);
@@ -128,7 +128,7 @@ fun testMappingShowsTheLevel() {
   var g = scene.alone(2);
   use(g, "mapping", nil);
   var stairs = g.level.stairs;
-  assert(g.level->known(stairs[0], stairs[1]), "the stairs are not known");
+  assert(g.level->known(..stairs), "the stairs are not known");
 }
 
 fun testDescentTakesTheHeroDown() {

@@ -16,9 +16,9 @@ fun trail(game, actor, bolt, path) {
   if bolt.pierces { game->happen("flashes", actor, [cells = path, bolt = bolt.key]); }
   if bolt.fire { elements.blaze(game, path); }
   if bolt.shocks {
-    for cell in path { elements.spark(game, cell[0], cell[1], false); }
+    for cell in path { elements.spark(game, ..cell, false); }
   }
-  if bolt.gas != nil and #path > 0 { elements.release(game, bolt.gas, path[-1][0], path[-1][1], bolt.volume); }
+  if bolt.gas != nil and #path > 0 { elements.release(game, bolt.gas, ..path[-1], bolt.volume); }
 }
 
 // Whom a bolt that meets an actor strikes: it, or the caster if it turns
@@ -26,18 +26,18 @@ fun trail(game, actor, bolt, path) {
 fun meets(game, caster, actor) {
   if not runics.reflects(game, actor) { return actor; }
   game->told(actor, "message.magic.reflect");
-  game->happen("reflects", actor, [caster = caster]);
+  game->happen("reflects", actor, [= caster]);
   return caster;
 }
 
 // A bolt bursts on everyone around a cell that no wall shields, the
 // caster too, and the floor burns.
-fun bursts(game, actor, bolt, at) {
-  game->happen("flashes", actor, [cells = rl.around(at[0], at[1], bolt.blast), bolt = bolt.key]);
-  game->near(at[0], at[1], bolt.blast, fun(other) {
-    if senses.inSight(game, at[0], at[1], other.x, other.y) { game->strike(actor, other, bolt); }
+fun bursts(game, actor, bolt, [x, y]) {
+  game->happen("flashes", actor, [cells = rl.around(x, y, bolt.blast), bolt = bolt.key]);
+  game->near(x, y, bolt.blast, fun(other) {
+    if senses.inSight(game, x, y, other.x, other.y) { game->strike(actor, other, bolt); }
   });
-  if bolt.fire { elements.burst(game, at[0], at[1]); }
+  if bolt.fire { elements.burst(game, x, y); }
 }
 
 // A bolt leaps on from the last it struck to the nearest other within
@@ -46,7 +46,7 @@ fun leaps(game, actor, bolt, struck) {
   var from = struck[-1];
   for link in range(bolt.chains) {
     var next = level.closest(from, game.heroes .. game.monsters, rules.combat.leap, fun(other) {
-      return other->alive() and other != actor and not (other in struck) and senses.inSight(game, from.x, from.y, other.x, other.y);
+      other->alive() and other != actor and other not in struck and senses.inSight(game, from.x, from.y, other.x, other.y)
     });
     if next == nil { break; }
     if game->shows(next.x, next.y) or game->shows(from.x, from.y) {
@@ -63,17 +63,17 @@ fun leaps(game, actor, bolt, struck) {
 fun blink(game, actor, path) {
   if #path == 0 { return; }
   var from = [actor.x, actor.y];
-  game->shift(actor, path[-1][0], path[-1][1]);
-  game->happen("teleported", actor, [from = from]);
+  game->shift(actor, ..path[-1]);
+  game->happen("teleported", actor, [= from]);
   game->told(actor, "message.magic.blinks");
 }
 
 // A bolt cast (see items.BOLTS) at a cell: it flies (Game.flight), leaves
 // what it leaves on its way, strikes whom it meets, and then bursts or
 // leaps on.
-fun cast(game, actor, bolt, at) {
-  var flight = game->flight(actor, at[0], at[1], bolt);
-  game->happen("aims", actor, [x = at[0], y = at[1]]);
+fun cast(game, actor, bolt, [x, y]) {
+  var flight = game->flight(actor, x, y, bolt);
+  game->happen("aims", actor, [= x, y]);
   if #flight.path > 0 { game->flies([from = [actor.x, actor.y], path = flight.path, bolt = bolt.key]); }
   trail(game, actor, bolt, flight.path);
   // A blink harms no one: it only takes its caster along.
@@ -95,4 +95,4 @@ fun cast(game, actor, bolt, at) {
   if bolt.chains != nil and #struck > 0 { leaps(game, actor, bolt, struck); }
 }
 
-return [cast = cast];
+return [= cast];

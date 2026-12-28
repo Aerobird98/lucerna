@@ -16,11 +16,9 @@ var cost = rl.field(9, 5, 1);
 var opaque = rl.field(9, 5);
 assert(cost.width == 9 and cost.height == 5);
 for y in range(5) {
-  for x in range(9) {
-    if MAP[y][x] == "#" {
-      cost->set(x, y, 0);
-      opaque->set(x, y, 1);
-    }
+  for x in range(9) if MAP[y][x] == "#" {
+    cost->set(x, y, 0);
+    opaque->set(x, y, 1);
   }
 }
 assert(cost->get(0, 0) == 0 and cost->get(1, 1) == 1);
@@ -28,7 +26,7 @@ assert(cost->get(-1, 0) == nil and cost->get(9, 0) == nil);
 cost->set(99, 99, 5);  // outside: nothing
 var walls = opaque->cells(1);
 assert(#cost->cells(5) == 0 and #walls == #cost->cells(0));
-assert(walls[1][0] == 1 and walls[1][1] == 0);  // Row by row.
+assert(same(walls[1], [1, 0]));  // Row by row.
 var marked = rl.field(9, 5);
 marked->fill(3, opaque, 1);
 assert(#marked->cells(3) == #walls and marked->get(1, 1) == 0);
@@ -59,9 +57,7 @@ assert(opaque->count(-9, 2, 3, 1) == 0 and opaque->count(4, 2, -1, 1) == 0);
 // What @ at (2, 2) sees: the pillar hides the cell behind it.
 var seen = rl.fov(opaque, 2, 2, 8);
 for y in range(5) {
-  for x in range(9) {
-    if seen->get(x, y) == 1 { screen.put(x, y, MAP[y][x]); }
-  }
+  for x in range(9) if seen->get(x, y) == 1 { screen.put(x, y, MAP[y][x]); }
 }
 screen.put(2, 2, "@");
 
@@ -70,7 +66,7 @@ var toGoal = rl.dijkstra(cost, [[7, 1]]);
 assert(toGoal->get(7, 1) == 0 and toGoal->get(1, 3) == 6);
 assert(toGoal->get(0, 0) == math.inf);
 var step = rl.downhill(toGoal, 1, 3);
-assert(step[0] == 2 and step[1] == 3);
+assert(same(step, [2, 3]));
 assert(rl.downhill(toGoal, 7, 1) == nil);
 // Turned about it leads away from the goal; what is a wall stays one.
 var away = toGoal->copy();
@@ -89,18 +85,18 @@ var two = rl.dijkstra(cost, [[1, 1], [7, 3, 10]]);
 assert(two->get(7, 3) == 6);
 
 var path = rl.path(cost, 2, 2, 6, 2);
-assert(#path == 4 and path[-1][0] == 6 and path[-1][1] == 2);
+assert(#path == 4 and same(path[-1], [6, 2]));
 assert(rl.path(cost, 2, 2, 0, 0) == nil);
 assert(#rl.path(cost, 2, 2, 2, 2) == 0);
 assert(#rl.path(cost, 1, 1, 2, 3) == 2 and #rl.path(cost, 1, 1, 2, 3, true) == 3);
 
 var line = rl.line(0, 0, 4, 2);
-assert(#line == 5 and line[4][0] == 4 and line[4][1] == 2);
+assert(#line == 5 and same(line[4], [4, 2]));
 var beside = rl.around(1, 0, 1);
-assert(#beside == 9 and beside[0][0] == 0 and beside[0][1] == -1 and beside[1][0] == 1 and beside[-1][0] == 2 and beside[-1][1] == 1);
+assert(#beside == 9 and same(beside[0], [0, -1]) and beside[1][0] == 1 and same(beside[-1], [2, 1]));
 assert(#rl.around(1, 0, 1, false) == 8 and #rl.around(1, 0, 2, true) == 25 and #rl.around(1, 0, 0) == 1 and #rl.around(1, 0, 0, false) == 0 and #rl.around(1, 0, -1) == 0);
 for far in [[0, 0, 5000], [1000000000, 0, 1]] {
-  try { rl.around(far[0], far[1], far[2]); assert(false); } else e { assert(e.kind == "argument"); }
+  try { rl.around(..far); assert(false); } else e { assert(e.kind == "argument"); }
 }
 assert(rl.steps(0, 0, 4, -2) == 4 and rl.steps(3, 5, 3, 5) == 0 and rl.steps(1, 0, 0, 7) == 7);
 
@@ -118,7 +114,7 @@ b->restore(saved);
 assert(b->float() == next);
 assert(rl.rng("dungeon")->int(0, 1000000) == rl.rng("dungeon")->int(0, 1000000));
 var roll = a->int(-3, 3);
-assert(roll >= -3 and roll <= 3);
+assert(-3 <= roll <= 3);
 assert(a->chance(1) and not a->chance(0));
 var items = [1, 2, 3, 4, 5];
 assert(a->shuffle(items) == items and #items == 5);
@@ -130,7 +126,7 @@ assert(a->weighted([0, 3, 0]) == 1 and a->weighted([x = 0, y = 2]) == "y");
 assert(a->weighted([]) == nil and a->weighted([z = 0]) == nil);
 var picked = [x = 0, y = 0];
 for n in range(400) { picked[a->weighted([x = 1, y = 3])] += 1; }
-assert(picked.x > 50 and picked.x < 150);
+assert(50 < picked.x < 150);
 try { a->weighted(["x"]); assert(false); } else e { assert(e.kind == "argument"); }
 try { a->int(5, 1); assert(false); } else e { assert(e.kind == "argument"); }
 try { b->restore("nope"); assert(false); } else e { assert(e.kind == "argument"); }
@@ -142,9 +138,9 @@ assert(level.tiles.width == 31 and #level.rooms > 0);
 var room = level.rooms[0];
 assert(level.tiles->get(room.x, room.y) == 1 and room.width >= 3);
 var again = rl.dungeon(31, 21, rl.rng(3), [winding = 0.4]);
-var same = true;
-for y in range(21) { for x in range(31) { same = same and level.tiles->get(x, y) == again.tiles->get(x, y); } }
-assert(same);
+for y in range(21) {
+  for x in range(31) { assert(level.tiles->get(x, y) == again.tiles->get(x, y)); }
+}
 try { rl.dungeon(31, 21, rl.rng(3), [winding = 2]); assert(false); } else e { assert(e.kind == "argument"); }
 
 // Caves, rooms drawn by hand and loops by measure: every room is open at
@@ -157,10 +153,10 @@ var plans = [
 var shapes = [=];
 var marks = [=];
 for seed in range(1, 9) {
-  var shaped = rl.dungeon(61, 41, rl.rng(seed), [roomTries = 150, roomSize = 4, caves = 0.5, plans = plans, planned = 0.5, solid = "T", loopLength = 10]);
+  var shaped = rl.dungeon(61, 41, rl.rng(seed), [= roomTries = 150, roomSize = 4, caves = 0.5, plans, planned = 0.5, solid = "T", loopLength = 10]);
   var walk = rl.field(61, 41);
   for y in range(41) {
-    for x in range(61) { if shaped.tiles->get(x, y) != 0 { walk->set(x, y, 1); } }
+    for x in range(61) if shaped.tiles->get(x, y) != 0 { walk->set(x, y, 1); }
   }
   var first = shaped.rooms[0];
   var reach = rl.dijkstra(walk, [[first.x + first.width \ 2, first.y + first.height \ 2]]);
@@ -173,9 +169,9 @@ for seed in range(1, 9) {
     shapes[room.shape] = true;
     if room.shape != "plan" { assert(room.plan == nil); continue; }
     assert(room.width == #plans[room.plan].rows[0] and #room.marks == [2, 1][room.plan]);
-    for mark in room.marks {
-      marks[mark[2]] = true;
-      assert(shaped.tiles->get(mark[0], mark[1]) == if mark[2] == "T" { 0 } else { 1 });
+    for [x, y, sign] in room.marks {
+      marks[sign] = true;
+      assert(shaped.tiles->get(x, y) == if sign == "T" { 0 } else { 1 });
     }
   }
 }
@@ -214,16 +210,14 @@ for seed in range(6) {
   var lake = rl.blob(20, 12, rl.rng(seed));
   var cells = [];
   for y in range(12) {
-    for x in range(20) {
-      if lake->get(x, y) == 1 {
-        assert(x > 0 and y > 0 and x < 19 and y < 11);
-        cells->push([x, y]);
-      }
+    for x in range(20) if lake->get(x, y) == 1 {
+      assert(x > 0 and y > 0 and x < 19 and y < 11);
+      cells->push([x, y]);
     }
   }
   assert(#cells > 20);
   var reach = rl.dijkstra(lake, [cells[0]]);
-  for cell in cells { assert(reach->get(cell[0], cell[1]) != math.inf); }
+  for cell in cells { assert(reach->get(..cell) != math.inf); }
 }
 
 // A cavern: off the edge, all of one piece, and its chambers wholly open
@@ -232,19 +226,17 @@ for seed in range(4) {
   var cave = rl.dungeon(61, 41, rl.rng(seed), [cavern = [open = 0.47, chamber = 7, least = 3]]);
   var cells = [];
   for y in range(41) {
-    for x in range(61) {
-      if cave.tiles->get(x, y) == 1 {
-        assert(x > 0 and y > 0 and x < 60 and y < 40);
-        cells->push([x, y]);
-      }
+    for x in range(61) if cave.tiles->get(x, y) == 1 {
+      assert(x > 0 and y > 0 and x < 60 and y < 40);
+      cells->push([x, y]);
     }
   }
   assert(#cells > 300 and #cave.rooms > 3);
   var reach = rl.dijkstra(cave.tiles, [cells[0]]);
-  for cell in cells { assert(reach->get(cell[0], cell[1]) != math.inf); }
+  for cell in cells { assert(reach->get(..cell) != math.inf); }
   var taken = rl.field(61, 41, 0);
   for room in cave.rooms {
-    assert(room.shape == "cave" and room.width >= 3 and room.width <= 7 and room.width == room.height);
+    assert(room.shape == "cave" and 3 <= room.width <= 7 and room.width == room.height);
     for y in range(room.y, room.y + room.height) {
       for x in range(room.x, room.x + room.width) {
         assert(cave.tiles->get(x, y) == 1 and taken->get(x, y) == 0);
@@ -278,7 +270,7 @@ for wrong in [nil, opaque, [red = opaque], [red = opaque, green = opaque, blue =
 // Snapshots: clone copies fields and generators, serial writes and reads
 // them, infinite distances included.
 import serial;
-var state = [cost = cost, toGoal = toGoal, same = cost, dice = rl.rng(7)];
+var state = [= cost, toGoal, same = cost, dice = rl.rng(7)];
 var copied = clone(state);
 assert(copied.cost != cost and copied.same == copied.cost and copied.cost->get(1, 1) == 1);
 copied.cost->set(1, 1, 9);
@@ -296,22 +288,20 @@ fun whole(made) {
   var start = made.rooms[0];
   var reach = rl.dijkstra(made.tiles, [[start.x + start.width \ 2, start.y + start.height \ 2]]);
   for y in range(made.tiles.height) {
-    for x in range(made.tiles.width) {
-      if made.tiles->get(x, y) != 0 and reach->get(x, y) == math.inf { return false; }
-    }
+    for x in range(made.tiles.width) if made.tiles->get(x, y) != 0 and reach->get(x, y) == math.inf { return false; }
   }
   return true;
 }
 // The longest straight stretch of a border in a field, along x and along y.
 fun straight(field) {
   var most = 0;
-  for way in [[1, 0, field.width, field.height], [0, 1, field.height, field.width]] {
-    for across in range(way[3] - 1) {
+  for [dx, dy, wide, high] in [[1, 0, field.width, field.height], [0, 1, field.height, field.width]] {
+    for across in range(high - 1) {
       var run = 0;
-      for along in range(way[2]) {
-        var x = along * way[0] + across * way[1];
-        var y = along * way[1] + across * way[0];
-        run = if field->get(x, y) != field->get(x + way[1], y + way[0]) { run + 1 } else { 0 };
+      for along in range(wide) {
+        var x = along * dx + across * dy;
+        var y = along * dy + across * dx;
+        run = if field->get(x, y) != field->get(x + dy, y + dx) { run + 1 } else { 0 };
         most = math.max(most, run);
       }
     }
@@ -355,8 +345,8 @@ for made in [rl.dungeon(31, 21, rl.rng(1)), rl.dungeon(31, 21, rl.rng(1), [caver
 
 // Of plans as likely as each other each is used about as often.
 var full = rl.dungeon(81, 41, rl.rng(2), [roomTries = 900, planned = 1, plans = for mark in ["a", "b", "c"] { [rows = ["...", ".%(mark).", "..."]] }]);
-var uses = for i in range(3) { #(for room in full.rooms { if room.plan == i { room } }) };
-assert(math.min(uses[0], uses[1], uses[2]) > 9 and math.max(uses[0], uses[1], uses[2]) - math.min(uses[0], uses[1], uses[2]) < 6, "%(uses)");
+var uses = for i in range(3) { #(for room in full.rooms if room.plan == i { room }) };
+assert(math.min(..uses) > 9 and math.max(..uses) - math.min(..uses) < 6, "%(uses)");
 
 // A quarter that is a cavern has chambers for rooms, and those drawn for it,
 // which it grows on to; no corridor runs there. Ways lead on from it where
@@ -370,9 +360,8 @@ for seed in range(6) {
     quarters = [[cavern = [=], group = "den"], [group = "hall"]]
   ]);
   for y in range(1, 40) {
-    for x in range(1, 80) {
-      if made.tiles->get(x, y) != 2 { continue; }
-      var sides = for side in [[1, 0], [-1, 0], [0, 1], [0, -1]] { if made.tiles->get(x + side[0], y + side[1]) == 1 { made.quarters->get(x + side[0], y + side[1]) } };
+    for x in range(1, 80) if made.tiles->get(x, y) == 2 {
+      var sides = for [dx, dy] in [[1, 0], [-1, 0], [0, 1], [0, -1]] if made.tiles->get(x + dx, y + dy) == 1 { made.quarters->get(x + dx, y + dy) };
       assert(1 in sides, "seed %(seed): a door at %(x) %(y), in the cavern");
       if 0 in sides { doors += 1; }
     }

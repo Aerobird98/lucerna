@@ -144,13 +144,13 @@ def STREWN = [
 // Whether a mood, a room drawn by hand, or a machine may be on a level of
 // a depth.
 fun suits(kind, depth, last) {
-  return (kind.depth == nil or (depth >= kind.depth[0] and depth <= kind.depth[1])) and not (last and kind.last == false);
+  (kind.depth == nil or (kind.depth[0] <= depth <= kind.depth[1])) and not (last and kind.last == false)
 }
 
 // The mood of a level of a depth (its key in MOODS), after one of the
 // mood `before` (nil: none).
 fun moodFor(dice, depth, last, before) {
-  return chance.pick(dice, MOODS, fun(key, mood) { return if suits(mood, depth, last) and (key != before or key == "plain") { mood.frequency } else { nil }; }) or "plain";
+  chance.pick(dice, MOODS, fun(key, mood) { if suits(mood, depth, last) and (key != before or key == "plain") { mood.frequency } }) or "plain"
 }
 
 // What the marks of a room drawn by hand (rooms.nox) are: the tile, what
@@ -184,7 +184,7 @@ fun divide(dice, like) {
   if like.style != nil { return [like.style]; }
   var styles = [];
   for i in range(chance.within(dice, rules.levels.quarters)) {
-    styles->push(chance.pick(dice, STYLES, fun(key, style) { return if key in styles { nil } else { style.frequency * ((like.styles or [=])[key] or 1) }; }));
+    styles->push(chance.pick(dice, STYLES, fun(key, style) { if key not in styles { style.frequency * ((like.styles or [=])[key] or 1) } }));
   }
   return styles;
 }
@@ -197,12 +197,10 @@ fun dig(map, dice, like, plans) {
   var width = map.width;
   var height = map.height;
   var rock = "#";
-  for mark, meaning in MARKS {
-    if level.blocked(meaning.tile) { rock ..= mark; }
-  }
+  for mark, meaning in MARKS if level.blocked(meaning.tile) { rock ..= mark; }
   map.quarters = divide(dice, like);
-  var made = rl.dungeon(width, height, dice, [
-    roomTries = width * height \ rules.levels.roomTries, plans = plans, solid = rock,
+  var made = rl.dungeon(width, height, dice, [=
+    roomTries = width * height \ rules.levels.roomTries, plans, solid = rock,
     loopLength = LOOP, quarters = for key in map.quarters { STYLES[key] }
   ]);
   map.quarter = made.quarters;
@@ -219,40 +217,38 @@ fun hang(map, dice) {
     if doors == nil { continue; }
     var narrows = [];
     for cell in chokes->cells() {
-      var x = cell[0];
-      var y = cell[1];
+      var [x, y] = cell;
       var size = chokes->get(x, y);
-      if map.quarter->get(x, y) != n or size < doors.size[0] or size > doors.size[1] or map.inRoom->get(x, y) == 1 { continue; }
+      if map.quarter->get(x, y) != n or not (doors.size[0] <= size <= doors.size[1]) or map.inRoom->get(x, y) == 1 { continue; }
       // (Between two walls, and open before it and behind.)
-      var walls = for side in level.SIDES { map->tile(x + side[0], y + side[1]) == level.WALL };
-      if walls[0] == walls[1] and walls[2] == walls[3] and walls[0] != walls[2] { narrows->push(cell); }
+      var [east, west, south, north] = for [dx, dy] in level.SIDES { map->tile(x + dx, y + dy) == level.WALL };
+      if east == west and south == north and east != south { narrows->push(cell); }
     }
     var most = #map.quarter->cells(n) \ doors.many;
     var hung = [];
     for cell in dice->shuffle(narrows) {
       if #hung >= most { break; }
-      if #(for door in hung { if rl.steps(door[0], door[1], cell[0], cell[1]) < doors.apart { door } }) > 0 { continue; }
+      if #(for door in hung if rl.steps(..door, ..cell) < doors.apart { door }) > 0 { continue; }
       hung->push(cell);
-      map->setTile(cell[0], cell[1], level.DOOR);
+      map->setTile(..cell, level.DOOR);
     }
   }
 }
 
 // What the rooms drawn by hand have marked on them.
 fun draw(map, plans) {
-  for room in map.rooms {
-    if room.shape != "plan" { continue; }
+  for room in map.rooms if room.shape == "plan" {
     room.name = plans[room.plan].name;
-    for mark in room.marks {
-      var meaning = MARKS[mark[2]];
-      assert(meaning != nil, "the room \"" .. room.name .. "\" has a mark that architect.MARKS does not: " .. mark[2]);
-      map->setTile(mark[0], mark[1], meaning.tile);
-      map->shine(mark[0], mark[1], level.TILES[meaning.tile]);
+    for [x, y, sign] in room.marks {
+      var meaning = MARKS[sign];
+      assert(meaning != nil, "the room \"" .. room.name .. "\" has a mark that architect.MARKS does not: " .. sign);
+      map->setTile(x, y, meaning.tile);
+      map->shine(x, y, level.TILES[meaning.tile]);
       if meaning.decor != nil {
-        map->setMark(mark[0], mark[1], meaning.decor);
-        map->shine(mark[0], mark[1], level.DECOR[meaning.decor]);
+        map->setMark(x, y, meaning.decor);
+        map->shine(x, y, level.DECOR[meaning.decor]);
       }
-      if meaning.cache { map.caches->push([mark[0], mark[1]]); }
+      if meaning.cache { map.caches->push([x, y]); }
     }
   }
 }
@@ -266,26 +262,25 @@ fun join(map, dice) {
   var farthest = -1;
   for room in map.rooms {
     var middle = level.middle(room);
-    var distance = away->get(middle[0], middle[1]);
+    var distance = away->get(..middle);
     if distance != math.inf and distance > farthest {
       farthest = distance;
       map.stairs = middle;
     }
   }
-  map->setTile(map.stairs[0], map.stairs[1], level.STAIRS);
+  map->setTile(..map.stairs, level.STAIRS);
 }
 
 // Some doors are secret, but never one the way to the stairs needs:
 // searching finds more of the level, and the autopilot never has to.
 fun hide(map, dice) {
   var hidden = map.cost->copy();  // The cost for one who knows no secret.
-  for door in map.tiles->cells(level.DOOR) {
-    if not dice->chance(SECRET_CHANCE) { continue; }
-    hidden->set(door[0], door[1], 0);
-    if rl.dijkstra(hidden, [map.start])->get(map.stairs[0], map.stairs[1]) == math.inf {
-      hidden->set(door[0], door[1], 1);
+  for [x, y] in map.tiles->cells(level.DOOR) if dice->chance(SECRET_CHANCE) {
+    hidden->set(x, y, 0);
+    if rl.dijkstra(hidden, [map.start])->get(..map.stairs) == math.inf {
+      hidden->set(x, y, 1);
     } else {
-      map->setTile(door[0], door[1], level.SECRET_DOOR);
+      map->setTile(x, y, level.SECRET_DOOR);
     }
   }
 }
@@ -296,11 +291,8 @@ fun hide(map, dice) {
 fun dry(map, pool) {
   var kept = rl.field(map.width, map.height, 1);
   kept->fill([(level.WALL) = 0, (level.FLOOR) = 0], map.tiles);
-  for cell in kept->cells(1) {
-    if map->tile(cell[0], cell[1]) == pool.by { continue; }
-    for side in level.SIDES { kept->set(cell[0] + side[0], cell[1] + side[1], 1); }
-  }
-  kept->set(map.start[0], map.start[1], 1);
+  for [x, y] in kept->cells(1) if map->tile(x, y) != pool.by { for [dx, dy] in level.SIDES { kept->set(x + dx, y + dy, 1); } }
+  kept->set(..map.start, 1);
   return kept;
 }
 
@@ -309,50 +301,47 @@ fun dry(map, pool) {
 // rock and all; at its border rock stays rock and floor becomes the rim, so
 // there is a way round.
 fun spill(map, dice, pool, kept) {
-  var w = pool.size[0];
-  var h = pool.size[1];
+  var [w, h] = pool.size;
   var blob = rl.blob(w, h, dice);
   // Over a room, give or take: a pool in the rock is no pool.
-  var middle = if pool.by == nil { level.middle(dice->pick(map.rooms)) } else { dice->pick(map.tiles->cells(pool.by)) };
-  var ox = middle[0] - w \ 2 + dice->int(-rules.levels.poolShift, rules.levels.poolShift);
-  var oy = middle[1] - h \ 2 + dice->int(-rules.levels.poolShift, rules.levels.poolShift);
+  var [midX, midY] = if pool.by == nil { level.middle(dice->pick(map.rooms)) } else { dice->pick(map.tiles->cells(pool.by)) };
+  var ox = midX - w \ 2 + dice->int(-rules.levels.poolShift, rules.levels.poolShift);
+  var oy = midY - h \ 2 + dice->int(-rules.levels.poolShift, rules.levels.poolShift);
   ox = math.max(1, math.min(map.width - w - 1, ox));
   oy = math.max(1, math.min(map.height - h - 1, oy));
   var tiles = map.tiles->copy();
   var floor = 0;
-  for cell in blob->cells(1) {
-    var x = ox + cell[0];
-    var y = oy + cell[1];
-    if kept->get(x, y) == 1 or (pool.styles != nil and not (map->styleAt(x, y) in pool.styles)) or (pool.thin != nil and not dice->chance(pool.thin)) { continue; }
-    var border = blob->count(cell[0], cell[1], 1, 1) < 9;
+  for [cx, cy] in blob->cells(1) {
+    var x = ox + cx;
+    var y = oy + cy;
+    if kept->get(x, y) == 1 or (pool.styles != nil and map->styleAt(x, y) not in pool.styles) or (pool.thin != nil and not dice->chance(pool.thin)) { continue; }
+    var border = blob->count(cx, cy, 1, 1) < 9;
     var rock = map->tile(x, y) == level.WALL;
     var becomes = if border { pool.rim } else { pool.inside };
     if becomes == nil or (rock and (border or pool.rock == false)) { continue; }
     if not rock and map.inRoom->get(x, y) == 1 { floor += 1; }
     tiles->set(x, y, becomes);
   }
-  return if floor < pool.floor { nil } else { tiles };
+  return if floor >= pool.floor { tiles };
 }
 
 // The way straight over a pool from a cell of it on, `side` by side, with
 // the bank at either end; nil where there is no bank, or it is too wide.
-fun over(cost, tiles, x, y, side) {
-  if cost->get(x - side[0], y - side[1]) == 0 { return nil; }
-  var way = [[x - side[0], y - side[1]]];
+fun over(cost, tiles, x, y, [dx, dy]) {
+  if cost->get(x - dx, y - dy) == 0 { return nil; }
+  var way = [[x - dx, y - dy]];
   var under = tiles->get(x, y);
   for tiles->get(x, y) == under {
     way->push([x, y]);
-    x += side[0];
-    y += side[1];
+    x += dx;
+    y += dy;
   }
-  return if #way > SPAN + 1 or cost->get(x, y) == 0 { nil } else { way .. [[x, y]] };
+  return if #way <= SPAN + 1 and cost->get(x, y) != 0 { way .. [[x, y]] };
 }
 
 // Whether a pool may take all of some cells, floor, doors and its own rim.
 fun sinks(tiles, pool, cells) {
-  for cell in cells {
-    if not (tiles->get(cell[0], cell[1]) in [level.FLOOR, level.DOOR, pool.rim]) { return false; }
-  }
+  for cell in cells if tiles->get(..cell) not in [level.FLOOR, level.DOOR, pool.rim] { return false; }
   return true;
 }
 
@@ -364,19 +353,18 @@ fun cross(map, dice, pool, tiles) {
   var cost = map.cost->copy();
   cost->fill(0, tiles, pool.inside);
   var lay = fun(way) {
-    for cell in way {
-      if cost->get(cell[0], cell[1]) != 0 { continue; }
-      cost->set(cell[0], cell[1], 1);
-      tiles->set(cell[0], cell[1], pool.crossing);
+    for [x, y] in way if cost->get(x, y) == 0 {
+      cost->set(x, y, 1);
+      tiles->set(x, y, pool.crossing);
     }
   };
   for {
     var lost = level.reach(cost, map.start)->cells(math.inf);
     if #lost == 0 { break; }
     var near = level.reach(cost, lost[0]);
-    var part = for cell in lost { if near->get(cell[0], cell[1]) != math.inf { cell } };
+    var part = for cell in lost if near->get(..cell) != math.inf { cell };
     if #part <= ISLET and sinks(tiles, pool, part) {
-      for cell in part { tiles->set(cell[0], cell[1], pool.inside); }
+      for cell in part { tiles->set(..cell, pool.inside); }
       cost->fill(0, tiles, pool.inside);
       continue;
     }
@@ -384,18 +372,16 @@ fun cross(map, dice, pool, tiles) {
     // blocked.
     var through = cost->copy();
     through->fill(FORD, tiles, pool.inside);
-    lay(rl.path(through, lost[0][0], lost[0][1], map.start[0], map.start[1], true));
+    lay(rl.path(through, ..lost[0], ..map.start, true));
   }
   var ways = [];
   for cell in tiles->cells(pool.inside) {
     for side in [[1, 0], [0, 1]] {
-      var way = over(cost, tiles, cell[0], cell[1], side);
+      var way = over(cost, tiles, ..cell, side);
       if way != nil { ways->push(way); }
     }
   }
-  for way in dice->shuffle(ways) {
-    if #rl.path(cost, way[0][0], way[0][1], way[-1][0], way[-1][1]) > LOOP { lay(way); }
-  }
+  for way in dice->shuffle(ways) if #rl.path(cost, ..way[0], ..way[-1]) > LOOP { lay(way); }
 }
 
 // Lays a pool over the level where it fits, a few tries, if any does.
@@ -407,14 +393,14 @@ fun pour(map, dice, pool) {
     if tiles == nil { continue; }
     if pool.crossing != nil { cross(map, dice, pool, tiles); }
     var cells = tiles->changed(map.tiles);
-    for cell in cells {
-      var tile = tiles->get(cell[0], cell[1]);
-      map->setTile(cell[0], cell[1], tile);
-      map->shine(cell[0], cell[1], level.TILES[tile]);
+    for [x, y] in cells {
+      var tile = tiles->get(x, y);
+      map->setTile(x, y, tile);
+      map->shine(x, y, level.TILES[tile]);
     }
-    if pool.gas { map.seeps->push(for cell in cells { [cell[0], cell[1]] }); }
+    if pool.gas { map.seeps->push(for [x, y] in cells { [x, y] }); }
     // (A room that is under water from wall to wall is none any more.)
-    map.rooms = for room in map.rooms { if #map->floorOf(room) > 0 { room } };
+    map.rooms = for room in map.rooms if #map->floorOf(room) > 0 { room };
     return;
   }
 }
@@ -424,23 +410,21 @@ fun flood(map, dice, like, last) {
   for name, usual in POOLS {
     var pool = clone(usual);
     if like.pools != nil { for key, value in like.pools[name] or [=] { pool[key] = value; } }
-    for i in range(pool.tries) {
-      if not (last and pool.last == false) and dice->chance(pool.chance) { pour(map, dice, pool); }
-    }
+    for i in range(pool.tries) if not (last and pool.last == false) and dice->chance(pool.chance) { pour(map, dice, pool); }
   }
 }
 
 // Whether a thing may stand on a cell as `what` (a line of STREWN)
 // wants it; with `claimed` also where a machine keeps the cell.
 fun nook(map, x, y, what) {
-  if map->tile(x, y) != (what.on or level.FLOOR) or (map.claimed->get(x, y) != 0 and not what.claimed) or (x == map.start[0] and y == map.start[1]) { return false; }
+  if map->tile(x, y) != (what.on or level.FLOOR) or (map.claimed->get(x, y) != 0 and not what.claimed) or same([x, y], map.start) { return false; }
   if what.walls != nil { return map.tiles->count(x, y, 1, level.WALL) >= what.walls; }
   if what.corner {
     // Two walls that meet, and floor in all that they leave.
     if map.tiles->count(x, y, 1, level.WALL) != 5 { return false; }
     for sy in [-1, 1] {
-      for sx in [-1, 1] {
-        if map->tile(x + sx, y) == level.FLOOR and map->tile(x, y + sy) == level.FLOOR and map->tile(x + sx, y + sy) == level.FLOOR { return true; }
+      for sx in [-1, 1] if map->tile(x + sx, y) == level.FLOOR and map->tile(x, y + sy) == level.FLOOR and map->tile(x + sx, y + sy) == level.FLOOR {
+        return true;
       }
     }
     return false;
@@ -462,14 +446,14 @@ fun nook(map, x, y, what) {
 // them (terrain.tear), so there has to be a way round.
 fun sweep(map) {
   var cost = map.cost->copy();
-  for web in map.tiles->cells(level.WEB) {
-    cost->set(web[0], web[1], 0);
-    var sides = for at in rl.around(web[0], web[1], 1, false) { if cost->get(at[0], at[1]) > 0 { at } };
+  for [x, y] in map.tiles->cells(level.WEB) {
+    cost->set(x, y, 0);
+    var sides = for at in rl.around(x, y, 1, false) if cost->get(..at) > 0 { at };
     if #sides == 0 { continue; }
     var far = rl.dijkstra(cost, [sides[0]]);
-    if #(for at in sides { if far->get(at[0], at[1]) == math.inf { at } }) == 0 { continue; }
-    cost->set(web[0], web[1], 1);
-    map->setTile(web[0], web[1], level.FLOOR);
+    if #(for at in sides if far->get(..at) == math.inf { at }) == 0 { continue; }
+    cost->set(x, y, 1);
+    map->setTile(x, y, level.FLOOR);
   }
 }
 
@@ -477,12 +461,11 @@ fun sweep(map) {
 // of grass, as a shrub does: thick by the stalk, ragged farther off. A
 // mushroom keeps to the stone. `taken`: see strew.
 fun sprout(map, dice, x, y, herb, taken) {
-  var free = for at in rl.around(x, y, 1, false) { if map->tile(at[0], at[1]) == level.FLOOR and not taken(at[0], at[1]) { at } };
-  for at in dice->shuffle(free)[:herb.pods] { map->setTile(at[0], at[1], herb.pod); }
+  var free = for at in rl.around(x, y, 1, false) if map->tile(..at) == level.FLOOR and not taken(..at) { at };
+  for at in dice->shuffle(free)[:herb.pods] { map->setTile(..at, herb.pod); }
   if herb.fungus { return; }
-  for at in rl.around(x, y, TUFT.reach) {
-    if map->tile(at[0], at[1]) != level.FLOOR or map.claimed->get(at[0], at[1]) != 0 { continue; }
-    if rl.steps(at[0], at[1], x, y) <= 1 or dice->chance(TUFT.thin) { map->setTile(at[0], at[1], level.GRASS); }
+  for [cx, cy] in rl.around(x, y, TUFT.reach) if map->tile(cx, cy) == level.FLOOR and map.claimed->get(cx, cy) == 0 {
+    if rl.steps(cx, cy, x, y) <= 1 or dice->chance(TUFT.thin) { map->setTile(cx, cy, level.GRASS); }
   }
 }
 
@@ -493,17 +476,13 @@ fun strew(map, dice, taken) {
   // [what is strewn, the quarter it is strewn in (nil: everywhere)].
   var lists = [[STREWN, nil]];
   if MOODS[map.mood].strewn != nil { lists->push([MOODS[map.mood].strewn, nil]); }
-  for n, key in map.quarters {
-    if STYLES[key].strewn != nil { lists->push([STYLES[key].strewn, n]); }
-  }
-  for pair in lists {
-    for what in pair[0] {
+  for n, key in map.quarters if STYLES[key].strewn != nil { lists->push([STYLES[key].strewn, n]); }
+  for [strewn, quarter] in lists {
+    for what in strewn {
       var left = chance.within(dice, what.count);
-      for cell in dice->shuffle(map.tiles->cells(what.on or level.FLOOR)) {
+      for [x, y] in dice->shuffle(map.tiles->cells(what.on or level.FLOOR)) {
         if left <= 0 { break; }
-        var x = cell[0];
-        var y = cell[1];
-        if (pair[1] != nil and map.quarter->get(x, y) != pair[1]) or not nook(map, x, y, what) or taken(x, y) { continue; }
+        if (quarter != nil and map.quarter->get(x, y) != quarter) or not nook(map, x, y, what) or taken(x, y) { continue; }
         if what.mark != nil {
           if map.marks[map->index(x, y)] != nil { continue; }
           map->setMark(x, y, what.mark);
@@ -527,17 +506,14 @@ fun weather(map) {
   var free = [=];
   var todo = [];
   for tile in ROCK { todo ..= map.tiles->cells(tile); }
-  for at in todo {
-    var x = at[0];
-    var y = at[1];
+  for [x, y] in todo {
     var tile = map->tile(x, y);
     var rocks = STYLES[map->styleAt(x, y)].rocks;
     if rocks == nil or map->mark(x, y) != nil { continue; }
-    var beside = for side in level.SIDES { [x + side[0], y + side[1]] };
-    var holds = for one in beside { if level.opaque(map->tile(one[0], one[1])) and free[map->index(one[0], one[1])] == nil { one } };
-    if #holds > 1 or (#holds == 1 and not (map->tile(holds[0][0], holds[0][1]) in ROCK)) { continue; }
-    for rock in rocks {
-      if not (tile in level.DECOR[rock.mark].on) or (rock.beside != nil and map.tiles->count(x, y, 1, rock.beside) == 0) { continue; }
+    var beside = for [dx, dy] in level.SIDES { [x + dx, y + dy] };
+    var holds = for one in beside if level.opaque(map->tile(..one)) and free[map->index(..one)] == nil { one };
+    if #holds > 1 or (#holds == 1 and map->tile(..holds[0]) not in ROCK) { continue; }
+    for rock in rocks if tile in level.DECOR[rock.mark].on and not (rock.beside != nil and map.tiles->count(x, y, 1, rock.beside) == 0) {
       map->setMark(x, y, rock.mark);
       free[map->index(x, y)] = true;
       for one in holds { todo->push(one); }
@@ -553,7 +529,7 @@ fun weather(map) {
 fun build(depth, width, height, dice, last, mood) {
   var map = level.Level(depth, width, height, mood);
   var like = MOODS[mood];
-  var plans = for plan in rooms.PLANS { if suits(plan, depth, last) { plan } };
+  var plans = for plan in rooms.PLANS if suits(plan, depth, last) { plan };
   dig(map, dice, like, plans);
   hang(map, dice);
   draw(map, plans);
@@ -563,4 +539,4 @@ fun build(depth, width, height, dice, last, mood) {
   return map;
 }
 
-return [STYLES = STYLES, MOODS = MOODS, MARKS = MARKS, suits = suits, moodFor = moodFor, nook = nook, strew = strew, weather = weather, build = build];
+return [= STYLES, MOODS, MARKS, suits, moodFor, nook, strew, weather, build];

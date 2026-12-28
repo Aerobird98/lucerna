@@ -19,7 +19,7 @@ def LEANS = 14;  // and one in a wall is out of it.
 fun light(one, struck) {
   if struck { return "struck"; }
   if one.seen == false { return "felt"; }
-  for condition in one.conditions { if condition.turns != nil and forms.skin(condition.key) { return looks.condition(condition.key); } }
+  for condition in one.conditions if condition.turns != nil and forms.skin(condition.key) { return looks.condition(condition.key); }
   return "lit";
 }
 
@@ -28,12 +28,12 @@ fun light(one, struck) {
 // look the way they last went or struck.
 fun stands(world, one) {
   var at = wounds.stands(one);
-  var cell = poses.over(one);
+  var [x, y] = poses.over(one);
   var rise = beside.rise(world, one);
   // (The farther it is on its way out of a cell, the less counts what is there.)
-  var here = math.max(0, 1 - 2 * math.max(math.abs(at[0] - cell[0]), math.abs(at[1] - cell[1])));
-  for i, off in beside.clear(world, one, cell[0], cell[1]) { at[i] += off * here / SPAN; }
-  if forms.has(one, "floating") { rise = math.max(rise, beside.lift(world, cell[0], cell[1]) + if one.kind == "hero" { LIFT } else { 0 }); }
+  var here = math.max(0, 1 - 2 * math.max(math.abs(at[0] - x), math.abs(at[1] - y)));
+  for i, off in beside.clear(world, one, x, y) { at[i] += off * here / SPAN; }
+  if forms.has(one, "floating") { rise = math.max(rise, beside.lift(world, x, y) + if one.kind == "hero" { LIFT } else { 0 }); }
   var dies = wounds.dies(one);
   if dies != nil { rise -= dies[1]; }
   var hero = eye.home(world);
@@ -53,32 +53,32 @@ fun shows(world, one) {
     var lies = forms.lies(one, one.x, one.y);
     return [[model = lies[0], x = one.x, y = one.y, z = beside.rise(world, one), turn = lies[1], look = if one.seen { "lit" } else { "memory" }]];
   }
-  var at = stands(world, one);
-  var turn = forms.turned(at[3]);
+  var [atX, atY, atZ, side, blazes] = stands(world, one);
+  var turn = forms.turned(side);
   var dies = wounds.dies(one);
-  var form = if dies == nil { poses.posed(one) } else { [forms.figureOf(one, "fall"), dies[0], "fall"] };
+  var [figure, pose, what] = if dies == nil { poses.posed(one) } else { [forms.figureOf(one, "fall"), dies[0], "fall"] };
   // (One that cannot move does not breathe either.)
-  var still = if forms.has(one, "paralysed") { 0 } else { form[1] };
-  var look = light(one, at[4]);
+  var still = if forms.has(one, "paralysed") { 0 } else { pose };
+  var look = light(one, blazes);
   var all = [];
   // One of them, beside its cell and over its foot by so many parts and voxels.
   var put = fun(model, turn, look, late, still, x = 0, y = 0, z = 0) {
-    all->push([model = model, x = at[0] + x, y = at[1] + y, z = at[2] + z, turn = turn, look = look, late = late, still = still]);
+    all->push([= model, x = atX + x, y = atY + y, z = atZ + z, turn, look, late, still]);
   };
-  put(form[0], turn, look, if one.kind == "hero" { 0 } else { one.x * 5 + one.y * 3 }, still);
+  put(figure, turn, look, if one.kind == "hero" { 0 } else { one.x * 5 + one.y * 3 }, still);
   // (The hero alone is seen in what it has on: a breed looks as it is.)
-  for place, key in one.gear or [=] {
+  for place, key in one.gear or [=] if key != nil and (place != "weapon" or what != "shoot") {
     // (One that shoots has put its weapon away.)
-    if key != nil and (place != "weapon" or form[2] != "shoot") { put(forms.gear(key, form[2]), turn, look, 0, still); }
+    put(forms.gear(key, what), turn, look, 0, still);
   }
   if one.seen == false or dies != nil { return all; }
   if forms.has(one, "burning") { put(forms.fire(one.x, one.y)[0], 0, "lit", one.x + one.y, nil); }
   // What it is under for a while it wears.
   for condition in one.conditions {
-    var worn = if condition.turns == nil { nil } else { forms.wears(one, condition.key, at[3]) };
+    var worn = if condition.turns != nil { forms.wears(one, condition.key, side) };
     if worn != nil { put(worn[0], turn, nil, nil, nil, worn[1], worn[2], worn[3]); }
   }
   return all;
 }
 
-return [shows = shows];
+return [= shows];

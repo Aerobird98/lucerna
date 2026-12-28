@@ -24,11 +24,7 @@ screen.run([
     screen.clear();
     var seen = rl.fov(walls, hero.x, hero.y, 8);
     for y in range(20) {
-      for x in range(40) {
-        if seen->get(x, y) == 1 {
-          screen.put(x, y, if walls->get(x, y) == 1 { "#" } else { "." }, "#998a71");
-        }
-      }
+      for x in range(40) if seen->get(x, y) == 1 { screen.put(x, y, if walls->get(x, y) == 1 { "#" } else { "." }, "#998a71"); }
     }
     screen.put(hero.x, hero.y, "@", "#ffd579");
   }

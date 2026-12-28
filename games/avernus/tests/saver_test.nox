@@ -50,7 +50,7 @@ fun testAGameOfAnOlderVersionGoesOn() {
   leftIn(saver.SINCE, game, [seeps = "vents", den = "lair", lamps = "candles"]);
   var saved = saver.saved();
   assert(saved and saved.version == play.VERSION and #saved.actions == 0, "it is of no use: %(saved)");
-  assert("%(saved.tally)" == "%(game.tally)" and saved.depth == game.level.depth, "it does not count as it did");
+  assert(same(saved.tally, game.tally) and saved.depth == game.level.depth, "it does not count as it did");
   var on = play.begun(saved.seed, saved.start, []);
   assert(on.hero.turns == game.hero.turns and on.hero.x == game.hero.x and on.hero.y == game.hero.y and on.hero.hp == game.hero.hp, "the hero is not as it was left");
   assert(on.next == 0 and on.arrived["1"].next == 0, "it has actions of the older version: %(on.next), %(on.arrived)");
@@ -89,7 +89,7 @@ fun testAGameThatHasEndedIsKeptToWatch() {
   assert(saver.saved() == nil, "it is saved yet");
   var last = saver.past()[0];
   assert(texts.say(last.what) == texts.get("message.archive.escaped") and last.turns == game.hero.turns, "it is not told of: %(last)");
-  assert("%(saver.gone(last.id).actions)" == "%(game.record)", "it is not played as it was");
+  assert(same(saver.gone(last.id).actions, game.record), "it is not played as it was");
 }
 
 // The last few games alone are kept, and none of another version.

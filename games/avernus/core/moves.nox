@@ -60,7 +60,7 @@ fun lunge(game, actor, move, x, y) {
   var target = game->actorAt(x, y);
   var through = lungeThrough(game, actor, x, y);
   game->told(actor, "message.move.lunge");
-  game->shift(actor, through[0], through[1]);
+  game->shift(actor, ..through);
   var attack = actions.Attack(target);
   attack.sure = true;
   return turn.instead(attack);
@@ -70,7 +70,7 @@ fun lunge(game, actor, move, x, y) {
 fun cast(game, actor, move, x, y) {
   var bolt = items.BOLTS[move.bolt];
   var verb = texts.line(if bolt.reach != nil { "verb.breathe" } else { "verb.cast" });
-  game->told(actor, "message.move.bolt", [verb = verb, bolt = texts.name(bolt)]);
+  game->told(actor, "message.move.bolt", [= verb, bolt = texts.name(bolt)]);
   bolts.cast(game, actor, bolt, [x, y]);
   return turn.succeed();
 }
@@ -86,7 +86,7 @@ fun overcharge(game, actor, move, x, y) {
 }
 
 // A shot with what the actor has ready.
-fun shoot(game, actor, move, x, y) { return game->shoot(actor, x, y); }
+fun shoot(game, actor, move, x, y) { game->shoot(actor, x, y) }
 
 // A cloud of the move's gas.
 fun breathe(game, actor, move, x, y) {
@@ -227,14 +227,14 @@ fun refusal(game, actor, move, x, y) {
     "far" { steps >= 2 and game->clearShot(actor, x, y) }
     "lunge" { lungeThrough(game, actor, x, y) != nil }
   } else { true };
-  return if there { nil } else { texts.line("message.move.notThere", [verb = texts.word(move, "verb")]) };
+  return if not there { texts.line("message.move.notThere", [verb = texts.word(move, "verb")]) };
 }
 
 // How what an actor lets fly with a move does (see Game.flight): as the
 // bolt it casts, or else the move itself says how far it reaches.
 fun flies(actor, move) {
   if move.bolt != nil { return items.BOLTS[move.bolt]; }
-  var staff = if move.staff { choices.staff(actor) } else { nil };
+  var staff = if move.staff { choices.staff(actor) };
   return if staff != nil { items.flies(actor, staff) } else { move };
 }
 
@@ -251,7 +251,7 @@ fun learn(game, actor, key) {
   if #actor.slots < SLOTS { actor.slots->push(key); }
   game->happen("learns", actor, [move = key]);
   var verb = texts.word(MOVES[key], "verb");
-  game->cheered(actor, "message.move.learn", [verb = verb]);
+  game->cheered(actor, "message.move.learn", [= verb]);
 }
 
 // Taking a move into use, or out of it: free (it takes no turn), and what the
@@ -264,15 +264,15 @@ class Slot {
     self.key = key;
     self.instead = instead;
   }
-  fun command(self, actor) { return ["slot", self.key, self.instead]; }
+  fun command(self, actor) { ["slot", self.key, self.instead] }
   fun perform(self, game, actor) {
     var move = MOVES[self.key];
-    if move == nil or not (self.key in actor.moves) { return turn.fail(texts.line("message.move.unknown")); }
+    if move == nil or self.key not in actor.moves { return turn.fail(texts.line("message.move.unknown")); }
     if self.key in actor.slots {
-      actor.slots = for other in actor.slots { if other != self.key { other } };
+      actor.slots = for other in actor.slots if other != self.key { other };
       if actor->heroic() { game->say("message.move.off", [move = texts.name(move)]); }
     } else if #actor.slots >= SLOTS {
-      var out = if self.instead in actor.slots { self.instead } else if #actor.slots == 1 { actor.slots[0] } else { nil };
+      var out = if self.instead in actor.slots { self.instead } else if #actor.slots == 1 { actor.slots[0] };
       if out == nil { return turn.fail(texts.line("message.move.full", [slots = SLOTS])); }
       actor.slots[actor.slots->find(out)] = self.key;
       if actor->heroic() { game->say("message.move.instead", [move = texts.name(move), other = texts.name(MOVES[out])]); }
@@ -290,17 +290,15 @@ class Slot {
 // is worth more. What is worth nothing never goes in, and comes out.
 fun better(actor) {
   var best = nil;
-  for key in actor.moves {
-    if not (key in actor.slots) and MOVES[key].worth > 0 and (best == nil or MOVES[key].worth > MOVES[best].worth) { best = key; }
+  for key in actor.moves if key not in actor.slots and MOVES[key].worth > 0 and (best == nil or MOVES[key].worth > MOVES[best].worth) {
+    best = key;
   }
   var worst = nil;
-  for key in actor.slots {
-    if worst == nil or MOVES[key].worth < MOVES[worst].worth { worst = key; }
-  }
+  for key in actor.slots if worst == nil or MOVES[key].worth < MOVES[worst].worth { worst = key; }
   if worst != nil and MOVES[worst].worth <= 0 { return worst; }
   if best == nil { return nil; }
   if #actor.slots < SLOTS { return best; }
-  return if MOVES[best].worth > MOVES[worst].worth { worst } else { nil };
+  return if MOVES[best].worth > MOVES[worst].worth { worst };
 }
 
 // Everyone who sees a move made counts it; seen often enough, it is
@@ -308,8 +306,7 @@ fun better(actor) {
 fun witness(game, actor, key) {
   game->happen("makes", actor, [move = key, cry = MOVES[key].cry]);
   var watchers = game.heroes .. game.monsters;
-  for watcher in watchers {
-    if watcher == actor or not watcher->alive() or not learns(watcher, key) { continue; }
+  for watcher in watchers if watcher != actor and watcher->alive() and learns(watcher, key) {
     if not senses.beholds(game, watcher, actor) { continue; }
     var count = (watcher.watched[key] or 0) + 1;
     watcher.watched[key] = count;
@@ -322,17 +319,12 @@ fun witness(game, actor, key) {
 // use or not ready, or does not fit the cell.
 class Make {
   var key, x, y;
-  fun init(self, key, x, y) {
-    self.key = key;
-    self.x = x;
-    self.y = y;
-  }
-  fun command(self, actor) { return ["move", self.key, self.x, self.y]; }
+  fun command(self, actor) { ["move", self.key, self.x, self.y] }
   fun perform(self, game, actor) {
     var move = MOVES[self.key];
     if self.key == nil { return turn.fail(texts.line("message.move.emptySlot")); }
     if move == nil { return turn.fail(texts.line("message.move.cannot")); }
-    if not (self.key in actor.slots) { return turn.fail(texts.line("message.move.unready", [move = texts.name(move)])); }
+    if self.key not in actor.slots { return turn.fail(texts.line("message.move.unready", [move = texts.name(move)])); }
     if move.when != "sees" { return turn.fail(texts.line("message.move.byItself", [move = texts.name(move)])); }
     if not ready(actor, self.key) { return turn.fail(texts.line("message.move.notYet", [verb = texts.word(move, "verb")])); }
     var why = refusal(game, actor, move, self.x, self.y);
@@ -346,10 +338,10 @@ class Make {
 // The nearest other monster awake that a monster's helping move reaches
 // and that lacks what it gives, or nil.
 fun mate(game, actor, move) {
-  return level.closest(actor, game->foes(), move.reach, fun(other) {
+  level.closest(actor, game->foes(), move.reach, fun(other) {
     if other == actor or other.asleep or other->under(move.gives) or (move.hurt and other.hp >= other.maxHp) { return false; }
     return senses.inSight(game, actor.x, actor.y, other.x, other.y);
-  });
+  })
 }
 
 // A move to make now at an enemy in sight, or nil (see tactics.attack).
@@ -384,15 +376,13 @@ fun choose(game, actor, enemy, dice) {
 // there is nothing to take. A monster that has stolen runs with it
 // (Monster.loot).
 fun steal(game, attacker, target) {
-  var loose = for item in target.backpack {
-    if not items.inUse(target, item) and item.kind.category != "key" { item }
-  };
+  var loose = for item in target.backpack if not items.inUse(target, item) and item.kind.category != "key" { item };
   if #loose == 0 { return false; }
   var item = game->part(target, game.dice->pick(loose));
   game->give(attacker, item);
-  game->happen("steals", attacker, [target = target]);
+  game->happen("steals", attacker, [= target]);
   var name = item->named(game.lore);
-  game->told(target, "message.move.steal", [attacker = attacker->named(), name = name]);
+  game->told(target, "message.move.steal", [= attacker = attacker->named(), name]);
   if not attacker->heroic() { attacker.loot = true; }
   return true;
 }
@@ -407,13 +397,13 @@ fun hit(game, attacker, target) {
 }
 
 // What an actor's moves are, in words, for its description.
-fun about(actor) { return texts.chain(for key in actor.slots { texts.word(MOVES[key], "about") }); }
+fun about(actor) { texts.chain(for key in actor.slots { texts.word(MOVES[key], "about") }) }
 
 // The two the hero may be ordered to do, made again of their commands
 // (as actions.READS).
-def READS = [move = fun(saved, actor) { return Make(saved[1], saved[2], saved[3]); }, slot = fun(saved, actor) { return Slot(saved[1], saved[2]); }];
+def READS = [move = fun(actor, key, x, y) { Make(key, x, y) }, slot = fun(actor, key, instead) { Slot(key, instead) }];
 
-return [
-  MOVES = MOVES, SLOTS = SLOTS, Make = Make, choose = choose, hit = hit, steal = steal, about = about,
-  ready = ready, lacks = lacks, refusal = refusal, flies = flies, Slot = Slot, better = better, learns = learns, READS = READS
+return [=
+  MOVES, SLOTS, Make, choose, hit, steal, about,
+  ready, lacks, refusal, flies, Slot, better, learns, READS
 ];

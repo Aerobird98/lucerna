@@ -9,7 +9,6 @@ var log = [];
 
 class Walk {
   var dx;
-  fun init(self, dx) { self.dx = dx; }
   fun perform(self, game, actor) {
     if self.dx == 0 { return turn.instead(Rest()); }
     var x = actor.x + self.dx;
@@ -31,7 +30,7 @@ class Hero is turn.Actor {
   var x = 0;
   var order;
   fun init(self) { self.speed = 18; }
-  fun ordered(self) { return true; }
+  fun ordered(self) { true }
   fun nextAction(self, game) {
     var action = self.order;
     self.order = nil;
@@ -43,8 +42,8 @@ class Rat is turn.Actor {
   var name = "rat";
   var x = 10;
   var hp = 1;
-  fun nextAction(self, game) { return Walk(-1); }
-  fun alive(self) { return self.hp > 0; }
+  fun nextAction(self, game) { Walk(-1) }
+  fun alive(self) { self.hp > 0 }
 }
 
 var hero = Hero();
@@ -75,7 +74,7 @@ for i in range(6) {
 }
 assert(hero.x == 6 and rat.x == 6);
 // onAct is told of every turn spent, and of no failed order.
-var heroTurns = for name in acted { if name == "hero" { name } };
+var heroTurns = for name in acted if name == "hero" { name };
 assert(#heroTurns == 6 and #acted == 10);
 
 // instead(): walking nowhere is a rest.
@@ -85,7 +84,7 @@ assert(log[-1] == "hero rests");
 
 // An effect on a stage that holds the loop stops it until it is over.
 var shown = stage.Stage();
-loop.held = fun() { return shown->busy(); };
+loop.held = fun() { shown->busy() };
 loop.waited = fun(seconds) { shown->update(seconds); };
 class Shout {
   fun perform(self, game, actor) {
@@ -117,7 +116,7 @@ class Throw {
   }
 }
 class Toss {
-  fun perform(self, game, actor) { return turn.instead(Throw()); }
+  fun perform(self, game, actor) { turn.instead(Throw()) }
 }
 hero.order = Toss();
 var acts = loop.acts;
@@ -166,7 +165,7 @@ assert(hero.x == 8);
 // others would take turns forever.
 class Mortal is Hero {
   var hp = 1;
-  fun alive(self) { return self.hp > 0; }
+  fun alive(self) { self.hp > 0 }
 }
 var mortal = Mortal();
 var idle = Rat();
