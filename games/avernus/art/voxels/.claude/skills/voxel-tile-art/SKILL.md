@@ -43,12 +43,13 @@ Fire is in `flames.py`, gases are in `air.py`, and bolts, bursts and blood in `e
 
 - What lies beside its like is one thing with it: a long table, a bench, one puddle, one meadow.
 - What is spilled, burned or grown on a floor has a ragged rim (`spread`).
+  It goes round corners too (`SPREAD`).
 - Uneven ground, as mud is, lies high or low about the points where four tiles meet (`heaves`).
-  A puddle, a lump or a dark line in every tile draws the grid.
+  A puddle, lump or dark line in every tile draws the grid.
   It is made for each set of such corners too (`CORNERS` in `make.py`), and its pools are holes in it.
 - Dry mud (`tiles.cracked`) is painted flat into the floor: a voxel higher it was paving.
   No crack runs along a tile's side, and wet mud lies over it (`dries`).
-- Its builder asks `goes(side)` and is made for six sets of sides (none, one, two, across, three, all).
+- Its builder asks `goes(side)` and is made for six sets of sides (`FORMS`).
   Name it in `JOINED`, and give it `joins` in `TILES` of `outputs/forms.nox`.
 
 ## No pattern shows

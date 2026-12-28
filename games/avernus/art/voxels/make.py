@@ -218,6 +218,12 @@ def parted(open_, more, else_):
     return {side: more if side in open_ else else_ for side in SIDES}
 
 
+# What goes on at these sides; and where it has a rim, how that goes round a corner between two of them at which there is none of it:
+# here at all four, for the game takes only that quarter.
+GOES = {name: parted(open_, "more", "floor") for name, (_, open_) in FORMS.items()}
+GOES["nook"] = {**GOES["all"], **dict.fromkeys(CORNERS["all"], "floor")}
+
+
 def house(add, style):
     """What is built otherwise in every style a part of a level can have."""
     put = lambda name, build, seed=0, sides=None, damp=0.0, ticks=1: add(
@@ -287,40 +293,36 @@ def ground(add):
             1,
             lambda t, at=parted(open_, "floor", "chasm"): built(tiles.TILES["bridge"], 0, at),
         )
-        for hue, i in np.ndindex(len(tiles.TURF), 2):
-            named = "tiles/sward%d-%s%d" % (hue + 1, name if open_ else "", i + 1)
-            at = parted(open_, "more", "floor")
-            add(named, 1, lambda t, s=SEEDS[i], h=hue, at=at: built(lambda s: tiles.sward(s, hue=h), s, at))
         for i, deep in np.ndindex(3, 2) if open_ else ():
             kind = ("shore", "shelf")[deep]
             land = [side for side in SIDES if side in open_]
             add("tiles/%s-%s%d" % (kind, name, i + 1), ROUND, lambda t, s=i, d=deep, at=land: shallows(s, d, at))
             if name == "two":
                 add("tiles/%scorner-two%d" % (kind, i + 1), ROUND, lambda t, s=i, d=deep: shallows(s, d, ["+x+y"]))
-        for kind, many in tiles.JOINED.items():
-            # (Only the walls behind it stand high enough for a web, and what need lead nowhere has a model of its own.)
-            for i in range(many) if (kind != "web" or name in ("one", "two")) and (open_ or kind == "stones") else ():
-                add(
-                    "tiles/%s-%s%d" % (kind, name, i + 1),
-                    ROUND,
-                    lambda t, k=kind, s=i, at=parted(open_, "more", "floor"): built(tiles.TILES[k], s, at),
-                )
+    for name, at in GOES.items():
+        for hue, i in np.ndindex(len(tiles.TURF), 2):
+            named = "tiles/sward%d-%s%d" % (hue + 1, "" if name == "none" else name, i + 1)
+            add(named, 1, lambda t, s=SEEDS[i], h=hue, at=at: built(lambda s: tiles.sward(s, hue=h), s, at))
+        # (What need lead nowhere has a model of its own, and only the walls behind it stand high enough for a web.)
+        for kind in {"none": ("stones",), "nook": tiles.SPREAD}.get(name, tiles.JOINED):
+            for i in range(tiles.JOINED[kind]) if kind != "web" or name in ("one", "two") else ():
+                add("tiles/%s-%s%d" % (kind, name, i + 1), ROUND, lambda t, k=kind, s=i, at=at: built(tiles.TILES[k], s, at))
     for (about, corners), i in itertools.product(CORNERS.items(), range(4)):
         if i < 2:
             add("tiles/clod-none-%s%d" % (about, i + 1), 1, lambda t, s=i, at=dict.fromkeys(corners, "clod"): built(tiles.TILES["clod"], s, at))
-        for name, (_, open_) in FORMS.items():  # (No tile of mud is under water at all of its corners.)
-            if about != "all" and all(at[:2] in open_ and at[2:] in open_ for at in corners):
-                at = {**parted(open_, "more", "floor"), **dict.fromkeys(corners, "pool")}
-                add("tiles/mud-%s-%s%d" % (name, about, i + 1), 1, lambda t, s=i, at=at: built(tiles.TILES["mud"], s, at))
+        for name, at in GOES.items():  # (No tile of mud is under water at all of its corners.)
+            if about != "all" and all(at[one[:2]] == at[one[2:]] == "more" for one in corners):
+                pools = {**at, **dict.fromkeys(corners, "pool")}
+                add("tiles/mud-%s-%s%d" % (name, about, i + 1), 1, lambda t, s=i, at=pools: built(tiles.TILES["mud"], s, at))
     for hue, i in np.ndindex(len(PAVING["cave"]), 2):
         add("tiles/bed%d-%d" % (hue + 1, i + 1), 1, lambda t, s=SEEDS[i], h=hue: built(lambda s: lairs.bed(s, h), s))
     for cut, low in (("", False), ("low", True)):
         add("tiles/%slocked" % cut, 1, lambda t, low=low: built(doors.BARRED(False, low)))
     for step, name in enumerate(grotto.BASINS):
-        for (form, (_, open_)), i in itertools.product(FORMS.items(), range(2)):
-            at = parted(open_, "more", "floor")
+        for form, i in itertools.product(FORMS, range(2)):
+            at = GOES[form]
             for part, ticks in (("", 1), ("flow", ROUND * (form != "all"))):
-                named = "tiles/%s%s%s%d" % (name, part, "-" + form if open_ else "", i + 1)
+                named = "tiles/%s%s%s%d" % (name, part, "" if form == "none" else "-" + form, i + 1)
                 ticks and add(named, ticks, lambda t, s=SEEDS[i], a=(step, bool(part)), at=at: built(lambda s: grotto.basin(s, *a), s, at))
         add("tiles/%scorner-two1" % name, 1, lambda t, up=step: built(lambda s: grotto.cusp(s, up)))
     for i in range(4):

@@ -5,6 +5,10 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.246.0 (2026-12-28)
+
+- A ring of `voxel.rings` stays on the water that it began on, and on what is as high beside that.
+
 ## 0.245.0 (2026-12-28)
 
 - `voxel.atop` gives a model as it stands right on another, however high that is.

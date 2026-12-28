@@ -25,6 +25,7 @@ Pads and reeds are met only in the styles that have light for them (`only`).
 `outputs/beside.nox` says which models lie on a cell, by what lies beside it:
 
 - tables, barrels, puddles, turf, burnt ground and stepping stones go on into their like, and chairs side by side are a bench (`joins`, `leads`);
+- a ragged rim goes round corners too (`nooks`);
 - where four cells of mud meet a pool stands here and there, or a dry back, over all four of them (`heaves`);
 - a chair alone looks at the table beside it, a chest and a statue at the open ground (`faces`);
 - water with nothing deep near it is a puddle, with the floor to be seen through it;
@@ -64,7 +65,7 @@ The ground, walls and plants do not.
 
 ## What stirs the water
 
-Water mirrors what stands about it, which the engine does by itself.
+Water mirrors what stands about it.
 Whatever touches it makes the same ring, as strong as `rings` in `TILES` says:
 
 - whoever comes into it on foot or swimming, unless they float, when their step is done;
@@ -126,6 +127,6 @@ CI makes them all anew and fails when one is other than its script says.
 python3 games/avernus/art/voxels/make.py goblin
 ```
 
-That makes those with the word in their name, and with no word all.
+That makes those with the word in their name, without one all.
 `art/voxels/look.nox` shows some as the game draws them.
 How a creature, an item and a tile are drawn is in the [skills](../art/voxels/.claude/skills/voxel-creature-art/SKILL.md) beside them, which Claude Code reads too.

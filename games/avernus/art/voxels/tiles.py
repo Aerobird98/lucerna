@@ -360,12 +360,12 @@ def glint(seed=0):
 
 def spread(x, y, seed, bays=2.5, R=16):
     """How deep a place lies in what is spilled, burned or grown on a floor, less than 0 outside of it: it has a round rim with bays
-    in it, and runs on to every side where there is more of it."""
+    in it, and runs on to every side where there is more of it, but round a corner between two where there is none."""
     sides = {k: f(x, y) for k, f in SIDES.items() if not goes(k)}
     bay = lambda k, u: bays * math.sin(math.pi * (u + 0.5) / N) * (h(u // 5, seed, sum(map(ord, k))) + 0.5)
     to = lambda axis, u: min([d - 2.5 - bay(k, u) for k, d in sides.items() if axis in k] or [99])
     a, b = to("x", y), to("y", x)
-    return min(a, b) if a >= R or b >= R else R - math.hypot(R - a, R - b)
+    return min(shore(x, y) - 2.5, min(a, b) if a >= R or b >= R else R - math.hypot(R - a, R - b))
 
 
 def puddle(seed=0):
@@ -2402,6 +2402,7 @@ JOINED = {
     "scorch": 2,
     "cracked": 2,
 }  # what goes on where more of it lies beside it, and how many there are of each form
+SPREAD = ("puddle", "mud", "scorch", "cracked")  # and what of that has a ragged rim, as turf has
 MANY = {
     "statue": 3 + len(CARVED),
     "fungus": 3,

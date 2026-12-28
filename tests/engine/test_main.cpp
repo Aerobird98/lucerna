@@ -2176,6 +2176,31 @@ static void testRings() {
         CHECK(without == pool.anew(tick));
     }
 
+    // It runs on the water it begins on, and on none beside that which is higher or
+    // lower. Where there is none it does not begin.
+    std::vector<Placed> step;
+    for (int y = 2; y < 7; y++) step.push_back({Pool::kHigher, 5, y, -12});
+    const Pool::Pixels even = pool.shows(water);
+    const Pool::Pixels above = pool.shows(water, step);
+    const Pool::Pixels evenly = pool.shows(water, {}, {ring}, 8);
+    const Pool::Pixels under = pool.shows(water, step, {ring}, 8);
+    const Pool::Pixels over = pool.shows(water, step, {{5, 4, 1, 0, 0}}, 8);
+    bool climbs = false;
+    bool falls = false;
+    int higher = 0;
+    for (std::size_t i = 0; i < even.size(); i++) {
+        const bool up = even[i] != above[i];
+        climbs = climbs || under[i] != (up ? above[i] : evenly[i]);
+        falls = falls || (!up && over[i] != above[i]);
+        higher += over[i] != above[i] ? 1 : 0;
+    }
+    CHECK(!climbs && !falls && higher > 100);
+    CHECK(Pool::other(even, pool.shows(water, {}, {{1, 4, 1, 0, 0}}, 8)).empty());
+    // (All is painted anew when only the water it begins on is another.)
+    pool.shows(water, {}, {ring}, 12);
+    const Pool::Pixels raised = pool.shows(water, {{Pool::kHigher, 4, 4, -12}}, {ring}, 12);
+    CHECK(raised == pool.anew(12));
+
     // Whatever is mirrored from beyond an edge of the picture and moved by a ring,
     // it shows there what a wider one does.
     pool.shows(water, {post}, {ring});

@@ -129,9 +129,11 @@ class Painter {
         std::uint64_t sum;
     };
 
-    // And what water does: how much of each colour it keeps there.
+    // And what water does: how much of each colour it keeps there; and how high its
+    // face is.
     struct Water {
         std::array<std::uint32_t, kFlat> keeps{};
+        int face = 0;
         std::uint64_t sum = 0;
     };
 
@@ -168,12 +170,12 @@ class Painter {
 
     // A ring on the water as it is now: its middle and how far from there it has
     // run, in voxels, how far behind that the water is stirred, how bright it is
-    // and to which side the most, into how many parts it falls, and which of them
-    // are missing, 0 for none, else one of so many.
+    // and to which side the most, into how many parts it falls, which of them are
+    // missing, 0 for none, else one of so many, and how high that water is.
     struct Swell {
         double x, y, front, stirs;
         double crest, toX, toY;
-        int parts, gaps;
+        int parts, gaps, face;
         std::uint64_t sum;
     };
     // The face of the water at a voxel: how many voxels aside and under it is what

@@ -160,7 +160,7 @@ fun testMudGoesUpAndDownOverItsCells() {
   var rows = for y in range(16) { (for x in range(24) { if dry(x, y) { "." } else { "m" } })->join("") };
   var place = drawn(rows);
   var isMud = fun(x, y) { return rows[y][x] == "m"; };
-  var found = [low = 0, high = 0];
+  var found = [low = 0, high = 0, nooks = 0];
   var backs = [];
   for name in ["one", "two", "across", "three", "all"] {
     for i in range(forms.about("clod").many) { backs->push(voxel.model("voxels/tiles/clod-none-%(name)%(i + 1).vox")); }
@@ -178,13 +178,32 @@ fun testMudGoesUpAndDownOverItsCells() {
       var high = about("high");
       found.low += #low;
       found.high += #high;
-      assert(has(place, forms.sided("mud", sides, x, y, nil, low), x, y), "at %(x) %(y) water stands about %(low)");
+      // (Its rim goes round the corner of a cell of floor.)
+      var form = fun(nook) { return forms.sided("mud", sides, x, y, nil, low, nook); };
+      var nooks = for i, at in [[1, 1], [-1, 1], [-1, -1], [1, -1]] { if isMud(x + at[0], y) and isMud(x, y + at[1]) and not isMud(x + at[0], y + at[1]) { [i, form(true)] } };
+      found.nooks += #nooks;
+      for one in forms.pieced(form(false), nooks) { assert(lays(place, one, x, y), "at %(x) %(y) water stands about %(low), and it goes round %(#nooks) corners"); }
       var back = for one in beside.lies(place, x, y) { if one[0] in backs { one[: 2] } };
       assert(#back == 0 or #high > 0, "at %(x) %(y) it is dry about none");
       if #high > 0 { assert(#back == 1 and back[0]->join(" ") == forms.sided("clod", [], x, y, nil, high)->join(" "), "at %(x) %(y) it is dry about %(high)"); }
     }
   }
-  assert(found.low > 40 and found.high > 40, "%(found)");
+  assert(found.low > 40 and found.high > 40 and found.nooks > 10, "%(found)");
+}
+
+// What has a rim goes round the corner of a cell that is not of its kind: only the
+// quarter there is another. It does not round one that is not known.
+fun testARimGoesRoundACorner() {
+  for mark, key in [("~") = "puddle", r = "cracked", x = "scorch", ("\"") = "sward"] {
+    var place = drawn(for y in range(6) { (for x in range(6) { if x == 3 and y == 3 { "." } else if x == 0 and y == 0 { " " } else { mark } })->join("") });
+    var form = fun(x, y, nook) { return forms.sided(key, [0, 1, 2, 3], x, y, nil, [], nook); };
+    for corner, at in [[2, 2], [4, 2], [4, 4], [2, 4]] {
+      var others = for i in range(4) { if i != corner { i } };
+      assert(lays(place, forms.quarters(form(at[0], at[1], false), others), at[0], at[1]), "%(key) at %(at)");
+      assert(lays(place, forms.quarters(form(at[0], at[1], true), [corner]), at[0], at[1]) and form(at[0], at[1], true)[0] != form(at[0], at[1], false)[0], "%(key) does not go round it at %(at)");
+    }
+    assert(lays(place, form(1, 1, false), 1, 1), "%(key) goes round what is not known");
+  }
 }
 
 // Tables side by side are one, and chairs a bench; one alone looks at the table.
