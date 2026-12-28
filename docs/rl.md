@@ -47,7 +47,9 @@ Both cells beside a diagonal step must be open.
 ### rl.field
 
 `f->get(x, y)` gives the number of a cell (`nil` outside), and `f->set(x, y, value)` sets it (nothing outside).
+
 `f->cells(value)` lists the cells that hold the value, each as `[x, y]`, row by row, and `f->cells()` those that hold anything but 0.
+`f->cells(value, x, y, width, height)` lists those of a rectangle alone; a value of `nil` is anything but 0 there too.
 `f->changed(before)` lists the cells whose number is not the one in `before`, a field of the same size.
 `f->changed(before, reach)` lists all within `reach` of such a cell, each once.
 `f->count(x, y, reach, value)` is how many cells hold the value within `reach` of a cell, itself among them.

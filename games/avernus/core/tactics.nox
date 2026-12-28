@@ -42,7 +42,7 @@ fun downhill(game, actor, distances, enemy) {
   // (Rock is no corner to one that goes through it, but it is one to its blow.)
   if best == 1 and enemy != nil and not map->clear(actor.x, actor.y, enemy.x, enemy.y, "float") { best = 2; }
   var step = nil;
-  for at in level.around(actor.x, actor.y, 1) {
+  for at in rl.around(actor.x, actor.y, 1) {
     var x = at[0];
     var y = at[1];
     var value = distances->get(x, y);
@@ -81,7 +81,7 @@ fun outrun(actor, enemies) {
 // How many of the cells around one can be walked on: two or fewer is a
 // narrow place, where enemies come one at a time.
 fun openAround(map, x, y) {
-  return #(for at in level.around(x, y, 1, false) { if map->passable(at[0], at[1]) { at } });
+  return #(for at in rl.around(x, y, 1, false) { if map->passable(at[0], at[1]) { at } });
 }
 
 // Against more than one enemy, a step toward the nearest narrow place
@@ -99,7 +99,7 @@ fun stand(game, actor, enemies, cost) {
 // Whether the actor stands on, or right beside, something that burns:
 // no place to loose fire from, since the fire would come back to it.
 fun tinder(game, actor) {
-  for at in level.around(actor.x, actor.y, 1) {
+  for at in rl.around(actor.x, actor.y, 1) {
     var tile = game.level->tile(at[0], at[1]);
     if tile != nil and terrain.burns(tile) { return true; }
   }

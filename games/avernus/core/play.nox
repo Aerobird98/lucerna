@@ -42,7 +42,7 @@ def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or ar
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies,
 def FLIGHT = rules.pace.flight;             // and how many seconds each step takes.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.251.1";                    // A game saved by another version is not
+def VERSION = "0.252.0";                    // A game saved by another version is not
 // played again, as the same actions may not do
 // the same there: it goes on from its last copy
 // (saver.carried).
@@ -659,7 +659,7 @@ class Game {
       terrain.release(self, held.gas, x, y, rules.terrain.cask.gas);
     } else if held.water {
       what = "water";
-      for at in level.around(x, y, 1) {
+      for at in rl.around(x, y, 1) {
         if self.level->tile(at[0], at[1]) == level.FLOOR { self.level->setTile(at[0], at[1], level.WATER); }
       }
     }
@@ -1286,7 +1286,7 @@ class Game {
       self->voice(texts.chain([texts.line("message.shatters", [item = name]), known]));
       self->happen("shatter", nil, [by = actor]);
     }
-    self->happen("flashes", actor, [cells = level.around(x, y, 1), item = item, wait = wait]);
+    self->happen("flashes", actor, [cells = rl.around(x, y, 1), item = item, wait = wait]);
     self->near(x, y, 1, fun(other) {
       if actor != nil and actor->heroic() { other->hurt(self, 0, actor); }  // It notices.
       if not holds(item) { self->affect(other, item); }

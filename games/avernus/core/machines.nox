@@ -265,7 +265,7 @@ def PLACES = [
       if site.gate != nil and rl.steps(site.gate[0], site.gate[1], cell[0], cell[1]) <= 1 { continue; }
       free->push(cell);
       var around = 0;
-      for at in level.around(cell[0], cell[1], 1) {
+      for at in rl.around(cell[0], cell[1], 1) {
         if map->passable(at[0], at[1]) { around += 1; }
       }
       if around >= rules.levels.open { open->push(cell); }
@@ -311,18 +311,9 @@ def PLACES = [
   face = walls([[-1, 0], [0, -1]], true)
 ];
 
-// The sites of a kind on the level: each is [cells, style, gate], the gate
-// only for a nook, and no style for the corridors, which are everywhere.
-fun rooms(plan) {
-  var map = plan.map;
-  var way = rl.path(map.cost, map.start[0], map.start[1], map.stairs[0], map.stairs[1]);
-  return for room in map.rooms {
-    [
-      cells = map->floorOf(room), style = room.style, start = level.inside(room, map.start[0], map.start[1]),
-      passed = #(for at in way { if level.inside(room, at[0], at[1]) { at } }) > 0
-    ]
-  };
-}
+// The sites of a kind on the level: each is [cells, style, room, gate], the
+// gate only for a nook, and no style for the corridors, which are everywhere.
+fun rooms(plan) { return for room in plan.map.rooms { [cells = plan.map->floorOf(room), style = room.style, room = room] }; }
 
 fun corridors(plan) {
   var map = plan.map;
@@ -340,19 +331,14 @@ fun door(map, x, y) { return level.TILES[map->tile(x, y)].opens != nil; }
 fun deadEnds(map) {
   var chokes = rl.chokes(map.cost);
   var found = [];
-  for y in range(map.height) {
-    for x in range(map.width) {
-      var size = chokes->get(x, y);
-      if size == 0 or not door(map, x, y) { continue; }
-      var shut = map.cost->copy();
-      shut->set(x, y, 0);
-      var reach = level.reach(shut, map.start);
-      var cells = reach->cells(math.inf);
-      // More cells than the door cuts off: the start is on the small side.
-      if #cells == size and reach->get(map.stairs[0], map.stairs[1]) != math.inf {
-        var middle = cells[#cells \ 2];
-        found->push([cells = cells, style = map->styleAt(middle[0], middle[1]), gate = [x, y]]);
-      }
+  for gate in chokes->cells() {
+    if not door(map, gate[0], gate[1]) { continue; }
+    var reach = level.reach(level.priced(map.cost, [gate], 0), map.start);
+    var cells = reach->cells(math.inf);
+    // More cells than the door cuts off: the start is on the small side.
+    if #cells == chokes->get(gate[0], gate[1]) and reach->get(map.stairs[0], map.stairs[1]) != math.inf {
+      var middle = cells[#cells \ 2];
+      found->push([cells = cells, style = map->styleAt(middle[0], middle[1]), gate = gate]);
     }
   }
   return found;
@@ -382,8 +368,12 @@ fun sitesOf(plan, blueprint) {
 fun suits(map, blueprint) { return architect.suits(blueprint, map.depth, map.depth == rules.levels.depths); }
 // and whether it may be built on a site.
 fun free(plan, blueprint, site) {
+  var map = plan.map;
   if blueprint.claims and claimed(plan, site) { return false; }
-  return not (blueprint.away == true and site.start == true) and not (blueprint.aside == true and site.passed == true);
+  if blueprint.away and level.inside(site.room, map.start[0], map.start[1]) { return false; }
+  if not blueprint.aside { return true; }
+  for at in rl.path(map.cost, map.start[0], map.start[1], map.stairs[0], map.stairs[1]) { if level.inside(site.room, at[0], at[1]) { return false; } }
+  return true;
 }
 
 // Puts a feature on a site; false if it could not, for one that matters

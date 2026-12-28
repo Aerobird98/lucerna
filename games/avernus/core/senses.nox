@@ -85,7 +85,7 @@ fun smell(game) {
   if hero->under("muddy") { return; }
   var map = game.level;
   var reach = rules.senses.scent;
-  for at in level.around(hero.x, hero.y, reach) {
+  for at in rl.around(hero.x, hero.y, reach) {
     var fresh = rl.steps(hero.x, hero.y, at[0], at[1]) - game.rounds * rules.senses.scentAge;
     if game.view->get(at[0], at[1]) == 1 and map->passable(at[0], at[1]) and map.scent->get(at[0], at[1]) > fresh { map.scent->set(at[0], at[1], fresh); }
   }
@@ -94,20 +94,20 @@ fun smell(game) {
 // The light on the level now: its own, and that of whoever carries one; and the
 // `lamps` it is of.
 fun lighting(game) {
+  var map = game.level;
+  var still = game.ways->get("still light", "%(map.version) %(#map.lights)", fun() { return rl.light(map.opaque, map.lights, lights.AMBIENT); });
   // A dark room swallows most of the light of whoever stands in it;
   // what lies on the floor and shines (a torch) does so anywhere.
-  var map = game.level;
-  var fires = for i, turns in map.fire { map->cell(i) .. [FIRE_LIGHT, lights.FIRE] };
-  var sources = map.lights .. fires .. for actor in game.heroes .. game.monsters {
+  var moving = (for i, turns in map.fire { map->cell(i) .. [FIRE_LIGHT, lights.FIRE] }) .. for actor in game.heroes .. game.monsters {
     if actor->alive() and actor.light > 0 {
       [actor.x, actor.y, actor.light * (if map.dark->get(actor.x, actor.y) == 1 { rules.senses.swallowed } else { 1 }), actor.glow]
     }
   };
   for item in game.items {
-    if item.kind.light != nil { sources->push([item.x, item.y, item.kind.light, lights.ITEMS[item.key]]); }
+    if item.kind.light != nil { moving->push([item.x, item.y, item.kind.light, lights.ITEMS[item.key]]); }
   }
-  var light = rl.light(map.opaque, sources, lights.AMBIENT);
-  light.lamps = sources;
+  var light = rl.light(map.opaque, moving, still);
+  light.lamps = map.lights .. moving;
   return light;
 }
 

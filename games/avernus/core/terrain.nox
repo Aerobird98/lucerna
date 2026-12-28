@@ -163,7 +163,7 @@ fun harms(map, actor, turns = 0) {
 // monsters.BREEDS), as lists of [x, y]: around where the hero saw each last.
 fun grounds(game) {
   return for one in game.monsters {
-    if one->alive() and not one->hostile() and not one->shies() and one.seenAt != nil { level.around(one.seenAt[0], one.seenAt[1], one.breed.neutral) }
+    if one->alive() and not one->hostile() and not one->shies() and one.seenAt != nil { rl.around(one.seenAt[0], one.seenAt[1], one.breed.neutral) }
   };
 }
 // Whether the hero is on it.
@@ -281,8 +281,8 @@ fun lay(game) {
       var y = game.dice->int(1, map.height - 2);
       if rl.steps(map.start[0], map.start[1], x, y) < rules.levels.trapFar { continue; }
       var open = true;
-      for at in level.around(x, y, 1) { if map->tile(at[0], at[1]) != level.FLOOR or map.claimed->get(at[0], at[1]) != 0 { open = false; } }
-      for at in level.around(x, y, 2) { if map.traps[map->index(at[0], at[1])] != nil { open = false; } }
+      for at in rl.around(x, y, 1) { if map->tile(at[0], at[1]) != level.FLOOR or map.claimed->get(at[0], at[1]) != 0 { open = false; } }
+      for at in rl.around(x, y, 2) { if map.traps[map->index(at[0], at[1])] != nil { open = false; } }
       if not open { continue; }
       map.traps[map->index(x, y)] = chance.pick(game.dice, kinds);
       break;
@@ -337,7 +337,7 @@ fun bled(game, what, actor, about) {
 
 // The hero's fresh blood on a cell or beside it, [x, y], or nil.
 fun scented(game, x, y) {
-  for at in level.around(x, y, 1) {
+  for at in rl.around(x, y, 1) {
     var blood = game.level->blood(at[0], at[1]);
     if blood != nil and blood[0] and game.rounds - blood[1] <= rules.terrain.blood.fresh { return at; }
   }
@@ -390,7 +390,7 @@ fun ignite(game, x, y) {
 // Fire all around a cell: a potion of incineration, or armour of
 // immolation.
 fun burst(game, x, y) {
-  for at in level.around(x, y, 1) { ignite(game, at[0], at[1]); }
+  for at in rl.around(x, y, 1) { ignite(game, at[0], at[1]); }
 }
 
 // A trap of a kind goes off where an actor stands, whatever set it off:
@@ -435,24 +435,24 @@ fun pod(game, actor) {
   if herb.gas != nil { release(game, herb.gas, x, y, herb.volume); }
 }
 
-// A herb grows a pod on the floor or in the grass beside its stalk every so many
-// turns, until it has all it can bear. One whose stalk is gone grows no
-// more.
+// Whether a pod may come up on a cell: on bare floor or in grass, with no trap
+// there, no fire and no one.
+fun bare(game, x, y) {
+  var map = game.level;
+  var i = map->index(x, y);
+  return (map->tile(x, y) == level.FLOOR or map->tile(x, y) == level.GRASS) and map.traps[i] == nil and map.fire[i] == nil and game->actorAt(x, y) == nil;
+}
+
+// A herb grows a pod beside its stalk every so many turns, until it has all it
+// can bear. One whose stalk is gone grows no more.
 fun grow(game) {
   var map = game.level;
   map.worts = for wort in map.worts { if level.stalkOf(map->tile(wort[0], wort[1])) != nil { wort } };
   for wort in map.worts {
     var herb = level.stalkOf(map->tile(wort[0], wort[1]));
-    var pods = 0;
-    var free = [];
-    for at in level.around(wort[0], wort[1], 1) {
-      var x = at[0];
-      var y = at[1];
-      var tile = map->tile(x, y);
-      if tile == herb.pod { pods += 1; }
-      if (tile == level.FLOOR or tile == level.GRASS) and map.traps[map->index(x, y)] == nil and map.fire[map->index(x, y)] == nil and game->actorAt(x, y) == nil { free->push([x, y]); }
-    }
-    if pods >= herb.pods or #free == 0 {
+    var ripe = map.tiles->count(wort[0], wort[1], 1, herb.pod) >= herb.pods;
+    var free = if ripe { [] } else { for at in rl.around(wort[0], wort[1], 1) { if bare(game, at[0], at[1]) { at } } };
+    if #free == 0 {
       wort[2] = 0;
       continue;
     }
@@ -499,7 +499,7 @@ fun spread(game) {
   var open = fun(x, y) { return map.opaque->get(x, y) == 0 and map->passable(x, y); };
   for i, gas in map.gas {
     var at = map->cell(i);
-    var cells = [i] .. (for by in level.around(at[0], at[1], 1, false) { if open(by[0], by[1]) { map->index(by[0], by[1]) } });
+    var cells = [i] .. (for by in rl.around(at[0], at[1], 1, false) { if open(by[0], by[1]) { map->index(by[0], by[1]) } });
     // (Over water it thins out faster.)
     var fade = GASES[gas.kind].fade + (if watery(map->tile(at[0], at[1])) { rules.terrain.waterFade } else { 0 });
     var share = gas.volume * (1 - fade) / #cells;
@@ -532,7 +532,7 @@ fun explode(game, i) {
     map.gas[c] = nil;
     blown->push(c);
     var at = map->cell(c);
-    for cell in level.around(at[0], at[1], 1) {
+    for cell in rl.around(at[0], at[1], 1) {
       if map->passable(cell[0], cell[1]) { queue->push(map->index(cell[0], cell[1])); }
     }
   }
@@ -552,7 +552,7 @@ fun explode(game, i) {
     }
     // A barrel the blast touches bursts open at once, and lets out what
     // it holds: swamp gas there goes up next.
-    for cell in level.around(at[0], at[1], 1) {
+    for cell in rl.around(at[0], at[1], 1) {
       if map->tile(cell[0], cell[1]) == level.BARREL { game->smash(nil, cell[0], cell[1]); }
     }
   }
@@ -694,7 +694,7 @@ fun blaze(game, path) {
     if over == level.GRASS or over == level.BARREL or boils(over) { ignite(game, cell[0], cell[1]); }
   }
   var end = path[-1];
-  for at in level.around(end[0], end[1], 1) {
+  for at in rl.around(end[0], end[1], 1) {
     var tile = game.level->tile(at[0], at[1]);
     if (at[0] == end[0] and at[1] == end[1]) or tile == level.BARRICADE or tile == level.BARREL { ignite(game, at[0], at[1]); }
   }
@@ -723,7 +723,7 @@ fun conduct(game, caster, x, y, bolt, wait, struck) {
         other->hurt(game, 0, caster);  // It notices.
         game->harm(caster, other, bolt);
       }
-      for at in level.around(cell[0], cell[1], 1) {
+      for at in rl.around(cell[0], cell[1], 1) {
         var i = map->index(at[0], at[1]);
         if seen[i] == nil and water(at[0], at[1]) {
           seen[i] = true;
@@ -751,7 +751,7 @@ fun spark(game, x, y, lands) {
 fun discharge(game, actor, x, y, wait) {
   var bolt = items.BOLTS.lightning;
   var struck = [];
-  game->happen("flashes", actor, [cells = level.around(x, y, 1), bolt = bolt.key, wait = wait]);
+  game->happen("flashes", actor, [cells = rl.around(x, y, 1), bolt = bolt.key, wait = wait]);
   spark(game, x, y, true);
   game->near(x, y, 1, fun(other) {
     struck->push(other);
@@ -771,7 +771,7 @@ fun burn(game) {
     scorch(game, at[0], at[1]);
     // What burns of grass and wood smokes.
     if burns(map->tile(at[0], at[1])) and dice->chance(rules.terrain.smoke.chance) { release(game, "smoke", at[0], at[1], rules.terrain.smoke.volume); }
-    for cell in level.around(at[0], at[1], 1) {
+    for cell in rl.around(at[0], at[1], 1) {
       var x = cell[0];
       var y = cell[1];
       var near = map->index(x, y);

@@ -72,6 +72,9 @@ def TILES = [
 // A cell on fire: the sign over its tile, in one of the colours of flames.
 def FIRE = "Æ";
 def FLAMES = [palette.red2, palette.orange3, palette.gold3];
+// What a hero who sees things sees, and what one sees from under the water.
+def RAINBOW = [palette.red2, palette.gold3, palette.yellow4, palette.green3, palette.sky3, palette.violet2, palette.magenta2];
+def WAVES = [palette.blue1, palette.blue2, palette.blue3, palette.blue2];
 // What is there only to be seen (level.DECOR): [sign, colour]. A rock that
 // stands free shows as the wall it is.
 def DECOR = [
@@ -298,6 +301,14 @@ fun health(hero) {
 fun hero(hero) { return ["@", health(hero)[1]]; }
 fun condition(key) { return CONDITIONS[key]; }
 fun flame(dice) { return dice->pick(FLAMES); }
+// A colour of the rainbow, for one who sees things: another at every beat.
+fun rainbow(x, y, beat) { return RAINBOW[(x * 31 + y * 17 + beat) % #RAINBOW]; }
+// The colour a cell in sight sways in to such a one (`dreaming`: one cell in three
+// dances), and to one who sees all through the water (`under`); nil for its own.
+fun sway(x, y, beat, dreaming, under) {
+  if dreaming and (x * 7 + y * 13 + beat) % 3 == 0 { return rainbow(x, y, beat * 5); }
+  return if under { WAVES[(x * 3 + y * 5 + beat) % #WAVES] } else { nil };
+}
 
 // The colour so far (0 to 1) from one to another, as the number 0xrrggbb.
 fun number(color) { return if type(color) == "number" { color } else { num("0x" .. color[1:]) }; }
@@ -353,5 +364,5 @@ fun flight(about) {
 return [
   TILES = TILES, FIRE = FIRE, LETTERS = LETTERS, DECOR = DECOR, TRAPS = TRAPS, GASES = GASES, BREEDS = BREEDS, CONDITIONS = CONDITIONS, ITEMS = ITEMS,
   CATEGORIES = CATEGORIES, TINTS = TINTS, SEEMS = SEEMS, tile = tile, decor = decor, trap = trap, breed = breed, health = health, hero = hero,
-  condition = condition, flame = flame, between = between, gas = gas, item = item, kind = kind, BOLTS = BOLTS, FLASHES = FLASHES, flash = flash, flight = flight
+  condition = condition, flame = flame, rainbow = rainbow, sway = sway, between = between, gas = gas, item = item, kind = kind, BOLTS = BOLTS, FLASHES = FLASHES, flash = flash, flight = flight
 ];

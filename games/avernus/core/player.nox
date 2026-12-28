@@ -155,7 +155,7 @@ fun atHand(game) {
   var awake = items.first(seen, fun(monster) { return not monster.asleep; });
   if awake != nil { return ["fight", awake.x, awake.y]; }
   var does = fun(x, y) { return actions.does(hero, map->tile(x, y)) or (map->tile(x, y) == level.ALTAR and game->itemAt(x, y) != nil); };
-  var beside = for at in level.around(hero.x, hero.y, 1, false) {
+  var beside = for at in rl.around(hero.x, hero.y, 1, false) {
     if map->known(at[0], at[1]) and game->actorAt(at[0], at[1]) == nil and does(at[0], at[1]) { at }
   };
   if #beside == 1 { return pointed(game, beside[0][0], beside[0][1]); }

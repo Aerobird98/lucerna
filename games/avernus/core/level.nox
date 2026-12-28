@@ -247,18 +247,6 @@ fun reach(cost, from) {
 // Tiles one that floats is out over, and comes down into when it stops.
 fun hollow(tile) { return tile == DEEP or tile == CHASM; }
 
-// The cells around one, row by row, out to `reach` steps; the cell
-// itself among them, unless `own` is false.
-fun around(x, y, reach, own = true) {
-  var cells = [];
-  for dy in range(-reach, reach + 1) {
-    for dx in range(-reach, reach + 1) {
-      if own or dx != 0 or dy != 0 { cells->push([x + dx, y + dy]); }
-    }
-  }
-  return cells;
-}
-
 // The cell with the least of a field, under `most`, of those that fit
 // (`fits(x, y)`), the first of them row by row; nil for none.
 fun nearest(from, fits, most = math.inf) {
@@ -308,9 +296,20 @@ fun keeps(breed, tile) {
 // Whether blood stays on a tile: where one walks dry with nothing under
 // the feet but the floor's own colour.
 fun holds(tile) { return TILES[tile].run == true and TILES[tile].awash != true; }
-// What a step onto a tile costs: 0 where no one walks. (No one treads
-// on a pod without meaning to, as on a trap that is known.)
-fun walked(tile) { return if blocked(tile) { 0 } else { TILES[tile].price or 1 }; }
+
+// What every tile is in a field of a level, by its number: what a step onto it
+// costs one that walks, 0 where no one does (no one treads on a pod without
+// meaning to, as on a trap that is known), one that swims and one that floats
+// (see Level.swum, Level.flown), and whether it stops a look.
+fun byTile(what) {
+  var all = [=];
+  for tile, _ in TILES { all[tile] = what(tile); }
+  return all;
+}
+def WALKED = byTile(fun(tile) { return if blocked(tile) { 0 } else { TILES[tile].price or 1 }; });
+def SWUM = byTile(fun(tile) { return if tile == DEEP { rules.levels.swum } else { WALKED[tile] }; });
+def FLOWN = byTile(fun(tile) { return if hollow(tile) { 1 } else { math.min(WALKED[tile], 1) }; });
+def OPAQUE = byTile(fun(tile) { return if opaque(tile) { 1 } else { 0 }; });
 
 class Level {
   var depth, width, height;
@@ -382,14 +381,11 @@ class Level {
   fun dug(self, tiles, rooms) {
     self.tiles = tiles;
     self.rooms = rooms;
-    for room in rooms {
-      for y in range(room.y, room.y + room.height) {
-        for x in range(room.x, room.x + room.width) { self.inRoom->set(x, y, 1); }
-      }
-    }
-    for y in range(self.height) {
-      for x in range(self.width) { self->setTile(x, y, tiles->get(x, y)); }
-    }
+    for room in rooms { for at in self.inRoom->cells(0, room.x, room.y, room.width, room.height) { self.inRoom->set(at[0], at[1], 1); } }
+    self.cost->fill(WALKED, tiles);
+    self.swum->fill(SWUM, tiles);
+    self.flown->fill(FLOWN, tiles);
+    self.opaque->fill(OPAQUE, tiles);
   }
 
   // The style a cell is built in (a key of architect.STYLES).
@@ -424,7 +420,7 @@ class Level {
       var herb = stalkOf(self->tile(wort[0], wort[1]));
       if herb == nil or herb.heal == nil { continue; }
       if rl.steps(x, y, wort[0], wort[1]) > least { continue; }
-      for at in around(wort[0], wort[1], 1) {
+      for at in rl.around(wort[0], wort[1], 1) {
         var px = at[0];
         var py = at[1];
         if self->tile(px, py) != herb.pod or (known and not self->known(px, py)) { continue; }
@@ -450,14 +446,13 @@ class Level {
     if not holds(tile) { self.stains[self->index(x, y)] = nil; }
     if tile == VENT { self.seeps->push([[x, y]]); }
     if stalkOf(tile) != nil { self.worts->push([x, y, 0]); }
-    var cost = walked(tile);
-    if self.cost->get(x, y) != cost or TILES[was].opens != TILES[tile].opens { self.walking += 1; }
-    self.cost->set(x, y, cost);
-    self.swum->set(x, y, if tile == DEEP { rules.levels.swum } else { cost });
-    self.flown->set(x, y, if hollow(tile) { 1 } else { math.min(cost, 1) });
-    self.opaque->set(x, y, if opaque(tile) { 1 } else { 0 });
+    if self.cost->get(x, y) != WALKED[tile] or TILES[was].opens != TILES[tile].opens { self.walking += 1; }
+    self.cost->set(x, y, WALKED[tile]);
+    self.swum->set(x, y, SWUM[tile]);
+    self.flown->set(x, y, FLOWN[tile]);
+    self.opaque->set(x, y, OPAQUE[tile]);
     // A secret door found: the hero may walk there now.
-    if self->known(x, y) { self.knownCost->set(x, y, if solid(tile) { 0 } else { cost }); }
+    if self->known(x, y) { self->remember(x, y); }
   }
 
   // Opens the door of a cell, if there is a shut one; gives whether there
@@ -470,15 +465,7 @@ class Level {
   }
 
   // The cells of a room one can walk on, [x, y], row by row.
-  fun floorOf(self, room) {
-    var cells = [];
-    for y in range(room.y, room.y + room.height) {
-      for x in range(room.x, room.x + room.width) {
-        if self->passable(x, y) { cells->push([x, y]); }
-      }
-    }
-    return cells;
-  }
+  fun floorOf(self, room) { return self.cost->cells(nil, room.x, room.y, room.width, room.height); }
 
   fun passable(self, x, y) {
     var tile = self->tile(x, y);
@@ -507,7 +494,7 @@ class Level {
     if left <= 1 { return self.knownCost; }
     var over = [];
     var plain = [];
-    for at in around(actor.x, actor.y, math.min(left, self.width)) {
+    for at in rl.around(actor.x, actor.y, math.min(left, self.width)) {
       var tile = self->tile(at[0], at[1]);
       if not self->known(at[0], at[1]) { continue; }
       var price = self.knownCost->get(at[0], at[1]);
@@ -574,34 +561,25 @@ class Level {
   fun known(self, x, y) { return self.remembered->get(x, y) == 1; }
 
   // Magic mapping: remembers every cell next to a floor.
-  fun reveal(self) {
-    for y in range(self.height) {
-      for x in range(self.width) {
-        if self->known(x, y) { continue; }
-        var near = false;
-        for at in around(x, y, 1) {
-          if self->passable(at[0], at[1]) { near = true; }
-        }
-        if near { self->remember(x, y); }
-      }
-    }
-  }
+  fun reveal(self) { for at in self.cost->changed(rl.field(self.width, self.height), 1) { self->remember(at[0], at[1]); } }
 
   fun remember(self, x, y) {
     self.remembered->set(x, y, 1);
     self.unknown->set(x, y, math.inf);
     var tile = self->tile(x, y);
-    self.knownCost->set(x, y, if solid(tile) { 0 } else { walked(tile) });
+    self.knownCost->set(x, y, if solid(tile) { 0 } else { WALKED[tile] });
   }
 
   // Remembers what is in sight, a field of 1 and 0.
   fun see(self, seen) {
-    for at in seen->cells(1) { if not self->known(at[0], at[1]) { self->remember(at[0], at[1]); } }
+    var known = self.remembered->copy();
+    known->fill(1, seen, 1);
+    for at in known->changed(self.remembered) { self->remember(at[0], at[1]); }
   }
 }
 
 return [
-  SIDES = SIDES, STEPS = STEPS, inside = inside, middle = middle, within = within, priced = priced, hollow = hollow, around = around, reach = reach, nearest = nearest, closest = closest,
+  SIDES = SIDES, STEPS = STEPS, inside = inside, middle = middle, within = within, priced = priced, hollow = hollow, reach = reach, nearest = nearest, closest = closest,
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
   BRIDGE = BRIDGE, STONES = STONES, WEB = WEB, CHAIR = CHAIR, BLOODWORT = BLOODWORT, GILLWORT = GILLWORT, FLOATCAP = FLOATCAP, PUFFBALL = PUFFBALL, PUFFPODS = PUFFPODS, HEMLOCK = HEMLOCK, SHADEWORT = SHADEWORT, GLOWCAP = GLOWCAP, NETTLE = NETTLE, SLEEPCAP = SLEEPCAP, SWIFTROOT = SWIFTROOT, LEADROOT = LEADROOT,
   TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, MUD = MUD, SHRUB = SHRUB, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STATUE = STATUE, TABLE = TABLE,

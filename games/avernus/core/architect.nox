@@ -208,21 +208,21 @@ fun hang(map, dice) {
   for n, key in map.quarters {
     var doors = STYLES[key].doors;
     if doors == nil { continue; }
-    var ground = map.quarter->cells(n);
     var narrows = [];
-    for cell in ground {
+    for cell in chokes->cells() {
       var x = cell[0];
       var y = cell[1];
       var size = chokes->get(x, y);
-      if size < doors.size[0] or size > doors.size[1] or map.inRoom->get(x, y) == 1 { continue; }
+      if map.quarter->get(x, y) != n or size < doors.size[0] or size > doors.size[1] or map.inRoom->get(x, y) == 1 { continue; }
       // (Between two walls, and open before it and behind.)
       var walls = for side in level.SIDES { map->tile(x + side[0], y + side[1]) == level.WALL };
       if walls[0] == walls[1] and walls[2] == walls[3] and walls[0] != walls[2] { narrows->push(cell); }
     }
+    var most = #map.quarter->cells(n) \ doors.many;
     var hung = [];
     for cell in dice->shuffle(narrows) {
-      if #hung >= #ground \ doors.many { break; }
-      if #(for door in hung { if math.max(math.abs(door[0] - cell[0]), math.abs(door[1] - cell[1])) < doors.apart { door } }) > 0 { continue; }
+      if #hung >= most { break; }
+      if #(for door in hung { if rl.steps(door[0], door[1], cell[0], cell[1]) < doors.apart { door } }) > 0 { continue; }
       hung->push(cell);
       map->setTile(cell[0], cell[1], level.DOOR);
     }
@@ -285,17 +285,13 @@ fun hide(map, dice) {
 // that is no bare floor or rock (doorways, the stairs), with the cells
 // beside it; but it may lie right beside what it lies `by`.
 fun dry(map, pool) {
-  var kept = rl.field(map.width, map.height, 0);
-  kept->set(map.start[0], map.start[1], 1);
-  for y in range(map.height) {
-    for x in range(map.width) {
-      var tile = map->tile(x, y);
-      if tile == level.WALL or tile == level.FLOOR { continue; }
-      kept->set(x, y, 1);
-      if tile == pool.by { continue; }
-      for side in level.SIDES { kept->set(x + side[0], y + side[1], 1); }
-    }
+  var kept = rl.field(map.width, map.height, 1);
+  kept->fill([(level.WALL) = 0, (level.FLOOR) = 0], map.tiles);
+  for cell in kept->cells(1) {
+    if map->tile(cell[0], cell[1]) == pool.by { continue; }
+    for side in level.SIDES { kept->set(cell[0] + side[0], cell[1] + side[1], 1); }
   }
+  kept->set(map.start[0], map.start[1], 1);
   return kept;
 }
 
@@ -463,7 +459,7 @@ fun sweep(map) {
   var cost = map.cost->copy();
   for web in map.tiles->cells(level.WEB) {
     cost->set(web[0], web[1], 0);
-    var sides = for at in level.around(web[0], web[1], 1, false) { if cost->get(at[0], at[1]) > 0 { at } };
+    var sides = for at in rl.around(web[0], web[1], 1, false) { if cost->get(at[0], at[1]) > 0 { at } };
     if #sides == 0 { continue; }
     var far = rl.dijkstra(cost, [sides[0]]);
     if #(for at in sides { if far->get(at[0], at[1]) == math.inf { at } }) == 0 { continue; }
@@ -503,12 +499,12 @@ fun strew(map, dice, taken) {
         // A herb stands there with its pods ripe.
         var herb = level.stalkOf(what.tile);
         if herb != nil {
-          var free = for at in level.around(cell[0], cell[1], 1, false) { if map->tile(at[0], at[1]) == level.FLOOR and not taken(at[0], at[1]) { at } };
+          var free = for at in rl.around(cell[0], cell[1], 1, false) { if map->tile(at[0], at[1]) == level.FLOOR and not taken(at[0], at[1]) { at } };
           for at in dice->shuffle(free)[:herb.pods] { map->setTile(at[0], at[1], herb.pod); }
           // It grows out of a patch of grass, as a shrub does: thick by
           // the stalk, ragged farther off. A mushroom keeps to the stone.
           if herb.fungus { continue; }
-          for at in level.around(cell[0], cell[1], TUFT.reach) {
+          for at in rl.around(cell[0], cell[1], TUFT.reach) {
             if map->tile(at[0], at[1]) != level.FLOOR or map.claimed->get(at[0], at[1]) != 0 { continue; }
             if rl.steps(at[0], at[1], cell[0], cell[1]) <= 1 or dice->chance(TUFT.thin) { map->setTile(at[0], at[1], level.GRASS); }
           }

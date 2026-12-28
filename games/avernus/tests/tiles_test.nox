@@ -1,0 +1,37 @@
+// The tile view (outputs/tiles.nox): what the hero knows of a level, by signs.
+import core.level;
+import core.percept;
+import outputs.looks;
+import outputs.tiles;
+import screen;
+import tests.scene;
+
+// A world drawn over the whole grid, as the signs that show, row by row.
+fun signs(world, time = 0) {
+  screen.clear();
+  tiles.draw(world, 0, 0, screen.cols(), screen.rows(), time);
+  return (for y in range(screen.rows()) { (for x in range(screen.cols()) { screen.get(x, y) })->join() })->join("\n");
+}
+
+// One who sees things, or sees through the water, sees the same signs, in other
+// colours: a third of the cells dance, and the water moves over all of them.
+fun testADreamAndTheWaterChangeTheColoursAlone() {
+  var game = scene.alone(5, true);
+  var hero = game.hero;
+  game.level->setTile(hero.x + 2, hero.y, level.GRASS);
+  scene.put(game, "rat", hero.x + 1, hero.y + 1);
+  var world = percept.Percept(game.level.width, game.level.height)->update(game);
+  var plain = signs(world);
+  assert(plain->find("@") != nil and plain->find("r") != nil, "the hero and the rat do not show: %(plain)");
+  for fact in ["dreaming", "swimming"] {
+    world.facts[fact] = true;
+    assert(signs(world, 1) == plain, "%(fact), the hero sees other signs");
+    world.facts[fact] = false;
+  }
+  var cells = for i in range(300) { [i % 20, i \ 20] };
+  var dancing = fun(beat) { return #(for at in cells { if looks.sway(at[0], at[1], beat, true, false) != nil { at } }); };
+  assert(dancing(0) == 100 and dancing(1) == 100, "%(dancing(0)) and %(dancing(1)) cells of 300 dance");
+  var moves = for at in cells { if looks.sway(at[0], at[1], 0, false, true) != looks.sway(at[0], at[1], 1, false, true) { at } };
+  assert(#moves == 300, "%(#moves) cells of 300 move under the water");
+  assert(looks.sway(3, 3, 0, false, false) == nil, "a cell sways for one awake and dry");
+}

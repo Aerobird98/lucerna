@@ -5,6 +5,7 @@ import screen;
 import voxel;
 import inputs.bindings;
 import math;
+import rl;
 import play.pointing;
 import play.screens;
 import play.session;
@@ -147,7 +148,7 @@ fun testNoRockIsLikeOneNearIt() {
     for at in range(144) {
       var x = 2 + at % 12;
       var y = 2 + at \ 12;
-      var alike = for other in level.around(x, y, 2) { if forms.tile(key, nil, other[0], other[1])[0] == forms.tile(key, nil, x, y)[0] { other } };
+      var alike = for other in rl.around(x, y, 2) { if forms.tile(key, nil, other[0], other[1])[0] == forms.tile(key, nil, x, y)[0] { other } };
       assert(#alike == 1, "%(key): as at %(x) %(y) it is at %(alike)");
     }
   }
@@ -761,7 +762,7 @@ fun happening() {
   var x = hero.x;
   var y = hero.y;
   var item = [key = "healing", category = "potion", seems = "crimson"];
-  var around = level.around(x, y, 1);
+  var around = rl.around(x, y, 1);
   return [world, hero, [
     ["aims", [who = hero, x = x + 1, y = y]], ["flies", [from = [x, y], path = [[x + 1, y], [x + 2, y]], bolt = "firebolt", wait = 0]], ["flies", [from = [x, y], path = [[x + 1, y]], item = [key = "sword", category = "weapon"], wait = 0.1]],
     ["flashes", [cells = around, bolt = "fireball", wait = 0]], ["flashes", [cells = around, item = item, wait = 0]], ["flashes", [cells = around, flash = "current", wait = 0]],
@@ -1026,7 +1027,7 @@ fun testOfRingsAtOnceTheStrongestRuns() {
 // from one who stood in it when it was first seen.
 fun testDropsStirTheWater() {
   var made = row([]);
-  for at in level.around(made.hero.x, made.hero.y, 5) { made.game.level->setTile(at[0], at[1], level.WATER); }
+  for at in rl.around(made.hero.x, made.hero.y, 5) { made.game.level->setTile(at[0], at[1], level.WATER); }
   moments.forget();
   made.shows(10);
   var falls = [];

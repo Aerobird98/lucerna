@@ -8,6 +8,7 @@ import core.play;
 import core.rules;
 import core.texts;
 import math;
+import rl;
 import tests.scene;
 
 // A square of floor with a nook walled off in its corner. Gives [game, the
@@ -181,7 +182,7 @@ fun border() {
   var map = made[0].level;
   map.quarters = ["cave", "halls"];
   map.quarter->fill(0);
-  for at in level.around(made[1], made[2], 7) { if at[0] > made[1] { map.quarter->set(at[0], at[1], 1); } }
+  for at in rl.around(made[1], made[2], 7) { if at[0] > made[1] { map.quarter->set(at[0], at[1], 1); } }
   return made;
 }
 
@@ -278,7 +279,7 @@ fun testABoarSleepsInTheMud() {
   var y = made[2];
   game.level.quarters = ["ruin"];
   game.level.quarter->fill(0);
-  for at in level.around(x, y, 4) { game.level->setTile(at[0], at[1], level.MUD); }
+  for at in rl.around(x, y, 4) { game.level->setTile(at[0], at[1], level.MUD); }
   game.hero.maxHp = 1000;
   game.hero.hp = 1000;
   move(game, x + 4, y);
@@ -326,7 +327,7 @@ fun testOneThatStaysGoesBackToItsDen() {
     var game = made[0];
     var bear = scene.put(game, "bear", made[1] - 5, made[2]);
     bear.x += 4;
-    if not open { for at in level.around(bear.den[0], bear.den[1], 1) { game.level->setTile(at[0], at[1], level.WALL); } }
+    if not open { for at in rl.around(bear.den[0], bear.den[1], 1) { game.level->setTile(at[0], at[1], level.WALL); } }
     for i in range(100) { if not bear.asleep { scene.rests(game, 1); } }
     assert(bear.asleep and bear->there(bear.den) == open, "the way home open %(open): it is at %([bear.x, bear.y]), its den at %(bear.den), %(bear->state())");
   }

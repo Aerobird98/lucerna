@@ -33,7 +33,7 @@ fun meets(game, caster, actor) {
 // A bolt bursts on everyone around a cell that no wall shields, the
 // caster too, and the floor burns.
 fun bursts(game, actor, bolt, at, wait) {
-  game->happen("flashes", actor, [cells = level.around(at[0], at[1], bolt.blast), bolt = bolt.key, wait = wait]);
+  game->happen("flashes", actor, [cells = rl.around(at[0], at[1], bolt.blast), bolt = bolt.key, wait = wait]);
   game->near(at[0], at[1], bolt.blast, fun(other) {
     if senses.inSight(game, at[0], at[1], other.x, other.y) { game->strike(actor, other, bolt, wait); }
   });

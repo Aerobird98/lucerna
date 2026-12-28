@@ -2,6 +2,7 @@
 // read in sentences alone, through the game's world and nothing else.
 import core.play;
 import math;
+import rl;
 import core.player;
 import play.session;
 import outputs.prose;
@@ -765,7 +766,7 @@ fun testOpenWaterIsNoPassage() {
       return nil;
     };
     assert(key(texts.get("prose.passage")) != nil, "a passage is not said");
-    for at in level.around(hero.x, hero.y, 3) { if math.abs(at[1] - hero.y) < 3 { game.level->setTile(at[0], at[1], tile); } }
+    for at in rl.around(hero.x, hero.y, 3) { if math.abs(at[1] - hero.y) < 3 { game.level->setTile(at[0], at[1], tile); } }
     var ways = around().ways;
     if tile == level.CHASM {
       assert(ways == texts.get("prose.shut"), "one walks over a chasm: %(ways)");
