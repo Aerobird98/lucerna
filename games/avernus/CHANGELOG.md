@@ -4,6 +4,12 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.258.0 (2026-12-28)
+
+- What the hero that goes on by itself is at, such as `(exploring)`, is told in Hungarian too.
+- An arrow key is shown by its arrow, where its name was in English in every language.
+- The names of the mouse's buttons and wheel are short enough for a phone's list of keys.
+
 ## 0.257.0 (2026-12-28)
 
 - Monsters come straight at whom they hunt over open ground, where they came in a bow to one side.

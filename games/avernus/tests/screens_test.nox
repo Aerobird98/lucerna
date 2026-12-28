@@ -17,6 +17,7 @@ import core.stats;
 import core.deeds;
 import core.items;
 import core.moves;
+import inputs.bindings;
 import rl;
 import outputs.looks;
 import tests.scene;
@@ -513,6 +514,28 @@ fun testWhatIsToldTakesTheRoomThereIs() {
   var shown = "";
   for y in range(grid[1]) { for x in range(grid[0]) { shown ..= screen.get(x, y) or " "; } }
   assert("word 0" in shown and "..." in shown and "word 199" not in shown, "the words do not end where the room does");
+}
+
+// What is pressed for what is told to the last word in every language, and a key
+// with an arrow on it by the arrow.
+fun testWhatIsPressedIsToldWhole() {
+  grid = [80, 34];
+  arrange("keys", true);
+  var played = table();
+  begun(played, false);
+  for language in texts.ORDER {
+    texts.use(language);
+    for context, commands in bindings.DEFAULTS.keys {
+      screens.show([mode = "controls", context = context]);
+      screens.draw(0, nil);
+      for y in range(layout.FRAME.rows) {
+        var row = (for x in range(layout.FRAME.cols) { screen.get(x, y) or " " })->join();
+        assert(row->find("..") == nil, "%(context) in %(language) has a line cut: %(row)");
+      }
+    }
+  }
+  texts.use("en");
+  assert(same(for command in ["up", "down", "previous", "following"] { widgets.hinted("screen", command)[0] }, ["↑", "↓", "←", "→"]), "an arrow is not shown as one");
 }
 
 // A sign and a letter never share a character: the screen draws a

@@ -1,6 +1,7 @@
 // The parts around the map (side.nox) on grids of many sizes: the map goes on
 // under them, and they take no more of it than what is written in them.
 import screen;
+import core.autopilot;
 import core.level;
 import core.monsters;
 import core.moves;
@@ -252,6 +253,28 @@ fun testTheNameOnAButtonIsWhole() {
     hero.moves = [];
     hero.slots = [];
     played.game.loop.acts += 1;
+  });
+}
+
+// What the hero that goes on by itself is at is said beside the map, in words of
+// every language.
+fun testWhatTheHeroIsAtIsSaid() {
+  everywhere(fun(played, name) {
+    var hero = played.game.hero;
+    for pilot in [autopilot.Travel([]), autopilot.Explore(), autopilot.Rest(), autopilot.Run(1, 0), autopilot.Fight(played.game.monsters[0], []), autopilot.Auto()] {
+      hero.pilot = pilot;
+      for language in texts.ORDER {
+        texts.use(language);
+        played.game.loop.acts += 1;
+        screens.draw(0, nil);
+        var path = "side.pilot.%(pilot.name)";
+        assert(texts.has(path), "%(language) has no word for %(pilot.name)");
+        var all = (for y in range(layout.FRAME.rows) { (for x in range(layout.FRAME.cols) { screen.get(x, y) or " " })->join() })->join("|");
+        assert(all->find(texts.get(path)) != nil, "%(name) in %(language): %(texts.get(path)) is not in sight");
+      }
+    }
+    texts.use("en");
+    hero.pilot = nil;
   });
 }
 

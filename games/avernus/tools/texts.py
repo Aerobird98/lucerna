@@ -5,11 +5,11 @@
 
 It fails (exit code 1) when the code asks for a text that is not there,
 when a text has a {name} the code gives no value for, when a text is used
-nowhere, when another language has a text English lacks or a {name} the English
-text does not have or a letter the font cannot show, or when a text breaks a rule of texts.md that a
-machine can check (a space at either end, British spelling, the name of
-a key in a sentence, a message with no full stop). It prints how many texts and words each
-group holds, and what each other language still lacks.
+nowhere, when another language lacks a text of English or has one more, or a
+{name} more in one, or a letter the font cannot show, or when a text breaks
+a rule of texts.md that a machine can check (a space at either end, British
+spelling, the name of a key in a sentence, a message with no full stop). It
+prints how many texts and words each group holds.
 """
 import glob
 import os
@@ -289,8 +289,7 @@ def main():
             odd = {c for one in (text if isinstance(text, list) else [text]) for c in one if ord(c) > 126 and c not in letters}
             if odd:
                 problems.append(f"texts: {name} {path} has {' '.join(sorted(odd))}, which the font cannot show")
-        lacks = [path for path in english if path not in paths]
-        print(f"{name} lacks {len(lacks)} of {len(english)} texts")
+        problems.extend(f"texts: {name} lacks {path}" for path in english if path not in paths)
 
     # The rules of games/avernus/texts.md that a machine can hold a text to.
     british = re.compile(r"\b(armour|colour|paralys(ed|ing)|clamour|burnt|grey|centre|defence)", re.I)
