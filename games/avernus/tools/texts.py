@@ -19,6 +19,11 @@ import sys
 GAME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+def read(*path):
+    with open(os.path.join(GAME, *path), encoding="utf-8") as file:
+        return file.read()
+
+
 def string(source, i):
     """The Nox string that opens at source[i]: (index after it, its parts).
     A part is text or ('x', expression) for an interpolation %(...)."""
@@ -132,26 +137,26 @@ def argument(source, i):
 
 
 def names(source, i):
-    """The names of the values in the list that begins after source[i] == '['."""
-    depth, found, start = 0, [], i + 1
-    i += 1
+    """The names of the values in the map that begins at source[i] == '[': those
+    before a =, and in one that begins with = (`[= item, verb = "bites"]`) those
+    that stand alone."""
+    alone = source.startswith("[= ", i)
+    i += 3 if alone else 1
+    depth, found, start = 0, [], i
     while True:
         c = source[i]
         if c == '"':
             i, _ = string(source, i)
             continue
-        if c in "([{":
-            depth += 1
-        elif c in ")]}":
-            if depth == 0:
-                break
-            depth -= 1
-        elif c == "=" and depth == 0 and source[i + 1] == " " and source[i - 1] == " ":
-            found.append(re.search(r"(\w+) $", source[start:i]).group(1))
-        elif c == "," and depth == 0:
+        if depth == 0 and c in ",]":
+            name = re.match(r"(\w+) = " if not alone else r"(\w+)(?: = |$)", source[start:i].strip())
+            if name:
+                found.append(name.group(1))
             start = i + 1
+            if c == "]":
+                return found
+        depth += (c in "([{") - (c in ")]}")
         i += 1
-    return found
 
 
 # The texts in which a colon leads in words to say or to press, not a value
@@ -160,21 +165,21 @@ LISTS = {"command.pack.about", "message.game.trial", "prose.whatTakes", "screen.
 
 
 def main():
-    source = open(os.path.join(GAME, "core", "texts.nox")).read()
+    source = read("core", "texts.nox")
     # A language is a module of its own, named in LANGUAGES (`hu =
     # hungarian`): its table is the one of two capital letters there.
     languages = {}
     named = re.search(r"^def LANGUAGES = \[(.*)\];", source, re.M).group(1)
     for module in re.findall(r"\w+ = (\w+)", named):
-        languages.update(tables(open(os.path.join(GAME, "languages", module + ".nox")).read()))
+        languages.update(tables(read("languages", module + ".nox")))
     english = languages["EN"]
     # The letters a language may be written with beside the plain ones:
     # those of LETTERS (looks.nox), and those the font has in their own cells.
-    looks = open(os.path.join(GAME, "outputs", "looks.nox")).read()
+    looks = read("outputs", "looks.nox")
     letters = set(re.findall(r'\["(.)", ".+?"\]', looks[looks.index("def LETTERS"):looks.index("def SCROLLS")])) | set("áéíóúöüÖÜ")
     problems, used = [], set()
     for file in sorted(glob.glob(os.path.join(GAME, "*.nox")) + glob.glob(os.path.join(GAME, "*", "*.nox"))):
-        source = open(file).read()
+        source = read(file)
         where = os.path.basename(file)
         # A text is asked for by its path: of texts.nox itself, or of the
         # game, which says a line by its path and its values (Game.say and

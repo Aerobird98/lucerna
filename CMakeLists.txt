@@ -237,6 +237,14 @@ if(LUCERNA_BUILD_TESTS)
         add_test(NAME format COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/extern/nox/tools/format.py
                  --check --root ${CMAKE_CURRENT_SOURCE_DIR} $<TARGET_FILE:nox_cli>)
     endif()
+    # Every text the game asks for is in its languages, with its values, and
+    # the game's own modules import none of its outputs.
+    if(Python3_FOUND)
+        foreach(name texts layers)
+            add_test(NAME ${name}_avernus COMMAND Python3::Interpreter
+                     ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus/tools/${name}.py)
+        endforeach()
+    endif()
 
     if(LUCERNA_BUILD_APP)
         # The checks a program built with no window runs too come first in
