@@ -238,7 +238,8 @@ class Session {
   // (they read nothing of the game itself): whether it is `restoring` (a
   // saved game played again to where it was left), `watching` (a replay),
   // `ended`, `won`, `piloted`
-  // (the hero goes by itself), and `catching`, while it is caught up
+  // (the hero goes by itself), `acting` (what the hero let fly is not there
+  // yet), and `catching`, while it is caught up
   // with (restoring, or a replay going to a step): how far, [done, all],
   // and for a replay where to, the `depth` or the action `at`.
   fun state(self) {
@@ -253,7 +254,7 @@ class Session {
     }
     return [
       restoring = self.restoring, watching = self.replay != nil, ended = game->ended(), won = game.won == true,
-      piloted = hero != nil and hero.pilot != nil, catching = catching
+      piloted = hero != nil and hero.pilot != nil, acting = hero != nil and game.loop->acting() == hero, catching = catching
     ];
   }
   // Of the creatures in it, those in a fight with the hero that a blow of its

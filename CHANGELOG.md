@@ -5,6 +5,12 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.253.0 (2026-12-28)
+
+- `loop->rest()` lets an action wait in the midst of it until nothing holds the loop, so what comes of a flight comes when the missile is there.
+- `loop->acting()` gives the actor whose action rests so.
+- The loop goes on in the very update in which it is let go, where it lost a frame.
+
 ## 0.252.0 (2026-12-28)
 
 - `field->cells` lists those of a rectangle alone, if it is given one.

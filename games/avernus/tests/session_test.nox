@@ -1,8 +1,11 @@
 // A game as it is played (session.nox): begun, played by commands,
 // watched again and gone back in.
+import core.items;
 import core.level;
+import core.texts;
 import json;
 import outputs.saver;
+import outputs.sights;
 import play.session;
 import store;
 import tests.scene;
@@ -233,6 +236,87 @@ fun testWhatHappensIsToldOnlyOfTheGamePlayed() {
   unwatched.known.world->listen(fun(name, about) { heard = -1000; });
   unwatched.game->step(10, true);
   assert(heard > -1000, "a game played unwatched was told of");
+}
+
+// What comes of a thing in flight comes when it is there: until then the game
+// stands still in the midst of the turn, for whoever watches it. It goes as one
+// that nobody watches does, to the last word, also where lightning turned back
+// ends the hero and leaps on.
+fun testWhatFliesIsThereBeforeWhatComesOfIt() {
+  var goes = fun(does, kind, back, watched) {
+    var table = session.Session();
+    table->adopt(scene.alone(6));
+    var game = table.game;
+    var hero = game.hero;
+    // (Lightning leaps on to the other one, near whom it struck.)
+    var goblins = for at in [[5, 0], [if back { 0 } else { 5 }, 2]] { scene.put(game, "goblin", hero.x + at[0], hero.y + at[1], true) };
+    for one in goblins {
+      one.maxHp = 1000;
+      one.hp = 1000;
+    }
+    if back {
+      goblins[0].armour = items.Item("leather");
+      goblins[0].armour.suffix = "reflection";
+      goblins[0].armour.enchant = 99;
+      hero.hp = 1;
+    }
+    var item = items.Item(kind);
+    item.charges = 1;
+    hero.backpack = [item];
+    if watched {
+      var seen = sights.Sights(table->world());
+      table.waited = fun(seconds) { seen->update(seconds); };
+    }
+    var flights = 0;
+    table->world()->listen(fun(name, about) { if name == "flies" { flights += 1; } });
+    var harm = fun() { return 2000 - goblins[0].hp - goblins[1].hp + #game.level.fire; };
+    var on = [hero.x + 5, hero.y];
+    table->attend();
+    table->offer();
+    table->send(does, if does == "throw" { [0] .. on } else { [0, ["cell"] .. on] });
+    table->obey();
+    table->advance(0.01);
+    if watched {
+      assert(table->state().acting and not game.loop->waiting() and harm() == 0, "%(kind) has done its harm before it is there");
+      var steps = 0;
+      for table->state().acting and flights == 1 {
+        table->advance(0.01);
+        steps += 1;
+      }
+      assert(steps == 13, "%(kind) flies for %(steps) steps");  // (Five cells.)
+      assert(table->state().acting == (kind == "lightningstaff") and (flights == 1 or goblins[1].hp == 1000), "%(kind) has leapt on before it is there");
+      for i in range(200) { table->advance(0.01); }
+    }
+    assert(harm() > 0 and flights == (if kind == "lightningstaff" { 2 } else { 1 }), "%(kind) does %(harm()) harm in %(flights) flights");
+    assert(game->ended() == back and (back or game.loop->waiting()), "the game stands still");
+    return "%(state(game)) %(goblins[0].hp) %(goblins[1].hp) %(game.dice->int(0, 1000000)) " .. (for one in game.log.lines { texts.say(one.line) })->join(" ");
+  };
+  for how in [["throw", "javelins", false], ["throw", "incineration", false], ["use", "fireballwand", false], ["use", "lightningstaff", false], ["use", "lightningstaff", true]] {
+    var watched = goes(how[0], how[1], how[2], true);
+    var unwatched = goes(how[0], how[1], how[2], false);
+    assert(watched == unwatched, "%(how[1]) goes otherwise watched: %(watched)\nnot %(unwatched)");
+  }
+}
+
+// Of a shot at the hero it is not the hero who acts.
+fun testAnothersFlightIsNoActionOfTheHeros() {
+  var table = session.Session();
+  table->adopt(scene.alone(6));
+  var archer = scene.put(table.game, "archer", table.game.hero.x + 4, table.game.hero.y);
+  table.game->outfit(archer, archer.breed.starts);
+  var seen = sights.Sights(table->world());
+  table.waited = fun(seconds) { seen->update(seconds); };
+  for i in range(500) {
+    table->attend();
+    table->offer();
+    if table.game.loop->waiting() { table->send("rest", []); }
+    table->obey();
+    table->advance(0.01);
+    if table.game.loop->acting() == nil { continue; }
+    assert(not table->state().acting, "the hero acts as an archer shoots");
+    return;
+  }
+  assert(false, "no archer shoots");
 }
 
 // How the game stands is said by the session: who shows the game reads

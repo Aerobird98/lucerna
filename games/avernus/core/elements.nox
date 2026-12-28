@@ -207,7 +207,7 @@ fun scorch(game, x, y) {
   var one = game->part(nil, item);
   game->happen("scorched", nil, [category = item.kind.category]);
   if item.kind.category == "potion" {
-    game->shatter(nil, one, x, y, 0);
+    game->shatter(nil, one, x, y);
     return;
   }
   if game->shows(x, y) { game->say("message.item.burnsUp", [item = one->named(game.lore)]); }
@@ -290,7 +290,7 @@ fun touched(game, actor, item, from) {
     // water.
     "shock" {
       // (It strikes as a bolt does, seen as one.)
-      if game.dice->chance(rules.items.shock) { game->strike(from, actor, items.BOLTS.jolt, 0); }
+      if game.dice->chance(rules.items.shock) { game->strike(from, actor, items.BOLTS.jolt); }
     }
   }
 }
@@ -316,7 +316,7 @@ fun blaze(game, path) {
 // conduct steps along its cells, and strikes everyone standing in it
 // there but those it struck already (`struck`), the caster too. The
 // sparks run outward over the water, cell by cell.
-fun conduct(game, caster, x, y, bolt, wait, struck) {
+fun conduct(game, caster, x, y, bolt, struck) {
   var map = game.level;
   var water = fun(cx, cy) { return watery(map->tile(cx, cy)); };
   if not water(x, y) { return; }
@@ -326,7 +326,7 @@ fun conduct(game, caster, x, y, bolt, wait, struck) {
   var shocked = 0;
   for step in range(rules.combat.conduct + 1) {
     var next = [];
-    game->happen("flashes", caster, [cells = ring, flash = "current", wait = wait + rules.pace.flight * step]);
+    game->happen("flashes", caster, [cells = ring, flash = "current", wait = rules.pace.flight * step]);
     for cell in ring {
       var other = game->actorAt(cell[0], cell[1]);
       if other != nil and not (other in struck) {
@@ -359,17 +359,17 @@ fun spark(game, x, y, lands) {
 // A storm let out where a flask of it is drunk or shatters: lightning
 // strikes everyone on the cell and around it, and runs on through
 // water.
-fun discharge(game, actor, x, y, wait) {
+fun discharge(game, actor, x, y) {
   var bolt = items.BOLTS.lightning;
   var struck = [];
-  game->happen("flashes", actor, [cells = rl.around(x, y, 1), bolt = bolt.key, wait = wait]);
+  game->happen("flashes", actor, [cells = rl.around(x, y, 1), bolt = bolt.key]);
   spark(game, x, y, true);
   game->near(x, y, 1, fun(other) {
     struck->push(other);
     if actor != nil { other->hurt(game, 0, actor); }  // It notices.
     game->harm(actor, other, bolt);
   });
-  conduct(game, actor, x, y, bolt, wait, struck);
+  conduct(game, actor, x, y, bolt, struck);
 }
 
 // Fire burns down, once a turn. On grass it spreads to the grass around and

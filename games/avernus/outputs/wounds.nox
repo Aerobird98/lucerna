@@ -40,7 +40,7 @@ fun hurts(one, by, wait) {
 // Someone dies, and is gone from the world: it flies apart as it sinks.
 fun falls(one) { fallen->push([moments.now(), one, false]); }
 // To all sides at once.
-fun bursts(what, x, y, look, wait) { for turn in range(4) { flies(what, x, y, turn, look, wait); } }
+fun bursts(what, x, y, look) { for turn in range(4) { flies(what, x, y, turn, look, 0); } }
 
 // What is over is gone. Whether anything shows other than before.
 fun goes() {
@@ -50,7 +50,7 @@ fun goes() {
   for each in fallen {
     if each[2] or moments.now() < each[0] { continue; }
     each[2] = true;
-    bursts(made(each[1]), each[1].x, each[1].y, "lit", 0);
+    bursts(made(each[1]), each[1].x, each[1].y, "lit");
   }
   var last = pose;
   pose = math.floor(moments.now() / moments.POSE * 2);
