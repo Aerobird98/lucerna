@@ -14,6 +14,12 @@ View::~View() {
     if (under_ != nullptr) SDL_DestroyTexture(under_);
 }
 
+void View::drawWith(SDL_Renderer *renderer) {
+    renderer_ = renderer;
+    texture_ = under_ = nullptr;
+    atlas_.reset();
+}
+
 void View::setFont(Font font) {
     font_ = std::move(font);
     if (tiles_ && !Atlas::fits(font_, *tiles_)) tiles_.reset();

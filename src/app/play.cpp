@@ -100,6 +100,16 @@ struct Window {
         setIcon(window);
         return true;
     }
+    // Another renderer in place of one whose graphics device was lost, or
+    // none if there is no other.
+    SDL_Renderer *anew() {
+        int waits = 0;
+        SDL_GetRenderVSync(renderer, &waits);
+        SDL_DestroyRenderer(renderer);
+        renderer = SDL_CreateRenderer(window, nullptr);
+        SDL_SetRenderVSync(renderer, waits);
+        return renderer;
+    }
     ~Window() {
         if (renderer != nullptr) SDL_DestroyRenderer(renderer);
         if (window != nullptr) SDL_DestroyWindow(window);
@@ -226,7 +236,10 @@ class Run {
             moved = audio_.update() || moved;
             // A game a monkey plays never ends: it is started again, as if
             // the program were opened anew.
-            if (monkey_ && script_.quitRequested() && !script_.failed()) give(tape::restart());
+            if (monkey_ && script_.quitRequested() && !script_.failed()) {
+                give(tape::restart());
+                view_.drawWith(window_.anew());
+            }
             if (script_.quitRequested() || !script_.runRequested().empty()) running_ = false;
             if (script_.config() != shown_) {
                 shown_ = script_.config();
@@ -358,6 +371,12 @@ class Run {
                 case SDL_EVENT_WINDOW_EXPOSED:
                 case SDL_EVENT_RENDER_TARGETS_RESET:
                     view_.renew();
+                    break;
+                case SDL_EVENT_RENDER_DEVICE_RESET:
+                case SDL_EVENT_RENDER_DEVICE_LOST:
+                    // A driver was renewed, or a phone took the device back
+                    // while the game was away: every texture is gone with it.
+                    view_.drawWith(window_.anew());
                     break;
                 default:
                     if (!replaying) played(event);

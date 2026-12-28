@@ -1,6 +1,7 @@
 #include "atlas.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 
 namespace lucerna {
@@ -18,9 +19,12 @@ Atlas::Atlas(const Font &font, int scale, const Tileset *tiles) : scale_(std::ma
     // Slot 0 is solid, slot 1 empty, then the glyphs, then the tiles.
     int glyphs = static_cast<int>(font.chars().size());
     int slots = glyphs + 2 + (tiles != nullptr ? tiles->count() : 0);
-    columns_ = static_cast<int>(std::ceil(std::sqrt(static_cast<double>(slots))));
-    width_ = columns_ * cellSize_;
-    height_ = ((slots + columns_ - 1) / columns_) * cellSize_;
+    // Its sides are powers of two: a place in it divided by them, as it is
+    // told to what draws it, stays exact.
+    auto side = [this](int cells) { return static_cast<int>(std::bit_ceil(static_cast<unsigned>(cells * cellSize_))); };
+    width_ = side(static_cast<int>(std::ceil(std::sqrt(static_cast<double>(slots)))));
+    columns_ = width_ / cellSize_;
+    height_ = side((slots + columns_ - 1) / columns_);
     pixels_.assign(static_cast<std::size_t>(width_) * height_ * 4, 0);
 
     auto pixel = [&](int slot, int x, int y) {
