@@ -31,10 +31,13 @@ fun plays(model, x, y, z, turn, look, wait) {
     voxel.put(model, x, y, z + over(math.round(x), math.round(y)), turn, look, 0, math.floor(time / moments.POSE));
   });
 }
-// What lies on a cell ([model, turn]) rises above it, by so many voxels in so
-// many seconds.
-fun rises(lies, x, y, z, by, seconds) {
-  shows(0, seconds, fun(time, part, over) { voxel.put(lies[0], x, y, z + over(x, y) + math.round(by * part), lies[1], "lit", 0, 0); });
+// What lies on a cell ([model, turn]) comes to be `z` voxels over it in `wait`
+// seconds, and rises by so many more in so many seconds.
+fun rises(lies, x, y, z, by, seconds, wait) {
+  shows(0, wait + seconds, fun(time, part, over) {
+    var high = if time < wait { z * time / wait } else { z + by * (time - wait) / seconds };
+    voxel.put(lies[0], x, y, over(x, y) + math.round(high), lies[1], "lit", 0, 0);
+  });
 }
 // What flies (forms.flight) goes from a cell to another; the end of a long
 // one follows a cell behind. (It shows a hair longer than the turn waits for it,

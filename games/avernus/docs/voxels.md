@@ -54,7 +54,7 @@ Pads and reeds are met only in the styles that have light for them (`only`).
 - whoever swims is in the water to the `NECK`, and a thing there floats (`swims`).
 
 All of these are only to be seen: the game knows of none, so the tile view and the text say nothing of them.
-What lies on a cell is kept, and worked out again only when something near it has changed.
+What lies on a cell is kept, and worked out again only when something near it changes.
 `beside_test.nox` draws a piece of a level for each and asks what lies there.
 
 ## What stands in the light
@@ -74,8 +74,8 @@ Whatever touches it makes the same ring, as strong as `rings` in `TILES` says:
 - a drop from the roof, over and over on one cell (`drop`);
 - a splash, the strongest, which throws up a crown of water too.
 
-Of those that begin on a cell at once only the strongest runs.
-`outputs/passing.nox` keeps them, and nobody makes one where the hero does not see.
+Of those begun on a cell at once only the strongest runs.
+`outputs/passing.nox` keeps them, and none is made where the hero does not see.
 
 ## No pattern shows
 
@@ -97,17 +97,17 @@ So `TILES` says how a tile varies, and `forms.nox` tells it by the place of the 
 Where no lamp reaches it is the blue of night on the first level.
 With every level down it has more of the hue of wine (`DARK`).
 A flooded or an overgrown level goes half-way to a colour of its own (`MOODS`), and what is remembered has the same hue.
-All of these are as bright, so no level is harder to see than another.
+All are as bright, so no level is harder to see.
 
 ## Who is on it
 
 `outputs/voxels.nox` puts them into the picture, and `outputs/figures.nox` says how each stands there:
 
-- a figure is on its cell at once and makes the step there (`outputs/poses.nox`), three poses of its walk of six;
+- a figure is on its cell at once and slides there (`outputs/poses.nox`) in half a round of its walk, or stiffly if hurled;
 - whoever hunts the hero looks at it, and all others look the way they last went;
 - whoever is in a wall leans out of it, where the ground beside it is open (`leans`);
 - a figure turns as in a mirror, so what it holds never covers its face and is never behind its back;
-- whoever strikes, throws, shoots or casts (the event `aims`) makes its strike, and throws itself at one beside it;
+- whoever strikes, throws, shoots or casts (the event `aims`) makes its strike once it is there, and throws itself at one beside it;
 - whoever is hit blazes as the blow lands, is thrown back and bleeds away from it (`outputs/wounds.nox`);
 - some moves have poses of their own (`ACTS`), such as a bear's roar, and one asleep lies as its breed does;
 - what flies, bursts, howls or is noticed shows as models for a moment (`outputs/happens.nox`, kept in the air by `outputs/passing.nox`);

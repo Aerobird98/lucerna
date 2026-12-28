@@ -4,6 +4,13 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.255.0 (2026-12-28)
+
+- In the voxel view the quick ones, such as a jackal or a bat, run all of the way they go in a turn, where they were there at once.
+- Whoever comes and strikes in one turn is seen to do both there, one after the other, and the blow is felt as it arrives.
+- Whoever is hurled there slides off as it stands, where it walked backwards, and only who blinks or is teleported is elsewhere at once.
+- A trap's ring, a bursting pod, a splash and a howl are seen there once whoever makes them has come, and an item is taken up as one comes.
+
 ## 0.254.0 (2026-12-28)
 
 - In the voxel view everyone stands and goes on the ground, be it a water's bed, a step or a seat, where some hovered or stood on the water.

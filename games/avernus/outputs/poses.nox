@@ -1,24 +1,26 @@
-// What the figures of the voxel view do for a moment: a step or a blow. A
-// figure is on its cell at once, as the game moves by whole cells; the step
-// is made there, half a round of its walk, one foot after the other, as it
-// slides over from the cell it was on; and a blow is one round of its strike,
-// with which it throws itself at whoever stands beside it.
+// What the figures of the voxel view do for a moment: a step or a blow. A figure is
+// on its cell at once, as the game moves by whole cells; the step is made there, half
+// a round of its walk, one foot after the other, as it slides over from where it was,
+// however many cells that is; and a blow is one round of its strike, with which it
+// throws itself at whoever stands beside it, once it is there.
 // Only to be seen: no turn waits for it.
 
 import math;
 import voxel;
 import outputs.forms;
 import outputs.moments;
-import rl;
 
 def SLIDE = 0.15;                  // Seconds a step takes at the most.
 def LUNGE = [-3, 4, 10, 9, 5, 2];  // How many voxels one that strikes goes toward what it strikes, pose by pose,
 def HITS = 1;                      // and in which of them the blow is felt: before that it draws back.
 def TREMOR = 0.1;                  // How long one that flees is a voxel aside.
 var ways = [=];                    // Which way each figure last went or struck.
-var stood = [=];                   // Where each figure was last seen: [x, y, foot, since], the foot it goes on with.
-var slides = [=];                  // Who is still on the way there: [dx, dy, since, seconds], from its cell.
-var doing = [=];                   // What each does now (see begin).
+var stood = [=];                   // Where each one in sight stands: [x, y, foot, since], the foot it goes on with.
+var slides = [=];                  // Who is still on the way there: [dx, dy, since, seconds, look], from its cell.
+var hurled = [=];                  // Who does not go but is thrown: the seconds until then.
+var looks = 0;                     // How many times it was looked who is where, and
+var come = [];                     // who has come to another cell since the last look.
+var doing = [=];                   // What each does now (see round).
 var trembles = 0;                  // Which way who flees trembles now, and
 var afraid = false;                // whether any does.
 var struck = false;                // Whether someone struck since the last pose.
@@ -26,71 +28,124 @@ var struck = false;                // Whether someone struck since the last pose
 // A figure in the world, by a name that stays its own on the level.
 fun named(one) { return one.id or one.kind; }
 
+fun on(one, at) { return at[0] == one.x and at[1] == one.y; }
+
 // The way it last went or struck, or toward the eye.
 fun facing(one) { return ways[named(one)] or 1; }
 
-// A figure begins to do something: `what` with the poses from `first` on,
-// `count` of them, and the way `to` what it strikes. What it did before, it
-// leaves off. (`pose`: so many of them are left out.)
-fun begin(one, what, first, count, to = nil, pose = 0) {
-  var since = moments.now() - pose * moments.POSE;
-  doing[named(one)] = [what = what, first = first, since = since, until = since + count * moments.POSE, pose = pose, to = to];
+// What a figure does from `since` on: a round of `what`, with the poses from `first`
+// on, `count` of them, and the way `to` what it strikes. (`pose`: so many of them are
+// left out. `look`: since which look it does.)
+fun round(what, first, count, since, to = nil, pose = 0) {
+  since -= pose * moments.POSE;
+  return [what = what, first = first, since = since, until = since + count * moments.POSE, pose = pose, to = to, look = looks];
 }
-// It strikes at a cell, by hand or from afar. (The hero shoots in poses of its
-// own; a breed strikes the way it does.) One that strikes again before it is
-// back from its last blow does not draw back first.
-fun strikes(one, x, y, shot = false) {
-  if x != one.x or y != one.y { ways[named(one)] = forms.toward(x - one.x, y - one.y); }
-  var what = if shot and one.kind == "hero" { "shoot" } else { "strike" };
-  var to = if math.max(math.abs(x - one.x), math.abs(y - one.y)) == 1 { [x - one.x, y - one.y] } else { nil };
-  var last = doing[named(one)];
-  begin(one, what, 0, voxel.ticks(forms.figureOf(one, what)), to, if last != nil and last.to != nil and to != nil { HITS } else { 0 });
-  struck = true;
+// How far off its cell one who slides is seen still: by two voxels at a time.
+fun off(slide) {
+  var steps = if slide == nil or slide[3] <= 0 { 0 } else { 16 * math.max(math.abs(slide[0]), math.abs(slide[1])) };
+  if steps == 0 { return [0, 0]; }
+  var left = math.min(1, math.ceil((1 - (moments.now() - slide[2]) / slide[3]) * steps) / steps);
+  return [slide[0] * left, slide[1] * left];
 }
-// It makes a move it has poses of its own for.
-fun makes(one, move) {
-  if not (one.breed in (forms.ACTS[move] or [])) { return; }
-  begin(one, move, 0, voxel.ticks(forms.figureOf(one, move)));
-  struck = true;
-}
-// The seconds until the blow is felt that someone strikes now.
-fun hits(one) {
-  var act = doing[named(one)];
-  return if act == nil or act.what != "strike" { 0 } else { math.max(0, act.since + HITS * moments.POSE - moments.now()) };
-}
-// Someone is seen where it is now: a step from where it was, it begins to
-// walk; one that is walking walks on, and one asleep is moved as it lies.
+// Someone is seen where it is now. From where it was it walks there, or walks on; one
+// asleep, thrown, or who struck since the last look slides over as it is.
 fun places(one, from) {
   var clock = moments.now();
   var name = named(one);
-  var foot = if from == nil { 0 } else { 1 - from[2] };
-  stood[name] = [one.x, one.y, foot, clock];
+  var thrown = hurled[name];
+  var last = slides[name];
+  stood[name] = [one.x, one.y, if from == nil { 0 } else { 1 - from[2] }, clock];
   slides[name] = nil;
-  if from == nil or rl.steps(one.x, one.y, from[0], from[1]) != 1 { return; }
-  // (The next step may come sooner than this one takes: it is over by then.)
-  slides[name] = [from[0] - one.x, from[1] - one.y, clock, math.min(SLIDE, clock - from[3])];
-  if one.asleep == true { return; }
+  if from == nil { return; }
+  // (The next step may come sooner than this one takes: it is over by then, or goes on
+  // from where this one is. All the steps since the last look are one way.)
+  var more = last != nil and last[4] == looks;
+  var at = if more { last } else { off(last) };
+  slides[name] = [
+    from[0] + at[0] - one.x, from[1] + at[1] - one.y,
+    if more { last[2] } else { clock + (thrown or 0) }, if more { last[3] } else { math.min(SLIDE, clock - from[3]) }, looks
+  ];
+  if one.asleep == true or thrown != nil { return; }
   ways[name] = forms.toward(one.x - from[0], one.y - from[1]);
-  var model = forms.figureOf(one, "move");
-  var half = voxel.ticks(model) \ 2;
+  var half = voxel.ticks(forms.figureOf(one, "move")) \ 2;
   var now = doing[name];
-  if now != nil and now.what == "move" { now.until = clock + half * moments.POSE; } else { begin(one, "move", foot * half, half); }
+  if now != nil and now.what == "move" {
+    now.until = clock + half * moments.POSE;
+    now.next = nil;
+  } else if now == nil or now.look != looks {
+    doing[name] = round("move", stood[name][2] * half, half, clock);
+  }
+}
+// It is on another cell than it was last seen on.
+fun comes(one, from) {
+  places(one, from);
+  come->push(one);
+}
+// Someone is there at once.
+fun appears(one) { comes(one, nil); }
+// The seconds until someone, if anyone, is seen where it is now, as it may just have
+// come there.
+fun arrives(one) {
+  if one == nil { return 0; }
+  var name = named(one);
+  var from = stood[name];
+  if from != nil and not on(one, from) { comes(one, from); }
+  var slide = slides[name];
+  return if slide == nil { 0 } else { math.max(0, slide[2] + slide[3] - moments.now()) };
 }
 // What is in sight in a world is seen as it is now. Gives those who have come to
 // another cell than they were last seen on.
 fun sees(things) {
   afraid = false;
-  var come = [];
+  var last = stood;
+  stood = [=];
   for one in things {
     if one.kind == "item" or one.seen == false { continue; }
     if one.fleeing { afraid = true; }
-    var from = stood[named(one)];
-    if from != nil and from[0] == one.x and from[1] == one.y { continue; }
-    places(one, from);
-    if from != nil { come->push(one); }
+    var from = last[named(one)];
+    if from == nil {
+      places(one, nil);
+    } else if on(one, from) {
+      stood[named(one)] = from;
+    } else {
+      comes(one, from);
+    }
   }
-  return come;
+  var all = come;
+  come = [];
+  hurled = [=];
+  looks += 1;
+  return all;
 }
+// It strikes, or makes a move that it has poses for. Where it has just come to it is
+// seen to come first, and the blow is felt as it arrives there. One that strikes again
+// before it is back from its last blow does not draw back first.
+fun does(one, what, to = nil) {
+  var name = named(one);
+  var clock = moments.now();
+  var since = clock + math.max(0, arrives(one) - HITS * moments.POSE);
+  var last = doing[name];
+  var next = round(what, 0, voxel.ticks(forms.figureOf(one, what)), since, to, if last != nil and last.to != nil and to != nil { HITS } else { 0 });
+  if last != nil and since > clock { last.next = next; } else { doing[name] = next; }
+  struck = true;
+}
+// It strikes at a cell, by hand or from afar. (The hero shoots in poses of its own; a
+// breed strikes the way it does.)
+fun strikes(one, x, y, shot = false) {
+  does(one, if shot and one.kind == "hero" { "shoot" } else { "strike" }, if math.max(math.abs(x - one.x), math.abs(y - one.y)) == 1 { [x - one.x, y - one.y] } else { nil });
+  if x != one.x or y != one.y { ways[named(one)] = forms.toward(x - one.x, y - one.y); }
+}
+fun makes(one, move) {
+  if one.breed in (forms.ACTS[move] or []) { does(one, move); }
+}
+// The seconds until the blow is felt that someone strikes now.
+fun hits(one) {
+  var strike = doing[named(one)];
+  if strike != nil and strike.next != nil { strike = strike.next; }
+  return if strike == nil or strike.what != "strike" { 0 } else { math.max(0, strike.since + HITS * moments.POSE - moments.now()) };
+}
+// Someone is about to be thrown to another cell by the blow of `by`, if anyone's.
+fun throws(one, by) { hurled[named(one)] = if by == nil { 0 } else { hits(by) }; }
 // The poses go on, and what is done is over. Whether any figure shows
 // another than before.
 fun goes() {
@@ -103,27 +158,27 @@ fun goes() {
   for name in slides->keys() { if clock - slides[name][2] >= slides[name][3] { slides[name] = nil; } }
   for name in doing->keys() {
     var act = doing[name];
-    var pose = moments.poses(act.since);
+    if act.next != nil and clock >= act.next.since {
+      act = act.next;
+      doing[name] = act;
+    }
+    var pose = math.max(0, moments.poses(act.since));
     if clock >= act.until { doing[name] = nil; }
     if pose != act.pose or clock >= act.until { changed = true; }
     act.pose = pose;
   }
   return changed;
 }
-// Where a figure is with so much of its last step still to go.
-fun before(one, part) {
-  var slide = slides[named(one)];
-  return if slide == nil { [one.x, one.y] } else { [one.x + slide[0] * part, one.y + slide[1] * part] };
+// Where a figure is as it goes: on its cell, or on the way to it; and the cell it is
+// over then: from half way between two on the next.
+fun walks(one) {
+  var at = off(slides[named(one)]);
+  return [one.x + at[0], one.y + at[1]];
 }
-// How much of that it has now, in sixteenths: two voxels.
-fun left(one) {
-  var slide = slides[named(one)];
-  return if slide == nil or slide[3] <= 0 { 0 } else { math.ceil((1 - (moments.now() - slide[2]) / slide[3]) * 16) / 16 };
+fun over(one) {
+  var at = for way in off(slides[named(one)]) { math.sign(way) * math.ceil(math.abs(way) - 0.5) };
+  return [one.x + at[0], one.y + at[1]];
 }
-// Where it is as it goes: on its cell, or on the way to it; and the cell it is
-// over then: from half way on its own.
-fun walks(one) { return before(one, left(one)); }
-fun over(one) { return before(one, if left(one) > 0.5 { 1 } else { 0 }); }
 // Where it is seen: there, or off it as it strikes or trembles.
 fun stands(one) {
   var at = walks(one);
@@ -138,7 +193,7 @@ fun stands(one) {
 fun brings(world) {
   for lamp in world.facts.lamps {
     for one in world.things {
-      if one.x == lamp[0] and one.y == lamp[1] and left(one) > 0.5 { return true; }
+      if on(one, lamp) and not on(one, over(one)) { return true; }
     }
   }
   return false;
@@ -157,9 +212,11 @@ fun forget() {
   ways = [=];
   stood = [=];
   slides = [=];
+  hurled = [=];
+  come = [];
   doing = [=];
   afraid = false;
 }
 moments.keeps(goes, forget);
 
-return [SLIDE = SLIDE, TREMOR = TREMOR, named = named, facing = facing, strikes = strikes, makes = makes, hits = hits, sees = sees, walks = walks, over = over, stands = stands, brings = brings, posed = posed];
+return [SLIDE = SLIDE, TREMOR = TREMOR, named = named, facing = facing, strikes = strikes, makes = makes, hits = hits, throws = throws, appears = appears, arrives = arrives, sees = sees, walks = walks, over = over, stands = stands, brings = brings, posed = posed];
