@@ -472,6 +472,51 @@ fun testWhoStrikesLunges() {
   moments.goes(32);
 }
 
+// Light is there once whoever is on the cell of its lamp is seen over that: else one
+// who carries it is lit from ahead, and casts a shade. Nobody waits for others.
+fun testLightComesWithWhoCarriesIt() {
+  var hero = [kind = "hero", x = 5, y = 7, conditions = []];
+  var facts = [lamps = [[5, 8, 7, "#ffcc88"], [5, 7, 3, "#ffffff"]]];
+  var world = [things = [[kind = "item", x = 6, y = 7], hero], facts = facts];
+  moments.forget();
+  moments.goes(30);
+  poses.sees(world.things);
+  assert(not poses.brings(world), "it does not come where nobody goes");
+  moments.goes(31);
+  hero.x = 6;
+  facts.lamps[1][0] = 6;
+  poses.sees(world.things);
+  var late = [];
+  for part in range(5) {
+    moments.goes(31 + poses.SLIDE * (part + 0.1) / 4);
+    var over = math.round(wounds.stands(hero)[0]);
+    assert(poses.brings(world) == (over != 6), "with the hero over %(over) it comes: %(poses.brings(world))");
+    late->push(over);
+  }
+  assert(late->join("") == "55666", "the hero is over %(late)");
+  moments.goes(32);
+  hero.x = 7;
+  poses.sees(world.things);
+  assert(not poses.brings(world), "it waits for one who has none");
+}
+
+// However soon the next step comes: light that is still on its way is as it was in
+// the world it is of.
+fun testLightOnItsWayStaysAsItIs() {
+  var g = scene.alone(6);
+  var x = g.hero.x;
+  var eye = percept.Percept(g.level.width, g.level.height);
+  var light = beside.light(eye->update(g));
+  var fields = light.fields->values() .. [light.stops];
+  var were = for field in fields { field->copy() };
+  assert(#fields == 4 and light.fields.red->get(x, g.hero.y) > 0 and light.lamps[-1][0] == x, "the hero has none");
+  g.hero.x += 1;
+  g->look();
+  eye->update(g);
+  for i, field in fields { assert(#field->changed(were[i]) == 0, "%(#field->changed(were[i])) cells of field %(i) changed"); }
+  assert(light.lamps[-1][0] == x, "the lamp went on");
+}
+
 // Blows in a row are one motion, however fast they come: whoever strikes again
 // on its way back goes on from there, and does not draw back first.
 fun testBlowsInARowAreOneMotion() {
@@ -733,13 +778,15 @@ fun testEverySightShowsInVoxels() {
   assert(not voxels.happens(world, "chains", [=]));
 }
 
-// The hero on open ground with tiles of these keys in a row right of it, and
-// `shows`, which looks at it all in the voxel view at a time.
+// The hero on open ground with tiles of these keys (or marks, level.DECOR) in a
+// row right of it, and `shows`, which looks at it all in the voxel view at a time.
 fun row(keys) {
   var g = scene.alone(6);
   var hero = g.hero;
   for i, key in keys {
-    for tile, kind in level.TILES { if kind.key == key { g.level->setTile(hero.x + 1 + i, hero.y, tile); } }
+    var mark = level.DECOR[key];
+    for tile, kind in level.TILES { if kind.key == key or (mark != nil and mark.on[0] == tile) { g.level->setTile(hero.x + 1 + i, hero.y, tile); } }
+    if mark != nil { g.level.marks[g.level->index(hero.x + 1 + i, hero.y)] = key; }
   }
   var eye = percept.Percept(g.level.width, g.level.height);
   var shows = fun(time) {
@@ -750,6 +797,55 @@ fun row(keys) {
   shows(0);
   return [game = g, hero = hero, world = eye.world, shows = shows];
 }
+// What is in the air over a pool is as high over its water as over a lake's: a
+// gas, a flame, whoever floats, what shows there for a moment and what flies.
+fun testTheAirOverAPoolIsHigher() {
+  // (The highest voxel in the middle of a water is of its face.)
+  var face = fun(key) {
+    return (for z in range(40) { if #(for at in voxel.layer(forms.tile(key, nil, 0, 0)[0], z) { if at[0] == 16 and at[1] == 16 { at } }) > 0 { z } })[-1];
+  };
+  var pools = for key in level.DECOR->keys() { if forms.kin(key) == "basin" { key } };
+  for key in pools { assert(forms.lift(key) == face(key) - face("water"), "%(key) lifts by %(forms.lift(key))"); }
+  settings.set("zoom", 2);
+  // How far up over a cell something shows that does not without what is done. (A
+  // gas is seen through, but for its spores.)
+  var high = fun(key, does) {
+    var made = row([key]);
+    var x = made.hero.x + 1;
+    var y = made.hero.y;
+    var shows = fun() {
+      made.world.changes += 1;
+      voxels.draw(made.world, 10, 0, 60, 34, 0.1);
+      var middle = voxel.shown(x, y);
+      var all = [];
+      for up in range(20) {
+        for aside in range(-4, 5) {
+          for one in voxel.seen(middle[0] + aside, middle[1] - up) { if one[0] == x and one[1] == y { all->push([up, one[2]]); } }
+        }
+      }
+      return all;
+    };
+    var bare = for one in shows() { one[1] };
+    does(made, x, y);
+    return (for one in shows() { if not (one[1] in bare) { one[0] } })[-1];
+  };
+  for what, does in [
+    gas = fun(made, x, y) {
+      made.world->put("gas", x, y, "spores");
+      made.world->layer("volume")->set(x, y, 8);
+    }, flame = fun(made, x, y) { made.world->layer("fire")->set(x, y, 1); }, floats = fun(made, x, y) {
+      made.game->afflict(made.hero, "floating", 99);
+      made.hero.x += 1;
+      made.shows(0);
+    }, moment = fun(made, x, y) { voxels.happens(made.world, "explode", [cells = [[x, y]]]); }, flies = fun(made, x, y) { voxels.happens(made.world, "flies", [from = [x, y], path = [[x, y]], bolt = "firebolt", wait = 0]); }
+  ] {
+    // (Fifteen voxels are two rows here.)
+    var higher = high("topbasin", does) - high("water", does);
+    assert(higher == 2, "%(what) is %(higher) rows higher over the highest pool");
+  }
+  settings.set("zoom", nil);
+}
+
 // The rings on the water, as text.
 fun rings() { return for ring in passing.rings() { ring->join(" ") }; }
 

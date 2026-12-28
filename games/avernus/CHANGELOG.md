@@ -4,6 +4,13 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.250.0 (2026-12-28)
+
+- In the voxel view the pools of a cave stand on its own floor, dammed up by their rims, where a straight brown plate lay about them.
+- Gas, flames, whoever floats and what flies over a higher pool are over its water, where they were sunk in it, and a thin gas did not show.
+- The rim of a pool runs round every corner, where a plain post stood at those between two sides.
+- The hero's light goes along with each step, where it was there before the hero, whose long shade flashed up behind.
+
 ## 0.249.0 (2026-12-28)
 
 - The game no longer breaks down when the card of a thing is open while the last thing in the pack is stolen, burnt or lost with the hero.

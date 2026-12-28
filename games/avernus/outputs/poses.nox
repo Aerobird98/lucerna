@@ -127,6 +127,18 @@ fun stands(one) {
   if act != nil and act.to != nil and act.pose < #LUNGE { goes(act.to, LUNGE[act.pose] / 32); }
   return at;
 }
+// Whether someone on the cell of a lamp is still seen on another: whoever carries
+// one brings its light along.
+fun brings(world) {
+  for lamp in world.facts.lamps {
+    for one in world.things {
+      if one.x != lamp[0] or one.y != lamp[1] { continue; }
+      var at = stands(one);
+      if math.round(at[0]) != one.x or math.round(at[1]) != one.y { return true; }
+    }
+  }
+  return false;
+}
 // The model of a figure, the tick it is held at (of what it does, or as it
 // stands, with none) and what that is.
 fun posed(one) {
@@ -146,4 +158,4 @@ fun forget() {
 }
 moments.keeps(goes, forget);
 
-return [SLIDE = SLIDE, TREMOR = TREMOR, named = named, facing = facing, strikes = strikes, makes = makes, hits = hits, sees = sees, walks = walks, stands = stands, posed = posed];
+return [SLIDE = SLIDE, TREMOR = TREMOR, named = named, facing = facing, strikes = strikes, makes = makes, hits = hits, sees = sees, walks = walks, stands = stands, brings = brings, posed = posed];

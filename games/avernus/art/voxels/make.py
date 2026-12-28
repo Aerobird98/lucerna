@@ -319,12 +319,10 @@ def ground(add):
     for cut, low in (("", False), ("low", True)):
         add("tiles/%slocked" % cut, 1, lambda t, low=low: built(doors.BARRED(False, low)))
     for step, name in enumerate(grotto.BASINS):
-        for form, i in itertools.product(FORMS, range(2)):
-            at = GOES[form]
-            for part, ticks in (("", 1), ("flow", ROUND * (form != "all"))):
+        for (form, at), i in itertools.product(GOES.items(), range(2)):
+            for part, ticks in (("", 1), ("flow", ROUND * (form not in ("all", "nook")))):
                 named = "tiles/%s%s%s%d" % (name, part, "" if form == "none" else "-" + form, i + 1)
                 ticks and add(named, ticks, lambda t, s=SEEDS[i], a=(step, bool(part)), at=at: built(lambda s: grotto.basin(s, *a), s, at))
-        add("tiles/%scorner-two1" % name, 1, lambda t, up=step: built(lambda s: grotto.cusp(s, up)))
     for i in range(4):
         add("tiles/glowworms%d" % (i + 1), ROUND, lambda t, s=i: built(grotto.glowworms, s))
     above = ("floor", "chip", "clod", "niche", *IN_WALLS, "water", "deep", "sward", "grass", "lowgrass", "flowers", "bridge", "stones")

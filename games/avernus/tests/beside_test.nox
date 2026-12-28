@@ -194,7 +194,7 @@ fun testMudGoesUpAndDownOverItsCells() {
 // What has a rim goes round the corner of a cell that is not of its kind: only the
 // quarter there is another. It does not round one that is not known.
 fun testARimGoesRoundACorner() {
-  for mark, key in [("~") = "puddle", r = "cracked", x = "scorch", ("\"") = "sward"] {
+  for mark, key in [("~") = "puddle", r = "cracked", x = "scorch", ("\"") = "sward", ("1") = "basin", ("3") = "topbasin"] {
     var place = drawn(for y in range(6) { (for x in range(6) { if x == 3 and y == 3 { "." } else if x == 0 and y == 0 { " " } else { mark } })->join("") });
     var form = fun(x, y, nook) { return forms.sided(key, [0, 1, 2, 3], x, y, nil, [], nook); };
     for corner, at in [[2, 2], [4, 2], [4, 4], [2, 4]] {
@@ -304,11 +304,9 @@ fun testShallowsGoAboutACorner() {
 }
 
 // A pool goes on in one that lies as high or higher; toward a lower one, the
-// ground and a wall it has a rim, over which it runs, and where two rims meet
-// at a corner there is a knob of it.
+// ground and a wall it has a rim, over which it runs.
 fun testPoolsLieInSteps() {
   var place = drawn([".....", ".332.", ".322.", ".211#", "....."]);
-  assert(goes(place, 1, 1, "tiles/topbasin-two1", 2) == "0 1" or goes(place, 1, 1, "tiles/topbasin-two2", 2) == "0 1");
   // (The lower one goes on in the higher, and not the other way.)
   var sides = fun(x, y, key) {
     for form, many in [one = 1, two = 2, across = 2, three = 3, all = 4] {
@@ -322,8 +320,6 @@ fun testPoolsLieInSteps() {
   };
   assert(sides(2, 1, "topbasin") == "2" and sides(3, 1, "midbasin") == "1 2", "%(sides(2, 1, "topbasin")) and %(sides(3, 1, "midbasin"))");
   assert(sides(2, 2, "midbasin") == "0 2 3" and sides(1, 3, "midbasin") == "3" and sides(3, 3, "basin") == "2 3", "%(sides(2, 2, "midbasin"))");
-  assert(goes(place, 1, 1, "tiles/topbasincorner-two1", 2) == "0 1", "no knob between two rims");
-  assert(turn(place, 2, 1, "tiles/topbasincorner-two1") == nil, "a knob where no rims meet");
   // What runs over lies as the pool does.
   for one in [1, 2] {
     if turn(place, 1, 3, "tiles/midbasin-one%(one)") != nil { assert(turn(place, 1, 3, "tiles/midbasin-one%(one)") == turn(place, 1, 3, "tiles/midbasinflow-one%(one)"), "it runs over elsewhere"); }
@@ -333,26 +329,30 @@ fun testPoolsLieInSteps() {
   assert(#(for one in beside.lies(place, 1, 1) { one }) == 1, "%(beside.lies(place, 1, 1))");
 }
 
-// A pool with a rim stands in the one below it, which goes on under it as it would
-// lie there, and is laid first; and only on the highest something falls.
+// A pool with a rim stands in the one below it, and the lowest on the floor: that
+// goes on under it as it would lie there, and is laid first. Only on the highest
+// something falls.
 fun testPoolsStandInEachOther() {
   var place = drawn([".....", ".332.", ".322.", ".211#", "....."]);
-  var stands = fun(x, y, all) {
+  var stands = fun(x, y, all, round = nil) {
     var lies = (for one in beside.lies(place, x, y) { if #one == 4 { one[:2]->join(" ") } })->join(", ");
-    var made = (for kind, sides in all { forms.sided(kind, sides, x, y)->join(" ") })->join(", ");
-    assert(lies == made, "at %(x) %(y) lies %(lies), not %(made)");
+    var made = if #all.basin < 4 or round == "basin" { [forms.tile("floor", nil, x, y)] } else { [] };
+    for kind, sides in all { made ..= forms.pieced(forms.sided(kind, sides, x, y), if kind == round { [[0, forms.sided(kind, sides, x, y, nil, [], true)]] } else { [] }); }
+    assert(lies == (for one in made { one->join(" ") })->join(", "), "at %(x) %(y) lies %(lies), not %(made)");
   };
   stands(3, 3, [basin = [2, 3], basinflow = [2, 3]]);
   stands(1, 3, [basin = [0, 3], basinflow = [0, 3], midbasin = [3], midbasinflow = [3]]);
   stands(2, 2, [basin = [0, 1, 2, 3], midbasin = [0, 2, 3], midbasinflow = [0, 2, 3]]);
-  stands(1, 1, [
-    basin = [0, 1], basinflow = [0, 1], midbasin = [0, 1], midbasinflow = [0, 1], topbasin = [0, 1], topbasinflow = [0, 1], topbasincorner = [0, 1]
-  ]);
-  // (So there is nothing of it before its rim, but for the lowest.)
-  for key, high in [basin = 11, midbasin = 11, topbasin = 17] {
-    var corner = for at in voxel.layer(voxel.model("voxels/tiles/%(key)1.vox"), high) { if at[0] + at[1] == 0 { key } };
-    assert(#corner == (if key == "basin" { 1 } else { 0 }), "%(#corner) at the foot of a %(key)");
+  // (So it does round a corner between two sides where it goes on, and there is
+  // nothing of it before its rim.)
+  stands(1, 1, [basin = [0, 1], basinflow = [0, 1], midbasin = [0, 1], midbasinflow = [0, 1], topbasin = [0, 1], topbasinflow = [0, 1]], "topbasin");
+  for key, high in [basin = 11, midbasin = 13, topbasin = 19] {
+    for what in ["", "-nook"] {
+      for at in voxel.layer(voxel.model("voxels/tiles/%(key)%(what)1.vox"), high) { assert(at[0] + at[1] > 0, "before the rim of a %(key)%(what)"); }
+    }
   }
+  place = drawn(["1111", "1111", "1111", "111."]);
+  stands(2, 2, [basin = [0, 1, 2, 3]], "basin");
   place = drawn(for y in range(14) { (for x in range(14) { (x \ 3 + y \ 3) % 3 + 1 })->join("") });
   for at in place->layer("tile")->cells() {
     var falls = for one in beside.lies(place, at[0], at[1]) { if #one > 4 { one } };
@@ -467,7 +467,8 @@ fun testAWebHangsInACorner() {
 fun testNoLightComesOutOfTheUnknown() {
   var place = drawn(["#.~ ", " .\"#"]);
   for cell in [[0, 0], [3, 1]] { place->layer("solid")->set(cell[0], cell[1], 1); }
-  var stops = beside.stops(place);
+  place.facts.place = [depth = 1, depths = 8];
+  var stops = beside.light(place).stops;
   var all = for i in range(8) { stops->get(i % 4, i \ 4) };
   assert(all->join("") == "10011001", "it stops at %(all)");
   assert(place->layer("solid")->get(3, 0) == 0, "what is not known has become a wall");

@@ -78,7 +78,7 @@ In the light of two lamps that of each is half as deep, and none is black.
 The sides that look away from a lamp are darker too, and the rim of a voxel's top glints in its light.
 
 A lamp hangs 48 voxels over the middle of its cell, or before a wall that is open at one side.
-Whoever is right under it is lit from all about, and casts no shade in its light.
+Whoever is right under it is lit from all about, as is the middle of the tile, and casts no shade in its light.
 Nor does anyone cast one on what is on the same cell.
 Light comes into the ground from right above, so water and pits have no dark sides.
 What stands beside its cell is in the light and shade of where it is.

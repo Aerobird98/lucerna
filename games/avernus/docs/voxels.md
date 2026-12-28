@@ -25,7 +25,7 @@ Pads and reeds are met only in the styles that have light for them (`only`).
 `outputs/beside.nox` says which models lie on a cell, by what lies beside it:
 
 - tables, barrels, puddles, turf, burnt ground and stepping stones go on into their like, and chairs side by side are a bench (`joins`, `leads`);
-- a ragged rim goes round corners too (`nooks`);
+- a rim goes round corners too (`nooks`);
 - where four cells of mud meet a pool stands here and there, or a dry back, over all four of them (`heaves`);
 - a chair alone looks at the table beside it, a chest and a statue at the open ground (`faces`);
 - water with nothing deep near it is a puddle, with the floor to be seen through it;
@@ -43,7 +43,7 @@ Pads and reeds are met only in the styles that have light for them (`only`).
 - a cobweb hangs on the wall behind it, or in the corner of two;
 - lichen and moss grow on a wall near deep water or grass, and a few bricks lie at the foot of a dry one;
 - a water runs out in shallows at the land on its sides and about its corners, and reeds stand along it here and there;
-- a cave's pool goes on into those no lower, spills over a rim toward all else, and stands in that below (`on`);
+- a cave's pool goes on into those no lower, else spills over a rim, and stands in that below or on the floor (`on`);
 - the threads of glow-worms leave the water under them as it is (`hangs`);
 - a torch stands right on a low wall, and a drop ends on the face of its water (`atop`);
 - moss gathers under every light, and small lights or moths about it;
@@ -58,7 +58,7 @@ What lies on a cell is kept, and worked out again only when something near it ha
 
 ## What stands in the light
 
-The lamps are those of the game: torches, fires, the hero's own.
+The lamps are the game's: torches, fires, and the hero's, which goes along.
 What is not known lets no light through.
 Furniture, rocks, rubble, mushrooms, figures and items cast a shade (`casts`).
 The ground, walls and plants do not.

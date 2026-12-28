@@ -10,6 +10,7 @@ from kit import h
 from stone import G, N, SIDES, patches
 
 BASINS = "basin", "midbasin", "topbasin"  # the pools of each step, from the lowest
+FACE = G + 1  # where the water of the lowest ends: it lies on the floor, dammed up by its rim
 STEP = 6  # how much higher the pools of one step lie than those of the one below
 RIM = 4  # how thick the rim of a pool is
 
@@ -34,20 +35,22 @@ def spills(k, u, seed):
 
 
 def basin(seed=0, step=0, flow=False):
-    """A pool of a step. Where it does not go on it ends at a rim of pale stone, and under that lies fold beside fold of what the water has laid
-    down. `flow`: only what moves of it, the water that slides down there."""
-    t, top = tiles.Tile(seed), G - 1 + STEP * step  # where the water's face is
+    """A pool of a step. Where it does not go on it ends at a rim of pale stone, also round a corner between two sides where it does, and
+    under that lies fold beside fold of what the water has laid down. `flow`: only what moves of it, the water that slides down there."""
+    t, top = tiles.Tile(seed), FACE + STEP * step
     ends = {k: far for k, far in SIDES.items() if not tiles.goes(k)}
     falls = np.zeros_like(t.occ)
     for x, y in np.ndindex(N, N):
         to = {k: far(x, y) - brink(k, y if "x" in k else x, seed) for k, far in ends.items()}
         a, b = (min([d for k, d in to.items() if axis in k] or [99]) for axis in "xy")
-        deep = min(a, b) if a >= 13 or b >= 13 else 13 - math.hypot(13 - a, 13 - b)
-        side, along = min(to, key=to.get, default=None), x + y if min(a, b) > 3 else y if a < b else x
+        round_ = tiles.shore(x, y) - brink("", 0, seed) if not ends else 13 - math.hypot(13 - a, 13 - b)
+        deep = round_ if not ends or max(a, b) < 13 else min(a, b)
+        about = x - y if (x < N / 2) == (y < N / 2) else x + y
+        side, along = min(to, key=to.get, default=None), about if min(a, b) > 3 else y if a < b else x
         over = side is not None and 0 <= deep < RIM + 2 and spills(side, y if "x" in side else x, seed)
         bed = 1.9 + 0.7 * patches(x, y, seed, 9)
         if deep >= RIM + 0.6 * math.sin(x / 2.6 + y / 3.1):  # water over a pale bed
-            low = top - 4 + (deep < RIM + 3)
+            low = max(top - 4, G - 1) + (deep < RIM + 3)
             for z in range(low):
                 t.put(x, y, z, 1.2, "sinter", 0)
             t.put(x, y, low, bed + 0.5 * (deep < RIM + 3), "sinter", 0)
@@ -59,9 +62,6 @@ def basin(seed=0, step=0, flow=False):
             own = 0.45 * h(along // 2, 3, seed) + 0.25 * (along // 2 % 2)
             for z in range(high):
                 t.put(x, y, z, 1.5 + 1.2 * (z - top + 11) / 12 + own + 0.7 * (z == high - 1), "sinter", 0)
-        elif step == 0:  # what lies before the foot of the lowest: the others stand in the one below them
-            for z in range(G):
-                t.put(x, y, z, 1.6 + 0.6 * (z == G - 1), "sinter", 0)
         if over and deep < RIM + 1:  # and what runs through a gap of it, and down
             for z in range(G if deep < 1 else top, top + 1):
                 run = (round(deep) if z == top else -1 - top + z) + tiles.FRAME // 2 + (x + y) // 2
@@ -69,17 +69,6 @@ def basin(seed=0, step=0, flow=False):
                 falls[x, y, z] = True
     if flow:
         t.occ &= falls
-    return t
-
-
-def cusp(seed=0, step=0):
-    """Where two rims meet at a corner between them ("+x+y"): a knob of the same stone."""
-    t, top = tiles.Tile(seed), G - 1 + STEP * step
-    for x, y in np.ndindex(N, N):
-        far = math.hypot(N - 0.5 - x, N - 0.5 - y)
-        if far < 7.5:
-            for z in range(top + 3 + (far < 5) + (far < 2.5)):
-                t.put(x, y, z, 1.7 + 1.2 * (z - top + 11) / 12 + 0.5 * (z >= top + 2), "sinter", 0)
     return t
 
 
