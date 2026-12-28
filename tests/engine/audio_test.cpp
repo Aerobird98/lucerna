@@ -1,22 +1,16 @@
 // The sounds, without the program around them: a device that is not there
 // when the first sound is asked for, and is a moment later.
+#include "../../src/app/audio.hpp"
+
 #include <SDL3/SDL.h>
 
 #include <cstdlib>
 #include <iostream>
 #include <string>
 
-#include "../../src/app/audio.hpp"
+#include "test.hpp"
 
 using namespace lucerna;
-
-static int failures = 0;
-
-static void expect(bool condition, const char *what) {
-    if (condition) return;
-    std::cerr << "FAILED: " << what << "\n";
-    failures++;
-}
 
 int main(int argc, char **argv) {
     if (argc != 2) {

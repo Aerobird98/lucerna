@@ -10,6 +10,8 @@ import core.autopilot;
 import core.level;
 import core.stats;
 import core.tactics;
+import core.caution;
+import core.elements;
 import core.terrain;
 import tests.scene;
 import rl;
@@ -178,7 +180,7 @@ fun testOneAsleepIsNotForgottenBehindACorner() {
 fun testItSwimsAcrossWhenItCannotWalkOn() {
   var game = scene.alone(5, true);
   var hero = game.hero;
-  for at in level.around(hero.x, hero.y, 3) {
+  for at in rl.around(hero.x, hero.y, 3) {
     if rl.steps(hero.x, hero.y, at[0], at[1]) > 1 { game.level->setTile(at[0], at[1], level.DEEP); }
   }
   game->look();
@@ -237,7 +239,7 @@ fun plays(game, turns) {
 fun testItSwimsOnWhereThereIsNoShore() {
   var game = scene.alone(5, true);
   var hero = game.hero;
-  for at in level.around(hero.x, hero.y, 3) { game.level->setTile(at[0], at[1], level.DEEP); }
+  for at in rl.around(hero.x, hero.y, 3) { game.level->setTile(at[0], at[1], level.DEEP); }
   game->look();
   plays(game, 1);
   hero.pilot.here.shore = [hero.x + 1, hero.y];
@@ -252,7 +254,7 @@ fun testItStrikesNoOneAroundACornerInTheWater() {
   var game = scene.alone(5, true);
   var hero = game.hero;
   var map = game.level;
-  for at in level.around(hero.x, hero.y, 4) { map->setTile(at[0], at[1], level.WALL); }
+  for at in rl.around(hero.x, hero.y, 4) { map->setTile(at[0], at[1], level.WALL); }
   for x in [0, 1] { map->setTile(hero.x + x, hero.y, level.DEEP); }
   map->setTile(hero.x + 1, hero.y + 1, level.FLOOR);
   for at in [[1, 1], [1, 0]] {
@@ -279,7 +281,7 @@ fun testAWayOutIsUsedWhereItHelps() {
   var out = tactics.slip(game, hero, goblin);
   assert(out.item.key == "blinkstaff" and out.target[0] < hero.x, "it does not blink away: %(out.item.key) %(out.target)");
   // In a corner, with nowhere to blink to.
-  for at in level.around(hero.x, hero.y, 1, false) { if at[0] <= hero.x { game.level->setTile(at[0], at[1], level.WALL); } }
+  for at in rl.around(hero.x, hero.y, 1, false) { if at[0] <= hero.x { game.level->setTile(at[0], at[1], level.WALL); } }
   game->look();
   out = tactics.slip(game, hero, goblin);
   assert(out.item.key == "smokestaff" and "%(out.target)" == "%([goblin.x, goblin.y])", "it casts no smoke at the goblin: %(out.item.key) %(out.target)");
@@ -436,13 +438,13 @@ fun testAWalkKeepsOffOneThatIsCalm() {
       var hero = game.hero;
       hero.x -= 5;
       var bear = scene.put(game, "bear", hero.x + 5, hero.y, asleep);
-      for at in level.around(bear.x, bear.y, 6) { game.level->remember(at[0], at[1]); }
+      for at in rl.around(bear.x, bear.y, 6) { game.level->remember(at[0], at[1]); }
       bear.seenAt = if known == "never" { nil } else { [bear.x, bear.y] };
       game.seen->set(bear.x, bear.y, if known == "seen" { 1 } else { 0 });
-      var path = terrain.way(game, hero, bear.x + 5, bear.y).path;
+      var path = caution.way(game, hero, bear.x + 5, bear.y).path;
       var near = for step in path { if rl.steps(step[0], step[1], bear.x, bear.y) <= bear.breed.neutral { step } };
       assert((#near == 0) == (known != "never"), "asleep %(asleep), %(known): the way is %(path)");
-      if known == "seen" { assert(terrain.way(game, hero, bear.x, bear.y).path != nil, "asleep %(asleep): no way to fight it"); }
+      if known == "seen" { assert(caution.way(game, hero, bear.x, bear.y).path != nil, "asleep %(asleep): no way to fight it"); }
     }
   }
 }
@@ -512,7 +514,7 @@ fun testItDoesNotGoToAndFroBetweenTwo() {
   var map = game.level;
   hero.x = map.width \ 2;
   hero.y = map.height \ 2;
-  for at in level.around(hero.x, hero.y, 8) { map->setTile(at[0], at[1], level.WALL); }
+  for at in rl.around(hero.x, hero.y, 8) { map->setTile(at[0], at[1], level.WALL); }
   for y in range(-4, 5) { map->setTile(hero.x, hero.y + y, level.FLOOR); }
   for side in [-1, 1] {
     var end = hero.y + 3 * side;
@@ -538,7 +540,7 @@ fun testOneThatFloatsGoesOnOverTheWater() {
   var hero = game.hero;
   var map = game.level;
   var x = hero.x;
-  for at in level.around(x, hero.y, 4) { map->setTile(at[0], at[1], if at[0] > x and at[0] < x + 4 { level.DEEP } else { level.FLOOR }); }
+  for at in rl.around(x, hero.y, 4) { map->setTile(at[0], at[1], if at[0] > x and at[0] < x + 4 { level.DEEP } else { level.FLOOR }); }
   map.stairs = [x + 4, hero.y];
   map->setTile(x + 4, hero.y, level.STAIRS);
   map->reveal();
@@ -588,11 +590,11 @@ fun testOneInGasGetsWellClearOfIt() {
     var hero = game.hero;
     hero.x = at;
     game->look();
-    terrain.release(game, "caustic", at, 5, rules.terrain.spill);
+    elements.release(game, "caustic", at, 5, rules.terrain.spill);
     var breaths = 0;
     for turn in range(40) {
       plays(game, 1);
-      if terrain.harmful(game.level, hero, hero.x, hero.y) { breaths += 1; }
+      if caution.harmful(game.level, hero, hero.x, hero.y) { breaths += 1; }
     }
     assert(hero->alive() and breaths < 8, "from %(at) it stands in the gas for %(breaths) turns, and has %(hero.hp) health");
   }
@@ -631,7 +633,7 @@ fun testAFireIsLeftItsMeadow() {
       var game = meadow(20, x);
       var hero = game.hero;
       hero.hp = hp;
-      for y in range(5, 12) { terrain.ignite(game, 5, y); }
+      for y in range(5, 12) { elements.ignite(game, 5, y); }
       for turn in range(60) {
         plays(game, 1);
         assert(not hero->under("burning"), "from %(x) with %(hp) health it is on fire after %(turn) turns: %(hero.pilot.doing) at %(hero.x), %(hero.y)");
@@ -641,7 +643,7 @@ fun testAFireIsLeftItsMeadow() {
   }
   // Nor does one that is told to explore go into it.
   var game = meadow(20, 26);
-  for y in range(5, 12) { terrain.ignite(game, 12, y); }
+  for y in range(5, 12) { elements.ignite(game, 12, y); }
   game->obey("explore", []);
   for i in range(3) { game->step(10, true); }
   assert(game.hero.x == 26 and "message.pilot.exploredSafe" in scene.said(game), "exploring goes into the burning meadow: %(game.hero.x) %(scene.said(game))");
@@ -652,7 +654,7 @@ fun testAFireIsLeftItsMeadow() {
 fun testOneOnFireKeepsOffTheGrass() {
   for hp in [12, 25] {
     var game = meadow(20, 25);
-    terrain.catch(game, game.hero);
+    elements.catch(game, game.hero);
     plays(game, rules.turns.burning + 1);
     assert(#game.level.fire == 0 and #game.level.tiles->cells(level.GRASS) == 140, "with %(hp) health it goes into the grass at %(game.hero.x), %(game.hero.y)");
   }

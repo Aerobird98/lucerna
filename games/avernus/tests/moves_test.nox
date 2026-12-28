@@ -6,7 +6,7 @@ import core.moves;
 import core.level;
 import core.monsters;
 import core.rules;
-import core.terrain;
+import core.caution;
 import core.texts;
 import tests.scene;
 
@@ -193,7 +193,7 @@ fun testAWalkKeepsOutOfCobwebs() {
   var y = hero.y;
   for dy in range(-1, 2) { g.level->setTile(x + 2, y + dy, level.WEB); }
   g->look();
-  assert(terrain.awaits(g, hero, x + 2, y) == "web" and g.level.cost->get(x + 2, y) == level.SHUNNED);
+  assert(caution.awaits(g, hero, x + 2, y) == "web" and g.level.cost->get(x + 2, y) == level.SHUNNED);
   assert(g->obey("travel", [x + 4, y]), "no way round");
   for i in range(10) { g->step(1, true); }
   assert(hero.x == x + 4 and hero.y == y and g.level->tile(x + 2, y) == level.WEB, "it is at %([hero.x - x, hero.y - y])");

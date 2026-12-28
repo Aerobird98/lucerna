@@ -1,0 +1,15 @@
+// The files of the store that hold data, as JSON: what the saver, the player's
+// choices and a run of games played unwatched read and write.
+import store;
+import json;
+
+// What a file holds, or nil if there is none or it is no JSON.
+fun read(name) {
+  var text = store.read(name);
+  if text == nil { return nil; }
+  try { return json.decode(text); } else { return nil; }
+}
+// Keeps data in a file; false if it could not be written.
+fun write(name, value) { return store.write(name, json.encode(value)); }
+
+return [read = read, write = write];

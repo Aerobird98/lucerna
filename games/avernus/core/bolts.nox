@@ -7,18 +7,18 @@ import rl;
 import core.level;
 import core.rules;
 import core.runics;
-import core.terrain;
+import core.elements;
 
 // What a bolt does to the cells it flies over.
 fun trail(game, actor, bolt, path) {
   if bolt.pushes { game->roll(actor, path, bolt.pushes); }
   // What goes through everyone leaves its whole line lit behind it.
   if bolt.pierces { game->happen("flashes", actor, [cells = path, bolt = bolt.key, wait = 0, step = rules.pace.flight]); }
-  if bolt.fire { terrain.blaze(game, path); }
+  if bolt.fire { elements.blaze(game, path); }
   if bolt.shocks {
-    for cell in path { terrain.spark(game, cell[0], cell[1], false); }
+    for cell in path { elements.spark(game, cell[0], cell[1], false); }
   }
-  if bolt.gas != nil and #path > 0 { terrain.release(game, bolt.gas, path[-1][0], path[-1][1], bolt.volume); }
+  if bolt.gas != nil and #path > 0 { elements.release(game, bolt.gas, path[-1][0], path[-1][1], bolt.volume); }
 }
 
 // Whom a bolt that meets an actor strikes: it, or the caster if it turns
@@ -33,11 +33,11 @@ fun meets(game, caster, actor) {
 // A bolt bursts on everyone around a cell that no wall shields, the
 // caster too, and the floor burns.
 fun bursts(game, actor, bolt, at, wait) {
-  game->happen("flashes", actor, [cells = level.around(at[0], at[1], bolt.blast), bolt = bolt.key, wait = wait]);
+  game->happen("flashes", actor, [cells = rl.around(at[0], at[1], bolt.blast), bolt = bolt.key, wait = wait]);
   game->near(at[0], at[1], bolt.blast, fun(other) {
     if senses.inSight(game, at[0], at[1], other.x, other.y) { game->strike(actor, other, bolt, wait); }
   });
-  if bolt.fire { terrain.burst(game, at[0], at[1]); }
+  if bolt.fire { elements.burst(game, at[0], at[1]); }
 }
 
 // A bolt leaps on from the last it struck to the nearest other within
@@ -50,7 +50,7 @@ fun leaps(game, actor, bolt, struck, wait) {
     });
     if next == nil { break; }
     var leap = rl.line(from.x, from.y, next.x, next.y);
-    if game.seen->get(next.x, next.y) == 1 or game.seen->get(from.x, from.y) == 1 {
+    if game->shows(next.x, next.y) or game->shows(from.x, from.y) {
       game->happen("flies", nil, [from = [from.x, from.y], path = leap[1:], bolt = bolt.key, wait = wait]);
     }
     wait += rules.pace.flight * (#leap - 1);

@@ -79,16 +79,16 @@ fun choose(actor) {
 }
 
 // Which of the things to choose from an actor would have, as of a vault:
-// a weapon or an armour better than its own first, then a ring, then the
+// a weapon or an armour that it would put on first, then a ring, then the
 // first of the others.
 fun prize(actor, choices) {
   var values = rules.pilot.prize;
   var best = nil;
   var most = 0;
   for item in choices {
-    var value = match item.kind.category {
-      "weapon" { if better(actor, item, actor.weapon, items.worth) { values.better } else { values.worse } }
-      "armour" { if better(actor, item, actor.armour, items.armourOf) { values.better } else { values.worse } }
+    var kind = item.kind.category;
+    var value = match kind {
+      "weapon", "armour" { if WANTS[kind](actor, item) { values.better } else { values.worse } }
       "ring" { values.ring }
     } else { values.other };
     if value > most {

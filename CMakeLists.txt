@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.251.1 LANGUAGES C CXX)
+project(lucerna VERSION 0.252.4 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -214,7 +214,9 @@ endif()
 
 if(LUCERNA_BUILD_TESTS)
     enable_testing()
-    add_executable(lucerna_test tests/engine/test_main.cpp)
+    add_executable(lucerna_test tests/engine/test_main.cpp tests/engine/core_test.cpp tests/engine/map_test.cpp
+                   tests/engine/input_test.cpp tests/engine/font_test.cpp tests/engine/pack_test.cpp
+                   tests/engine/script_test.cpp tests/engine/tape_test.cpp tests/engine/voxel_test.cpp)
     target_link_libraries(lucerna_test PRIVATE lucerna_script lucerna_font lucerna_pack)
     target_compile_options(lucerna_test PRIVATE ${LUCERNA_WARNINGS})
     add_test(NAME lucerna_test COMMAND lucerna_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/engine/scripts

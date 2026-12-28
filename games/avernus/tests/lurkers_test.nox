@@ -7,7 +7,7 @@ import core.monsters;
 import core.moves;
 import core.rules;
 import core.senses;
-import core.terrain;
+import core.elements;
 import rl;
 import tests.scene;
 
@@ -66,7 +66,7 @@ fun testFireShowsAViper() {
     var x = viper.x;
     scene.rests(game, 10);
     assert(viper.submerged and viper.x == x, "it does not stay where it lies");
-    if burns { terrain.catch(game, viper); } else { game.level->setTile(viper.x, viper.y, level.FLOOR); }
+    if burns { elements.catch(game, viper); } else { game.level->setTile(viper.x, viper.y, level.FLOOR); }
     scene.rests(game, 1);
     assert(not viper.submerged and "message.dive.grass.up.it" in scene.said(game), "burning %(burns): it is hidden");
   }
@@ -106,7 +106,7 @@ fun face(steps) {
   var map = game.level;
   var hero = game.hero;
   map.quarters = for quarter in map.quarters { "cave" };
-  for at in level.around(hero.x, hero.y, 8) { if rl.steps(hero.x, hero.y, at[0], at[1]) > 5 { map->setTile(at[0], at[1], level.WALL); } }
+  for at in rl.around(hero.x, hero.y, 8) { if rl.steps(hero.x, hero.y, at[0], at[1]) > 5 { map->setTile(at[0], at[1], level.WALL); } }
   hero.maxHp = 1000;
   hero.hp = 1000;
   hero.x += 4;
@@ -163,7 +163,7 @@ fun testWhoKeepsToATileGoesRoundInIt() {
       // Nine cells of floor across with that tile all about, or a path of two
       // that cuts it in half.
       var half = if round { 4 } else { 1 };
-      for at in level.around(hero.x, hero.y, 17) {
+      for at in rl.around(hero.x, hero.y, 17) {
         var inside = if round { rl.steps(hero.x, hero.y, at[0], at[1]) <= half } else { at[0] in [hero.x, hero.x + 1] };
         if not inside { map->setTile(at[0], at[1], tile); }
       }

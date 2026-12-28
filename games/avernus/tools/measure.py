@@ -126,7 +126,7 @@ def main():
         source = open(path, encoding="utf-8").read()
         mark = "  fun note(self, line, kind = nil, place = nil) {"
         assert mark in source, "log.nox: Log.note not found"
-        open(path, "w", encoding="utf-8").write(source.replace(mark, mark + '\n    print("LOG %(line)");', 1))
+        open(path, "w", encoding="utf-8").write(source.replace(mark, mark + '\n    print("LOG %(texts.say(line))");', 1))
     each = -(-args.games // args.jobs)
     env = dict(os.environ, SDL_VIDEO_DRIVER="dummy", SDL_AUDIO_DRIVER="dummy", SDL_RENDER_DRIVER="software")
     runs, seed = [], args.first

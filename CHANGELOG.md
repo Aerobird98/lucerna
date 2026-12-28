@@ -5,6 +5,10 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.252.0 (2026-12-28)
+
+- `field->cells` lists those of a rectangle alone, if it is given one.
+
 ## 0.251.1 (2026-12-28)
 
 - In the voxel view whoever takes a lamp along casts no shade in its light half way of a step aslant either: it flashed up there.
@@ -922,6 +926,7 @@ What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CH
 - Tests in Nox, run by `lucerna --test` and by ctest (one test a file): `tests/lib/turn_test.nox` (energy and speed, waiting for orders, failed orders and actions, actions done instead, free actions, effects, the end of the last player) and Avernus's `level_test` (same seed same level, every tile known, the stairs reachable), `play_test` (same seed same game, the recorded actions play the same game again across a level, a game to try things out, healing, every item kind) and `ui_test` (the layouts of every way of playing)
 - `lucerna pack` leaves out files named `*_test.nox`
 - Avernus: a frame of the game is `Game.step` and a game played unwatched `play.unwatched`, shared by main.nox and the tests
+
 ## 0.106.3 (2026-12-17)
 
 - Avernus: one blow and one flight. `Game.blow(attacker, target, how)` strikes by hand, with a thrown weapon and with a shot alike (chance, damage with runics, message, flash, sounds, what follows); `Game.fly(path, glyph, color, wait)` shows whatever flies (thrown, shot, cast, chain lightning). The one rule that differed: a runic of vulnerability now lays its wearer open to thrown and shot things too, not only to blows by hand. Save "0.106.3"

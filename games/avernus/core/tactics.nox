@@ -9,7 +9,7 @@ import core.choices;
 import core.items;
 import core.moves;
 import core.rules;
-import core.terrain;
+import core.elements;
 import core.level;
 
 // The first cell of an actor's way (rl.path), if there is one and no one is
@@ -42,7 +42,7 @@ fun downhill(game, actor, distances, enemy) {
   // (Rock is no corner to one that goes through it, but it is one to its blow.)
   if best == 1 and enemy != nil and not map->clear(actor.x, actor.y, enemy.x, enemy.y, "float") { best = 2; }
   var step = nil;
-  for at in level.around(actor.x, actor.y, 1) {
+  for at in rl.around(actor.x, actor.y, 1) {
     var x = at[0];
     var y = at[1];
     var value = distances->get(x, y);
@@ -78,30 +78,27 @@ fun outrun(actor, enemies) {
   return false;
 }
 
-// How many of the cells around one can be walked on: two or fewer is a
-// narrow place, where enemies come one at a time.
-fun openAround(map, x, y) {
-  return #(for at in level.around(x, y, 1, false) { if map->passable(at[0], at[1]) { at } });
-}
+// Whether a cell is a narrow place, where enemies come one at a time.
+fun narrow(map, x, y) { return map->openAround(x, y) <= rules.pilot.narrow; }
 
 // Against more than one enemy, a step toward the nearest narrow place
 // the actor reaches before any of them, if there is one near (Brogue's
 // players fight in corridors); nil if there is none, or it stands in one.
 fun stand(game, actor, enemies, cost) {
   var map = game.level;
-  if #enemies < 2 or openAround(map, actor.x, actor.y) <= rules.pilot.narrow { return nil; }
+  if #enemies < 2 or narrow(map, actor.x, actor.y) { return nil; }
   var mine = rl.dijkstra(cost, [[actor.x, actor.y]]);
   var theirs = rl.dijkstra(cost, for enemy in enemies { [enemy.x, enemy.y] });
-  var place = level.nearest(mine, fun(x, y) { return mine->get(x, y) < theirs->get(x, y) and openAround(map, x, y) <= rules.pilot.narrow and game->actorAt(x, y) == nil; }, rules.pilot.stand + 1);
+  var place = level.nearest(mine, fun(x, y) { return mine->get(x, y) < theirs->get(x, y) and narrow(map, x, y) and game->actorAt(x, y) == nil; }, rules.pilot.stand + 1);
   return if place != nil { stepOn(game, actor, cost, place) } else { nil };
 }
 
 // Whether the actor stands on, or right beside, something that burns:
 // no place to loose fire from, since the fire would come back to it.
 fun tinder(game, actor) {
-  for at in level.around(actor.x, actor.y, 1) {
+  for at in rl.around(actor.x, actor.y, 1) {
     var tile = game.level->tile(at[0], at[1]);
-    if tile != nil and terrain.burns(tile) { return true; }
+    if tile != nil and elements.burns(tile) { return true; }
   }
   return false;
 }
@@ -111,14 +108,15 @@ fun tinder(game, actor) {
 fun loose(game, actor, enemy, friends, item) {
   var gap = rl.steps(enemy.x, enemy.y, actor.x, actor.y);
   var bolt = items.boltOf(item);
-  if bolt != nil and bolt.reach != nil and gap > bolt.reach { return nil; }
+  var flies = bolt or item.kind;
+  if flies.reach != nil and gap > flies.reach { return nil; }
   // How far around the enemy it would catch a friend: a potion and what
   // bursts splash, and lightning leaps on.
-  var wide = if item.kind.category == "potion" { 1 } else if bolt != nil and bolt.blast != nil { bolt.blast } else if bolt != nil and bolt.chains != nil { rules.combat.leap } else { -1 };
+  var wide = if item.kind.category == "potion" { 1 } else if flies.blast != nil { flies.blast } else if flies.chains != nil { rules.combat.leap } else { -1 };
   if gap <= wide { return nil; }
-  if (item.kind.fire or (bolt != nil and bolt.fire)) and tinder(game, actor) { return nil; }
+  if flies.fire and tinder(game, actor) { return nil; }
   // Lightning would run back through the water it stands in.
-  if (item.kind.shocks or (bolt != nil and bolt.shocks)) and terrain.watery(game.level->tile(actor.x, actor.y)) { return nil; }
+  if flies.shocks and elements.watery(game.level->tile(actor.x, actor.y)) { return nil; }
   for friend in friends {
     if friend != actor and friend->alive() and math.abs(friend.x - enemy.x) <= wide and math.abs(friend.y - enemy.y) <= wide { return nil; }
   }
@@ -132,7 +130,7 @@ fun loose(game, actor, enemy, friends, item) {
 fun shoot(game, actor, enemy, friends, dice) {
   if not throws(actor) or rl.steps(enemy.x, enemy.y, actor.x, actor.y) < 2 or not game->clearShot(actor, enemy.x, enemy.y) { return nil; }
   for item in choices.harmful(actor) {
-    if not terrain.helps(game, actor, enemy, items.boltOf(item) or item.kind) { continue; }
+    if not elements.helps(game, actor, enemy, items.boltOf(item) or item.kind) { continue; }
     var shot = loose(game, actor, enemy, friends, item);
     if shot != nil { return shot; }
   }
@@ -207,4 +205,4 @@ fun attack(game, actor, enemy, toEnemy, friends, dice) {
   return actions.Rest();
 }
 
-return [next = next, downhill = downhill, stepOn = stepOn, safety = safety, outrun = outrun, tinder = tinder, openAround = openAround, stand = stand, slip = slip, shoot = shoot, reaches = reaches, attack = attack, ashore = ashore];
+return [next = next, downhill = downhill, stepOn = stepOn, safety = safety, outrun = outrun, tinder = tinder, narrow = narrow, stand = stand, slip = slip, shoot = shoot, reaches = reaches, attack = attack, ashore = ashore];

@@ -1,0 +1,363 @@
+// What a game asks of a map: a dungeon, ways, sight, light and chance.
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <limits>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "core/cells.hpp"
+#include "core/color.hpp"
+#include "core/dungeon.hpp"
+#include "core/rng.hpp"
+#include "core/sight.hpp"
+#include "core/ways.hpp"
+#include "test.hpp"
+
+using namespace lucerna;
+
+// The cells of a rectangle, and what of it lies in a map.
+TEST(Cells) {
+    auto cells = [](Area area) {
+        std::vector<Point> found;
+        for (Point at : area) found.push_back(at);
+        return found;
+    };
+    CHECK((cells({2, 3, 2, 2}) == std::vector<Point>{{2, 3}, {3, 3}, {2, 4}, {3, 4}}));
+    CHECK(cells({0, 0, 0, 5}).empty() && cells({0, 0, 5, 0}).empty() && cells({4, 4, -3, 2}).empty() && cells({4, 4, 2, -3}).empty());
+    CHECK((Area{2, 3, 2, 2}.has({3, 4}) && !Area{2, 3, 2, 2}.has({4, 4}) && !Area{2, 3, 2, 2}.has({1, 3})));
+    const Field map(4, 3);
+    CHECK(cells(map.area()).size() == 12);
+    CHECK((cells(map.part(-2, 1, 4, 9)) == std::vector<Point>{{0, 1}, {1, 1}, {0, 2}, {1, 2}}));
+    CHECK(cells(map.part(7, 7, 2, 2)).empty() && cells(map.part(1, 1, -1, 2)).empty());
+    constexpr int kMost = std::numeric_limits<int>::max();
+    CHECK(cells(map.about({0, 0}, 1)).size() == 4 && cells(map.about({2, 1}, 0)).size() == 1);
+    CHECK(cells(map.about({kMost, kMost}, kMost)).size() == 12 && cells(map.about({-kMost, 0}, 5)).empty() && cells(map.about({1, 1}, -1)).empty());
+}
+
+// Whether every open cell of a level is reached from its first room, by
+// the four directions.
+static bool inOnePiece(const Dungeon &level) {
+    const Field &tiles = level.tiles;
+    int open = 0;
+    for (int y = 0; y < tiles.height(); y++) {
+        for (int x = 0; x < tiles.width(); x++) open += tiles.at(x, y) != 0 ? 1 : 0;
+    }
+    Cells<int> reached(tiles.width(), tiles.height(), 0);
+    const Dungeon::Room &first = level.rooms.at(0);
+    std::vector<Point> found{{first.x + first.width / 2, first.y + first.height / 2}};
+    reached.at(found[0]) = 1;
+    for (std::size_t head = 0; head < found.size(); head++) {
+        for (Point d : {Point{1, 0}, Point{-1, 0}, Point{0, 1}, Point{0, -1}}) {
+            Point next{found[head].x + d.x, found[head].y + d.y};
+            if (tiles.at(next.x, next.y) == 0 || reached.at(next) != 0) continue;
+            reached.at(next) = 1;
+            found.push_back(next);
+        }
+    }
+    return static_cast<int>(found.size()) == open;
+}
+
+// Every dungeon is one piece, walled in, with rooms and no dead ends.
+TEST(Dungeon) {
+    for (int seed = 1; seed <= 20; seed++) {
+        Rng rng(static_cast<std::uint64_t>(seed));
+        int width = seed % 2 == 0 ? 60 : 59;
+        int height = 31;
+        Dungeon level = dungeon(width, height, rng, {});
+        const Field &tiles = level.tiles;
+        bool walled = true;
+        for (int x = 0; x < width; x++) walled = walled && tiles.at(x, 0) == 0 && tiles.at(x, height - 1) == 0;
+        for (int y = 0; y < height; y++) walled = walled && tiles.at(0, y) == 0 && tiles.at(width - 1, y) == 0;
+        CHECK(walled);
+        CHECK(level.rooms.size() >= 5);
+
+        bool noDeadEnds = true;
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                if (tiles.at(x, y) == 0) continue;
+                int exits = (tiles.at(x + 1, y) != 0) + (tiles.at(x - 1, y) != 0) + (tiles.at(x, y + 1) != 0) +
+                            (tiles.at(x, y - 1) != 0);
+                noDeadEnds = noDeadEnds && exits >= 2;
+            }
+        }
+        CHECK(noDeadEnds);
+        CHECK(inOnePiece(level));
+    }
+    // Rooms drawn by hand: a plan with a problem is told apart, and a
+    // good one comes out as drawn, turned any way, in one piece with the
+    // rest, its marks reported where they lie.
+    DungeonPlan plan{{"..#..", "..T..", "..~..", ".....", "#...#"}, 1};
+    CHECK(planProblem(plan, "#T").empty());
+    CHECK(!planProblem({{"....", "....", "...."}, 1}, "#").empty());
+    CHECK(!planProblem({{"...", ".#.", "..."}, 1}, "#").empty());
+    CHECK(!planProblem({{".#.", "###", ".#."}, 1}, "#").empty());
+    CHECK(!planProblem({{"#.#", "...", "###"}, 1}, "#").empty());
+    CHECK(!planProblem({{"...", "..", "..."}, 1}, "#").empty());
+    CHECK(planProblem({{".#...", ".#.#.", "...#."}, 1}, "#").empty());
+    for (int seed = 1; seed <= 10; seed++) {
+        Rng rng(static_cast<std::uint64_t>(seed));
+        DungeonOptions options;
+        options.plans = {plan};
+        options.planned = 0.5;
+        options.solid = "#T";
+        options.loopLength = 10;
+        Dungeon level = dungeon(61, 31, rng, options);
+        CHECK(inOnePiece(level));
+        int planned = 0;
+        for (const Dungeon::Room &room : level.rooms) {
+            if (room.shape != Dungeon::Shape::Plan) continue;
+            planned++;
+            CHECK(room.plan == 0 && room.width == 5 && room.height == 5 && room.marks.size() == 2);
+            int floor = 0;
+            for (int y = room.y; y < room.y + 5; y++) {
+                for (int x = room.x; x < room.x + 5; x++) floor += level.tiles.at(x, y) == 1 ? 1 : 0;
+            }
+            CHECK(floor == 21);
+            for (const Dungeon::Mark &mark : room.marks) {
+                CHECK(mark.mark == 'T' || mark.mark == '~');
+                CHECK(level.tiles.at(mark.x, mark.y) == (mark.mark == 'T' ? 0 : 1));
+                // Both are on a middle line of the room.
+                CHECK(mark.x == room.x + 2 || mark.y == room.y + 2);
+            }
+        }
+        CHECK(planned > 0);
+    }
+    // Caves and plans side by side leave a cave with rock beyond every way
+    // out of it now and then, where no door can lead on: a tunnel does, but
+    // never through the rock of a plan.
+    for (int seed = 1; seed <= 300; seed++) {
+        Rng rng(static_cast<std::uint64_t>(seed));
+        DungeonOptions options;
+        options.caves = 1;
+        options.plans = {{{"#T.##", "##.##", ".....", "##.#T", "##.##"}, 1}};
+        options.planned = 0.5;
+        options.solid = "#T";
+        Dungeon level = dungeon(61, 31, rng, options);
+        CHECK(inOnePiece(level));
+        for (const Dungeon::Room &room : level.rooms) {
+            for (const Dungeon::Mark &mark : room.marks) CHECK(level.tiles.at(mark.x, mark.y) == (mark.mark == 'T' ? 0 : 1));
+        }
+    }
+    // The same seed, the same dungeon.
+    Rng a(5);
+    Rng b(5);
+    Dungeon first = dungeon(41, 21, a, {});
+    Dungeon second = dungeon(41, 21, b, {});
+    bool same = first.rooms.size() == second.rooms.size();
+    for (int y = 0; y < 21; y++) {
+        for (int x = 0; x < 41; x++) same = same && first.tiles.at(x, y) == second.tiles.at(x, y);
+    }
+    CHECK(same);
+}
+
+// A map from rows of text: '#' is a wall, anything else floor. Gives the
+// cost field (1 a floor, 0 a wall) and the opaque field (1 a wall).
+static std::pair<Field, Field> map(const std::vector<std::string> &rows) {
+    int width = static_cast<int>(rows[0].size());
+    int height = static_cast<int>(rows.size());
+    Field cost(width, height, 1);
+    Field opaque(width, height, 0);
+    for (int y = 0; y < height; y++) {
+        for (int x = 0; x < width; x++) {
+            if (rows[y][x] == '#') {
+                cost.at(x, y) = 0;
+                opaque.at(x, y) = 1;
+            }
+        }
+    }
+    return {cost, opaque};
+}
+
+TEST(Rl) {
+    // The same seed, the same numbers; save and restore go on from there.
+    Rng a(42);
+    Rng b(42);
+    bool same = true;
+    for (int i = 0; i < 100; i++) same = same && a.next() == b.next();
+    CHECK(same);
+    std::string saved = a.save();
+    std::uint32_t next = a.next();
+    CHECK(b.restore(saved) && b.next() == next);
+    CHECK(!b.restore("xyz") && !b.restore(std::string(32, 'g')) && !b.restore(saved.substr(0, 31) + "-") && !b.restore(saved.substr(0, 31) + "0"));
+    CHECK(b.next() == a.next());  // What it does not take leaves it as it was.
+    // An item of a list, by the same dice as a number between two.
+    CHECK(a.below(7) == b.between(0, 6) && a.below(std::size_t{1} << 40) == static_cast<std::size_t>(b.between(0, (1LL << 40) - 1)) && a.below(1) == 0);
+    int counts[6] = {};
+    bool inRange = true;
+    for (int i = 0; i < 6000; i++) {
+        std::int64_t roll = a.between(1, 6);
+        inRange = inRange && roll >= 1 && roll <= 6;
+        if (roll >= 1 && roll <= 6) counts[roll - 1]++;
+        double unit = a.unit();
+        inRange = inRange && unit >= 0 && unit < 1;
+    }
+    CHECK(inRange);
+    CHECK(*std::min_element(counts, counts + 6) > 850);
+
+    // Field of view: a pillar casts a shadow, the walls are seen.
+    auto [cost, opaque] = map({
+        "#########",
+        "#.......#",
+        "#.......#",
+        "#...#...#",
+        "#.......#",
+        "#.......#",
+        "#########",
+    });
+    Field seen = fieldOfView(opaque, {4, 5}, 10);
+    CHECK(seen.at(4, 5) == 1 && seen.at(4, 3) == 1 && seen.at(4, 2) == 0 && seen.at(4, 1) == 0);
+    CHECK(seen.at(1, 1) == 1 && seen.at(0, 0) == 1 && seen.at(8, 6) == 1);
+    // The radius is a circle.
+    Field near = fieldOfView(opaque, {4, 5}, 2);
+    CHECK(near.at(4, 3) == 1 && near.at(2, 4) == 1 && near.at(1, 1) == 0);
+
+    // Light: full in the middle, fading, stopped by the pillar; two
+    // lights add up.
+    Lighting lit = lighting(opaque, {{{4, 5}, 3, Color::fromHex(0xff8000)}});
+    CHECK(lit.red.at(4, 5) == 1 && lit.green.at(4, 5) > 0.5 && lit.green.at(4, 5) < 0.51 && lit.blue.at(4, 5) == 0);
+    CHECK(lit.red.at(4, 4) < 1 && lit.red.at(4, 4) > lit.red.at(4, 2) && lit.red.at(1, 1) == 0);
+    CHECK(lit.brightness.at(4, 4) == lit.red.at(4, 4));
+    Lighting dim = lighting(opaque, {{{2, 3}, 1, kWhite}, {{2, 3}, 1, kWhite}}, Color::fromHex(0x202020));
+    CHECK(dim.red.at(2, 3) > 2 && std::abs(dim.blue.at(7, 1) - 0x20 / 255.0) < 1e-9);
+    // Some of the lights on top of the light of others is all of them at once.
+    const std::vector<Light> stays{{{4, 5}, 3, Color::fromHex(0xff8000)}, {{7, 1}, 9, kWhite}};
+    const std::vector<Light> moves{{{2, 3}, 4.5, Color::fromHex(0x3060ff)}, {{50, 50}, 3, kWhite}};
+    std::vector<Light> every = stays;
+    every.insert(every.end(), moves.begin(), moves.end());
+    const Lighting once = lighting(opaque, every, Color::fromHex(0x202020));
+    const Lighting twice = lighting(opaque, moves, lighting(opaque, stays, Color::fromHex(0x202020)));
+    CHECK(std::ranges::equal(once.red.all(), twice.red.all()) && std::ranges::equal(once.green.all(), twice.green.all()));
+    CHECK(std::ranges::equal(once.blue.all(), twice.blue.all()) && std::ranges::equal(once.brightness.all(), twice.brightness.all()));
+    // In the dark, only as far as darkvision, and what is lit.
+    Field dark = fieldOfView(opaque, {1, 1}, 10, lit.brightness, 0.5, 1.5);
+    CHECK(dark.at(2, 2) == 1 && dark.at(6, 1) == 0 && dark.at(4, 5) == 1 && dark.at(7, 1) == 0);
+
+    // On a random map: A sees B exactly when B sees A, and a wall is seen
+    // exactly when the ground along it is, or the ground that it is the
+    // corner of. So none has a hole in it.
+    Rng rng(7);
+    Field randomOpaque(24, 18, 0);
+    for (int y = 0; y < 18; y++) {
+        for (int x = 0; x < 24; x++) randomOpaque.at(x, y) = rng.unit() < 0.3 ? 1 : 0;
+    }
+    std::vector<Field> views;
+    for (int y = 0; y < 18; y++) {
+        for (int x = 0; x < 24; x++) views.push_back(fieldOfView(randomOpaque, {x, y}, 30));
+    }
+    auto wall = [&](int x, int y) { return randomOpaque.inside(x, y) && randomOpaque.at(x, y) != 0; };
+    auto ground = [&](const Field &view, int x, int y) { return view.inside(x, y) && !wall(x, y) && view.at(x, y) != 0; };
+    auto shown = [&](const Field &view, Point at) {
+        for (int dx : {-1, 1}) {
+            for (int dy : {-1, 1}) {
+                if (ground(view, at.x + dx, at.y) || ground(view, at.x, at.y + dy)) return true;
+                if (ground(view, at.x + dx, at.y + dy) && wall(at.x + dx, at.y) && wall(at.x, at.y + dy)) return true;
+            }
+        }
+        return false;
+    };
+    bool symmetric = true;
+    bool whole = true;
+    for (int i = 0; i < 24 * 18; i++) {
+        for (int j = 0; j < 24 * 18; j++) {
+            Point a{i % 24, i / 24};
+            Point b{j % 24, j / 24};
+            if (randomOpaque.at(a) != 0) continue;
+            if (randomOpaque.at(b) != 0) {
+                whole = whole && (views[i].at(b) != 0) == shown(views[i], b);
+            } else {
+                symmetric = symmetric && views[i].at(b) == views[j].at(a);
+            }
+        }
+    }
+    CHECK(symmetric && whole);
+
+    // Dijkstra: diagonal steps cost as much as straight ones, but (5, 5)
+    // takes a step more, as the pillar's corner cannot be cut.
+    Field distances = dijkstra(cost, {{{1, 1}, 0}});
+    CHECK(distances.at(1, 1) == 0 && distances.at(4, 4) == 4 && distances.at(5, 5) == 5 && distances.at(7, 1) == 6);
+    CHECK(std::isinf(distances.at(0, 0)) && std::isinf(distances.at(4, 3)));
+    std::optional<Point> step = downhill(distances, {1, 5});
+    CHECK(step && *step == (Point{1, 4}));
+    CHECK(!downhill(distances, {1, 1}));
+
+    // No cutting corners: from (1,1) to (2,2) past a wall at (2,1).
+    auto [corner, cornerOpaque] = map({
+        "....",
+        "..#.",
+        "....",
+    });
+    (void)cornerOpaque;
+    CHECK(path(corner, {1, 1}, {3, 0}).size() == 3);
+    CHECK(path(corner, {1, 0}, {3, 1}).size() == 3);
+    // A straight one takes no diagonal step where one could be taken.
+    CHECK(path(corner, {0, 0}, {1, 2}).size() == 2);
+    CHECK(path(corner, {0, 0}, {1, 2}, true).size() == 3);
+
+    // A path goes around the pillar, as cheap as the Dijkstra map says.
+    std::vector<Point> steps = path(cost, {4, 5}, {4, 1});
+    CHECK(steps.size() == 4 && steps.back() == (Point{4, 1}));
+    Field toTop = dijkstra(cost, {{{4, 1}, 0}});
+    CHECK(toTop.at(4, 5) == 4);
+    CHECK(path(cost, {4, 5}, {0, 0}).empty());
+    CHECK(path(cost, {4, 5}, {4, 5}).empty());
+    // Walled off: no path.
+    auto [closed, closedOpaque] = map({
+        ".#.",
+        ".#.",
+    });
+    (void)closedOpaque;
+    CHECK(path(closed, {0, 0}, {2, 1}).empty());
+
+    // Start values from a field: the same as goals from a list.
+    Field starts(cost.width(), cost.height(), std::numeric_limits<double>::infinity());
+    starts.at(1, 1) = 0;
+    Field fromField = dijkstra(cost, starts);
+    bool sameMap = true;
+    for (int y = 0; y < cost.height(); y++) {
+        for (int x = 0; x < cost.width(); x++) {
+            double a = fromField.at(x, y);
+            double b = distances.at(x, y);
+            sameMap = sameMap && (a == b || (std::isinf(a) && std::isinf(b)));
+        }
+    }
+    CHECK(sameMap);
+
+    // On any map, whatever its steps cost and wherever it starts, a cell is as
+    // far as its own start says or the nearest cell beside it and a step more.
+    bool nearest = true;
+    for (int round = 0; round < 60; round++) {
+        Field price(24, 18, 0);
+        Field from(24, 18, std::numeric_limits<double>::infinity());
+        // (From so far that a step more is no more.)
+        double off = round % 10 == 4 ? 1e17 : -5;
+        for (int y = 0; y < 18; y++) {
+            for (int x = 0; x < 24; x++) {
+                // One price for all, two far apart, or one for each.
+                double dear = round % 3 == 0 ? 1 : round % 3 == 1 ? (rng.unit() < 0.1 ? 200 : 1)
+                                                                  : rng.unit() + 0.1;
+                if (rng.unit() < 0.7) price.at(x, y) = dear;
+                if (rng.unit() < (round % 2 == 0 ? 0.01 : 0.9)) from.at(x, y) = std::floor(rng.unit() * 40) / 4 + off;
+            }
+        }
+        Field far = dijkstra(price, from);
+        for (Point at : price.area()) {
+            double least = std::numeric_limits<double>::infinity();
+            if (open(price, at)) {
+                least = from.at(at);
+                for (Point d : kNeighbours) {
+                    if (!open(price, at + d) || !open(price, at + Point{d.x, 0}) || !open(price, at + Point{0, d.y})) continue;
+                    least = std::min(least, far.at(at + d) + price.at(at));
+                }
+            }
+            nearest = nearest && far.at(at) == least;
+        }
+    }
+    CHECK(nearest);
+
+    std::vector<Point> cells = line({0, 0}, {4, 2});
+    CHECK(cells.size() == 5 && cells.front() == (Point{0, 0}) && cells.back() == (Point{4, 2}));
+    CHECK(line({3, 3}, {3, 3}).size() == 1);
+}

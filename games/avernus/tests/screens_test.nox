@@ -16,8 +16,8 @@ import outputs.ui;
 import core.stats;
 import core.deeds;
 import core.items;
-import core.level;
 import core.moves;
+import rl;
 import outputs.looks;
 import tests.scene;
 import languages.english;
@@ -54,7 +54,7 @@ fun table() {
     if #hero.moves < 3 { hero.moves->push(name); } else { hero.watched[name] = 1; }
   }
   hero.slots = hero.moves[:2];
-  var near = for at in level.around(hero.x, hero.y, 1) { if game.level->passable(at[0], at[1]) and game->actorAt(at[0], at[1]) == nil { at } };
+  var near = for at in rl.around(hero.x, hero.y, 1) { if game.level->passable(at[0], at[1]) and game->actorAt(at[0], at[1]) == nil { at } };
   var rat = scene.put(game, "rat", near[0][0], near[0][1]);
   for one in [hero, rat] {
     for condition in ["poisoned", "slowed", "confused"] { stats.afflict(one, condition, 20); }

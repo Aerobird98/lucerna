@@ -77,7 +77,7 @@ A message has the colour of its kind and fades with its age (`side.TONES`).
 The kind follows from the rules above, not from a choice made line by line.
 
 - A line that ends in "!" is of danger and is red.
-- Good news the game tells with `Game.cheer` or `Game.glad` is green.
+- Good news the game tells with `Game.cheered` or `Game.recovered` is green.
   That is a wound healed, a harm gone, a good condition, a move learned, an item identified.
 - A deed done and the escape are gold.
 - Everything else is plain.

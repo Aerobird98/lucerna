@@ -48,6 +48,9 @@ assert(#marked->cells(6) == 45);
 marked->fill(0, opaque, 0);
 marked->set(1, 1, -2);
 assert(#marked->cells() == #walls + 1 and #marked->cells(0) == 45 - #walls - 1);
+// Of a rectangle: only what is inside of it, and of the map.
+assert(#marked->cells(6, 0, 0, 9, 1) == 9 and "%(marked->cells(nil, 1, 1, 3, 1))" == "[[1, 1]]");
+assert(#marked->cells(nil, -5, -5, 100, 100) == #walls + 1 and #marked->cells(6, 20, 0, 9, 9) == 0 and #marked->cells(6, 0, 0, -1, 4) == 0);
 // How many hold a value around a cell: none beyond the edge, whatever the reach.
 assert(opaque->count(1, 1, 1, 1) == 5 and opaque->count(0, 0, 1, 1) == 3 and opaque->count(4, 2, 0, 1) == 1);
 assert(opaque->count(4, 2, 9, 1) == #walls and opaque->count(2147483647, 2, 2147483647, 1) == #walls);

@@ -2,26 +2,18 @@
 // of each choice by its name. Whoever has a choice to keep asks here, so
 // that none of them knows of files (the layout, the size of the cells,
 // the sounds, the language).
-import store;
-import json;
+import outputs.files;
 
 def FILE = "avernus.settings";
 
 var kept = nil;  // The choices, once read.
 
-// A text of the store as a map, or nil where it is none.
-fun map(text) {
-  if text == nil { return nil; }
-  var value = nil;
-  try { value = json.decode(text); } else e { value = nil; }
-  return if type(value) == "map" { value } else { nil };
-}
-
-fun write() { store.write(FILE, json.encode(kept)); }
-
 // The choices as they are kept: read once.
 fun all() {
-  if kept == nil { kept = map(store.read(FILE)) or [=]; }
+  if kept == nil {
+    kept = files.read(FILE);
+    if type(kept) != "map" { kept = [=]; }
+  }
   return kept;
 }
 
@@ -33,7 +25,7 @@ fun set(name, value) {
   var choices = all();
   if choices[name] == value { return; }
   choices[name] = value;
-  write();
+  files.write(FILE, choices);
 }
 
 // Reads the choices again from the store when next asked: for whoever

@@ -30,7 +30,7 @@ def SYLLABLES = ["xu", "ba", "zot", "mir", "eth", "ka", "lo", "vex", "rah", "uno
 // `verb` (a text under "verb"), `sound`, and `spent` when using one is
 // the end of it. `stacks`: those of one kind lie in one heap and take
 // one place in the backpack (see stacks). `burns`: fire puts an end to
-// one (terrain.scorch and terrain.singe). `looks`: its kinds are not
+// one (elements.scorch and elements.singe). `looks`: its kinds are not
 // known until used, and go by one of these each, or by a title made of
 // them (`titled`). `charges`: each use takes a charge. `own`: one may
 // have an enchantment and magic of its own, which it hides at first.
@@ -93,7 +93,7 @@ def KINDS = [
     category = "potion", frequency = 8, gives = "floating", turns = rules.turns.floating
   ],
   // Potions of gas and fire let it out where they are drunk or shatter
-  // (see terrain.nox).
+  // (see elements.nox).
   caustic = [
     category = "potion", frequency = 15, harmful = true, gas = "caustic"
   ],
@@ -110,7 +110,7 @@ def KINDS = [
     category = "potion", frequency = 10, harmful = true, fire = true
   ],
   // A storm in a flask: lightning strikes where it is drunk or shatters
-  // (terrain.discharge).
+  // (elements.discharge).
   storms = [
     category = "potion", frequency = 8, harmful = true, shocks = true
   ],
@@ -233,25 +233,25 @@ def KINDS = [
   reprisal = [category = "ring", frequency = 4],
   reflection = [category = "ring", frequency = 4],
   dagger = [
-    category = "weapon", strength = 12, weight = 1, article = "a ", frequency = 2,
+    category = "weapon", strength = 12, weight = 1, frequency = 2,
     damage = [3, 4], accuracy = 100
   ],
   sword = [
-    category = "weapon", strength = 14, weight = 2, article = "a ", frequency = 8,
+    category = "weapon", strength = 14, weight = 2, frequency = 8,
     damage = [6, 10], accuracy = 95
   ],
   axe = [
-    category = "weapon", strength = 16, weight = 3, article = "a ", frequency = 4,
+    category = "weapon", strength = 16, weight = 3, frequency = 4,
     damage = [9, 15], accuracy = 80
   ],
   // clears: walked into a barricade with it in hand, it breaks the
   // barricade down, a turn's work.
   pick = [
-    category = "weapon", strength = 15, weight = 4, article = "a ", frequency = 2, depth = 2,
+    category = "weapon", strength = 15, weight = 4, frequency = 2, depth = 2,
     damage = [4, 8], accuracy = 75, clears = true
   ],
   mace = [
-    category = "weapon", strength = 15, weight = 3, article = "a ", frequency = 2,
+    category = "weapon", strength = 15, weight = 3, frequency = 2,
     damage = [5, 9], accuracy = 85
   ],
   // A torch is on fire: its blow may set alight (see Game.inflict; fire,
@@ -260,22 +260,22 @@ def KINDS = [
   // light: how far it shines, in the hand (added to one's own light) and
   // where it lies; glow: the colour of that light.
   torch = [
-    category = "weapon", strength = 8, weight = 1, article = "a ", frequency = 4,
+    category = "weapon", strength = 8, weight = 1, frequency = 4,
     damage = [1, 3], accuracy = 90, fire = true, chance = 0.3, light = 4
   ],
   // Weapons made to be thrown: they come in numbers (count), do their
   // `thrown` damage when thrown and lie where they land, and carry no
   // magic. In the hand they are poor.
   knives = [
-    category = "weapon", strength = 10, weight = 0.1, article = "a ", frequency = 3,
+    category = "weapon", strength = 10, weight = 0.1, frequency = 3,
     damage = [1, 3], accuracy = 100, thrown = [2, 4], count = [3, 6]
   ],
   spears = [
-    category = "weapon", strength = 12, weight = 0.3, article = "a ", frequency = 2,
+    category = "weapon", strength = 12, weight = 0.3, frequency = 2,
     damage = [2, 4], accuracy = 90, thrown = [3, 6], count = [2, 4]
   ],
   javelins = [
-    category = "weapon", strength = 13, weight = 1.5, article = "a ", frequency = 1,
+    category = "weapon", strength = 13, weight = 1.5, frequency = 1,
     damage = [2, 5], accuracy = 85, thrown = [5, 9], count = [1, 2]
   ],
   // What shoots (see loaded and Game.shoot): a weapon poor in the hand,
@@ -283,19 +283,19 @@ def KINDS = [
   // its own place and not the hand; with something to shoot in the
   // quiver, it is what the move "shot" needs.
   shortbow = [
-    category = "weapon", depth = 4, strength = 12, weight = 1, article = "a ", frequency = 3,
+    category = "weapon", depth = 4, strength = 12, weight = 1, frequency = 3,
     damage = [1, 2], accuracy = 90, shoots = "arrows", shot = [2, 5]
   ],
   longbow = [
-    category = "weapon", depth = 4, strength = 14, weight = 2, article = "a ", frequency = 2,
+    category = "weapon", depth = 4, strength = 14, weight = 2, frequency = 2,
     damage = [1, 2], accuracy = 85, shoots = "arrows", shot = [3, 8]
   ],
   crossbow = [
-    category = "weapon", depth = 4, strength = 13, weight = 3, article = "a ", frequency = 1,
+    category = "weapon", depth = 4, strength = 13, weight = 3, frequency = 1,
     damage = [1, 3], accuracy = 100, shoots = "arrows", shot = [4, 6]
   ],
   sling = [
-    category = "weapon", strength = 8, weight = 1, article = "a ", frequency = 3,
+    category = "weapon", strength = 8, weight = 1, frequency = 3,
     damage = [1, 1], accuracy = 80, shoots = "stones", shot = [1, 4]
   ],
   // What is shot: one item is a number of them (count: how many are
@@ -323,20 +323,21 @@ def KINDS = [
     category = "food", frequency = 0, count = [1, 1],
     heal = rules.items.meat.heal, felt = "message.item.eat"
   ],
+  // uncounted: said with no article ("leather armor").
   robe = [
-    category = "armour", strength = 8, weight = 1, article = "a ", frequency = 4,
+    category = "armour", strength = 8, weight = 1, frequency = 4,
     armour = 1
   ],
   leather = [
-    category = "armour", strength = 10, weight = 2, article = "", frequency = 0,
+    category = "armour", strength = 10, weight = 2, uncounted = true, frequency = 0,
     armour = 3
   ],
   scale = [
-    category = "armour", strength = 13, weight = 4, article = "", frequency = 6,
+    category = "armour", strength = 13, weight = 4, uncounted = true, frequency = 6,
     armour = 4
   ],
   banded = [
-    category = "armour", strength = 15, weight = 6, article = "", frequency = 3,
+    category = "armour", strength = 15, weight = 6, uncounted = true, frequency = 3,
     armour = 7
   ]
 ];
@@ -358,12 +359,12 @@ texts.dress(KINDS, "item");
 // (as many steps as `pushes` says);
 // banishes: down to the next level; changes: into another kind of monster.
 // shocks: it is lightning, which water carries on and the wet feel more
-// (Game.harm and terrain.conduct), and swamp gas explodes at (terrain.spark).
+// (Game.harm and elements.conduct), and swamp gas explodes at (elements.spark).
 // The Type Object pattern: what a bolt does is data, whoever lets it fly.
 def BOLTS = [
   firebolt = [damage = [4, 10], fire = true],
   lightning = [damage = [3, 9], chains = rules.combat.links, shocks = true],
-  // What one of lightning gives whoever touches it (terrain.touched).
+  // What one of lightning gives whoever touches it (elements.touched).
   jolt = [damage = [2, 5], shocks = true],
   flames = [damage = [2, 6], fire = true, pierces = true, reach = 4],
   fireball = [damage = [3, 8], fire = true, blast = 1],
@@ -448,18 +449,18 @@ fun bonus(item, strength) { return rules.combat.enchant ** enchantOf(item, stren
 // The damage of an item, from a [least, most] of its kind: as strong as
 // its enchantment and its magic make it, and at least 1.
 fun dealt(item, strength, damage) {
-  return for n in damage { math.max(1, math.round(magic.damage(item, n * bonus(item, strength)))) };
+  return for n in damage { math.max(1, math.round(magic.own(item, "damage", n * bonus(item, strength)))) };
 }
 fun damageOf(item, strength) { return dealt(item, strength, item.kind.damage); }
 // The damage of a weapon thrown: its `thrown`, if it is made for it.
 fun thrownOf(item, strength) { return dealt(item, strength, item.kind.thrown or item.kind.damage); }
 // The damage of a shot from a weapon that shoots.
 fun shotOf(item, strength) { return dealt(item, strength, item.kind.shot); }
-fun accuracyOf(item, strength) { return math.round(magic.accuracy(item, item.kind.accuracy * bonus(item, strength))); }
-fun armourOf(item, strength) { return math.max(0, math.round(magic.armour(item, item.kind.armour + enchantOf(item, strength)))); }
+fun accuracyOf(item, strength) { return math.round(magic.own(item, "accuracy", item.kind.accuracy * bonus(item, strength))); }
+fun armourOf(item, strength) { return math.max(0, math.round(magic.own(item, "armour", item.kind.armour + enchantOf(item, strength)))); }
 
 // What an item weighs: a heap, as many as are in it.
-fun weightOf(item) { return item.count * magic.weight(item, item.kind.weight or WEIGHTS[item.kind.category]); }
+fun weightOf(item) { return item.count * magic.own(item, "weight", item.kind.weight or WEIGHTS[item.kind.category]); }
 
 // Whether those of a kind stack: lie in one heap, one place in the
 // backpack. They are alike to the last (a potion's or scroll's look is
@@ -515,12 +516,6 @@ fun fits(ammo, weapon) {
   return ammo.kind.category == "ammo" and weapon.kind.shoots != nil and (ammo.key == weapon.kind.shoots or ammo.kind.fits == weapon.kind.shoots);
 }
 
-// How good a weapon that shoots is in an actor's hands.
-fun shotWorth(item, strength) {
-  var damage = shotOf(item, strength);
-  return (damage[0] + damage[1]) * accuracyOf(item, strength);
-}
-
 // What an actor shoots with, and what: [weapon, ammo], or nil if it has
 // not both. Each has a place of its own, as the weapon in the hand has:
 // `ranged`, what it shoots with, and `quiver`, what it shoots. Using
@@ -529,6 +524,12 @@ fun loaded(actor) {
   if actor.ranged == nil or actor.quiver == nil or not fits(actor.quiver, actor.ranged) { return nil; }
   return [actor.ranged, actor.quiver];
 }
+
+// What a kind of item does, as a line: what a ring does is its suffix's.
+fun about(kind) { return texts.word(if kind.category == "ring" { magic.SUFFIXES[kind.key] } else { kind }, "about"); }
+
+// A number with its sign.
+fun signed(number) { return if number < 0 { "%(number)" } else { "+%(number)" }; }
 
 class Item {
   var key, kind;
@@ -578,49 +579,39 @@ class Item {
   // says of a thing used leaves out.
   fun called(self, lore, whole) {
     var kind = self.kind;
-    var known = lore->knows(self.key);
     var its = texts.name(kind);
-    // What it looks like to one who does not know it: "an oak", "a pink".
-    var look = texts.line("look.%(lore.looks[self.key])");
     var many = self.count > 1;
-    match kind.category {
-      "potion" {
-        if many { return if known { texts.line("naming.potion.knownMany", [count = self.count, kind = its]) } else { texts.line("naming.potion.unknownMany", [count = self.count, look = look]) }; }
-        return if known { texts.line("naming.potion.known", [kind = its]) } else { texts.line("naming.potion.unknown", [look = texts.a(look)]) };
+    if CATEGORIES[kind.category].looks != nil {
+      // One of a kind to learn: by its name, or else by what it looks like
+      // ("an oak") or is entitled.
+      var known = lore->knows(self.key);
+      var values = [count = self.count];
+      if known {
+        values.kind = its;
+      } else if CATEGORIES[kind.category].titled {
+        values.title = lore.looks[self.key];
+      } else {
+        var look = texts.line("look.%(lore.looks[self.key])");
+        values.look = if many { look } else { texts.a(look) };
       }
-      "scroll" {
-        if many { return if known { texts.line("naming.scroll.knownMany", [count = self.count, kind = its]) } else { texts.line("naming.scroll.unknownMany", [count = self.count, title = lore.looks[self.key]]) }; }
-        return if known { texts.line("naming.scroll.known", [kind = its]) } else { texts.line("naming.scroll.unknown", [title = lore.looks[self.key]]) };
-      }
-      "staff" {
-        // Its charges now, of those it has at its best.
-        var what = if known { texts.line("naming.staff.known", [kind = its]) } else { texts.line("naming.staff.unknown", [look = texts.a(look)]) };
-        return if whole { texts.line("naming.staff.charges", [what = what, now = self.charges, most = self.enchant]) } else { what };
-      }
-      "wand" {
-        var what = if known { texts.line("naming.wand.known", [kind = its]) } else { texts.line("naming.wand.unknown", [look = texts.a(look)]) };
-        // What is left in one shows once it is known what it is.
-        return if known and whole { texts.line("naming.wand.left", [what = what, count = self.charges]) } else { what };
-      }
-      "ring" {
-        if not known { return texts.line("naming.ring.unknown", [look = texts.a(look)]); }
-        if not self.revealed { return texts.line("naming.ring.known", [kind = its]); }
-        var sign = if self.enchant >= 0 { "+" } else { "" };
-        return texts.line("naming.ring.revealed", [enchant = "%(sign)%(self.enchant)", kind = its]);
-      }
+      var state = (if known { "known" } else { "unknown" }) .. (if many { "Many" } else { "" });
+      var what = texts.line("naming.%(kind.category).%(state)", values);
+      if kind.category == "ring" and known and self.revealed { return texts.line("naming.ring.revealed", [enchant = signed(self.enchant), kind = its]); }
+      if not whole { return what; }
+      // The charges a staff has now, of those it has at its best; what is
+      // left in a wand shows once it is known what it is.
+      if kind.category == "staff" { return texts.line("naming.staff.charges", [what = what, now = self.charges, most = self.enchant]); }
+      return if kind.category == "wand" and known { texts.line("naming.wand.left", [what = what, count = self.charges]) } else { what };
     }
     if stacks(kind) {
-      if self.count == 1 { return texts.a(its); }
+      if not many { return texts.a(its); }
       return texts.line("naming.many", [count = self.count, names = if kind.plural != nil { texts.word(kind, "plural") } else { texts.many(its) }]);
     }
     var name = its;
     if self.prefix != nil { name = texts.line("naming.prefixed", [prefix = texts.name(magic.PREFIXES[self.prefix]), name = name]); }
-    if self.enchant != 0 {
-      var sign = if self.enchant > 0 { "+" } else { "" };
-      name = texts.line("naming.enchanted", [enchant = "%(sign)%(self.enchant)", name = name]);
-    }
+    if self.enchant != 0 { name = texts.line("naming.enchanted", [enchant = signed(self.enchant), name = name]); }
     if self.suffix != nil and self.revealed { name = texts.line("naming.suffixed", [name = name, suffix = magic.suffixNamed(self)]); }
-    return if kind.article == "" { name } else { texts.a(name) };
+    return if kind.uncounted { name } else { texts.a(name) };
   }
 
   // What there is to say of it, as its reader knows it: a line (a few,
@@ -628,24 +619,26 @@ class Item {
   // or armour would serve.
   fun describe(self, lore, strength) {
     var kind = self.kind;
-    var about = texts.word(kind, "about");
-    if kind.category == "key" or kind.category == "ammo" or kind.category == "food" { return about; }
-    if kind.category == "potion" or kind.category == "scroll" {
-      if not lore->knows(self.key) { return texts.line("describe.untried"); }
-      return about;
+    var known = CATEGORIES[kind.category].looks == nil or lore->knows(self.key);
+    var untold = if kind.category == "ring" { "describe.unworn" } else { "describe.untried" };
+    var said = [if known { about(kind) } else { texts.line(untold) }];
+    match kind.category {
+      "staff" { said->push(texts.line("describe.staff", [level = self.enchant])); }
+      "wand" { said->push(texts.line("describe.wand")); }
+      "ring" {
+        if known and not self.revealed { said->push(texts.line("describe.ringHidden")); }
+        if known and self.revealed and self.enchant < 0 { said->push(texts.line("describe.ringCursed")); }
+      }
+      "weapon", "armour" { said ..= self->serves(strength); }
     }
-    if kind.category == "staff" {
-      return texts.chain([if lore->knows(self.key) { about } else { texts.line("describe.untried") }, texts.line("describe.staff", [level = self.enchant])]);
-    }
-    if kind.category == "wand" {
-      return texts.chain([if lore->knows(self.key) { about } else { texts.line("describe.untried") }, texts.line("describe.wand")]);
-    }
-    if kind.category == "ring" {
-      if not lore->knows(self.key) { return texts.line("describe.unworn"); }
-      if not self.revealed { return texts.chain([about, texts.line("describe.ringHidden")]); }
-      return if self.enchant >= 0 { about } else { texts.chain([about, texts.line("describe.ringCursed")]) };
-    }
-    var said = [about];
+    return texts.chain(said);
+  }
+
+  // The same of a weapon or armour: its magic, and how it would serve one of
+  // such strength.
+  fun serves(self, strength) {
+    var kind = self.kind;
+    var said = [];
     if self.prefix != nil { said->push(texts.word(magic.PREFIXES[self.prefix], "about")); }
     if self.suffix != nil and self.revealed {
       // (What one of slaying or of immunity is about is one breed.)
@@ -659,20 +652,20 @@ class Item {
     } else {
       texts.line("describe.needs", [weight = weightOf(self), strength = self.strength])
     });
-    if kind.category == "weapon" {
-      var damage = damageOf(self, strength);
-      said->push(texts.line("describe.weapon", [least = damage[0], most = damage[1], accuracy = accuracyOf(self, strength)]));
-      if kind.thrown != nil {
-        var far = thrownOf(self, strength);
-        said->push(texts.line("describe.thrown", [least = far[0], most = far[1]]));
-      } else if kind.shoots != nil {
-        var far = shotOf(self, strength);
-        said->push(texts.line("describe.shot", [least = far[0], most = far[1]]));
-      }
-    } else {
+    if kind.category == "armour" {
       said->push(texts.line("describe.armour", [armour = armourOf(self, strength)]));
+      return said;
     }
-    return texts.chain(said);
+    var damage = damageOf(self, strength);
+    said->push(texts.line("describe.weapon", [least = damage[0], most = damage[1], accuracy = accuracyOf(self, strength)]));
+    if kind.thrown != nil {
+      var far = thrownOf(self, strength);
+      said->push(texts.line("describe.thrown", [least = far[0], most = far[1]]));
+    } else if kind.shoots != nil {
+      var far = shotOf(self, strength);
+      said->push(texts.line("describe.shot", [least = far[0], most = far[1]]));
+    }
+    return said;
   }
 }
 
@@ -729,12 +722,11 @@ fun recharge(item) {
   }
 }
 
-// How good a weapon is in an actor's hands: its average damage times its
-// chance to hit.
-fun worth(item, strength) {
-  var damage = damageOf(item, strength);
-  return (damage[0] + damage[1]) * accuracyOf(item, strength);
-}
+// How good a weapon is in an actor's hands, by what a blow with it or a shot
+// from it does: the average damage times the chance to hit.
+fun worthOf(item, strength, damage) { return (damage[0] + damage[1]) * accuracyOf(item, strength); }
+fun worth(item, strength) { return worthOf(item, strength, damageOf(item, strength)); }
+fun shotWorth(item, strength) { return worthOf(item, strength, shotOf(item, strength)); }
 
 // An item that is never for the worse (what a vault or a locked chest
 // keeps): neither its enchantment nor what it carries.
@@ -745,6 +737,9 @@ fun purify(item) {
     item.slays = nil;
   }
 }
+
+// What a new item is enchanted by: for the worse with a chance of `cursed`.
+fun enchanted(dice, cursed) { return chance.within(dice, rules.items.enchant) * (if dice->chance(cursed) { -1 } else { 1 }); }
 
 // A random item for a level, weighted by frequency (bows and arrows
 // only from where there is someone to learn shooting from). Three in
@@ -759,15 +754,14 @@ fun random(dice, depth, kinds, only = nil) {
   });
   var kind = KINDS[key];
   var item = Item(key);
+  // (What comes in numbers has no magic.)
+  if kind.count != nil {
+    item.count = chance.within(dice, kind.count);
+    return item;
+  }
   match kind.category {
     "weapon", "armour" {
-      if kind.count != nil {
-        item.count = chance.within(dice, kind.count);
-        return item;
-      }
-      if dice->chance(rules.items.enchanted) {
-        item.enchant = chance.within(dice, rules.items.enchant) * (if dice->chance(rules.items.cursed) { -1 } else { 1 });
-      }
+      if dice->chance(rules.items.enchanted) { item.enchant = enchanted(dice, rules.items.cursed); }
       var weak = if kind.category == "weapon" {
         1 - math.min(rules.items.weakWeapon.most, (kind.damage[0] + kind.damage[1]) / rules.items.weakWeapon.damage)
       } else {
@@ -775,17 +769,14 @@ fun random(dice, depth, kinds, only = nil) {
       };
       magic.bless(item, dice, weak, kinds);
     }
-    "ring" {
-      item.enchant = chance.within(dice, rules.items.enchant) * (if dice->chance(rules.items.ringCursed) { -1 } else { 1 });
-    }
-    "ammo" { item.count = chance.within(dice, kind.count); }
+    "ring" { item.enchant = enchanted(dice, rules.items.ringCursed); }
     "wand" { item.charges = chance.within(dice, kind.charges); }
   }
   return item;
 }
 
 return [
-  CATEGORIES = CATEGORIES, KINDS = KINDS, BOLTS = BOLTS, COLOURS = COLOURS, GEMS = GEMS, WOODS = WOODS, METALS = METALS, Item = Item, Lore = Lore, random = random, purify = purify,
+  CATEGORIES = CATEGORIES, KINDS = KINDS, BOLTS = BOLTS, COLOURS = COLOURS, GEMS = GEMS, WOODS = WOODS, METALS = METALS, Item = Item, Lore = Lore, about = about, random = random, purify = purify,
   first = first, keyOf = keyOf, breakerOf = breakerOf, using = using, inUse = inUse, stacks = stacks, charges = charges, tried = tried, charged = charged, recharge = recharge,
   weightOf = weightOf, carried = carried, canCarry = canCarry, burdens = burdens, immobile = immobile,
   fits = fits, loaded = loaded, boltOf = boltOf, flies = flies, against = against, worth = worth, shotWorth = shotWorth, shotOf = shotOf, thrownOf = thrownOf, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf

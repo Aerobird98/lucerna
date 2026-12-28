@@ -5,6 +5,7 @@ import core.level;
 import core.play;
 import core.rules;
 import core.stats;
+import core.elements;
 import core.terrain;
 import tests.scene;
 
@@ -130,16 +131,16 @@ fun testNothingBurnsInTheMud() {
   var left = hero->left("muddy");
   for i in range(1, 9) {
     if not hero->under("muddy") { break; }
-    terrain.catch(game, hero);
+    elements.catch(game, hero);
     assert(not hero->under("burning") and hero->left("muddy") == math.max(1, left - i * rules.turns.dries), "%(hero->left("muddy")) of %(left) turns, touched %(i) times");
     if hero->left("muddy") == 1 { hero.x -= 2; scene.rests(game, 2); }
   }
   assert(times(game, "message.recovered.you") > 0, "%(scene.said(game))");
-  terrain.catch(game, hero);
+  elements.catch(game, hero);
   assert(hero->under("burning"), "the dry mud still keeps the fire off");
   stats.cure(troll, "muddy");
   game->afflict(troll, "floating", 9);
-  terrain.catch(game, troll);
+  elements.catch(game, troll);
   game->acted(troll);
   assert(troll->under("burning") and not troll->under("muddy"), "the mud got at one that floats");
 }
@@ -154,15 +155,15 @@ fun testFireDriesTheMud() {
     var x = hero.x + 1;
     var y = hero.y;
     var one = nil;
-    if by == "a fire" { terrain.ignite(game, x, y); }
-    if by == "a bolt" { terrain.blaze(game, [[x, y], [x + 1, y]]); }
+    if by == "a fire" { elements.ignite(game, x, y); }
+    if by == "a bolt" { elements.blaze(game, [[x, y], [x + 1, y]]); }
     if by == "an explosion" {
-      terrain.release(game, "methane", x, y, 100);
-      terrain.explode(game, map->index(x, y));
+      elements.release(game, "methane", x, y, 100);
+      elements.explode(game, map->index(x, y));
     }
     if by == "one of fire" {
       one = scene.put(game, "fireelemental", x, y);
-      terrain.engulf(game);
+      elements.engulf(game);
     }
     assert(map->tile(x, y) == level.FLOOR and map->mark(x, y).key == "cracked", "%(by): %(level.TILES[map->tile(x, y)].key)");
     assert(map.gas[map->index(x, y)] != nil and map.gas[map->index(x, y)].kind == "steam", "%(by): no steam");
@@ -180,9 +181,10 @@ fun testABurningMeadowDriesTheRim() {
   var x = game.hero.x;
   var y = game.hero.y;
   for dy in range(-1, 5) { map->setTile(x + 1, y + dy, level.GRASS); }
-  terrain.ignite(game, x + 1, y);
   for turn in range(60) {
-    terrain.burn(game);
+    // (For long enough, and then the fire goes out.)
+    for dy in if turn < 50 { range(-1, 5) } else { [] } { elements.ignite(game, x + 1, y + dy); }
+    elements.burn(game);
     assert(#map.gas == 0 or not ("steam" in for _, gas in map.gas { gas.kind }), "steam rises");
   }
   var wet = for dy in range(-1, 5) { if map->tile(x + 2, y + dy) != level.FLOOR { dy } };
@@ -208,7 +210,7 @@ fun testGasComesUpInABog() {
   }
   assert(#met == 2, "%(met)");
   // Where it dried none does.
-  for at in bog { terrain.ignite(game, at[0], at[1]); }
+  for at in bog { elements.ignite(game, at[0], at[1]); }
   for turn in range(100) {
     map.gas = [=];
     terrain.update(game);

@@ -58,6 +58,14 @@ fun asked(played) {
     "%(one.name) %(if one.name == "travel" { [one.values[0] - hero.x, one.values[1] - hero.y] } else { one.values[:2] })"
   })->join(", ");
 }
+// A finger goes over the grid as far as from the hero to a cell so far from it.
+fun swipe(played, dx, dy, x = 10, y = 30) {
+  var from = at(played, 0, 0);
+  var east = at(played, 1, 0);
+  var south = at(played, 0, 1);
+  var to = for i in range(2) { dx * (east[i] - from[i]) + dy * (south[i] - from[i]) };
+  screens.drag(x, y, x + to[0], y + to[1]);
+}
 // So many seconds go by, in which what is asked for is done.
 def FRAME = 1 / 30;
 fun goes(played, seconds) {
@@ -131,11 +139,7 @@ fun testASwipeGoesTheWayItIsSeen() {
   for view in VIEWS {
     var played = begun(view, "finger");
     var swiped = fun(dx, dy, x = 10, y = 30) {
-      var from = at(played, 0, 0);
-      var east = at(played, 1, 0);
-      var south = at(played, 0, 1);
-      var to = for i in range(2) { dx * (east[i] - from[i]) + dy * (south[i] - from[i]) };
-      screens.drag(x, y, x + to[0], y + to[1]);
+      swipe(played, dx, dy, x, y);
       return asked(played);
     };
     for command, way in bindings.WAYS {
@@ -161,6 +165,33 @@ fun testASwipeGoesTheWayItIsSeen() {
     }
     assert(beyond != nil, "in %(view), the level has no end");
     assert(swiped(4, 0, beyond[0], beyond[1]) == "walk %([1, 0])", "in %(view), a swipe from beyond the level is none");
+  }
+  settings.set("view", nil);
+}
+
+// A swipe is for the foe that one saw that way: before one can have seen what came
+// of the hero's last step or blow, it is a blow at that one where it is now, and
+// nothing if it is gone.
+fun testASwipeIsForWhomOneSaw() {
+  for view in VIEWS {
+    var played = begun(view, "finger");
+    var hero = played.game.hero;
+    hero.accuracy = 1000;
+    var one = foe(played, "goblin", 1, -1);
+    var swiped = fun(dx, dy, after) {
+      goes(played, after);
+      swipe(played, dx, dy);
+      return asked(played);
+    };
+    played->send("walk", [1, 0, false]);
+    var got = [swiped(4, -4, 0.2), swiped(4, -4, rules.pace.seen)];
+    assert(one.x == hero.x and one.y == hero.y - 1, "in %(view), the hero did not step past it");
+    assert(got[0] == "walk %([0, -1])" and got[1] == "walk %([1, -1])", "in %(view), after a step a swipe asks for %(got)");
+    one.hp = 1;
+    played->send("walk", [0, -1, false]);
+    got = [swiped(1, -4, 0.2), swiped(1, -4, rules.pace.seen)];
+    assert(not one->alive(), "in %(view), it is not struck");
+    assert(got[0] == "" and got[1] == "walk %([0, -1])", "in %(view), after the last blow a swipe asks for %(got)");
   }
   settings.set("view", nil);
 }
@@ -311,8 +342,8 @@ fun strikes(played, by, seconds) {
 }
 
 // A hand that strikes as fast as it can, at what it saw a moment ago and not
-// quite where that was, makes hardly a step that was not meant: in a few games,
-// for one that a foe runs from makes some.
+// quite where that was, makes no step that was not meant (but for one now and then
+// after a foe that runs).
 fun testAHandThatStrikesDoesNotStep() {
   for view in VIEWS {
     for by in ["press", "swipe"] {
@@ -323,7 +354,7 @@ fun testAHandThatStrikesDoesNotStep() {
         blows += made[0];
         steps += made[1];
       }
-      assert(blows > 20 and steps * 10 <= blows, "%(view), by a %(by): %(blows) blows and %(steps) steps");
+      assert(blows > 20 and steps < 3, "%(view), by a %(by): %(blows) blows and %(steps) steps");
     }
   }
   settings.set("view", nil);

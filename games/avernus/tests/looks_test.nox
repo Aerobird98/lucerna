@@ -6,6 +6,7 @@ import core.level;
 import core.monsters;
 import core.items;
 import core.stats;
+import core.elements;
 import core.terrain;
 import core.play;
 import core.lights;
@@ -26,7 +27,7 @@ fun testEveryBreedHasALook() { same("breed", monsters.BREEDS->keys(), looks.BREE
 
 fun testEveryConditionAndGasHasALook() {
   same("condition", stats.CONDITIONS->keys(), looks.CONDITIONS);
-  same("gas", terrain.GASES->keys(), looks.GASES);
+  same("gas", elements.GASES->keys(), looks.GASES);
   for key, look in looks.TRAPS { assert(terrain.TRAPS[key] != nil, "looks.nox has a look for the trap '%(key)', which there is not"); }
 }
 
@@ -86,5 +87,5 @@ fun testEveryLightHasAColour() {
   var kinds = for key, kind in items.KINDS { if kind.light != nil { key } };
   same("shining kind", kinds, lights.ITEMS);
   for key, colour in lights.BREEDS { assert(monsters.BREEDS[key] != nil and monsters.BREEDS[key].light != nil, "lights.nox has a light for the breed '%(key)', which gives none"); }
-  for key, colour in lights.CONDITIONS { assert(stats.CONDITIONS[key] != nil and stats.CONDITIONS[key].mods.light != nil, "lights.nox has a light for the condition '%(key)', which gives none"); }
+  for key, colour in lights.CONDITIONS { assert(stats.CONDITIONS[key] != nil and (stats.CONDITIONS[key].mods or [=]).light != nil, "lights.nox has a light for the condition '%(key)', which gives none"); }
 }

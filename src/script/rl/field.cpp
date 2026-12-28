@@ -83,24 +83,28 @@ int fieldCopy(NoxVM *vm, int) {
     return 1;
 }
 
-// The cells of a field that are so, a list of [x, y], row by row.
+// The cells of a rectangle that are so, a list of [x, y], row by row.
 template <typename Is>
-int pushCells(NoxVM *vm, const Field &field, Is is) {
+int pushCells(NoxVM *vm, Area area, Is is) {
     std::vector<Point> found;
-    for (Point at : field.area()) {
+    for (Point at : area) {
         if (is(at)) found.push_back(at);
     }
     return pushPoints(vm, found);
 }
 
-// field->cells(value?): the cells that hold the value, or if it is left out
-// anything but 0.
+// field->cells(value?, x?, y?, width?, height?): the cells that hold the
+// value, or if it is left out anything but 0: all, or those of a rectangle.
 int fieldCells(NoxVM *vm, int) {
     Field *field = fieldArg(vm, 1);
     bool any = !given(vm, 2);
     double value = nox_opt_number(vm, 2, 0);
+    int x = nox_opt_integer(vm, 3, 0);
+    int y = nox_opt_integer(vm, 4, 0);
+    int width = nox_opt_integer(vm, 5, kMaxCells);
+    int height = nox_opt_integer(vm, 6, kMaxCells);
     if (nox_has_error(vm)) return 0;
-    return pushCells(vm, *field, [&](Point at) { return (field->at(at) == value) != any; });
+    return pushCells(vm, field->part(x, y, width, height), [&](Point at) { return (field->at(at) == value) != any; });
 }
 
 // field->count(x, y, reach, value): how many cells hold the value within
@@ -134,7 +138,7 @@ int fieldChanged(NoxVM *vm, int) {
         if (field->at(at) == before->at(at)) continue;
         for (Point near : found.about(at, reach)) found.at(near) = 1;
     }
-    return pushCells(vm, *field, [&](Point at) { return found.at(at) != 0; });
+    return pushCells(vm, field->area(), [&](Point at) { return found.at(at) != 0; });
 }
 
 // What clone and serial (Nox's snapshots) use: field.clone(field) is
@@ -247,7 +251,7 @@ void setFieldMethods(NoxVM *vm) {
         {"fill", fieldFill, 2, 4},
         {"times", fieldTimes, 2, 2},
         {"copy", fieldCopy, 1, 1},
-        {"cells", fieldCells, 1, 2},
+        {"cells", fieldCells, 1, 6},
         {"count", fieldCount, 5, 5},
         {"changed", fieldChanged, 2, 3},
         {"clone", fieldCopy, 1, 1},

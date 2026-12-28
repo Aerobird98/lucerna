@@ -8,6 +8,7 @@ import core.level;
 import core.monsters;
 import core.percept;
 import core.play;
+import core.elements;
 import core.terrain;
 import tests.scene;
 
@@ -127,7 +128,7 @@ fun testNothingSlidesThroughAShutDoor() {
 fun testGasStaysBehindAShutDoor() {
   var made = rooms();
   var game = made.game;
-  terrain.release(game, "caustic", made.x - 2, made.y, 200);
+  elements.release(game, "caustic", made.x - 2, made.y, 200);
   for n in range(10) { terrain.update(game); }
   for i, _ in game.level.gas { assert(game.level->cell(i)[0] < made.x, "gas went through the door"); }
 }
