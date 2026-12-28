@@ -1,10 +1,9 @@
 #include "tape.hpp"
 
-#include <charconv>
 #include <cstdio>
 #include <sstream>
-#include <system_error>
 
+#include "core/number.hpp"
 #include "core/pointer.hpp"
 #include "script.hpp"
 
@@ -12,27 +11,30 @@ namespace lucerna {
 
 namespace tape {
 
-std::string key(std::string_view name) { return "key " + std::string(name); }
+namespace {
 
-std::string click(int x, int y, std::string_view button) {
-    return "click " + std::to_string(x) + " " + std::to_string(y) + " " + std::string(button);
+// A word and whole numbers after it.
+template <typename... Numbers>
+std::string words(std::string word, Numbers... numbers) {
+    ((word += " " + std::to_string(numbers)), ...);
+    return word;
 }
 
-std::string hover(int x, int y) { return "hover " + std::to_string(x) + " " + std::to_string(y); }
+}  // namespace
+
+std::string key(std::string_view name) { return "key " + std::string(name); }
+
+std::string click(int x, int y, std::string_view button) { return words("click", x, y) + " " + std::string(button); }
+
+std::string hover(int x, int y) { return words("hover", x, y); }
 
 std::string leave() { return "leave"; }
 
-std::string hold(int x, int y) { return "hold " + std::to_string(x) + " " + std::to_string(y); }
+std::string hold(int x, int y) { return words("hold", x, y); }
 
-std::string dragging(int fromX, int fromY, int x, int y) {
-    return "dragging " + std::to_string(fromX) + " " + std::to_string(fromY) + " " + std::to_string(x) + " " +
-           std::to_string(y);
-}
+std::string dragging(int fromX, int fromY, int x, int y) { return words("dragging", fromX, fromY, x, y); }
 
-std::string drag(int fromX, int fromY, int x, int y) {
-    return "drag " + std::to_string(fromX) + " " + std::to_string(fromY) + " " + std::to_string(x) + " " +
-           std::to_string(y);
-}
+std::string drag(int fromX, int fromY, int x, int y) { return words("drag", fromX, fromY, x, y); }
 
 std::string slide(double x, double y) {
     char text[64];
@@ -43,8 +45,8 @@ std::string slide(double x, double y) {
 std::string display(const Display &display) {
     char density[32];
     std::snprintf(density, sizeof density, "%.17g", display.density);
-    return "display " + std::to_string(display.width) + " " + std::to_string(display.height) + " " + density + " " +
-           (display.touch ? "1" : "0") + " " + (display.platform.empty() ? "-" : display.platform);
+    return words("display", display.width, display.height) + " " + density + " " + (display.touch ? "1" : "0") + " " +
+           (display.platform.empty() ? "-" : display.platform);
 }
 
 std::string keys(const Keys &keys) {
@@ -81,7 +83,7 @@ std::string line(std::string_view text) { return "line " + std::string(text); }
 std::string end() { return "end"; }
 
 std::optional<std::string> heard(std::string_view line) {
-    if (line.rfind("line ", 0) != 0) return std::nullopt;
+    if (!line.starts_with("line ")) return std::nullopt;
     return std::string(line.substr(5));
 }
 
@@ -155,7 +157,7 @@ bool feed(Script &script, std::string_view line) {
 }
 
 bool isFrame(std::string_view line) {
-    return line.rfind("frame ", 0) == 0 && line.find(' ', 6) == std::string_view::npos;
+    return line.starts_with("frame ") && line.find(' ', 6) == std::string_view::npos;
 }
 
 std::string times(const std::string &line, std::size_t count) {
@@ -165,14 +167,12 @@ std::string times(const std::string &line, std::size_t count) {
 Run run(std::string_view line) {
     std::size_t times = line.rfind(" x");
     if (times == std::string_view::npos || !isFrame(line.substr(0, times))) return {line};
-    std::size_t count = 0;
-    const char *end = line.data() + line.size();
-    std::from_chars_result read = std::from_chars(line.data() + times + 2, end, count);
-    if (read.ec != std::errc{} || read.ptr != end || count == 0) return {line};
+    std::optional<std::size_t> count = numberIn<std::size_t>(line.substr(times + 2));
+    if (!count || *count == 0) return {line};
     // A line ends without its \r, so the frame of a run does too.
     std::string_view frame = line.substr(0, times);
     while (!frame.empty() && frame.back() == '\r') frame.remove_suffix(1);
-    return {frame, count};
+    return {frame, *count};
 }
 
 }  // namespace tape

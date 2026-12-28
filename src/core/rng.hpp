@@ -17,6 +17,9 @@ class Rng {
     std::uint32_t next();
     // A whole number from [low] to [high], both included, each as likely.
     std::int64_t between(std::int64_t low, std::int64_t high);
+    // One from 0 up to but not including [size]: an item of a list so long.
+    template <typename Size>
+    Size below(Size size) { return static_cast<Size>(between(0, static_cast<std::int64_t>(size) - 1)); }
     // A number from 0 up to but not including 1.
     double unit();
 

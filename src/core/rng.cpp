@@ -2,6 +2,9 @@
 
 #include <cstdio>
 #include <limits>
+#include <optional>
+
+#include "number.hpp"
 
 namespace lucerna {
 
@@ -46,17 +49,11 @@ std::string Rng::save() const {
 
 bool Rng::restore(std::string_view text) {
     if (text.size() != 32) return false;
-    std::uint64_t parts[2] = {0, 0};
-    for (std::size_t i = 0; i < 32; i++) {
-        char c = text[i];
-        int digit = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10
-                                                                          : -1;
-        if (digit < 0) return false;
-        parts[i / 16] = parts[i / 16] << 4 | static_cast<std::uint64_t>(digit);
-    }
-    if ((parts[1] & 1) == 0) return false;
-    state_ = parts[0];
-    increment_ = parts[1];
+    std::optional<std::uint64_t> state = numberIn<std::uint64_t>(text.substr(0, 16), 16);
+    std::optional<std::uint64_t> increment = numberIn<std::uint64_t>(text.substr(16), 16);
+    if (!state || !increment || (*increment & 1) == 0) return false;
+    state_ = *state;
+    increment_ = *increment;
     return true;
 }
 

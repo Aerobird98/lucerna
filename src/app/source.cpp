@@ -133,12 +133,10 @@ std::vector<Script::GameFile> gamesThere() {
     std::vector<Script::GameFile> games;
     std::vector<std::filesystem::path> stems;
     for (const std::filesystem::path &folder : folders) {
-        if (folder.empty()) continue;
-        for (std::filesystem::directory_iterator it(folder, failed), end; !failed && it != end; it.increment(failed)) {
-            if (it->path().extension() != kPackageExtension || !it->is_regular_file(failed)) continue;
-            if (std::find(stems.begin(), stems.end(), it->path().stem()) != stems.end()) continue;
-            stems.push_back(it->path().stem());
-            std::filesystem::path file = std::filesystem::absolute(it->path(), failed);
+        for (const std::filesystem::path &found : filesIn(folder)) {
+            if (found.extension() != kPackageExtension || std::find(stems.begin(), stems.end(), found.stem()) != stems.end()) continue;
+            stems.push_back(found.stem());
+            std::filesystem::path file = std::filesystem::absolute(found, failed);
             games.push_back({titleOf(file), textOf(file.u8string())});
         }
     }

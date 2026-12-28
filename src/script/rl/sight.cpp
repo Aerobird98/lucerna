@@ -53,15 +53,7 @@ std::optional<std::vector<Light>> lightsArg(NoxVM *vm, int arg) {
     return fine ? std::optional(std::move(lights)) : std::nullopt;
 }
 
-// rl.light(opaque, lights, ambient?): lights is a list of [x, y, radius,
-// colour]. Gives a map of fields: red, green, blue and brightness.
-int light(NoxVM *vm, int) {
-    Field *opaque = fieldArg(vm, 1);
-    Color ambient = colorArg(vm, 3).value_or(kBlack);
-    if (nox_has_error(vm)) return 0;
-    const std::optional<std::vector<Light>> lights = lightsArg(vm, 2);
-    if (!lights) return 0;
-    Lighting lit = lighting(*opaque, *lights, ambient);
+int pushLight(NoxVM *vm, Lighting lit) {
     nox_new_map(vm);
     std::pair<const char *, Field *> fields[] = {
         {"red", &lit.red}, {"green", &lit.green}, {"blue", &lit.blue}, {"brightness", &lit.brightness}};
@@ -72,17 +64,38 @@ int light(NoxVM *vm, int) {
     return 1;
 }
 
-std::optional<LitFields> lightArg(NoxVM *vm, int arg) {
-    LitFields light{};
-    bool fine = nox_is_map(vm, arg);
-    for (std::size_t i = 0; fine && i < light.size(); i++) {
-        static constexpr const char *kNames[] = {"red", "green", "blue"};
-        nox_get_field(vm, arg, kNames[i]);
-        light[i] = toField(vm, -1);
-        nox_pop(vm, 1);
-        fine = light[i] != nullptr && light[i]->width() == light[0]->width() && light[i]->height() == light[0]->height();
+// rl.light(opaque, lights, ambient?): lights is a list of [x, y, radius,
+// colour], and what they are added to a colour or the light of others.
+// Gives a map of fields: red, green, blue and brightness.
+int light(NoxVM *vm, int) {
+    Field *opaque = fieldArg(vm, 1);
+    if (nox_has_error(vm)) return 0;
+    const std::optional<std::vector<Light>> lights = lightsArg(vm, 2);
+    if (!lights) return 0;
+    if (!nox_is_map(vm, 3)) {
+        Color ambient = colorArg(vm, 3).value_or(kBlack);
+        return nox_has_error(vm) ? 0 : pushLight(vm, lighting(*opaque, *lights, ambient));
     }
-    if (fine) return light;
+    const std::optional<LitFields> ambient = lightArg(vm, 3);
+    if (!ambient) return 0;
+    const auto &[red, green, blue] = *ambient;
+    if (!red->fits(*opaque)) return nox_error_kind(vm, "argument", "argument 3 is a light of a map of another size");
+    return pushLight(vm, lighting(*opaque, *lights, Lighting{*red, *green, *blue}));
+}
+
+std::optional<LitFields> lightArg(NoxVM *vm, int arg) {
+    if (nox_is_map(vm, arg)) {
+        auto part = [&](const char *name) {
+            nox_get_field(vm, arg, name);
+            const Field *field = toField(vm, -1);
+            nox_pop(vm, 1);
+            return field;
+        };
+        const Field *red = part("red");
+        const Field *green = part("green");
+        const Field *blue = part("blue");
+        if (red != nullptr && green != nullptr && blue != nullptr && red->fits(*green) && red->fits(*blue)) return LitFields{red, green, blue};
+    }
     nox_error_kind(vm, "argument", "argument %d is not a light that rl.light gave", arg);
     return std::nullopt;
 }

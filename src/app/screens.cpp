@@ -25,7 +25,7 @@ void Screens::frame(long frame, const Grid &grid) {
     all_ = grid.hash(all_);
     if (!file_) return;
     file_ << frame << " " << hex(all_) << "\n";
-    std::uint64_t shown = grid.hash(kNone);
+    std::uint64_t shown = grid.hash(kHashStart);
     if (shown == last_) return;
     last_ = shown;
     // Each row's text, then its colours: runs of cells of the same, as

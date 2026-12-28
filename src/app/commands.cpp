@@ -40,7 +40,7 @@ void completeWord(const char *text, size_t position, size_t *wordStart, LineComp
     *wordStart = start;
     std::string typed(text + start, position - start);
     for (const std::string &word : *words) {
-        if (word.size() >= typed.size() && word.compare(0, typed.size(), typed) == 0) lineAddCompletion(completions, word.c_str());
+        if (word.starts_with(typed)) lineAddCompletion(completions, word.c_str());
     }
 }
 
@@ -145,21 +145,17 @@ int check(int argc, char **argv) {
     // folder `tests`.
     std::vector<std::filesystem::path> tests;
     std::vector<std::filesystem::path> tools;
-    std::error_code failed;
     if (!source.folder.empty()) {
         for (const std::filesystem::path &folder : {source.folder, source.folder / "tests"}) {
-            for (std::filesystem::directory_iterator it(folder, failed), end; !failed && it != end; it.increment(failed)) {
-                std::string leaf = it->path().filename().string();
-                if (leaf.size() > 9 && leaf.compare(leaf.size() - 9, 9, "_test.nox") == 0) tests.push_back(it->path());
+            for (const std::filesystem::path &file : filesIn(folder)) {
+                if (isTest(file)) tests.push_back(file);
             }
         }
-        std::sort(tests.begin(), tests.end());
         // And what it runs as a text view (--text), if it has one.
+        std::error_code failed;
         if (std::filesystem::exists(source.folder / "text.nox", failed)) tests.push_back(source.folder / "text.nox");
-        for (std::filesystem::directory_iterator it(source.folder / "tools", failed), end; !failed && it != end; it.increment(failed)) {
-            if (it->path().extension() == ".nox") tools.push_back(it->path());
-        }
-        std::sort(tools.begin(), tools.end());
+        tools = filesIn(source.folder / "tools");
+        std::erase_if(tools, [](const std::filesystem::path &file) { return file.extension() != ".nox"; });
     }
     // What it finds is written as it is found.
     return script.check(source.main, tests, tools) ? 0 : 1;
@@ -196,8 +192,8 @@ int text(const Options &options) {
     // are read as they come.
     if (!options.plain && consoleTyped() && lineInteractive()) script.setLineEditor(lineEditor(styled));
 #endif
-    std::filesystem::path store = proof ? replay.store : options.store.empty() ? userFolder(source.name)
-                                                                               : options.store;
+    std::filesystem::path store = proof ? replay.store.path() : options.store.empty() ? userFolder(source.name)
+                                                                                      : options.store;
     if (!store.empty()) script.setStoreDir(store);
     // The black box of this run, as the window keeps one (play.cpp): what
     // the run began from and every line typed.

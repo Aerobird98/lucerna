@@ -93,6 +93,12 @@ assert(#rl.path(cost, 1, 1, 2, 3) == 2 and #rl.path(cost, 1, 1, 2, 3, true) == 3
 
 var line = rl.line(0, 0, 4, 2);
 assert(#line == 5 and line[4][0] == 4 and line[4][1] == 2);
+var beside = rl.around(1, 0, 1);
+assert(#beside == 9 and beside[0][0] == 0 and beside[0][1] == -1 and beside[1][0] == 1 and beside[-1][0] == 2 and beside[-1][1] == 1);
+assert(#rl.around(1, 0, 1, false) == 8 and #rl.around(1, 0, 2, true) == 25 and #rl.around(1, 0, 0) == 1 and #rl.around(1, 0, 0, false) == 0 and #rl.around(1, 0, -1) == 0);
+for far in [[0, 0, 5000], [1000000000, 0, 1]] {
+  try { rl.around(far[0], far[1], far[2]); assert(false); } else e { assert(e.kind == "argument"); }
+}
 assert(rl.steps(0, 0, 4, -2) == 4 and rl.steps(3, 5, 3, 5) == 0 and rl.steps(1, 0, 0, 7) == 7);
 
 var copy = cost->copy();
@@ -249,6 +255,13 @@ for seed in range(4) {
 var light = rl.light(opaque, [[6, 3, 2, "#ff0000"]], 0x101010);
 assert(light.red->get(6, 3) > 1 and light.green->get(6, 3) < 0.1 and light.red->get(1, 1) < 0.1);
 assert(light.brightness->get(6, 3) == light.red->get(6, 3));
+// A blue one on top of it, as if both had been there at once.
+var both = rl.light(opaque, [[5, 3, 2, "#0000ff"]], light);
+var atOnce = rl.light(opaque, [[6, 3, 2, "#ff0000"], [5, 3, 2, "#0000ff"]], 0x101010);
+for part in ["red", "green", "blue", "brightness"] { assert(#both[part]->changed(atOnce[part]) == 0); }
+for wrong in [rl.light(rl.field(2, 2), []), [red = opaque], "no colour"] {
+  try { rl.light(opaque, [], wrong); assert(false); } else e { assert(e.kind == "argument"); }
+}
 // What @ sees in the dark with no darkvision: only the lamp's cells.
 var dark = rl.fov(opaque, 2, 2, 8, light.brightness, 0.5);
 assert(dark->get(6, 3) == 1 and dark->get(3, 2) == 0);

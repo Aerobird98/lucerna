@@ -4,10 +4,12 @@
 #pragma once
 
 #include <cmath>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <unordered_map>
 
 #include "../core/color.hpp"
 #include "nox.h"
@@ -61,6 +63,42 @@ bool readList(NoxVM *vm, int index, Read read) {
     }
     return true;
 }
+
+// What a map of a script has for numbers.
+template <typename Value>
+class ByNumber {
+   public:
+    // Reads argument [arg]: read(index) gives the value at an index of the
+    // stack, or nothing for what is none. [wants] is for the error.
+    template <typename Read>
+    ByNumber(NoxVM *vm, int arg, const char *wants, Read read) {
+        bool fine = nox_is_map(vm, arg);
+        if (fine) nox_push_nil(vm);
+        while (fine && nox_next(vm, arg)) {
+            std::optional<Value> value = read(nox_get_top(vm));
+            fine = value && nox_is_number(vm, -2);
+            if (fine) values_.emplace(nox_to_number(vm, -2), *value);
+            nox_pop(vm, 1);
+        }
+        if (!fine) nox_error_kind(vm, "argument", "argument %d must be a map: %s", arg, wants);
+    }
+
+    // Null if it has none.
+    const Value *find(double number) {
+        // (Cells side by side mostly hold the same: it is looked up once.)
+        if (number != last_) {
+            auto found = values_.find(number);
+            found_ = found == values_.end() ? nullptr : &found->second;
+            last_ = number;
+        }
+        return found_;
+    }
+
+   private:
+    std::unordered_map<double, Value> values_;
+    double last_ = std::numeric_limits<double>::quiet_NaN();
+    const Value *found_ = nullptr;
+};
 
 // Reads the number option [name] of the map at [index] into [option], a
 // whole one if that is; it keeps its default when there is none.

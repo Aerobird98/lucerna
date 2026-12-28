@@ -35,6 +35,8 @@ bool tailLength(const char *tail, std::uint64_t &length) {
 
 }  // namespace
 
+bool isTest(const std::filesystem::path &file) { return file.filename().string().ends_with("_test.nox"); }
+
 PackageInfo parseInfo(const std::string &text) {
     PackageInfo info;
     std::size_t at = 0;
@@ -131,7 +133,7 @@ bool Package::read(const std::string &name, std::string &out) const {
     // Names as a script gives them: "./a/b" and "a\b" are "a/b".
     std::string plain = name;
     std::replace(plain.begin(), plain.end(), '\\', '/');
-    while (plain.rfind("./", 0) == 0) plain.erase(0, 2);
+    while (plain.starts_with("./")) plain.erase(0, 2);
     int index = mz_zip_reader_locate_file(&state_->zip, plain.c_str(), nullptr, 0);
     if (index < 0 || mz_zip_reader_is_file_a_directory(&state_->zip, static_cast<mz_uint>(index))) return false;
     // A file's packed bytes are in the package, and deflate makes no byte
@@ -208,14 +210,12 @@ bool packFolder(const std::filesystem::path &folder, const std::string &engine, 
         // game.
         bool aside = it->is_directory() && it.depth() == 0 &&
                      (leaf == "tools" || leaf == "tests" || leaf == "art");
-        if (leaf.rfind('.', 0) == 0 || aside) {
+        if (leaf.starts_with('.') || aside) {
             if (it->is_directory()) it.disable_recursion_pending();
             continue;
         }
         if (!it->is_regular_file()) continue;
-        // Tests stay out of the game (lucerna --test runs them).
-        constexpr std::string_view kTest = "_test.nox";
-        if (leaf.size() > kTest.size() && leaf.compare(leaf.size() - kTest.size(), kTest.size(), kTest) == 0) continue;
+        if (isTest(it->path())) continue;
         std::string bytes;
         if (!readWhole(it->path(), bytes)) {
             error = "cannot read " + it->path().string();

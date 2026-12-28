@@ -76,6 +76,21 @@ int straightLine(NoxVM *vm, int) {
     return pushPoints(vm, line(from, to));
 }
 
+// rl.around(x, y, reach, own?): the cells within so many steps of one, row by
+// row, itself among them unless `own` is false.
+int cellsAround(NoxVM *vm, int) {
+    Point at{nox_check_integer(vm, 1), nox_check_integer(vm, 2)};
+    int reach = nox_check_integer(vm, 3);
+    bool own = nox_get_top(vm) < 4 || nox_to_bool(vm, 4);
+    if (nox_has_error(vm)) return 0;
+    if (std::max({std::abs(1LL * at.x), std::abs(1LL * at.y), 4LL * reach * reach}) > kMaxCells) return nox_error_kind(vm, "argument", "the cells are too many or too far");
+    std::vector<Point> cells;
+    for (Point cell : Area{at.x - reach, at.y - reach, 2 * reach + 1, 2 * reach + 1}) {
+        if (own || cell != at) cells.push_back(cell);
+    }
+    return pushPoints(vm, cells);
+}
+
 // rl.steps(x1, y1, x2, y2): how many steps one cell is from another, with
 // nothing in the way.
 int stepsBetween(NoxVM *vm, int) {

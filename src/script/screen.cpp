@@ -14,17 +14,23 @@ namespace lucerna {
 
 namespace {
 
-// A glyph argument: a string of one character, or its code point.
-char32_t glyphArg(NoxVM *vm, int arg) {
-    if (nox_is_number(vm, arg)) {
-        double value = nox_to_number(vm, arg);
+// The glyph at [index]: a string of one character, or its code point; nothing,
+// and no error, for anything else.
+std::optional<char32_t> glyphAt(NoxVM *vm, int index) {
+    if (nox_is_number(vm, index)) {
+        double value = nox_to_number(vm, index);
         if (value >= 0 && value <= 0x10ffff && value == std::floor(value)) return static_cast<char32_t>(value);
-    } else if (nox_is_string(vm, arg)) {
-        std::u32string glyphs = decodeUtf8(textAt(vm, arg));
+    } else if (nox_is_string(vm, index)) {
+        std::u32string glyphs = decodeUtf8(textAt(vm, index));
         if (glyphs.size() == 1) return glyphs[0];
     }
-    nox_error_kind(vm, "argument", "argument %d is not one character", arg);
-    return U' ';
+    return std::nullopt;
+}
+// Argument [arg], which must be a glyph.
+char32_t glyphArg(NoxVM *vm, int arg) {
+    std::optional<char32_t> glyph = glyphAt(vm, arg);
+    if (!glyph) nox_error_kind(vm, "argument", "argument %d is not one character", arg);
+    return glyph.value_or(U' ');
 }
 
 // A key's name without what is held with it ("ctrl+", "alt+", "shift+"),
@@ -32,7 +38,7 @@ char32_t glyphArg(NoxVM *vm, int arg) {
 std::string_view bareKey(std::string_view name, std::string_view &prefix) {
     std::size_t at = 0;
     for (std::string_view held : {"ctrl+", "alt+", "shift+"}) {
-        if (name.substr(at).rfind(held, 0) == 0) at += held.size();
+        if (name.substr(at).starts_with(held)) at += held.size();
     }
     prefix = name.substr(0, at);
     return name.substr(at);
@@ -299,43 +305,85 @@ struct Script::Screen {
         return 1;
     }
 
+    // A field of a map laid over a rectangle of the grid, as arguments 1 to 4
+    // (x, y, width, height), 6 and 7 (the cell of the map that falls on x, y)
+    // and, if it is given, 8 (a mask) tell.
+    struct Over {
+        Point first;
+        Point from;
+        int width;
+        int height;
+        const Field *mask;
+
+        explicit Over(NoxVM *vm)
+            : first{nox_check_integer(vm, 1), nox_check_integer(vm, 2)},
+              from{nox_check_integer(vm, 6), nox_check_integer(vm, 7)},
+              width(nox_check_integer(vm, 3)),
+              height(nox_check_integer(vm, 4)),
+              mask(given(vm, 8) ? fieldArg(vm, 8) : nullptr) {}
+
+        // visit(cell, at) for every cell of the grid that one of the field's
+        // falls on, at [at], where the mask is not 0.
+        template <typename Visit>
+        void each(const Grid &grid, const Field &field, Visit visit) const {
+            for (Point cell : grid.part(first.x, first.y, width, height)) {
+                Point at = cell - first + from;
+                if (field.inside(at) && (mask == nullptr || (mask->inside(at) && mask->at(at) != 0))) visit(cell, at);
+            }
+        }
+    };
+
+    // screen.lay(x, y, width, height, field, fx, fy, mask, looks, ground?):
+    // draws a field over a rectangle of cells, its cell fx, fy falling on x, y:
+    // each as the map `looks` has it for its number, [glyph, fg, bg?]; what it
+    // has no look for stays as it is. A look with no ground of its own is on
+    // `ground` (black if left out). With a mask, only where the mask is not 0.
+    static int lay(NoxVM *vm, int) {
+        const Over over(vm);
+        const Field *field = fieldArg(vm, 5);
+        const Color ground = colorArg(vm, 10).value_or(kBlack);
+        if (nox_has_error(vm)) return 0;
+        ByNumber<Cell> looks(vm, 9, "a look, [glyph, fg, bg?], for a number", [&](int look) -> std::optional<Cell> {
+            const int parts = nox_is_list(vm, look) ? nox_len(vm, look) : 0;
+            for (int i = 0; i < parts; i++) {
+                nox_push_number(vm, i);
+                nox_get_index(vm, look);
+            }
+            const std::optional<char32_t> glyph = parts < 2 ? std::nullopt : glyphAt(vm, look + 1);
+            const std::optional<Color> fg = parts < 2 ? std::nullopt : colorAt(vm, look + 2);
+            const bool own = parts > 2 && !nox_is_nil(vm, look + 3);
+            const std::optional<Color> bg = own ? colorAt(vm, look + 3) : ground;
+            nox_set_top(vm, look);
+            if (!glyph || !fg || !bg) return std::nullopt;
+            return Cell{*glyph, *fg, *bg};
+        });
+        if (nox_has_error(vm)) return 0;
+        Grid &grid = of(vm).grid_;
+        over.each(grid, *field, [&](Point cell, Point at) {
+            if (const Cell *look = looks.find(field->at(at))) grid.put(cell.x, cell.y, look->glyph, look->fg, look->bg);
+        });
+        return 0;
+    }
+
     // screen.shade(x, y, width, height, light, lx, ly, mask?, least?): tints
     // the colours of a rectangle of cells by a light that rl.light gave, its
     // cell lx, ly falling on x, y: each of red, green and blue times the
     // light's, but never less than least times (0 if left out). With a mask,
     // only where the mask is not 0.
     static int shade(NoxVM *vm, int) {
-        int x = nox_check_integer(vm, 1);
-        int y = nox_check_integer(vm, 2);
-        int width = nox_check_integer(vm, 3);
-        int height = nox_check_integer(vm, 4);
-        std::optional<LitFields> lit = lightArg(vm, 5);
-        int lx = nox_check_integer(vm, 6);
-        int ly = nox_check_integer(vm, 7);
-        const Field *mask = given(vm, 8) ? fieldArg(vm, 8) : nullptr;
+        const Over over(vm);
+        const std::optional<LitFields> lit = lightArg(vm, 5);
         double least = nox_opt_number(vm, 9, 0);
         if (nox_has_error(vm)) return 0;
         Grid &grid = of(vm).grid_;
-        auto tint = [](Color color, const double light[3]) {
-            auto channel = [](std::uint8_t value, double by) {
-                return static_cast<std::uint8_t>(std::clamp(std::lround(value * by), 0L, 255L));
+        over.each(grid, *lit->front(), [&](Point cell, Point at) {
+            auto channel = [&](std::uint8_t value, const Field *by) {
+                return static_cast<std::uint8_t>(std::clamp(std::lround(value * std::max(least, by->at(at))), 0L, 255L));
             };
-            return Color{channel(color.r, light[0]), channel(color.g, light[1]), channel(color.b, light[2])};
-        };
-        for (int row = 0; row < height; row++) {
-            for (int col = 0; col < width; col++) {
-                int cx = x + col;
-                int cy = y + row;
-                int fx = lx + col;
-                int fy = ly + row;
-                if (!grid.inside(cx, cy) || !lit->front()->inside(fx, fy)) continue;
-                if (mask != nullptr && (!mask->inside(fx, fy) || mask->at(fx, fy) == 0)) continue;
-                double light[3];
-                for (std::size_t i = 0; i < 3; i++) light[i] = std::max(least, (*lit)[i]->at(fx, fy));
-                const Cell &cell = grid.at(cx, cy);
-                grid.put(cx, cy, cell.glyph, tint(cell.fg, light), tint(cell.bg, light));
-            }
-        }
+            auto tint = [&](Color color) { return Color{channel(color.r, (*lit)[0]), channel(color.g, (*lit)[1]), channel(color.b, (*lit)[2])}; };
+            const Cell &was = grid.at(cell.x, cell.y);
+            grid.put(cell.x, cell.y, was.glyph, tint(was.fg), tint(was.bg));
+        });
         return 0;
     }
 
@@ -387,6 +435,7 @@ const NoxFunction Script::kScreen[] = {
     {"print", Screen::print, 3, 5},
     {"fill", Screen::fill, 5, 7},
     {"get", Screen::get, 2, 2},
+    {"lay", Screen::lay, 9, 10},
     {"shade", Screen::shade, 7, 9},
     {"tile", Screen::tile, 1, 1},
     {"display", Screen::display, 0, 0},

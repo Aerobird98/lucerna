@@ -2,33 +2,24 @@
 
 #include "color.hpp"
 #include "grid.hpp"
+#include "hash.hpp"
+#include "number.hpp"
 #include "utf8.hpp"
 
 namespace lucerna {
 
 // Colour.
 
-static int hexDigit(char c) {
-    if (c >= '0' && c <= '9') return c - '0';
-    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-    return -1;
-}
-
 std::optional<Color> Color::parse(std::string_view text) {
     if (text.empty() || text[0] != '#') return std::nullopt;
     text.remove_prefix(1);
     if (text.size() != 3 && text.size() != 6) return std::nullopt;
 
-    std::uint32_t rgb = 0;
-    for (char c : text) {
-        int digit = hexDigit(c);
-        if (digit < 0) return std::nullopt;
-        // "#abc" means "#aabbcc".
-        rgb = text.size() == 3 ? (rgb << 8) | static_cast<std::uint32_t>(digit * 17)
-                               : (rgb << 4) | static_cast<std::uint32_t>(digit);
-    }
-    return fromHex(rgb);
+    std::optional<std::uint32_t> rgb = numberIn<std::uint32_t>(text, 16);
+    if (!rgb) return std::nullopt;
+    // "#abc" means "#aabbcc".
+    if (text.size() == 3) rgb = ((*rgb & 0xf00) << 8 | (*rgb & 0xf0) << 4 | (*rgb & 0xf)) * 0x11;
+    return fromHex(*rgb);
 }
 
 // UTF-8.
@@ -92,14 +83,10 @@ int cellSide(int width, int height, int cols, int rows, int unit) {
     return std::max(1, std::min(width / cols, height / rows) / unit) * unit;
 }
 
-void Grid::resize(int cols, int rows) {
-    cols_ = std::max(cols, 0);
-    rows_ = std::max(rows, 0);
-    cells_.assign(static_cast<std::size_t>(cols_) * rows_, Cell{});
-}
+void Grid::resize(int cols, int rows) { cells_ = Cells<Cell>(cols, rows); }
 
-void Grid::write(int x, int y, char32_t glyph, std::optional<Color> fg, std::optional<Color> bg) {
-    Cell &cell = cells_[index(x, y)];
+void Grid::write(Point at, char32_t glyph, std::optional<Color> fg, std::optional<Color> bg) {
+    Cell &cell = cells_.at(at);
     cell.glyph = glyph;
     if (fg) cell.fg = *fg;
     if (bg) {
@@ -109,52 +96,33 @@ void Grid::write(int x, int y, char32_t glyph, std::optional<Color> fg, std::opt
 }
 
 void Grid::put(int x, int y, char32_t glyph, std::optional<Color> fg, std::optional<Color> bg) {
-    if (inside(x, y)) write(x, y, glyph, fg, bg);
+    if (inside(x, y)) write({x, y}, glyph, fg, bg);
 }
 
 int Grid::print(int x, int y, std::u32string_view text, std::optional<Color> fg, std::optional<Color> bg) {
-    if (y < 0 || y >= rows_) return 0;
-    int written = 0;
-    for (std::size_t i = 0; i < text.size(); i++) {
-        long column = static_cast<long>(x) + static_cast<long>(i);
-        if (column >= cols_) break;
-        if (column < 0) continue;
-        write(static_cast<int>(column), y, text[i], fg, bg);
-        written++;
-    }
-    return written;
+    const Area shown = cells_.part(x, y, static_cast<long long>(text.size()), 1);
+    for (Point at : shown) write(at, text[static_cast<std::size_t>(at.x - x)], fg, bg);
+    return shown.width * shown.height;
 }
 
 void Grid::fill(int x, int y, int width, int height, char32_t glyph, std::optional<Color> fg,
                 std::optional<Color> bg) {
-    int left = std::max(x, 0);
-    int top = std::max(y, 0);
-    int right = static_cast<int>(std::min<long>(static_cast<long>(x) + width, cols_));
-    int bottom = static_cast<int>(std::min<long>(static_cast<long>(y) + height, rows_));
-    for (int row = top; row < bottom; row++) {
-        for (int column = left; column < right; column++) write(column, row, glyph, fg, bg);
-    }
+    for (Point at : cells_.part(x, y, width, height)) write(at, glyph, fg, bg);
 }
 
 void Grid::open(int x, int y, int width, int height) {
-    fill(x, y, width, height, U' ', kWhite, kBlack);
-    for (int row = std::max(y, 0); row < std::min(y + height, rows_); row++) {
-        for (int column = std::max(x, 0); column < std::min(x + width, cols_); column++) cells_[index(column, row)].open = true;
-    }
+    for (Point at : cells_.part(x, y, width, height)) cells_.at(at) = {U' ', kWhite, kBlack, true};
 }
 
-void Grid::clear(Color bg) { std::fill(cells_.begin(), cells_.end(), Cell{U' ', kWhite, bg}); }
+void Grid::clear(Color bg) { cells_.fill(Cell{U' ', kWhite, bg}); }
 
 std::uint64_t Grid::hash(std::uint64_t seed) const {
     auto mix = [&seed](std::uint32_t value) {
-        for (int i = 0; i < 4; i++) {
-            seed ^= (value >> (8 * i)) & 0xff;
-            seed *= 1099511628211ULL;
-        }
+        for (int i = 0; i < 4; i++) seed = hashed(seed, (value >> (8 * i)) & 0xff);
     };
-    mix(static_cast<std::uint32_t>(cols_));
-    mix(static_cast<std::uint32_t>(rows_));
-    for (const Cell &cell : cells_) {
+    mix(static_cast<std::uint32_t>(cols()));
+    mix(static_cast<std::uint32_t>(rows()));
+    for (const Cell &cell : cells_.all()) {
         mix(static_cast<std::uint32_t>(cell.glyph));
         mix(static_cast<std::uint32_t>(cell.fg.r << 16 | cell.fg.g << 8 | cell.fg.b));
         mix(static_cast<std::uint32_t>(cell.bg.r << 16 | cell.bg.g << 8 | cell.bg.b));
@@ -166,10 +134,10 @@ std::uint64_t Grid::hash(std::uint64_t seed) const {
 std::string Grid::text() const {
     std::string out;
     std::size_t keep = 0;  // Length of out up to the last row with a glyph.
-    for (int row = 0; row < rows_; row++) {
+    for (int row = 0; row < rows(); row++) {
         std::size_t lineStart = out.size();
         std::size_t lineEnd = lineStart;
-        for (int column = 0; column < cols_; column++) {
+        for (int column = 0; column < cols(); column++) {
             char32_t glyph = at(column, row).glyph;
             appendUtf8(out, glyph);
             if (glyph != U' ') lineEnd = out.size();

@@ -57,19 +57,21 @@ bool Audio::open() {
     return device_ != 0;
 }
 
+// A stream a sound: SDL turns it into what the device plays and mixes
+// those bound to it.
+SDL_AudioStream *Audio::stream(const Clip &clip, double volume, double pitch) const {
+    SDL_AudioStream *made = SDL_CreateAudioStream(&clip.spec, nullptr);
+    if (made == nullptr) return nullptr;
+    SDL_SetAudioStreamGain(made, static_cast<float>(volume));
+    SDL_SetAudioStreamFrequencyRatio(made, static_cast<float>(pitch));
+    if (SDL_BindAudioStream(device_, made)) return made;
+    SDL_DestroyAudioStream(made);
+    return nullptr;
+}
+
 bool Audio::attach(Loop &loop) {
-    if (loop.stream != nullptr) return true;
-    if (!open()) return false;
-    loop.stream = SDL_CreateAudioStream(&loop.clip->spec, nullptr);
-    if (loop.stream == nullptr) return false;
-    SDL_SetAudioStreamGain(loop.stream, static_cast<float>(loop.gain.now));
-    SDL_SetAudioStreamFrequencyRatio(loop.stream, static_cast<float>(loop.pitch.now));
-    if (!SDL_BindAudioStream(device_, loop.stream)) {
-        SDL_DestroyAudioStream(loop.stream);
-        loop.stream = nullptr;
-        return false;
-    }
-    return true;
+    if (loop.stream == nullptr && open()) loop.stream = stream(*loop.clip, loop.gain.now, loop.pitch.now);
+    return loop.stream != nullptr;
 }
 
 const Audio::Clip *Audio::clip(const std::string &file) {
@@ -93,24 +95,15 @@ void Audio::play(const std::string &file, double volume, double pitch) {
     if (!open()) return;
     const Clip *known = clip(file);
     if (known == nullptr) return;
-    const Clip &clip = *known;
     if (playing_.size() >= kVoices) {
         SDL_DestroyAudioStream(playing_.front());
         playing_.erase(playing_.begin());
     }
-    // A stream a sound: SDL turns it into what the device plays and mixes
-    // those bound to it.
-    SDL_AudioStream *stream = SDL_CreateAudioStream(&clip.spec, nullptr);
-    if (stream == nullptr) return;
-    SDL_SetAudioStreamGain(stream, static_cast<float>(volume));
-    SDL_SetAudioStreamFrequencyRatio(stream, static_cast<float>(pitch));
-    if (!SDL_BindAudioStream(device_, stream) ||
-        !SDL_PutAudioStreamData(stream, clip.data, static_cast<int>(clip.length)) ||
-        !SDL_FlushAudioStream(stream)) {
-        SDL_DestroyAudioStream(stream);
-        return;
-    }
-    playing_.push_back(stream);
+    SDL_AudioStream *sound = stream(*known, volume, pitch);
+    if (sound == nullptr) return;
+    playing_.push_back(sound);
+    // (One that took nothing goes with those that have ended: update.)
+    if (SDL_PutAudioStreamData(sound, known->data, static_cast<int>(known->length))) SDL_FlushAudioStream(sound);
 }
 
 // Keeps about a second of a loop waiting to be played: the file again,
@@ -159,14 +152,11 @@ bool Audio::update() {
     bool slides = false;
     std::erase_if(loops_, [&](auto &entry) {
         Loop &loop = entry.second;
-        if (loop.gain.step(seconds)) {
-            slides = true;
-            if (loop.stream != nullptr) SDL_SetAudioStreamGain(loop.stream, static_cast<float>(loop.gain.now));
-        }
-        if (loop.pitch.step(seconds)) {
-            slides = true;
-            if (loop.stream != nullptr) SDL_SetAudioStreamFrequencyRatio(loop.stream, static_cast<float>(loop.pitch.now));
-        }
+        const bool louder = loop.gain.step(seconds);
+        const bool higher = loop.pitch.step(seconds);
+        slides = slides || louder || higher;
+        if (louder && loop.stream != nullptr) SDL_SetAudioStreamGain(loop.stream, static_cast<float>(loop.gain.now));
+        if (higher && loop.stream != nullptr) SDL_SetAudioStreamFrequencyRatio(loop.stream, static_cast<float>(loop.pitch.now));
         if (loop.gain.now <= 0 && loop.gain.target <= 0) {
             if (loop.stream != nullptr) SDL_DestroyAudioStream(loop.stream);
             return true;

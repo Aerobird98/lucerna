@@ -71,6 +71,9 @@ class Audio {
 
     bool open();
     const Clip *clip(const std::string &file);
+    // A stream that the device plays, so loud and so high, for a clip to be
+    // put into; null if there can be none.
+    SDL_AudioStream *stream(const Clip &clip, double volume, double pitch) const;
     // Gives a loop its stream, if there is a device; false if not yet.
     bool attach(Loop &loop);
     void feed(Loop &loop);

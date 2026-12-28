@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <utility>
 
 namespace lucerna {
 
@@ -20,6 +21,9 @@ constexpr int kGrows = 2;
 constexpr int kStone = 200;
 constexpr std::size_t kPicks = 8;
 
+// The cells of a map but for its rim, which stays rock.
+constexpr Area withinRim(int width, int height) { return {1, 1, width - 2, height - 2}; }
+
 // A cave: noise, [fill] of it open, smoothed five times by a cellular
 // automaton. 1 where it is open, 0 elsewhere.
 Cells<int> grown(const Cells<int> &mould, double fill, Rng &rng) {
@@ -29,16 +33,13 @@ Cells<int> grown(const Cells<int> &mould, double fill, Rng &rng) {
     }
     for (int round = 0; round < 5; round++) {
         const Cells<int> before = open;
-        for (int y = 0; y < mould.height(); y++) {
-            for (int x = 0; x < mould.width(); x++) {
-                if (mould.at(x, y) != kGrows) continue;
-                int around = 0;
-                for (Point d : kNeighbours) {
-                    Point next{x + d.x, y + d.y};
-                    if (before.inside(next)) around += before.at(next);
-                }
-                open.at(x, y) = around >= (before.at(x, y) != 0 ? 4 : 5) ? 1 : 0;
+        for (Point at : mould.area()) {
+            if (mould.at(at) != kGrows) continue;
+            int around = 0;
+            for (Point d : kNeighbours) {
+                if (before.inside(at + d)) around += before.at(at + d);
             }
+            open.at(at) = around >= (before.at(at) != 0 ? 4 : 5) ? 1 : 0;
         }
     }
     return open;
@@ -51,7 +52,7 @@ std::vector<Point> piece(Cells<int> &cells, Point from, int mark, int as = 1) {
     cells.at(from) = mark;
     for (std::size_t head = 0; head < found.size(); head++) {
         for (Point d : kStraight) {
-            Point next{found[head].x + d.x, found[head].y + d.y};
+            Point next = found[head] + d;
             if (!cells.inside(next) || cells.at(next) != as) continue;
             cells.at(next) = mark;
             found.push_back(next);
@@ -67,20 +68,18 @@ int numberPieces(Cells<int> &cells, std::size_t least) {
     int largest = 0;
     std::size_t most = 0;
     int mark = 2;
-    for (int y = 0; y < cells.height(); y++) {
-        for (int x = 0; x < cells.width(); x++) {
-            if (cells.at(x, y) != 1) continue;
-            std::vector<Point> found = piece(cells, {x, y}, mark);
-            if (found.size() < least) {
-                for (Point p : found) cells.at(p) = 0;
-                continue;
-            }
-            if (found.size() > most) {
-                most = found.size();
-                largest = mark;
-            }
-            mark++;
+    for (Point at : cells.area()) {
+        if (cells.at(at) != 1) continue;
+        std::vector<Point> found = piece(cells, at, mark);
+        if (found.size() < least) {
+            for (Point p : found) cells.at(p) = 0;
+            continue;
         }
+        if (found.size() > most) {
+            most = found.size();
+            largest = mark;
+        }
+        mark++;
     }
     return largest;
 }
@@ -89,26 +88,23 @@ int numberPieces(Cells<int> &cells, std::size_t least) {
 // through the rock from all that is joined so far to the nearest piece
 // that is not, again and again. Rock marked below 0 is never dug.
 void tunnel(Cells<int> &open, int main) {
-    int w = open.width();
-    int h = open.height();
-    Cells<int> from(w, h, -1);  // Where the look came from, as y * w + x.
+    const Area inner = withinRim(open.width(), open.height());
+    constexpr Point kNowhere{-1, -1};
+    Cells<Point> from(open.width(), open.height());  // Where the look came from.
     for (;;) {
-        from.fill(-1);
+        from.fill(kNowhere);
         std::vector<Point> cells;
-        for (int y = 1; y < h - 1; y++) {
-            for (int x = 1; x < w - 1; x++) {
-                if (open.at(x, y) != main) continue;
-                from.at(x, y) = y * w + x;
-                cells.push_back({x, y});
-            }
+        for (Point at : inner) {
+            if (open.at(at) != main) continue;
+            from.at(at) = at;
+            cells.push_back(at);
         }
         std::optional<Point> found;
         for (std::size_t head = 0; head < cells.size() && !found; head++) {
-            Point at = cells[head];
             for (Point d : kStraight) {
-                Point to{at.x + d.x, at.y + d.y};
-                if (to.x < 1 || to.y < 1 || to.x >= w - 1 || to.y >= h - 1 || from.at(to) >= 0 || open.at(to) < 0) continue;
-                from.at(to) = at.y * w + at.x;
+                Point to = cells[head] + d;
+                if (!inner.has(to) || from.at(to) != kNowhere || open.at(to) < 0) continue;
+                from.at(to) = cells[head];
                 if (open.at(to) != 0) {
                     found = to;
                     break;
@@ -120,21 +116,14 @@ void tunnel(Cells<int> &open, int main) {
         // The piece found becomes part of the main one, and so does the
         // way to it.
         piece(open, *found, main, open.at(*found));
-        for (Point at = *found;;) {
-            int back = from.at(at);
-            at = {back % w, back / w};
-            if (open.at(at) == main) break;
-            open.at(at) = main;
-        }
+        for (Point at = from.at(*found); open.at(at) != main; at = from.at(at)) open.at(at) = main;
     }
 }
 
 // 1 where a cell has that mark, 0 elsewhere; a mark of 0 is no piece.
 Field marked(const Cells<int> &cells, int mark) {
     Field out(cells.width(), cells.height(), 0);
-    for (int y = 0; y < cells.height(); y++) {
-        for (int x = 0; x < cells.width(); x++) out.at(x, y) = mark != 0 && cells.at(x, y) == mark ? 1 : 0;
-    }
+    for (Point at : cells.area()) out.at(at) = mark != 0 && cells.at(at) == mark ? 1 : 0;
     return out;
 }
 
@@ -158,7 +147,7 @@ std::vector<Point> roomCells(const Dungeon::Room &room, Rng &rng) {
     for (int x = 0; x < w; x++) open.at(x, odd.y) = 1;
     // Only what the middle reaches.
     std::vector<Point> cells = piece(open, middle, 2);
-    for (Point &cell : cells) cell = {room.x + cell.x, room.y + cell.y};
+    for (Point &cell : cells) cell = cell + Point{room.x, room.y};
     return cells;
 }
 
@@ -212,11 +201,9 @@ std::string planProblem(const DungeonPlan &plan, const std::string &solid) {
     }
     Cells<int> floor(w, h, 0);
     int cells = 0;
-    for (int y = 0; y < h; y++) {
-        for (int x = 0; x < w; x++) {
-            floor.at(x, y) = open(x, y) ? 1 : 0;
-            cells += floor.at(x, y);
-        }
+    for (Point at : floor.area()) {
+        floor.at(at) = open(at.x, at.y) ? 1 : 0;
+        cells += floor.at(at);
     }
     if (static_cast<int>(piece(floor, {w / 2, h / 2}, 2).size()) != cells) return "its floor must be of one piece";
     return "";
@@ -300,14 +287,14 @@ class Digger {
     void door(Point p) { out_.tiles.at(p) = Dungeon::kDoor; }
     bool doorNear(Point p) const {
         for (Point d : kStraight) {
-            if (out_.tiles.inside(p.x + d.x, p.y + d.y) && out_.tiles.at(p.x + d.x, p.y + d.y) == Dungeon::kDoor) return true;
+            if (out_.tiles.inside(p + d) && out_.tiles.at(p + d) == Dungeon::kDoor) return true;
         }
         return false;
     }
 
     // A cell of the level, one as likely as another. (Braces throw the dice in
     // order. The arguments of a call come in any, by the compiler.)
-    Point anywhere() { return {static_cast<int>(rng_.between(0, width_ - 1)), static_cast<int>(rng_.between(0, height_ - 1))}; }
+    Point anywhere() { return {rng_.below(width_), rng_.below(height_)}; }
 
     // Cuts the level into its quarters. The ground is taken as stones, each
     // all that is nearest to one of some cells strewn over it. A quarter
@@ -326,13 +313,11 @@ class Digger {
         while (middles.size() < many) middles.push_back(anywhere());
         std::vector<std::vector<Point>> stones(many);
         Cells<int> stoneAt(width_, height_, 0);
-        for (int y = 0; y < height_; y++) {
-            for (int x = 0; x < width_; x++) {
-                auto far = [&](Point middle) { return (middle.x - x) * (middle.x - x) + (middle.y - y) * (middle.y - y); };
-                auto nearest = std::min_element(middles.begin(), middles.end(), [&](Point a, Point b) { return far(a) < far(b); }) - middles.begin();
-                stoneAt.at(x, y) = static_cast<int>(nearest);
-                stones[static_cast<std::size_t>(nearest)].push_back({x, y});
-            }
+        for (Point at : stoneAt.area()) {
+            auto far = [&](Point middle) { return (middle.x - at.x) * (middle.x - at.x) + (middle.y - at.y) * (middle.y - at.y); };
+            auto nearest = std::min_element(middles.begin(), middles.end(), [&](Point a, Point b) { return far(a) < far(b); }) - middles.begin();
+            stoneAt.at(at) = static_cast<int>(nearest);
+            stones[static_cast<std::size_t>(nearest)].push_back(at);
         }
         quarters_.fill(-1);
         auto take = [&](std::size_t index, Point from) {
@@ -341,8 +326,7 @@ class Digger {
             for (Point at : stone) quarters_.at(at) = static_cast<int>(index);
             for (Point at : stone) {
                 for (Point d : kStraight) {
-                    Point to{at.x + d.x, at.y + d.y};
-                    if (quarters_.inside(to) && quarters_.at(to) < 0) parts[index].edge.push_back(to);
+                    if (quarters_.inside(at + d) && quarters_.at(at + d) < 0) parts[index].edge.push_back(at + d);
                 }
             }
         };
@@ -359,7 +343,7 @@ class Digger {
                 if (!part.edge.empty() && (next == nullptr || static_cast<double>(part.size) / part.share < static_cast<double>(next->size) / next->share)) next = &part;
             }
             if (next == nullptr) break;
-            std::swap(next->edge[static_cast<std::size_t>(rng_.between(0, static_cast<std::int64_t>(next->edge.size()) - 1))], next->edge.back());
+            std::swap(next->edge[rng_.below(next->edge.size())], next->edge.back());
             Point at = next->edge.back();
             next->edge.pop_back();
             if (quarters_.at(at) < 0) take(static_cast<std::size_t>(next - parts.data()), at);
@@ -415,14 +399,14 @@ class Digger {
         Draft made;
         made.plan = pickPlan(index);
         if (made.plan >= 0) {
-            made.rows = turned(options_.plans[static_cast<std::size_t>(made.plan)].rows, static_cast<int>(rng_.between(0, 7)));
+            made.rows = turned(options_.plans[static_cast<std::size_t>(made.plan)].rows, rng_.below(8));
             made.width = static_cast<int>(made.rows[0].size());
             made.height = static_cast<int>(made.rows.size());
         } else if (!cavernOf(index)) {
             int most = std::max(ownOr(quarterOf(index).roomSize, options_.roomSize), 0);
-            int size = static_cast<int>(rng_.between(1, 1 + most)) * 2 + 1;
-            int stretch = static_cast<int>(rng_.between(0, 1 + size / 2)) * 2;
-            bool wide = rng_.between(0, 1) == 0;
+            int size = 3 + rng_.below(1 + most) * 2;
+            int stretch = rng_.below(2 + size / 2) * 2;
+            bool wide = rng_.below(2) == 0;
             made.width = size + (wide ? stretch : 0);
             made.height = size + (wide ? 0 : stretch);
         }
@@ -430,7 +414,7 @@ class Digger {
     }
 
     // An odd number from [low] to [high]: rooms lie at odd places.
-    int oddBetween(int low, int high) { return low + static_cast<int>(rng_.between(0, (high - low) / 2)) * 2; }
+    int oddBetween(int low, int high) { return low + rng_.below((high - low) / 2 + 1) * 2; }
 
     // Whether a rectangle is a cell away from every room.
     bool isApart(int x, int y, int width, int height) const {
@@ -469,33 +453,27 @@ class Digger {
         if (!found || !isApart(room.x, room.y, room.width, room.height)) return;
         double caves = ownOr(quarterOf(index).caves, options_.caves);
         newRegion();
-        for (int dy = 0; dy < room.height; dy++) {
-            for (int dx = 0; dx < room.width; dx++) quarters_.at(room.x + dx, room.y + dy) = index;
-        }
+        const Area ground{room.x, room.y, room.width, room.height};
+        for (Point at : ground) quarters_.at(at) = index;
         if (made.plan >= 0) {
             room.shape = Dungeon::Shape::Plan;
             digPlan(room, made.rows);
             weights_[static_cast<std::size_t>(made.plan)] /= 2;  // (So that others come too.)
         } else {
             if (caves > 0 && room.width >= 5 && room.height >= 5 && rng_.unit() < caves) room.shape = Dungeon::Shape::Cave;
-            for (int dy = 0; dy < room.height; dy++) {
-                for (int dx = 0; dx < room.width; dx++) kept_.at(room.x + dx, room.y + dy) = kRoom;
-            }
-            for (Point p : roomCells(room, rng_)) carve(p);
+            for (Point at : ground) kept_.at(at) = kRoom;
+            for (Point at : roomCells(room, rng_)) carve(at);
         }
         out_.rooms.push_back(std::move(room));
     }
 
     void digPlan(Dungeon::Room &room, const std::vector<std::string> &rows) {
-        for (int dy = 0; dy < room.height; dy++) {
-            for (int dx = 0; dx < room.width; dx++) {
-                Point p{room.x + dx, room.y + dy};
-                char c = rows[static_cast<std::size_t>(dy)][static_cast<std::size_t>(dx)];
-                bool rock = options_.solid.find(c) != std::string::npos;
-                if (c != '.' && c != '#') room.marks.push_back({p.x, p.y, c});
-                kept_.at(p) = rock ? kRock : kLasting;
-                if (!rock) carve(p);
-            }
+        for (Point at : Area{room.x, room.y, room.width, room.height}) {
+            char c = rows[static_cast<std::size_t>(at.y - room.y)][static_cast<std::size_t>(at.x - room.x)];
+            bool rock = options_.solid.find(c) != std::string::npos;
+            if (c != '.' && c != '#') room.marks.push_back({at.x, at.y, c});
+            kept_.at(at) = rock ? kRock : kLasting;
+            if (!rock) carve(at);
         }
     }
 
@@ -511,17 +489,15 @@ class Digger {
     void cavern(int index) {
         const std::optional<DungeonCavern> &options = cavernOf(index);
         if (!options) return;
+        const Area ground{1, 1, right_, bottom_};
         Cells<int> mould(width_, height_, 0);
-        for (int y = 1; y <= bottom_; y++) {
-            for (int x = 1; x <= right_; x++) {
-                Point at{x, y};
-                if (quarters_.at(at) != index) continue;
-                if (kept_.at(at) != kFree) {
-                    mould.at(at) = isOpen(at) ? 1 : 0;
-                } else {
-                    kept_.at(at) = kCavern;
-                    if (isInner(at)) mould.at(at) = kGrows;
-                }
+        for (Point at : ground) {
+            if (quarters_.at(at) != index) continue;
+            if (kept_.at(at) != kFree) {
+                mould.at(at) = isOpen(at) ? 1 : 0;
+            } else {
+                kept_.at(at) = kCavern;
+                if (isInner(at)) mould.at(at) = kGrows;
             }
         }
         Cells<int> open = grown(mould, options->open, rng_);
@@ -530,36 +506,30 @@ class Digger {
         open.fill(mould, [](int cell) { return cell == 0 ? std::optional(-1) : std::nullopt; });
         tunnel(open, main);
         newRegion();
-        for (int y = 1; y <= bottom_; y++) {
-            for (int x = 1; x <= right_; x++) {
-                if (open.at(x, y) == main) carve({x, y});
-            }
+        for (Point at : ground) {
+            if (open.at(at) == main) carve(at);
         }
         chambers(index, *options);
     }
 
     // Whether no cell around one is of another quarter.
     bool isInner(Point at) const {
-        return std::all_of(std::begin(kNeighbours), std::end(kNeighbours), [&](Point d) { return quarters_.at(at.x + d.x, at.y + d.y) == quarters_.at(at); });
+        return std::all_of(std::begin(kNeighbours), std::end(kNeighbours), [&](Point d) { return quarters_.at(at + d) == quarters_.at(at); });
     }
 
     // The largest squares of a cavern first, then smaller ones.
     void chambers(int index, const DungeonCavern &options) {
         for (int side = std::max(options.least, options.chamber); side >= options.least; side -= 2) {
-            for (int y = 1; y + side <= bottom_ + 1; y++) {
-                for (int x = 1; x + side <= right_ + 1; x++) {
-                    if (quarters_.at(x, y) == index && isApart(x, y, side, side) && isWide(x, y, side)) {
-                        out_.rooms.push_back({x, y, side, side, Dungeon::Shape::Cave, -1, index, {}});
-                    }
+            for (auto [x, y] : Area{1, 1, right_ - side + 1, bottom_ - side + 1}) {
+                if (quarters_.at(x, y) == index && isApart(x, y, side, side) && isWide({x, y, side, side})) {
+                    out_.rooms.push_back({x, y, side, side, Dungeon::Shape::Cave, -1, index, {}});
                 }
             }
         }
     }
-    bool isWide(int x, int y, int side) const {
-        for (int dy = 0; dy < side; dy++) {
-            for (int dx = 0; dx < side; dx++) {
-                if (!isOpen({x + dx, y + dy})) return false;
-            }
+    bool isWide(Area area) const {
+        for (Point at : area) {
+            if (!isOpen(at)) return false;
         }
         return true;
     }
@@ -577,7 +547,7 @@ class Digger {
     // quarter.
     void maze(Point start) {
         auto canCarve = [&](Point p, Point d) {
-            Point to{p.x + d.x * 2, p.y + d.y * 2};
+            Point to = p + d + d;
             return to.x >= 1 && to.y >= 1 && to.x <= right_ && to.y <= bottom_ && !isOpen(to) && kept_.at(to) == kFree && quarters_.at(to) == quarters_.at(start);
         };
         double winding = ownOr(quarterOf(quarters_.at(start)).winding, options_.winding);
@@ -597,27 +567,26 @@ class Digger {
                 continue;
             }
             bool on = last >= 0 && std::find(ways.begin(), ways.end(), last) != ways.end() && rng_.unit() >= winding;
-            if (!on) last = ways[static_cast<std::size_t>(rng_.between(0, static_cast<std::int64_t>(ways.size()) - 1))];
-            Point d = kStraight[last];
-            carve({cell.x + d.x, cell.y + d.y});
-            quarters_.at(cell.x + d.x, cell.y + d.y) = quarters_.at(start);
-            carve({cell.x + d.x * 2, cell.y + d.y * 2});
-            cells.push_back({cell.x + d.x * 2, cell.y + d.y * 2});
+            if (!on) last = ways[rng_.below(ways.size())];
+            Point beside = cell + kStraight[last];
+            Point next = beside + kStraight[last];
+            carve(beside);
+            quarters_.at(beside) = quarters_.at(start);
+            carve(next);
+            cells.push_back(next);
         }
     }
 
     std::vector<Connector> connectors() const {
         std::vector<Connector> found;
-        for (int y = 1; y < height_ - 1; y++) {
-            for (int x = 1; x < width_ - 1; x++) {
-                if (isOpen({x, y})) continue;
-                std::vector<int> touching;
-                for (Point d : kStraight) {
-                    int region = regions_.at(x + d.x, y + d.y);
-                    if (region >= 0) addNew(touching, region);
-                }
-                if (touching.size() >= 2) found.push_back({{x, y}, std::move(touching)});
+        for (Point at : withinRim(width_, height_)) {
+            if (isOpen(at)) continue;
+            std::vector<int> touching;
+            for (Point d : kStraight) {
+                int region = regions_.at(at + d);
+                if (region >= 0) addNew(touching, region);
             }
+            if (touching.size() >= 2) found.push_back({at, std::move(touching)});
         }
         return found;
     }
@@ -641,7 +610,7 @@ class Digger {
         std::vector<Connector> left = connectors();
         int apart = regionCount_;
         while (apart > 1 && !left.empty()) {
-            auto pick = static_cast<std::size_t>(rng_.between(0, static_cast<std::int64_t>(left.size()) - 1));
+            std::size_t pick = rng_.below(left.size());
             Point opened = left[pick].at;
             std::vector<int> joined = joinedBy(left[pick]);
             door(opened);
@@ -662,22 +631,23 @@ class Digger {
         }
     }
 
-    // Fills in the dead ends, until every corridor leads somewhere; the
-    // same trims the nooks of a cave, but never its middle, and nothing
-    // of a plan.
+    // Fills in the dead ends, each back to where it leads on, so that every
+    // corridor leads somewhere; the same trims the nooks of a cave, but never
+    // its middle, and nothing of a plan.
     void fillDeadEnds() {
         for (const Dungeon::Room &room : out_.rooms) kept_.at(room.x + room.width / 2, room.y + room.height / 2) = kLasting;
-        for (bool changed = true; changed;) {
-            changed = false;
-            for (int y = 1; y < height_ - 1; y++) {
-                for (int x = 1; x < width_ - 1; x++) {
-                    if (!isOpen({x, y}) || kept_.at(x, y) == kLasting) continue;
-                    int exits = 0;
-                    for (Point d : kStraight) exits += isOpen({x + d.x, y + d.y}) ? 1 : 0;
-                    if (exits > 1) continue;
-                    out_.tiles.at(x, y) = Dungeon::kWall;
-                    changed = true;
+        for (Point at : withinRim(width_, height_)) {
+            while (isOpen(at) && kept_.at(at) != kLasting) {
+                int exits = 0;
+                Point exit = at;
+                for (Point d : kStraight) {
+                    if (!isOpen(at + d)) continue;
+                    exits++;
+                    exit = at + d;
                 }
+                if (exits > 1) break;
+                out_.tiles.at(at) = Dungeon::kWall;
+                at = exit;
             }
         }
     }
@@ -687,22 +657,18 @@ class Digger {
     // every side.
     void tunnels() {
         Cells<int> open(width_, height_, 0);
-        for (int y = 0; y < height_; y++) {
-            for (int x = 0; x < width_; x++) {
-                if (isOpen({x, y})) {
-                    open.at(x, y) = 1;
-                } else if (kept_.at(x, y) == kRock) {
-                    open.at(x, y) = -1;
-                }
+        for (Point at : open.area()) {
+            if (isOpen(at)) {
+                open.at(at) = 1;
+            } else if (kept_.at(at) == kRock) {
+                open.at(at) = -1;
             }
         }
         int main = numberPieces(open, 1);
         if (main == 0) return;
         tunnel(open, main);
-        for (int y = 0; y < height_; y++) {
-            for (int x = 0; x < width_; x++) {
-                if (open.at(x, y) == main && !isOpen({x, y})) carve({x, y});
-            }
+        for (Point at : open.area()) {
+            if (open.at(at) == main && !isOpen(at)) carve(at);
         }
     }
 
@@ -712,23 +678,20 @@ class Digger {
     // little further in: the door leads through the rock to them.
     void loops() {
         std::vector<Point> walls;
-        for (int y = 1; y < height_ - 1; y++) {
-            for (int x = 1; x < width_ - 1; x++) {
-                if (!isOpen({x, y})) walls.push_back({x, y});
-            }
+        for (Point at : withinRim(width_, height_)) {
+            if (!isOpen(at)) walls.push_back(at);
         }
-        for (std::size_t i = walls.size(); i > 1; i--) {
-            std::swap(walls[i - 1], walls[static_cast<std::size_t>(rng_.between(0, static_cast<std::int64_t>(i) - 1))]);
-        }
-        Cells<int> steps(width_, height_, -1);
+        for (std::size_t i = walls.size(); i > 1; i--) std::swap(walls[i - 1], walls[rng_.below(i)]);
+        Cells<int> seen(width_, height_, 0);
+        int looks = 0;
         for (Point wall : walls) {
             if (doorNear(wall) || kept_.at(wall) == kRock || kept_.at(wall) == kCavern) continue;
             for (int i = 0; i < 2; i++) {
-                Point way = kStraight[i], back{-way.x, -way.y}, side = kStraight[1 - i];
-                if (isOpen({wall.x + side.x, wall.y + side.y}) || isOpen({wall.x - side.x, wall.y - side.y})) continue;
+                Point way = kStraight[i], back = Point{} - way, side = kStraight[1 - i];
+                if (isOpen(wall + side) || isOpen(wall - side)) continue;
                 Point from = through(wall, way);
                 Point to = through(wall, back);
-                if (!isOpen(from) || !isOpen(to) || isNear(from, to, steps)) continue;
+                if (!isOpen(from) || !isOpen(to) || isNear(from, to, seen, ++looks)) continue;
                 lead(wall, way);
                 lead(wall, back);
                 door(wall);
@@ -741,33 +704,33 @@ class Digger {
     // not too thick, the open one behind it.
     Point through(Point at, Point way) const {
         for (int i = 0; i < 6; i++) {
-            at = {at.x + way.x, at.y + way.y};
+            at = at + way;
             if (kept_.at(at) != kCavern || isOpen(at)) break;
         }
         return at;
     }
     // Digs from a wall on to the next open cell in a direction.
     void lead(Point wall, Point way) {
-        for (Point at{wall.x + way.x, wall.y + way.y}; !isOpen(at); at = {at.x + way.x, at.y + way.y}) carve(at);
+        for (Point at = wall + way; !isOpen(at); at = at + way) carve(at);
     }
 
     // Whether one open cell is within loopLength steps of another along
-    // the four directions. [steps] is room to work in.
-    bool isNear(Point from, Point to, Cells<int> &steps) const {
-        steps.fill(-1);
-        steps.at(from) = 0;
+    // the four directions. [seen] is what looks before saw, each marked with
+    // its number: this one's is [look].
+    bool isNear(Point from, Point to, Cells<int> &seen, int look) const {
+        seen.at(from) = look;
         std::vector<Point> frontier{from};
-        for (std::size_t head = 0; head < frontier.size(); head++) {
-            Point at = frontier[head];
-            int taken = steps.at(at);
-            if (taken >= options_.loopLength) return false;
-            for (Point d : kStraight) {
-                Point next{at.x + d.x, at.y + d.y};
-                if (!isOpen(next) || steps.at(next) >= 0) continue;
-                if (next == to) return true;
-                steps.at(next) = taken + 1;
-                frontier.push_back(next);
+        std::vector<Point> next;
+        for (int steps = 0; steps < options_.loopLength; steps++) {
+            next.clear();
+            for (Point at : frontier) {
+                for (Point d : kStraight) {
+                    if (!isOpen(at + d) || std::exchange(seen.at(at + d), look) == look) continue;
+                    if (at + d == to) return true;
+                    next.push_back(at + d);
+                }
             }
+            std::swap(frontier, next);
         }
         return false;
     }
@@ -776,19 +739,17 @@ class Digger {
     // of them where there is more than one, so that a wall between two is
     // all of one.
     void face() {
-        for (int y = 0; y < height_; y++) {
-            for (int x = 0; x < width_; x++) {
-                int quarter = quarters_.at(x, y);
-                if (out_.tiles.at(x, y) != Dungeon::kFloor) {
-                    int first = static_cast<int>(options_.quarters.size());
-                    for (Point d : kNeighbours) {
-                        Point by{x + d.x, y + d.y};
-                        if (out_.tiles.inside(by) && out_.tiles.at(by) == Dungeon::kFloor) first = std::min(first, quarters_.at(by));
-                    }
-                    if (first < static_cast<int>(options_.quarters.size())) quarter = first;
+        for (Point at : quarters_.area()) {
+            int quarter = quarters_.at(at);
+            if (out_.tiles.at(at) != Dungeon::kFloor) {
+                int first = static_cast<int>(options_.quarters.size());
+                for (Point d : kNeighbours) {
+                    Point by = at + d;
+                    if (out_.tiles.inside(by) && out_.tiles.at(by) == Dungeon::kFloor) first = std::min(first, quarters_.at(by));
                 }
-                out_.quarters.at(x, y) = quarter;
+                if (first < static_cast<int>(options_.quarters.size())) quarter = first;
             }
+            out_.quarters.at(at) = quarter;
         }
     }
 
@@ -814,13 +775,11 @@ Dungeon dungeon(int width, int height, Rng &rng, const DungeonOptions &options) 
 
 Field blob(int width, int height, Rng &rng) {
     Cells<int> mould(width, height, 0);
-    for (int y = 0; y < height; y++) {
-        for (int x = 0; x < width; x++) {
-            // How far off the middle, of the way to the edge.
-            double across = (2 * x + 1 - width) / (width - 1.0);
-            double down = (2 * y + 1 - height) / (height - 1.0);
-            if (across * across + down * down < 1) mould.at(x, y) = kGrows;
-        }
+    for (Point at : mould.area()) {
+        // How far off the middle, of the way to the edge.
+        double across = (2 * at.x + 1 - width) / (width - 1.0);
+        double down = (2 * at.y + 1 - height) / (height - 1.0);
+        if (across * across + down * down < 1) mould.at(at) = kGrows;
     }
     Cells<int> open = grown(mould, 0.55, rng);
     return marked(open, numberPieces(open, 1));

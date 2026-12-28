@@ -5,6 +5,14 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.251.0 (2026-12-28)
+
+- `screen.lay` draws a map's field of numbers over a rectangle of cells, each number by the look that a map has for it, in one call.
+- `rl.light` adds lights to a light that it gave before, so what stands still is worked out once.
+- `rl.around` gives the cells within so many steps of one.
+- `rl.dungeon` takes half the time that it took, and `rl.light` less than half, for the same levels and the same light.
+- `--frames` or `--monkey` with no number after it shows the usage, where it counted as 0.
+
 ## 0.250.0 (2026-12-28)
 
 - In the voxel view a side of a tile that looks out of a lamp's own cell is as dark as those beside it: it shone.
