@@ -8,7 +8,7 @@ import voxel;
 import outputs.moments;
 import rl;
 
-var passing = [];  // What shows: [since, for how many seconds, how it is drawn], a fun(seconds, part of them, over): see put.
+var passing = [];  // What shows: [since, for how many seconds, how it is drawn, a fun(seconds, part of them, over), and after what wait].
 var dark = [=];    // When the cells that are kept dark come to be seen: by [x, y] as text.
 var last = false;  // Whether anything showed when the picture was last made.
 var stirred = [];  // The rings on the water that run once, as voxel.rings is told them,
@@ -18,7 +18,12 @@ def AT_ONCE = 4;   // and those that begin with fewer between them are one.
 def FEET = 7;      // So many voxels out it begins about who makes it, and shows at once.
 
 // Something shows `wait` seconds from now, for so many seconds.
-fun shows(wait, seconds, draw) { passing->push([moments.now() + wait, seconds, draw]); }
+fun shows(wait, seconds, draw) { passing->push([nil, seconds, draw, wait]); }
+// Since when: what is told of between two pictures begins with the next.
+fun since(one) {
+  if one[0] == nil { one[0] = moments.now() + one[3]; }
+  return one[0];
+}
 
 // A model on a cell for one round of it, a tick for every pose of a figure.
 fun plays(model, x, y, z, turn, look, wait) {
@@ -32,11 +37,12 @@ fun rises(lies, x, y, z, by, seconds) {
   shows(0, seconds, fun(time, part, over) { voxel.put(lies[0], x, y, z + over(x, y) + math.round(by * part), lies[1], "lit", 0, 0); });
 }
 // What flies (forms.flight) goes from a cell to another; the end of a long
-// one follows a cell behind.
-fun flies(flight, from, to, wait, seconds) {
+// one follows a cell behind. (It shows a hair longer than the turn waits for it,
+// so that what comes of it follows at once.)
+fun flies(flight, from, to, seconds) {
   var way = [math.sign(to[0] - from[0]), math.sign(to[1] - from[1])];
-  shows(wait, seconds, fun(time, part, over) {
-    var along = fun(one, other) { return one + (other - one) * part; };
+  shows(0, seconds + 0.001, fun(time, part, over) {
+    var along = fun(one, other) { return one + (other - one) * math.min(1, time / seconds); };
     var x = along(from[0], to[0]);
     var y = along(from[1], to[1]);
     var z = flight.rise + math.round(along(over(from[0], from[1]), over(to[0], to[1])));
@@ -47,7 +53,7 @@ fun flies(flight, from, to, wait, seconds) {
   });
 }
 // A cell lights up in a colour.
-fun lights(x, y, color, wait, seconds) { shows(wait, seconds, fun(time, part, over) { voxel.mark(x, y, color); }); }
+fun lights(x, y, color, seconds) { shows(0, seconds, fun(time, part, over) { voxel.mark(x, y, color); }); }
 // A cell stays dark for so many seconds.
 fun hides(x, y, seconds) {
   dark["%(x),%(y)"] = moments.now() + seconds;
@@ -83,7 +89,7 @@ fun rings() { return falling .. stirred; }
 fun goes() {
   var clock = moments.now();
   stirred = for one in stirred { if clock < (one[3] + RUNS) * moments.TICK { one } };
-  passing = for one in passing { if clock < one[0] + one[1] { one } };
+  passing = for one in passing { if clock < since(one) + one[1] { one } };
   if #passing == 0 { dark = [=]; }
   var had = last;
   last = #passing > 0;
@@ -92,7 +98,7 @@ fun goes() {
 // Puts it all into the picture, as high as all is that is `over` a cell, a fun(x, y).
 fun put(over) {
   for one in passing {
-    var time = moments.now() - one[0];
+    var time = moments.now() - since(one);
     if time >= 0 { one[2](time, time / one[1], over); }
   }
 }

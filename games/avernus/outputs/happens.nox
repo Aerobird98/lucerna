@@ -18,20 +18,14 @@ def FACE = -2;  // and so high the face of the water is.
 
 fun seen(world, x, y) { return world->layer("seen")->get(x, y) == 1; }
 
-// Cells light up, each `step` seconds after the one before.
-fun lights(world, cells, color, wait, step) {
-  for i, cell in cells {
-    if seen(world, cell[0], cell[1]) { passing.lights(cell[0], cell[1], color, wait + step * i, PACE.flash); }
-  }
-}
 // Fire bursts on a cell and runs over all of them, later the farther.
-fun burst(world, middle, cells, wait) {
-  if seen(world, middle[0], middle[1]) { passing.plays(forms.air("burst"), middle[0], middle[1], 0, 0, "lit", wait); }
+fun burst(world, middle, cells) {
+  if seen(world, middle[0], middle[1]) { passing.plays(forms.air("burst"), middle[0], middle[1], 0, 0, "lit", 0); }
   for cell in cells {
     if not seen(world, cell[0], cell[1]) { continue; }
     var far = rl.steps(cell[0], cell[1], middle[0], middle[1]);
     var flames = forms.fire(cell[0], cell[1]);
-    passing.plays(flames[0], cell[0], cell[1], 0, flames[1], "lit", wait + far * moments.POSE);
+    passing.plays(flames[0], cell[0], cell[1], 0, flames[1], "lit", far * moments.POSE);
   }
 }
 // Someone or something comes to a cell, `wait` seconds from now: where water is a
@@ -57,14 +51,14 @@ def HAPPENS = [
     var to = about.path[-1];
     var what = about.item or [key = about.bolt];
     var takes = PACE.flight * #about.path;
-    passing.flies(forms.flight(what, to[0] - from[0], to[1] - from[1]), from, to, about.wait, takes);
-    if about.item != nil { comes(world, to[0], to[1], about.wait + takes); }
+    passing.flies(forms.flight(what, to[0] - from[0], to[1] - from[1]), from, to, takes);
+    if about.item != nil { comes(world, to[0], to[1], takes); }
   },
   flashes = fun(world, about) {
     // Whoever is hit blazes itself, when the blow is there, and the ground
     // under it does not.
     if about.by != nil {
-      if about.who != nil { wounds.hurts(about.who, about.by, math.max(about.wait, poses.hits(about.by))); }
+      if about.who != nil { wounds.hurts(about.who, about.by, poses.hits(about.by)); }
       return;
     }
     var middle = about.cells[#about.cells \ 2];
@@ -74,12 +68,14 @@ def HAPPENS = [
       }
       return;
     }
-    lights(world, about.cells, looks.flash(about), about.wait, about.step or 0);
-    if about.bolt == "fireball" { burst(world, middle, about.cells, about.wait); }
+    for cell in about.cells {
+      if seen(world, cell[0], cell[1]) { passing.lights(cell[0], cell[1], looks.flash(about), PACE.flash); }
+    }
+    if about.bolt == "fireball" { burst(world, middle, about.cells); }
     // A flask: what was in it flies to all sides.
-    if about.item != nil and seen(world, middle[0], middle[1]) { wounds.bursts("flask", middle[0], middle[1], looks.flash(about), about.wait); }
+    if about.item != nil and seen(world, middle[0], middle[1]) { wounds.bursts("flask", middle[0], middle[1], looks.flash(about)); }
   },
-  explode = fun(world, about) { if #about.cells > 0 { burst(world, about.cells[0], about.cells, 0); } },
+  explode = fun(world, about) { if #about.cells > 0 { burst(world, about.cells[0], about.cells); } },
   // A light stands up over the head of one that has seen the hero.
   notices = fun(world, about) {
     var who = about.who;
@@ -106,7 +102,7 @@ def HAPPENS = [
     if about.x != nil { ring(world, "trap", about.x, about.y, 0); }
   },
   pod = fun(world, about) {
-    if about.at != nil and seen(world, about.at.x, about.at.y) { wounds.bursts(about.pod, about.at.x, about.at.y, "lit", 0); }
+    if about.at != nil and seen(world, about.at.x, about.at.y) { wounds.bursts(about.pod, about.at.x, about.at.y, "lit"); }
   },
   dies = fun(world, about) {
     if about.who != nil { wounds.falls(about.who); }
@@ -119,7 +115,7 @@ def HAPPENS = [
     var who = about.who;
     if who == nil { return; }
     var far = [who.x - about.from[0], who.y - about.from[1]];
-    passing.flies(forms.flight([key = "blink"], far[0], far[1]), about.from, [who.x, who.y], 0, PACE.sight.flight);
+    passing.flies(forms.flight([key = "blink"], far[0], far[1]), about.from, [who.x, who.y], PACE.sight.flight);
   },
   // A map is read: what it shows comes to be seen outward from the hero.
   mapped = fun(world, about) {

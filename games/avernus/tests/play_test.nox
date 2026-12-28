@@ -49,13 +49,12 @@ fun testTheActionsMakeTheGameAgain() {
 }
 
 fun testAGameToTryThingsOutStartsAsAsked() {
-  var game = play.Game(5, [depth = 3, items = ["healing"]], []);
+  var game = play.Game(5, [depth = 3, items = ["healing", "slowwand", "javelins"]], []);
   assert(game.level.depth == 3);
-  var has = false;
-  for item in game.hero.backpack {
-    if item.key == "healing" { has = true; }
-  }
-  assert(has, "no potion of healing in the pack");
+  var has = for item in game.hero.backpack[#rules.hero.starts:] { item };
+  assert((for item in has { item.key })->join(" ") == "healing slowwand javelins", "the hero has %(for item in has { item.key })");
+  // (To be tried out: a wand is not spent, and of what is thrown there is enough.)
+  assert(has[1].charges > 0 and has[2].count > 1, "%(has[1].charges) charges, %(has[2].count) javelins");
 }
 
 fun testHealingHealsOnlyTheHurt() {
@@ -156,7 +155,7 @@ fun testLightningRunsThroughWater() {
   var monster = scene.put(game, "goblin", hero.x + 3, hero.y);
   monster.hp = 100;
   hero.hp = 100;
-  elements.discharge(game, nil, hero.x, hero.y, 0);
+  elements.discharge(game, nil, hero.x, hero.y);
   assert(monster.hp < 100, "the water did not carry it");
   assert(hero.hp < 100, "it spared the hero standing in it");
 }
@@ -195,7 +194,7 @@ fun testAnEelUnderWaterIsNotSeenNorReached() {
 fun testLightningDoesNoHarmToAnElectricEel() {
   var game = scene.alone(2);
   var under = eel(game, "electriceel");
-  elements.discharge(game, nil, under.x, under.y, 0);
+  elements.discharge(game, nil, under.x, under.y);
   assert(under.hp == under.maxHp, "hp %(under.hp)");
 }
 
@@ -794,7 +793,7 @@ fun testABlowOnOneOffItsGuard() {
   var game = scene.alone(2);
   var hero = game.hero;
   var troll = scene.put(game, "troll", hero.x + 1, hero.y);
-  var how = [accuracy = 0, damage = [2, 2], sure = false, wait = 0];
+  var how = [accuracy = 0, damage = [2, 2], sure = false];
   var after = fun(ready) {
     troll.hp = troll.maxHp;
     troll.asleep = false;

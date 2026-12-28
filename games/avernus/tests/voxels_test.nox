@@ -666,6 +666,48 @@ fun testAPressDoesTheSameInBothViews() {
   assert(asked[0]->join() == asked[1]->join(), "in tiles %(asked[0]), in voxels %(asked[1])");
 }
 
+// What flies is in every picture until what comes of it is, however many there
+// are in a second, and is no longer aimed.
+fun testWhatFliesShowsUntilItIsThere() {
+  var frame = layout.lay("keys", 80, 34);
+  screen.open([cols = frame.cols, rows = frame.rows]);
+  settings.set("view", "voxels");
+  var time = 0;
+  for i in range(18) {
+    var far = 1 + i % 6;
+    var step = [1 / 60, 1 / 80, 1 / 120][i \ 6];
+    var played = session.Session();
+    played->adopt(scene.alone(8));
+    var hero = played.game.hero;
+    hero.backpack = [items.Item("poisonstaff")];
+    var seen = sights.Sights(played->place());
+    played.waited = fun(seconds) { seen->update(seconds); };
+    screens.begin(played, seen, [=], false);
+    screens.draw(time, nil);
+    var still = voxel.count();
+    played->offer();
+    screens.show(pointing.aim(played, "use", 0));
+    screens.front().x = hero.x + far;
+    screens.front().y = hero.y;
+    screens.key("enter");
+    var pictures = 0;
+    for frame in range(40) {
+      played->attend();
+      played->obey();
+      played->advance(step);
+      time += step;
+      screens.settle();
+      screens.draw(time, nil);
+      if not played->state().acting { continue; }
+      pictures += 1;
+      assert(screens.front() == nil, "what flies is still aimed");
+      assert(voxel.count() > still, "%(far) cells away nothing flies in picture %(pictures), of %(step) seconds");
+    }
+    assert(math.abs(pictures * step - far * rules.pace.flight) <= step + 0.001 and voxel.count() == still, "%(far) cells away it flies in %(pictures) pictures, and %(voxel.count() - still) are left");
+  }
+  settings.set("view", nil);
+}
+
 // Both views look where the eye does: moved by hand what they show goes with
 // the hand, a cursor brings what it is on into sight, and both are back at the
 // hero in the end.
@@ -765,9 +807,9 @@ fun happening() {
   var item = [key = "healing", category = "potion", seems = "crimson"];
   var around = rl.around(x, y, 1);
   return [world, hero, [
-    ["aims", [who = hero, x = x + 1, y = y]], ["flies", [from = [x, y], path = [[x + 1, y], [x + 2, y]], bolt = "firebolt", wait = 0]], ["flies", [from = [x, y], path = [[x + 1, y]], item = [key = "sword", category = "weapon"], wait = 0.1]],
-    ["flashes", [cells = around, bolt = "fireball", wait = 0]], ["flashes", [cells = around, item = item, wait = 0]], ["flashes", [cells = around, flash = "current", wait = 0]],
-    ["flashes", [cells = [[x, y]], flash = "hurt", who = hero, by = [x = x + 1, y = y], wait = 0]], ["explode", [cells = around]], ["explode", [cells = []]], ["notices", [who = hero]], ["afflicted", [who = hero, condition = "wet", fresh = true]],
+    ["aims", [who = hero, x = x + 1, y = y]], ["flies", [from = [x, y], path = [[x + 1, y], [x + 2, y]], bolt = "firebolt"]], ["flies", [from = [x, y], path = [[x + 1, y]], item = [key = "sword", category = "weapon"]]],
+    ["flashes", [cells = around, bolt = "fireball"]], ["flashes", [cells = around, item = item]], ["flashes", [cells = around, flash = "current", wait = 0]],
+    ["flashes", [cells = [[x, y]], flash = "hurt", who = hero, by = [x = x + 1, y = y]]], ["explode", [cells = around]], ["explode", [cells = []]], ["notices", [who = hero]], ["afflicted", [who = hero, condition = "wet", fresh = true]],
     ["pickup", [who = hero, at = [x = x, y = y], item = item]], ["splashes", [at = [x = x, y = y]]], ["trap", [x = x, y = y]], ["pod", [at = [x = x, y = y], pod = "pods"]], ["heals", [who = hero]],
     ["teleported", [who = hero, from = [x + 3, y]]], ["mapped", [at = [x = x, y = y], cells = around]], ["makes", [who = hero, move = "howl", cry = true]], ["alarm", [x = x, y = y]], ["level", [depth = 2]]
   ]];
@@ -930,7 +972,7 @@ fun testTheAirOverAPoolIsHigher() {
       made.game->afflict(made.hero, "floating", 99);
       made.hero.x += 1;
       made.shows(0);
-    }, moment = fun(made, x, y) { voxels.happens(made.world, "explode", [cells = [[x, y]]]); }, flies = fun(made, x, y) { voxels.happens(made.world, "flies", [from = [x, y], path = [[x, y]], bolt = "firebolt", wait = 0]); }
+    }, moment = fun(made, x, y) { voxels.happens(made.world, "explode", [cells = [[x, y]]]); }, flies = fun(made, x, y) { voxels.happens(made.world, "flies", [from = [x, y], path = [[x, y]], bolt = "firebolt"]); }
   ] {
     // (Fifteen voxels are two rows here.)
     var higher = high("topbasin", does) - high("water", does);
@@ -982,14 +1024,13 @@ fun testWhatFallsIntoWaterStirsIt() {
   var flies = fun(what, to) {
     what.from = [x, y];
     what.path = [[x + 1, y], [to, y]];
-    what.wait = 0.3;
     assert(voxels.happens(made.world, "flies", what));
     return rings();
   };
   var sword = [key = "sword", category = "weapon"];
   assert(#flies([item = sword], x + 1) == 0 and #flies([bolt = "firebolt"], x + 2) == 0);
   assert(#flies([item = sword], x + 2) == 1, "%(rings())");
-  assert(passing.rings()[0][3] * moments.TICK >= 0.3 + 2 * rules.pace.flight, "it is stirred before it falls there");
+  assert(passing.rings()[0][3] * moments.TICK >= 2 * rules.pace.flight, "it is stirred before it falls there");
   moments.forget();
   made.world->layer("seen")->set(x + 2, y, 0);
   assert(#flies([item = sword], x + 2) == 0, "a ring where nothing is seen");
@@ -1090,7 +1131,7 @@ fun testBothViewsHoldTheTurnsAsLong() {
     views.now().draw(world, 10, 0, 60, 34, 0);
     var shown = sights.Sights(world);
     var steps = [];
-    for event in [["notices", [who = hero]], ["flashes", [cells = [[hero.x, hero.y]], flash = "hit", who = hero, by = [x = hero.x + 1, y = hero.y], wait = 0.1]], ["flies", [from = [hero.x, hero.y], path = [[hero.x + 1, hero.y], [hero.x + 2, hero.y]], bolt = "venom", wait = 0]]] {
+    for event in [["notices", [who = hero]], ["flashes", [cells = [[hero.x, hero.y]], flash = "hit", who = hero, by = [x = hero.x + 1, y = hero.y]]], ["flies", [from = [hero.x, hero.y], path = [[hero.x + 1, hero.y], [hero.x + 2, hero.y]], bolt = "venom"]]] {
       world->tell(event[0], event[1]);
       world->deliver();
       var count = 0;

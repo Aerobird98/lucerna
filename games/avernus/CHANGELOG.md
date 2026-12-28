@@ -4,6 +4,12 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.253.0 (2026-12-28)
+
+- What comes of a throw, a shot or a spell is seen, heard and told when it is there, where fire burnt and a flask broke before anything had flown.
+- Lightning lights up its whole line at once.
+- A wand in the pack of a game to try things out holds its charges, where it was spent.
+
 ## 0.252.4 (2026-12-28)
 
 - The hero that plays by itself judges a bow in a vault by how it shoots, where it judged it by a blow with it.

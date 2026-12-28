@@ -55,7 +55,9 @@ class Actor {
 // Whatever shows what an action did (a flash, a missile in flight: see
 // lib/stage.nox) can hold the loop, through `held`. The loop stops after
 // that action, and the turns go on only when nothing holds it, so the
-// game's rules never depend on the frame rate.
+// game's rules never depend on the frame rate. An action that lets something
+// fly stops in the midst of it (`rest`), and what comes of the flight comes
+// when it is there.
 class Loop {
   var game;  // Handed to every nextAction and perform.
   var actors = [];
@@ -70,6 +72,7 @@ class Loop {
   var frees = 0;    // Its free actions so far this turn (see FREE).
   var _fiber;
   var _waiting = true;
+  var _acting;  // Whose action is on its way.
   var _stopped = false;
 
   fun init(self, game) {
@@ -97,6 +100,7 @@ class Loop {
   // again.
   fun restart(self) {
     self._waiting = true;
+    self._acting = nil;
     self._fiber = fiber(fun() { self->_run(); });
   }
   // No more turns, from the end of the action going on: for a new level.
@@ -109,6 +113,14 @@ class Loop {
   // has yet to begin.
   fun waiting(self) { return self._waiting and not self->busy(); }
 
+  // For an action, in the midst of it: waits until nothing holds the loop. (There
+  // is nothing to wait for where no action of this loop is on its way.)
+  fun rest(self) {
+    if self._acting != nil and self->busy() { yield; }
+  }
+  // Whose action is on its way, or nil: between two updates, one that rests.
+  fun acting(self) { return self._acting; }
+
   // Every frame: waits while the loop is held (and says so to `waited`,
   // with the time gone by), or else runs the turns until an actor waits
   // or an action leaves the loop held. Gives back whether anything was
@@ -116,7 +128,7 @@ class Loop {
   fun update(self, seconds) {
     if self->busy() {
       if self.waited != nil { self.waited(seconds); }
-      return false;
+      if self->busy() { return false; }
     }
     var before = self.acts + self.rounds;
     if self._fiber != nil and not self._fiber->done() { self._fiber(); }
@@ -166,9 +178,11 @@ class Loop {
         continue;  // Ask again: the same actor, the same turn.
       }
 
+      self._acting = actor;
       var result = action->perform(self.game, actor);
-      self.acts += 1;
       for result.instead != nil { result = result.instead->perform(self.game, actor); }
+      self._acting = nil;
+      self.acts += 1;
       if not result.ok {
         if self.onFail != nil { self.onFail(actor, result.why); }
         // An order that cannot be carried out costs nothing: its actor is

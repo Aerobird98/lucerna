@@ -101,10 +101,44 @@ shown->draw(nil);
 screen.put(0, 0, "x");
 loop->update(0.05);
 assert(loop->busy() and rat.x == before);
+// (The turns go on in the very update in which it is over.)
 loop->update(0.06);
-assert(not loop->busy());
+assert(not loop->busy() and loop->waiting());
+
+// An action that lets something fly rests in the midst of it, also one done in
+// the place of another: what comes of it comes when that is there.
+var landed = 0;
+class Throw {
+  fun perform(self, game, actor) {
+    shown->show(stage.Flash(1, 1, "#ff0000", 0.1));
+    loop->rest();
+    landed += 1;
+    return turn.succeed();
+  }
+}
+class Toss {
+  fun perform(self, game, actor) { return turn.instead(Throw()); }
+}
+hero.order = Toss();
+var acts = loop.acts;
 loop->update(0.016);
-assert(loop->waiting());
+assert(loop->acting() == hero and not loop->waiting() and landed == 0 and loop.acts == acts);
+loop->update(0.05);
+assert(loop->acting() == hero and landed == 0);
+loop->update(0.06);
+assert(landed == 1 and loop->acting() == nil and loop->waiting() and loop.acts > acts);
+// (With no action on its way there is nothing to wait for.)
+shown->show(stage.Flash(1, 1, "#ff0000", 0.1));
+loop->rest();
+shown->clear();
+// A loop begun anew has nothing on its way.
+hero.order = Throw();
+loop->update(0.016);
+loop->restart();
+shown->clear();
+assert(loop->acting() == nil);
+loop->update(0.016);
+assert(loop->waiting() and landed == 1);
 
 // The dead leave the loop.
 rat.hp = 0;

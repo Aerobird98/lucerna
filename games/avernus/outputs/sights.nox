@@ -131,22 +131,18 @@ SIGHTS = [
   level = fun(sights, about) { sights->clear(); },
   // A thing in flight, the same for whatever flies (thrown, shot or
   // cast): its sign goes along the cells of a path, one every
-  // rules.pace.flight seconds, after waiting `wait` seconds.
+  // rules.pace.flight seconds.
   flies = fun(sights, about) {
     var look = looks.flight(about);
-    var missile = stage.Missile(about.path, look[0], look[1], rules.pace.flight);
-    missile.wait = about.wait;
-    sights->show(missile);
+    sights->show(stage.Missile(about.path, look[0], look[1], rules.pace.flight));
   },
   // Cells light up in a colour where the hero sees them: a blow, a bolt
-  // and where it bursts, lightning, a flask that shatters. [cells, wait,
-  // step, and what they are of: bolt, item or flash]: each cell `step`
-  // seconds after the one before (0 if left out).
+  // and where it bursts, lightning, a flask that shatters. [cells, what they
+  // are of: bolt, item or flash, and wait: the seconds until then, if any].
   flashes = fun(sights, about) {
-    var step = about.step or 0;
     var color = looks.flash(about);
-    for i, cell in about.cells {
-      if sights->seen(cell[0], cell[1]) { sights->flash(cell[0], cell[1], color, about.wait + step * i); }
+    for cell in about.cells {
+      if sights->seen(cell[0], cell[1]) { sights->flash(cell[0], cell[1], color, about.wait or 0); }
     }
   },
   // A monster notices the hero: "!" above it.

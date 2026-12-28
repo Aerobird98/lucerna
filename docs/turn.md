@@ -59,6 +59,8 @@ An action is any object with `perform(game, actor)`, which gives back one of the
 | `loop->stop()` | Ends the loop after the action going on, for a new level. |
 | `loop->busy()` | Whether the loop is held (see [The hold](#the-hold)). |
 | `loop->waiting()` | Whether the loop waits for an actor's (the player's) next action, or has yet to begin. |
+| `loop->rest()` | For an action, in the midst of it: waits until nothing holds the loop (see [The hold](#the-hold)). |
+| `loop->acting()` | The actor whose action rests so, or nil. |
 | `loop->led()` | Whether any actor in the loop takes orders. |
 | `loop.onFail` | A `fun(actor, why)`, called when an action fails. |
 | `loop.onAct` | A `fun(actor)`, called after every turn spent: for what happens once a turn, such as healing. |
@@ -79,6 +81,10 @@ The loop draws nothing itself, but it waits for whoever does.
 While `loop.held()` gives true, no turn runs, and `loop.waited(seconds)` is called at each `update` instead.
 The loop stops after the action that left it held and goes on when it is let go.
 So the rules never depend on the frame rate.
+
+An action that lets something fly calls `loop->rest()` once that is shown.
+It goes on when the missile is there, so nobody is hurt, and nothing burns, before that.
+With nothing holding the loop, `rest` does nothing: a game that no one watches goes the same.
 
 The effects themselves are in the [stage](stage.md) module:
 
