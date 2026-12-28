@@ -4,6 +4,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <fstream>
 #include <iostream>
@@ -16,7 +17,17 @@
 
 using namespace lucerna;
 
-static void look(SDL_Window *window, SDL_Renderer *renderer, const std::string &cube) {
+// What the window shows, pixel by pixel.
+static std::vector<std::uint8_t> pixels(SDL_Renderer *renderer) {
+    SDL_Surface *shown = SDL_RenderReadPixels(renderer, nullptr);
+    if (shown == nullptr) return {};
+    auto *first = static_cast<std::uint8_t *>(shown->pixels);
+    std::vector<std::uint8_t> bytes(first, first + static_cast<std::ptrdiff_t>(shown->pitch) * shown->h);
+    SDL_DestroySurface(shown);
+    return bytes;
+}
+
+static void look(SDL_Window *window, SDL_Renderer *&renderer, const std::string &cube) {
     // A font of blocks, 2 by 3 pixels each.
     std::string error;
     std::vector<std::uint8_t> white(32 * 48 * 4, 255);
@@ -72,6 +83,57 @@ static void look(SDL_Window *window, SDL_Renderer *renderer, const std::string &
     SDL_SyncWindow(window);
     expect(changes(), "and so has a window of another size");
     expect(!changes(), "once");
+
+    // A lost graphics device takes the renderer's textures with it: another
+    // renderer shows the same picture, the cube too.
+    std::vector<std::uint8_t> before = pixels(renderer);
+    SDL_DestroyRenderer(renderer);
+    renderer = SDL_CreateRenderer(window, nullptr);
+    view.drawWith(renderer);
+    expect(changes(), "another renderer has the picture drawn anew");
+    expect(pixels(renderer) == before, "and shows what the last one did");
+}
+
+// Every glyph shows as it is in the font, to the pixel, wherever it lies in
+// the atlas.
+static void letters(SDL_Window *window, SDL_Renderer *renderer) {
+    // 16 by 16 glyphs of 8 by 8 pixels, each a pattern of its own (the space none).
+    std::string error;
+    std::vector<std::uint8_t> drawn(128 * 128 * 4, 255);
+    for (int y = 0; y < 128; y++) {
+        for (int x = 0; x < 128; x++) {
+            int which = y / 8 * 16 + x / 8;
+            bool there = which != ' ' && (which >> (x + y) % 8 & 1) != 0;
+            drawn[(y * 128 + x) * 4 + 3] = there ? 255 : 0;
+        }
+    }
+    View view(renderer, *Font::fromPixels(drawn.data(), 128, 128, error));
+    const std::vector<char32_t> &chars = view.font().chars();
+    Grid grid(16, 16);
+    for (std::size_t i = 0; i < chars.size(); i++) grid.put(static_cast<int>(i % 16), static_cast<int>(i / 16), chars[i], kWhite);
+    for (int side : {130, 400}) {
+        SDL_SetWindowSize(window, side, side);
+        SDL_SyncWindow(window);
+        expect(view.draw(grid, {}, {}, {}, 0), "the glyphs are drawn");
+        SDL_Surface *shown = SDL_RenderReadPixels(renderer, nullptr);
+        int cell = view.cellSize();
+        Atlas atlas(view.font(), cell / view.unit());
+        int wrong = 0;
+        for (int y = 0; y < 16 * cell; y++) {
+            for (int x = 0; x < 16 * cell; x++) {
+                std::size_t which = static_cast<std::size_t>(y / cell) * 16 + x / cell;
+                if (which >= chars.size()) continue;
+                int slot = atlas.slot(chars[which]);
+                std::size_t at = static_cast<std::size_t>(atlas.slotY(slot) + y % cell) * atlas.width() + atlas.slotX(slot) + x % cell;
+                Uint8 red = 0;
+                int margin = (side - 16 * cell) / 2;
+                SDL_ReadSurfacePixel(shown, margin + x, margin + y, &red, nullptr, nullptr, nullptr);
+                if (red != atlas.pixels()[at * 4 + 3]) wrong++;
+            }
+        }
+        SDL_DestroySurface(shown);
+        expect(wrong == 0, "each as it is in the font");
+    }
 }
 
 int main(int argc, char **argv) {
@@ -90,6 +152,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     look(window, renderer, cube);
+    letters(window, renderer);
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();

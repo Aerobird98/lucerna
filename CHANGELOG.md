@@ -5,6 +5,11 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.265.1 (2026-12-28)
+
+- The window goes on drawing when its graphics device is reset or lost, as by a new driver or a phone that took it back, where it stayed black.
+- Without a graphics driver every letter and tile is drawn to the pixel, where some lay a pixel off.
+
 ## 0.265.0 (2026-12-28)
 
 - Scripts run in Nox 0.119.0, where a class can start a field that it inherits as something else, `speed = 6;`, with no `init` ([its changelog](https://github.com/Aerobird98/nox/blob/master/CHANGELOG.md)).

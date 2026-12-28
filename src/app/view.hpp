@@ -49,6 +49,8 @@ class View {
     bool changed() const { return changed_; }
     // The window lost what it showed: the next draw draws it anew.
     void renew() { shown_.clear(); }
+    // Draws with another renderer: the last is gone, and its textures with it.
+    void drawWith(SDL_Renderer *renderer);
     // Writes the next frame into a PNG file.
     void keepNext(std::string file) { keep_ = std::move(file); }
     // The cell under a point in render coordinates, if it is on the grid.
