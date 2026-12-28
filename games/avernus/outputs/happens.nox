@@ -18,14 +18,18 @@ def FACE = -2;  // and so high the face of the water is.
 
 fun seen(world, x, y) { world->layer("seen")->get(x, y) == 1 }
 
-// Fire bursts on a cell and runs over all of them, later the farther.
+// Those of some cells that are in sight and open.
+fun open(world, cells) { for cell in cells if seen(world, ..cell) and world->layer("solid")->get(..cell) != 1 { cell } }
+// Fire runs over some cells from one on, later the farther, or bursts there first.
+fun burns(world, [x, y], cells) {
+  for cell in open(world, cells) {
+    var [model, turn] = forms.fire(..cell);
+    passing.plays(model, ..cell, 0, turn, "lit", rl.steps(..cell, x, y) * moments.POSE);
+  }
+}
 fun burst(world, [x, y], cells) {
   if seen(world, x, y) { passing.plays(forms.air("burst"), x, y, 0, 0, "lit", 0); }
-  for [cx, cy] in cells if seen(world, cx, cy) {
-    var far = rl.steps(cx, cy, x, y);
-    var [model, turn] = forms.fire(cx, cy);
-    passing.plays(model, cx, cy, 0, turn, "lit", far * moments.POSE);
-  }
+  burns(world, [x, y], cells);
 }
 // Someone or something comes to a cell, `wait` seconds from now: where water is a
 // ring runs out from there.
@@ -34,17 +38,19 @@ fun comes(world, x, y, wait) {
   var strength = forms.about(world->at("tile", x, y)).rings;
   if strength != nil { passing.stirs(x, y, strength, wait); }
 }
-// A ring that runs out from a cell.
+// A ring that runs out from a cell, if it is known which.
 fun ring(world, name, x, y, wait = 0) {
-  if seen(world, x, y) { passing.plays(forms.air(name), x, y, 0, 0, "lit", wait); }
+  if x != nil and seen(world, x, y) { passing.plays(forms.air(name), x, y, 0, 0, "lit", wait); }
 }
+
+// What shows of someone in sight, and nothing of one who is not: `shows` is told
+// who that is.
+fun of(shows) { fun(world, about) { if about.who != nil { shows(world, about, about.who); } } }
 
 def HAPPENS = [
   level = fun(world, about) { moments.forget(); },
   // Someone strikes, throws, shoots or casts.
-  aims = fun(world, about) {
-    if about.who != nil { poses.strikes(about.who, about.x, about.y, about.shot == true); }
-  },
+  aims = of(fun(world, about, who) { poses.strikes(who, about.x, about.y, about.shot == true); }),
   flies = fun(world, about) {
     var from = about.from;
     var to = about.path[-1];
@@ -61,30 +67,29 @@ def HAPPENS = [
       return;
     }
     var middle = about.cells[#about.cells \ 2];
-    if about.flash == "current" {
-      for i, cell in about.cells if seen(world, ..cell) { passing.plays(forms.air("current"), ..cell, 0, i, "lit", about.wait); }
-      return;
+    if about.item != nil {
+      // A flask: what was in it flies to all sides.
+      if seen(world, ..middle) { wounds.bursts("flask", ..middle, looks.flash(about), 0); }
+    } else if about.bolt == "fireball" {
+      burst(world, middle, about.cells);
+    } else if about.bolt == "flames" {
+      burns(world, about.cells[0], about.cells);
+    } else {
+      // Lightning runs over the ground as it does over water.
+      for i, cell in open(world, about.cells) { passing.plays(forms.air("current"), ..cell, 0, i, "lit", about.wait or 0); }
     }
-    for cell in about.cells if seen(world, ..cell) { passing.lights(..cell, looks.flash(about), PACE.flash); }
-    if about.bolt == "fireball" { burst(world, middle, about.cells); }
-    // A flask: what was in it flies to all sides.
-    if about.item != nil and seen(world, ..middle) { wounds.bursts("flask", ..middle, looks.flash(about), 0); }
   },
   explode = fun(world, about) { if #about.cells > 0 { burst(world, about.cells[0], about.cells); } },
   // A light stands up over the head of one that has seen the hero.
-  notices = fun(world, about) {
-    var who = about.who;
-    if who != nil { passing.plays(forms.air("notice"), who.x, who.y, forms.top(who) + OVER, 0, "lit", 0); }
-  },
+  notices = of(fun(world, about, who) { passing.plays(forms.air("notice"), who.x, who.y, forms.top(who) + OVER, 0, "lit", 0); }),
   // (Whoever has a condition wears it: see voxels.nox.)
   afflicted = fun(world, about) {},
   // It rises over whoever takes it up as they come.
   pickup = fun(world, about) {
     var at = about.at;
     if at == nil { return; }
-    var item = about.item;
     var top = if about.who == nil { 0 } else { forms.top(about.who) };
-    passing.rises(forms.lies(item, at.x, at.y), at.x, at.y, top, 3 * OVER, PACE.sight.sign, poses.arrives(about.who));
+    passing.rises(forms.lies(about.item, at.x, at.y), at.x, at.y, top, 3 * OVER, PACE.sight.sign, poses.arrives(about.who));
   },
   // Whoever breaks the water comes to it as it is done with its step.
   splashes = fun(world, about) {
@@ -93,34 +98,20 @@ def HAPPENS = [
     passing.plays(forms.air("splash"), at.x, at.y, FACE, 0, "lit", poses.arrives(about.who));
     passing.stirs(at.x, at.y, 1, poses.arrives(about.who));
   },
-  trap = fun(world, about) {
-    if about.x != nil { ring(world, "trap", about.x, about.y, poses.arrives(about.who)); }
-  },
+  trap = fun(world, about) { ring(world, "trap", about.x, about.y, poses.arrives(about.who)); },
   pod = fun(world, about) {
     if about.at != nil and seen(world, about.at.x, about.at.y) { wounds.bursts(about.pod, about.at.x, about.at.y, "lit", poses.arrives(about.who)); }
   },
   // (Whoever dies of the fall down a chasm falls as all do.)
-  dies = fun(world, about) {
-    var who = about.who;
-    if who != nil { wounds.falls(who, world->at("tile", who.x, who.y) != "chasm"); }
-  },
-  sinks = fun(world, about) {
-    if about.who != nil { wounds.falls(about.who, false); }
-  },
-  heals = fun(world, about) {
-    var who = about.who;
-    if who != nil { passing.plays(forms.worn("mending"), who.x, who.y, 0, 0, "lit", 0); }
-  },
-  hurled = fun(world, about) {
-    if about.who != nil { poses.throws(about.who, about.by); }
-  },
-  teleported = fun(world, about) {
-    var who = about.who;
-    if who == nil { return; }
+  dies = of(fun(world, about, who) { wounds.falls(who, world->at("tile", who.x, who.y) != "chasm"); }),
+  sinks = of(fun(world, about, who) { wounds.falls(who, false); }),
+  heals = of(fun(world, about, who) { passing.plays(forms.worn("mending"), who.x, who.y, 0, 0, "lit", 0); }),
+  hurled = of(fun(world, about, who) { poses.throws(who, about.by); }),
+  teleported = of(fun(world, about, who) {
     poses.appears(who);
     var far = [who.x - about.from[0], who.y - about.from[1]];
     passing.flies(forms.flight([key = "blink"], ..far), about.from, [who.x, who.y], PACE.sight.flight);
-  },
+  }),
   // A map is read: what it shows comes to be seen outward from the hero.
   mapped = fun(world, about) {
     for cell in about.cells {
@@ -128,15 +119,11 @@ def HAPPENS = [
       passing.hides(..cell, math.min(PACE.sight.map, far * PACE.sight.mapStep));
     }
   },
-  makes = fun(world, about) {
-    var who = about.who;
-    if who == nil { return; }
+  makes = of(fun(world, about, who) {
     poses.makes(who, about.move);
     if about.cry { ring(world, "howl", who.x, who.y, poses.arrives(who)); }
-  },
-  alarm = fun(world, about) {
-    if about.x != nil { ring(world, "alarm", about.x, about.y); }
-  }
+  }),
+  alarm = fun(world, about) { ring(world, "alarm", about.x, about.y); }
 ];
 
 // Something happened in a world. Whether this view shows it by itself.

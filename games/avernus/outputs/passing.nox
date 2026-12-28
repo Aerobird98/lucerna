@@ -1,7 +1,6 @@
-// What shows in the voxel view for a moment and is gone: a model that
-// plays its round once, one that flies from a cell to another, a cell that
-// lights up, cells that stay dark at first, a ring on the water. Only to be
-// seen: no turn waits for it.
+// What shows in the voxel view for a moment and is gone: a model that plays its
+// round once, one that flies from a cell to another, cells that stay dark at
+// first, a ring on the water. Only to be seen: no turn waits for it.
 
 import math;
 import voxel;
@@ -56,8 +55,6 @@ fun flies(flight, [fromX, fromY], [toX, toY], seconds) {
     if flight.tail != nil and gone >= 1 { voxel.put(flight.tail, x - dx, y - dy, z, flight.turn, "lit", 0, tick); }
   });
 }
-// A cell lights up in a colour.
-fun lights(x, y, color, seconds) { shows(0, seconds, fun(time, part, over) { voxel.mark(x, y, color); }); }
 // A cell stays dark for so many seconds.
 fun hides(x, y, seconds) {
   dark["%(x),%(y)"] = moments.now() + seconds;
@@ -111,4 +108,4 @@ fun forget() {
 }
 moments.keeps(goes, forget);
 
-return [= plays, rises, flies, lights, hides, hidden, hiding, stirs, falls, rings, put];
+return [= plays, rises, flies, hides, hidden, hiding, stirs, falls, rings, put];
