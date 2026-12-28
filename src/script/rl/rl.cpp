@@ -1,26 +1,35 @@
 #include "../rl.hpp"
 
+#include <string>
+
+#include "../args.hpp"
 #include "parts.hpp"
 
 namespace lucerna {
 
 void setMethods(NoxVM *vm, const char *tag, std::span<const Method> methods) {
+    // An error names one as "field.get", for "rl.field".
+    const std::string prefix = std::string(tag).substr(std::string_view(tag).find('.') + 1) + ".";
     nox_new_map(vm);
     for (const Method &method : methods) {
-        nox_push_cfunction(vm, method.function, method.name);
+        nox_push_cfunction(vm, method.function, (prefix + method.name).c_str());
         nox_set_arity(vm, -1, method.min, method.max);
         nox_set_field(vm, -2, method.name);
     }
     nox_set_userdata_fields(vm, tag);
 }
 
+Point sizeArg(NoxVM *vm, int least) {
+    const Point size = cellArg(vm, 1);
+    if (!canHold(size, least)) nox_error_argument(vm, 1, "at least %d by %d and at most %d cells expected, got %d by %d", least, least, kMaxCells, size.x, size.y);
+    return size;
+}
+
 int pushPoint(NoxVM *vm, std::optional<Point> point) {
     if (!point) return 0;
     nox_new_list(vm);
-    for (int side : {point->x, point->y}) {
-        nox_push_number(vm, side);
-        nox_append(vm, -2);
-    }
+    addItem(vm, point->x);
+    addItem(vm, point->y);
     return 1;
 }
 
@@ -28,7 +37,7 @@ int pushPoints(NoxVM *vm, const std::vector<Point> &points) {
     nox_new_list(vm);
     for (Point point : points) {
         pushPoint(vm, point);
-        if (!nox_append(vm, -2)) return nox_error_kind(vm, "memory", "out of memory");
+        if (!nox_append(vm, -2)) return 0;
     }
     return 1;
 }

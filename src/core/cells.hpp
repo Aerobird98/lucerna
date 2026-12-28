@@ -93,7 +93,9 @@ class Cells {
 // What scripts hold: a number for every cell.
 using Field = Cells<double>;
 
-// The eight neighbours of a cell, the straight ones first.
+// The eight neighbours of a cell, and those of them that are straight on from it,
+// which come first.
 inline constexpr Point kNeighbours[8] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}, {1, -1}, {1, 1}, {-1, 1}, {-1, -1}};
+inline constexpr std::span<const Point, 4> kStraight(kNeighbours, 4);
 
 }  // namespace lucerna

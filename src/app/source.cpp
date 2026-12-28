@@ -1,4 +1,6 @@
 // Where a game is read from (source.hpp).
+#include "source.hpp"
+
 #include <algorithm>
 #include <filesystem>
 #include <iostream>
@@ -15,11 +17,9 @@
 #include "../script/script.hpp"
 #include "files.hpp"
 #include "options.hpp"
-#include "source.hpp"
 
 namespace lucerna {
 
-// The source's reader as the script reads: by paths.
 Script::FileReader scriptReader(Reader read) {
     return [read](const std::filesystem::path &path, std::string &out) { return read(textOf(path.generic_u8string()), out); };
 }
@@ -72,13 +72,8 @@ Source launcher() {
     Source source;
     source.read = [](const std::string &file, std::string &out) {
         if (file != "main.nox") return false;
-        for (const LibraryModule *module = kLibrary; module->name != nullptr; module++) {
-            if (std::string(module->name) == "launcher") {
-                out = module->source;
-                return true;
-            }
-        }
-        return false;
+        out = librarySource("launcher");
+        return true;
     };
     source.main = "main.nox";
     source.name = "launcher";
@@ -86,7 +81,6 @@ Source launcher() {
     return source;
 }
 
-// Where a user puts games for the launcher. Empty if there is none.
 std::filesystem::path gamesFolder() { return userFolder("games"); }
 
 // What a package of the disk is called: its title, else its name, else its

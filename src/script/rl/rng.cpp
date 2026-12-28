@@ -13,26 +13,36 @@ namespace {
 
 constexpr const char *kRngTag = "rl.rng";
 
-// Whether it is a whole number, and none that a script cannot tell from the next.
-bool isWhole(double value) { return value == std::floor(value) && std::abs(value) <= 9007199254740992.0; }
+// Argument [arg], which must be a whole number, and none that a script cannot
+// tell from the next.
+std::int64_t wholeArg(NoxVM *vm, int arg) {
+    const double value = nox_check_number(vm, arg);
+    if (value == std::floor(value) && std::abs(value) <= 9007199254740992.0) return static_cast<std::int64_t>(value);
+    return nox_error_argument(vm, arg, "integer expected");
+}
+
+// Puts a generator where argument [arg], what rng->save gave, says it was.
+void restore(NoxVM *vm, Rng *rng, int arg) {
+    const std::string_view state = textArg(vm, arg);
+    if (nox_has_error(vm)) return;
+    if (!rng->restore(state)) nox_error_argument(vm, arg, "not a state that rng->save gave");
+}
 
 // rng->int(low, high): both included.
 int rngInt(NoxVM *vm, int) {
     Rng *rng = rngArg(vm, 1);
-    double low = nox_check_number(vm, 2);
-    double high = nox_check_number(vm, 3);
+    const std::int64_t low = wholeArg(vm, 2);
+    const std::int64_t high = wholeArg(vm, 3);
+    if (high < low) nox_error_argument(vm, 3, "%lld is less than %lld", static_cast<long long>(high), static_cast<long long>(low));
     if (nox_has_error(vm)) return 0;
-    if (!isWhole(low) || !isWhole(high)) return nox_error_kind(vm, "argument", "rng->int takes whole numbers");
-    if (high < low) return nox_error_kind(vm, "argument", "rng->int: %g is above %g", low, high);
-    nox_push_number(vm, static_cast<double>(rng->between(static_cast<std::int64_t>(low),
-                                                         static_cast<std::int64_t>(high))));
+    pushValue(vm, rng->between(low, high));
     return 1;
 }
 
 int rngFloat(NoxVM *vm, int) {
     Rng *rng = rngArg(vm, 1);
     if (nox_has_error(vm)) return 0;
-    nox_push_number(vm, rng->unit());
+    pushValue(vm, rng->unit());
     return 1;
 }
 
@@ -48,12 +58,10 @@ int rngChance(NoxVM *vm, int) {
 // rng->pick(list): an item, nil for an empty list.
 int rngPick(NoxVM *vm, int) {
     Rng *rng = rngArg(vm, 1);
-    if (nox_has_error(vm)) return 0;
-    if (!nox_is_list(vm, 2)) return nox_error_kind(vm, "argument", "rng->pick takes a list");
-    int length = nox_len(vm, 2);
+    if (!typeArg(vm, 2, NOX_TYPE_LIST) || nox_has_error(vm)) return 0;
+    const int length = nox_len(vm, 2);
     if (length == 0) return 0;
-    nox_push_number(vm, rng->below(length));
-    nox_get_index(vm, 2);
+    pushItem(vm, 2, rng->below(length));
     return 1;
 }
 
@@ -62,15 +70,13 @@ int rngPick(NoxVM *vm, int) {
 // 0. One roll, so any table of frequencies is picked from the same way.
 int rngWeighted(NoxVM *vm, int) {
     Rng *rng = rngArg(vm, 1);
+    if (!nox_is_list(vm, 2) && !nox_is_map(vm, 2)) nox_error_argument(vm, 2, "list or map expected, got %s", nox_type_name(nox_type(vm, 2)));
     if (nox_has_error(vm)) return 0;
-    if (!nox_is_list(vm, 2) && !nox_is_map(vm, 2)) {
-        return nox_error_kind(vm, "argument", "rng->weighted takes a list or a map");
-    }
     double total = 0;
     int positive = 0;
     nox_push_nil(vm);
     while (nox_next(vm, 2)) {
-        if (!nox_is_number(vm, -1)) return nox_error_kind(vm, "argument", "rng->weighted: a weight is not a number");
+        if (!nox_is_number(vm, -1)) return nox_error_argument(vm, 2, "a weight is not a number");
         double weight = nox_to_number(vm, -1);
         if (weight > 0) {
             total += weight;
@@ -98,23 +104,16 @@ int rngWeighted(NoxVM *vm, int) {
 // rng->shuffle(list): shuffles the list in place and gives it back.
 int rngShuffle(NoxVM *vm, int) {
     Rng *rng = rngArg(vm, 1);
-    if (nox_has_error(vm)) return 0;
-    if (!nox_is_list(vm, 2)) return nox_error_kind(vm, "argument", "rng->shuffle takes a list");
+    if (!typeArg(vm, 2, NOX_TYPE_LIST) || nox_has_error(vm)) return 0;
     for (int i = nox_len(vm, 2) - 1; i > 0; i--) {
-        int j = rng->below(i + 1);
-        if (i == j) continue;
-        nox_push_number(vm, i);
-        nox_get_index(vm, 2);  // list[i]
+        // Each is put where the other was, taken from the top.
+        const int j = rng->below(i + 1);
         nox_push_number(vm, j);
-        nox_get_index(vm, 2);  // list[j]
+        pushItem(vm, 2, i);
         nox_push_number(vm, i);
-        nox_push_value(vm, -2);
-        nox_set_index(vm, 2);  // list[i] = old list[j]
-        nox_pop(vm, 1);
-        nox_push_number(vm, j);
-        nox_push_value(vm, -2);
-        nox_set_index(vm, 2);  // list[j] = old list[i]
-        nox_pop(vm, 1);
+        pushItem(vm, 2, j);
+        nox_set_index(vm, 2);
+        nox_set_index(vm, 2);
     }
     nox_push_value(vm, 2);
     return 1;
@@ -123,8 +122,7 @@ int rngShuffle(NoxVM *vm, int) {
 int rngSave(NoxVM *vm, int) {
     Rng *rng = rngArg(vm, 1);
     if (nox_has_error(vm)) return 0;
-    std::string text = rng->save();
-    nox_push_lstring(vm, text.data(), text.size());
+    pushValue(vm, rng->save());
     return 1;
 }
 
@@ -138,21 +136,12 @@ int rngClone(NoxVM *vm, int) {
 }
 
 int rngLoad(NoxVM *vm, int) {
-    std::string_view state = textArg(vm, 1);
-    if (nox_has_error(vm)) return 0;
-    if (!push(vm, Rng())->restore(state)) {
-        return nox_error_kind(vm, "argument", "not a state that rng->save gave");
-    }
+    restore(vm, push(vm, Rng()), 1);
     return 1;
 }
 
 int rngRestore(NoxVM *vm, int) {
-    Rng *rng = rngArg(vm, 1);
-    std::string_view state = textArg(vm, 2);
-    if (nox_has_error(vm)) return 0;
-    if (!rng->restore(state)) {
-        return nox_error_kind(vm, "argument", "not a state that rng->save gave");
-    }
+    if (Rng *rng = rngArg(vm, 1)) restore(vm, rng, 2);
     return 0;
 }
 
@@ -168,10 +157,7 @@ int newRng(NoxVM *vm, int) {
         seed = kHashStart;
         for (char c : textAt(vm, 1)) seed = hashed(seed, static_cast<unsigned char>(c));
     } else {
-        double value = nox_check_number(vm, 1);
-        if (nox_has_error(vm)) return 0;
-        if (!isWhole(value)) return nox_error_kind(vm, "argument", "a seed is a whole number or a string");
-        seed = static_cast<std::uint64_t>(static_cast<std::int64_t>(value));
+        seed = static_cast<std::uint64_t>(wholeArg(vm, 1));
     }
     push(vm, Rng(seed));
     return 1;

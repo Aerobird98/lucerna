@@ -187,15 +187,10 @@ Model Model::atop(const Model &other, int turn) const {
     // How high the other is at each place, and how far this one has to go up for it.
     std::vector<int> high(kCellVoxels * kCellVoxels, 0);
     auto under = [&](const Voxel &voxel) -> int & { return high[static_cast<std::size_t>(voxel.y) * kCellVoxels + voxel.x]; };
-    for (const Voxel &voxel : other.voxels(other.frameAt(0))) {
-        int &top = under(turned(voxel, turn));
-        if (other.holds(voxel)) top = std::max(top, voxel.z + 1);
-    }
+    other.each(other.frameAt(0), turn, [&](const Voxel &voxel) { under(voxel) = std::max(under(voxel), voxel.z + 1); });
     int up = -kMostHigh;
-    for (const std::vector<Voxel> &frame : frames_) {
-        for (const Voxel &voxel : frame) {
-            if (holds(voxel)) up = std::max(up, under(voxel) - voxel.z);
-        }
+    for (int frame = 0; frame < static_cast<int>(frames_.size()); frame++) {
+        each(frame, 0, [&](const Voxel &voxel) { up = std::max(up, under(voxel) - voxel.z); });
     }
     Model raised = *this;
     for (std::vector<Voxel> &frame : raised.frames_) {
@@ -212,10 +207,7 @@ Model Model::atop(const Model &other, int turn) const {
 
 Rows Model::places(int turn) const {
     Rows rows(kCellVoxels * kMostHigh, 0);
-    for (const Voxel &voxel : voxels(frameAt(0))) {
-        const Voxel at = turned(voxel, turn);
-        if (holds(voxel)) rows[rowOf(at)] |= 1U << at.x;
-    }
+    each(frameAt(0), turn, [&](const Voxel &voxel) { rows[rowOf(voxel)] |= 1U << voxel.x; });
     return rows;
 }
 

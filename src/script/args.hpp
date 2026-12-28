@@ -1,6 +1,6 @@
 // What a script gives the functions of the engine's modules, read from the
-// stack of Nox. Whatever is not as it should be raises the script's error,
-// which nox_has_error tells of.
+// stack of Nox, and what they give it. Whatever is not as it should be raises
+// the script's error, which nox_has_error tells of; the first one stands.
 #pragma once
 
 #include <cmath>
@@ -10,7 +10,10 @@
 #include <string_view>
 #include <type_traits>
 #include <unordered_map>
+#include <utility>
+#include <variant>
 
+#include "../core/cells.hpp"
 #include "../core/color.hpp"
 #include "nox.h"
 
@@ -19,12 +22,17 @@ namespace lucerna {
 // Whether argument [arg] is given: there, and not nil. (To be asked before
 // anything is pushed onto the stack.)
 bool given(NoxVM *vm, int arg);
+// Whether argument [arg] is of a type, which it must be.
+bool typeArg(NoxVM *vm, int arg, NoxType type);
 
 // The text at [index], which stays while it is on the stack; empty for
 // what is no text.
 std::string_view textAt(NoxVM *vm, int index);
 // Argument [arg], which must be a text.
 std::string_view textArg(NoxVM *vm, int arg);
+
+// Arguments [arg] and the next, which must be whole numbers: a cell.
+Point cellArg(NoxVM *vm, int arg);
 
 // The colour at [index]: "#rrggbb", "#rgb" or a number 0xRRGGBB. Nothing,
 // and no error, for anything else.
@@ -33,18 +41,58 @@ std::optional<Color> colorAt(NoxVM *vm, int index);
 // not.
 std::optional<Color> colorArg(NoxVM *vm, int arg);
 
-// Item [i] of the list at [index] (not a negative one) as a number, a whole
-// one if [out] is; false, and [out] left as it is, for anything else.
-template <typename Number>
-bool numberItem(NoxVM *vm, int index, int i, Number &out) {
-    nox_push_number(vm, i);
-    nox_get_index(vm, index);
-    double value = nox_to_number(vm, -1);
-    bool ok = nox_is_number(vm, -1);
-    if constexpr (std::is_integral_v<Number>) ok = ok && value == std::floor(value) && std::abs(value) < 1e9;
+// The glyph at [index]: a text of one character, or its code point. Nothing,
+// and no error, for anything else.
+std::optional<char32_t> glyphAt(NoxVM *vm, int index);
+// Argument [arg], which must be a glyph.
+char32_t glyphArg(NoxVM *vm, int arg);
+
+// The value at [index] as one of C++: a colour, a glyph, or a number, a whole
+// one if [Value] is. Nothing, and no error, for anything else.
+template <typename Value>
+std::optional<Value> valueAt(NoxVM *vm, int index) {
+    if constexpr (std::is_same_v<Value, Color>) {
+        return colorAt(vm, index);
+    } else if constexpr (std::is_same_v<Value, char32_t>) {
+        return glyphAt(vm, index);
+    } else {
+        if (!nox_is_number(vm, index)) return std::nullopt;
+        const double value = nox_to_number(vm, index);
+        if (std::is_integral_v<Value> && (value != std::floor(value) || std::abs(value) >= 1e9)) return std::nullopt;
+        return static_cast<Value>(value);
+    }
+}
+
+// Leaves item [i] of the list at [index] (not a negative one) on the stack.
+void pushItem(NoxVM *vm, int index, int i);
+
+// That item, as valueAt reads it.
+template <typename Value>
+std::optional<Value> itemAt(NoxVM *vm, int index, int i) {
+    pushItem(vm, index, i);
+    const std::optional<Value> value = valueAt<Value>(vm, -1);
     nox_pop(vm, 1);
-    if (ok) out = static_cast<Number>(value);
-    return ok;
+    return value;
+}
+
+// Reads the list at [index] (not a negative one) into [values], an item into
+// each, as valueAt reads it. So many at the least must be there; a later one
+// that is not, or is nil, leaves its value as it is. False for anything else.
+template <typename... Value>
+bool itemsAt(NoxVM *vm, int index, int least, Value &...values) {
+    const int count = nox_is_list(vm, index) ? nox_len(vm, index) : -1;
+    int next = 0;
+    auto read = [&](auto &value) {
+        const int i = next++;
+        if (i >= count) return true;
+        pushItem(vm, index, i);
+        const auto item = valueAt<std::remove_reference_t<decltype(value)>>(vm, -1);
+        const bool left = i >= least && nox_is_nil(vm, -1);
+        nox_pop(vm, 1);
+        if (item) value = *item;
+        return item || left;
+    };
+    return count >= least && count <= static_cast<int>(sizeof...(values)) && (read(values) && ...);
 }
 
 // Reads the list at [index] (not a negative one): read(i, at) for each
@@ -52,16 +100,25 @@ bool numberItem(NoxVM *vm, int index, int i, Number &out) {
 // left above it. False, and no more are read, once [read] says so.
 template <typename Read>
 bool readList(NoxVM *vm, int index, Read read) {
-    int count = nox_len(vm, index);
+    const int count = nox_len(vm, index);
     for (int i = 0; i < count; i++) {
-        nox_push_number(vm, i);
-        nox_get_index(vm, index);
-        int at = nox_get_top(vm);
-        bool fine = read(i, at);
+        pushItem(vm, index, i);
+        const int at = nox_get_top(vm);
+        const bool fine = read(i, at);
         nox_set_top(vm, at - 1);
         if (!fine) return false;
     }
     return true;
+}
+// Argument [arg], which must be a list: read(at) for each item, which must be
+// what [wants] says, if it says no. False with the error raised.
+template <typename Read>
+bool listArg(NoxVM *vm, int arg, const char *wants, Read read) {
+    return typeArg(vm, arg, NOX_TYPE_LIST) && readList(vm, arg, [&](int i, int at) {
+               const bool fine = read(at);
+               if (!fine) nox_error_argument(vm, arg, "item %d is not %s", i, wants);
+               return fine;
+           });
 }
 
 // What a map of a script has for numbers.
@@ -80,7 +137,7 @@ class ByNumber {
             if (fine) values_.emplace(nox_to_number(vm, -2), *value);
             nox_pop(vm, 1);
         }
-        if (!fine) nox_error_kind(vm, "argument", "argument %d must be a map: %s", arg, wants);
+        if (!fine) nox_error_argument(vm, arg, "a map from numbers to %s expected", wants);
     }
 
     // Null if it has none.
@@ -100,41 +157,95 @@ class ByNumber {
     const Value *found_ = nullptr;
 };
 
-// Reads the number option [name] of the map at [index] into [option], a
-// whole one if that is; it keeps its default when there is none.
-template <typename Number>
-void numberOption(NoxVM *vm, int index, const char *name, Number &option, double min, double max) {
-    constexpr bool kWhole = std::is_integral_v<Number>;
-    NoxType type = nox_get_field(vm, index, name);
-    if (type == NOX_TYPE_NUMBER) {
-        double value = nox_to_number(vm, -1);
-        if (value >= min && value <= max && (!kWhole || value == std::floor(value))) {
-            option = static_cast<Number>(value);
-        } else {
-            nox_error_kind(vm, "argument", "%s must be %s from %g to %g", name, kWhole ? "a whole number" : "a number", min, max);
+// The options a script gives in a map, argument [arg] or a part of it. One that
+// is left out stays as it is, and what each must be is told by its name.
+class OptionMap {
+   public:
+    // All of argument [arg], which must be a map.
+    OptionMap(NoxVM *vm, int arg) : OptionMap(vm, arg, arg, "") { typeArg(vm, arg, NOX_TYPE_MAP); }
+
+    // One of any kind, if it is there: read(at) says whether what is at [at] of
+    // the stack is what [wants] says.
+    template <typename Read>
+    void read(const char *name, const char *wants, Read read) const {
+        if (nox_get_field(vm_, index_, name) != NOX_TYPE_NIL && !read(nox_get_top(vm_))) {
+            nox_error_argument(vm_, arg_, "%s%s must be %s", path_.c_str(), name, wants);
         }
-    } else if (type != NOX_TYPE_NIL) {
-        nox_error_kind(vm, "argument", "%s must be a number", name);
+        nox_pop(vm_, 1);
     }
-    nox_pop(vm, 1);
+    // A number, a whole one if [option] is.
+    template <typename Number>
+    void number(const char *name, Number &option, double min, double max) const {
+        if (nox_get_field(vm_, index_, name) != NOX_TYPE_NIL) {
+            const std::optional<Number> value = valueAt<Number>(vm_, -1);
+            if (value && *value >= min && *value <= max) {
+                option = *value;
+            } else {
+                nox_error_argument(vm_, arg_, "%s%s must be a %snumber from %g to %g", path_.c_str(), name,
+                                   std::is_integral_v<Number> ? "whole " : "", min, max);
+            }
+        }
+        nox_pop(vm_, 1);
+    }
+    void flag(const char *name, bool &option) const;
+    void text(const char *name, std::string &option) const;
+    // A map of options of its own, read(options), or a list of such maps,
+    // read(i, options) for each.
+    template <typename Read>
+    void map(const char *name, Read options) const {
+        read(name, "a map", [&](int at) {
+            if (!nox_is_map(vm_, at)) return false;
+            options(OptionMap(vm_, arg_, at, path_ + name + "."));
+            return true;
+        });
+    }
+    template <typename Read>
+    void maps(const char *name, Read options) const {
+        read(name, "a list of maps", [&](int at) {
+            return nox_is_list(vm_, at) && readList(vm_, at, [&](int i, int item) {
+                       if (!nox_is_map(vm_, item)) return false;
+                       options(i, OptionMap(vm_, arg_, item, path_ + name + "[" + std::to_string(i) + "]."));
+                       return true;
+                   });
+        });
+    }
+
+   private:
+    // The map at [index] (not a negative one), whose options begin with [path] in
+    // an error.
+    OptionMap(NoxVM *vm, int arg, int index, std::string path) : vm_(vm), arg_(arg), index_(index), path_(std::move(path)) {}
+
+    NoxVM *vm_;
+    int arg_;
+    int index_;
+    std::string path_;
+};
+
+// Leaves a number, a truth, a text or nothing (nil) on the stack.
+template <typename Value>
+void pushValue(NoxVM *vm, const Value &value) {
+    if constexpr (std::is_same_v<Value, std::monostate>) {
+        nox_push_nil(vm);
+    } else if constexpr (std::is_same_v<Value, bool>) {
+        nox_push_bool(vm, value);
+    } else if constexpr (std::is_arithmetic_v<Value>) {
+        nox_push_number(vm, static_cast<double>(value));
+    } else {
+        const std::string_view text = value;
+        nox_push_lstring(vm, text.data(), text.size());
+    }
 }
-
-// The text option [name] of the map at [index], if it is there.
-std::optional<std::string> textOption(NoxVM *vm, int index, const char *name);
-
-// The option [name] of the map at [index], a list, each item read as
-// readList does; none is no items. False with the error raised.
-template <typename Read>
-bool listOption(NoxVM *vm, int index, const char *name, Read read) {
-    NoxType type = nox_get_field(vm, index, name);
-    bool fine = type == NOX_TYPE_NIL;
-    if (type == NOX_TYPE_LIST) {
-        fine = readList(vm, nox_get_top(vm), read);
-    } else if (!fine) {
-        nox_error_kind(vm, "argument", "%s must be a list", name);
-    }
-    nox_pop(vm, 1);
-    return fine;
+// Sets the field [name] of the map at the top to one, or adds one to the end of
+// the list there: false with the error raised if there is no room for it.
+template <typename Value>
+void setField(NoxVM *vm, const char *name, const Value &value) {
+    pushValue(vm, value);
+    nox_set_field(vm, -2, name);
+}
+template <typename Value>
+bool addItem(NoxVM *vm, const Value &value) {
+    pushValue(vm, value);
+    return nox_append(vm, -2);
 }
 
 }  // namespace lucerna

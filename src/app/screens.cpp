@@ -23,7 +23,7 @@ std::string Screens::all() const { return hex(all_); }
 
 void Screens::frame(long frame, const Grid &grid) {
     all_ = grid.hash(all_);
-    if (!file_) return;
+    if (!file_.is_open()) return;
     file_ << frame << " " << hex(all_) << "\n";
     std::uint64_t shown = grid.hash(kHashStart);
     if (shown == last_) return;

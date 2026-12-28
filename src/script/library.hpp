@@ -3,6 +3,8 @@
 // of its own.
 #pragma once
 
+#include <string_view>
+
 namespace lucerna {
 
 struct LibraryModule {
@@ -12,5 +14,12 @@ struct LibraryModule {
 
 // Ends with a module whose name is null.
 extern const LibraryModule kLibrary[];
+
+// The source of the module of that name; null if there is none.
+inline const char *librarySource(std::string_view name) {
+    const LibraryModule *module = kLibrary;
+    while (module->name != nullptr && name != module->name) module++;
+    return module->source;
+}
 
 }  // namespace lucerna

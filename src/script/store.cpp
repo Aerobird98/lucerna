@@ -1,3 +1,5 @@
+#include <algorithm>
+
 #include "../core/disk.hpp"
 #include "args.hpp"
 #include "nox.h"
@@ -12,24 +14,20 @@ struct Script::Store {
     // that it stays in that folder. Nothing, with the error raised, for any
     // other name.
     static std::optional<std::filesystem::path> file(NoxVM *vm) {
-        std::string name(textArg(vm, 1));
+        const std::string name(textArg(vm, 1));
         if (nox_has_error(vm)) return std::nullopt;
-        bool ok = !name.empty() && name.size() <= 64 && name[0] != '.';
-        for (char c : name) {
-            ok = ok && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' ||
-                        c == '-' || c == '.');
-        }
-        if (!ok) {
-            nox_error_kind(vm, "argument", "a stored file's name is letters, digits, '_', '-' and '.', not \"%s\"",
-                           name.c_str());
-            return std::nullopt;
-        }
+        auto fits = [](char c) {
+            return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.';
+        };
         const std::filesystem::path &dir = of(vm).storeDir_;
-        if (dir.empty()) {
+        if (name.empty() || name.size() > 64 || name[0] == '.' || !std::all_of(name.begin(), name.end(), fits)) {
+            nox_error_argument(vm, 1, "\"%s\" is not 1 to 64 letters, digits, '_', '-' and '.', with no '.' first", name.c_str());
+        } else if (dir.empty()) {
             nox_error_kind(vm, "io", "this game has no place to store files");
-            return std::nullopt;
+        } else {
+            return dir / name;
         }
-        return dir / name;
+        return std::nullopt;
     }
 
     // store.write(name, text): true if it was written.
@@ -57,7 +55,7 @@ struct Script::Store {
         if (!path) return 0;
         std::string text;
         if (!readWhole(*path, text)) return 0;
-        nox_push_lstring(vm, text.data(), text.size());
+        pushValue(vm, text);
         return 1;
     }
 

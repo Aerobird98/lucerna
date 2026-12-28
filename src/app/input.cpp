@@ -1,4 +1,6 @@
 // The keys and the controllers of SDL by the names of the engine (input.hpp).
+#include "input.hpp"
+
 #include <SDL3/SDL.h>
 
 #include <cctype>
@@ -8,7 +10,6 @@
 
 #include "../core/pad.hpp"
 #include "../script/script.hpp"
-#include "input.hpp"
 
 namespace lucerna {
 

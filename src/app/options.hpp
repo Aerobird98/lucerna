@@ -16,22 +16,22 @@ constexpr long kStepLimit = 100'000'000;
 
 struct Options {
     std::filesystem::path main = "main.nox";
-    bool named = false;              // Whether a game was named at all.
-    long frames = -1;                // Quit after this many frames; -1: never.
-    bool profile = false;            // Tell where the scripts' time went.
-    bool debug = false;              // Run the scripts in the debugger.
-    std::filesystem::path coverage;  // Write the lines that ran there; empty: don't.
-    const NoxDebugIO *debugIO = nullptr;          // An editor's debugger (--dap); none: debug's.
-    std::function<void(const char *)> print;      // Where the scripts print; none: standard output.
-    std::filesystem::path store;     // Where the game keeps its files; empty: the user's.
-    std::string fontPicture;         // Write the built-in font there and quit.
-    std::filesystem::path replay;    // A proof to play again (script/proof.hpp).
-    bool proofOnly = false;          // And quit at its end (--proof).
-    std::optional<std::uint64_t> monkey;  // Played by chance from this seed (--monkey).
-    std::filesystem::path screens;   // Write what each frame showed there (--screens); empty: don't.
-    std::filesystem::path picture;   // Write the last frame there as a PNG (--picture); empty: don't.
-    bool text = false;               // Play the game in words on the console (--text).
-    bool plain = false;              // And leave its lines to the terminal: no line editor (--plain).
+    bool named = false;                       // Whether a game was named at all.
+    long frames = -1;                         // Quit after this many frames; -1: never.
+    bool profile = false;                     // Tell where the scripts' time went.
+    bool debug = false;                       // Run the scripts in the debugger.
+    std::filesystem::path coverage;           // Write the lines that ran there; empty: don't.
+    const NoxDebugIO *debugIO = nullptr;      // An editor's debugger (--dap); none: debug's.
+    std::function<void(const char *)> print;  // Where the scripts print; none: standard output.
+    std::filesystem::path store;              // Where the game keeps its files; empty: the user's.
+    std::string fontPicture;                  // Write the built-in font there and quit.
+    std::filesystem::path replay;             // A proof to play again (script/proof.hpp).
+    bool proofOnly = false;                   // And quit at its end (--proof).
+    std::optional<std::uint64_t> monkey;      // Played by chance from this seed (--monkey).
+    std::filesystem::path screens;            // Write what each frame showed there (--screens); empty: don't.
+    std::filesystem::path picture;            // Write the last frame there as a PNG (--picture); empty: don't.
+    bool text = false;                        // Play the game in words on the console (--text).
+    bool plain = false;                       // And leave its lines to the terminal: no line editor (--plain).
 };
 
 // The arguments read into [options]; false if they are not understood.

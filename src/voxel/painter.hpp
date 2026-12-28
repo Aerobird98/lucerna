@@ -220,7 +220,8 @@ class Painter {
     void sink(const Scene &scene, const std::vector<Standing> &all);
     void follow(int width, int height, int left, int top);
     std::size_t patch(int column, int row) const;
-    static bool isWater(const Dot &dot, const Placed &thing);
+    // Whether a dot is of water: what the ground has of glass is.
+    static bool isWater(const Dot &dot, const Placed &thing) { return dot.matter == kGlass && thing.z <= -kUnder; }
     std::uint32_t shown(const Dot &dot, const Shown &one) const;
     void paintRow(int row, const std::vector<Shown> &shown);
     template <typename Visit>

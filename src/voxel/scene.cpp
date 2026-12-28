@@ -12,9 +12,9 @@ Lamp hung(const Field &opaque, const Light &light) {
     constexpr double kBefore = kCellVoxels / 2.0 + kBlockVoxels;
     Lamp lamp{light, (light.at.x + 0.5) * kCellVoxels, (light.at.y + 0.5) * kCellVoxels};
     std::vector<Point> open;
-    for (int i = 0; i < 4; i++) {
-        const Point at{light.at.x + kNeighbours[i].x, light.at.y + kNeighbours[i].y};
-        if (opaque.inside(at) && opaque.at(at) == 0) open.push_back(kNeighbours[i]);
+    for (Point way : kStraight) {
+        const Point at = light.at + way;
+        if (opaque.inside(at) && opaque.at(at) == 0) open.push_back(way);
     }
     if (opaque.inside(light.at) && opaque.at(light.at) != 0 && open.size() == 1) {
         lamp.x += open[0].x * kBefore;
@@ -69,9 +69,8 @@ std::vector<int> Scene::seen(int column, int row) const {
         if (fromX <= -kCellVoxels || fromX >= side + kCellVoxels || fromY <= -kCellVoxels || fromY >= side + kMostHigh) continue;
         int near = (thing.x + thing.y) * kCellVoxels + thing.dx + thing.dy + thing.z + thing.nearer();
         const Model &model = models[static_cast<std::size_t>(thing.model)];
-        for (Voxel voxel : model.voxels(model.frameAt(std::max(0, thing.still)))) {
-            if (!model.holds(voxel) || through(model.paint(voxel.color).matter)) continue;
-            voxel = turned(voxel, thing.turn);
+        model.each(model.frameAt(std::max(0, thing.still)), thing.turn, [&](const Voxel &voxel) {
+            if (through(model.paint(voxel.color).matter)) return;
             // Two dots wide and as many high.
             int x = fromX + voxel.x - voxel.y - 1;
             int y = fromY + (voxel.x + voxel.y) / 2 - voxel.z - 1;
@@ -83,7 +82,7 @@ std::vector<int> Scene::seen(int column, int row) const {
                 Dot &at = nearest[static_cast<std::size_t>(atY) * side + atX];
                 if (depth > at.depth) at = {depth, i};
             }
-        }
+        });
     }
     std::vector<int> found;
     std::vector<int> count(things.size(), 0);
@@ -105,15 +104,13 @@ int Scene::ground(Point cell, Point beside) const {
         const int left = (thing.x - cell.x) * kCellVoxels + thing.dx - beside.x - kFrom;
         const int top = (thing.y - cell.y) * kCellVoxels + thing.dy - beside.y - kFrom;
         if (!model.firm || left <= -kCellVoxels || left >= kFoot || top <= -kCellVoxels || top >= kFoot) continue;
-        for (Voxel voxel : model.voxels(model.frameAt(0))) {
-            if (!model.holds(voxel) || through(model.paint(voxel.color).matter)) continue;
-            voxel = turned(voxel, thing.turn);
+        model.each(model.frameAt(0), thing.turn, [&](const Voxel &voxel) {
             const int x = left + voxel.x;
             const int y = top + voxel.y;
-            if (x < 0 || y < 0 || x >= kFoot || y >= kFoot) continue;
+            if (x < 0 || y < 0 || x >= kFoot || y >= kFoot || through(model.paint(voxel.color).matter)) return;
             int &high = tops[static_cast<std::size_t>(y) * kFoot + static_cast<std::size_t>(x)];
             high = std::max(high, thing.z + voxel.z + 1);
-        }
+        });
     }
     const auto least = tops.begin() + kFoot * kFoot / 4 - 1;
     std::nth_element(tops.begin(), least, tops.end(), std::greater<>());

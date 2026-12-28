@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.259.0 LANGUAGES C CXX)
+project(lucerna VERSION 0.260.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -80,7 +80,8 @@ target_compile_options(lucerna_core PRIVATE ${LUCERNA_WARNINGS})
 
 # The voxel view: models of cubes, the scene they stand in and its picture.
 # Knows nothing of SDL or Nox.
-add_library(lucerna_voxel STATIC src/voxel/model.cpp src/voxel/scene.cpp src/voxel/rays.cpp src/voxel/painter.cpp)
+add_library(lucerna_voxel STATIC src/voxel/model.cpp src/voxel/scene.cpp src/voxel/rays.cpp src/voxel/painter.cpp
+            src/voxel/sprites.cpp src/voxel/shades.cpp src/voxel/waters.cpp)
 target_include_directories(lucerna_voxel PUBLIC src)
 target_link_libraries(lucerna_voxel PUBLIC lucerna_core)
 target_compile_options(lucerna_voxel PRIVATE ${LUCERNA_WARNINGS})
@@ -236,6 +237,13 @@ if(LUCERNA_BUILD_TESTS)
                  --root ${CMAKE_CURRENT_SOURCE_DIR})
         add_test(NAME format COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/extern/nox/tools/format.py
                  --check --root ${CMAKE_CURRENT_SOURCE_DIR} $<TARGET_FILE:nox_cli>)
+    endif()
+    # And the engine's C++ the one way .clang-format says, where the version
+    # is found that wrote it: each version writes some things its own way.
+    find_program(LUCERNA_CLANG_FORMAT clang-format-18)
+    if(LUCERNA_CLANG_FORMAT)
+        file(GLOB_RECURSE sources CONFIGURE_DEPENDS src/*.cpp src/*.hpp tests/*.cpp tests/*.hpp)
+        add_test(NAME format_cpp COMMAND ${LUCERNA_CLANG_FORMAT} --dry-run --Werror ${sources})
     endif()
     # Every text the game asks for is in its languages, with its values, and
     # the game's own modules import none of its outputs.

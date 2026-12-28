@@ -1,3 +1,5 @@
+#include <utility>
+
 #include "nox.h"
 #include "script.hpp"
 
@@ -56,29 +58,24 @@ bool Script::check(const std::filesystem::path &main, const std::vector<std::fil
     std::set<std::string> found;
     found_ = &found;
     bool clean = nox_check_names(vm_, chunk.c_str(), source.c_str(), Uses::tell, &uses);
-    for (const std::filesystem::path &test : tests) {
+    // What else uses the modules; the mistakes in it are told if it is [ours].
+    auto look = [&](const std::filesystem::path &file, bool ours) {
         std::string text;
-        std::string name = test.filename().string();
-        if (!read(test, text)) {
-            error_ += "Cannot read " + test.string() + "\n";
-            clean = false;
-            continue;
+        if (!read(file, text)) {
+            if (ours) error_ += "Cannot read " + file.string() + "\n";
+            return !ours;
         }
+        const std::string name = file.filename().string();
         uses.tests.insert(name);
-        clean = nox_check_names(vm_, name.c_str(), text.c_str(), Uses::tell, &uses) && clean;
-    }
-    for (const std::filesystem::path &tool : tools) {
-        std::string text;
-        std::string name = tool.filename().string();
-        if (!read(tool, text)) continue;
-        uses.tests.insert(name);
-        bool echo = echo_;
-        echo_ = false;
-        aside_ = true;
-        nox_check_names(vm_, name.c_str(), text.c_str(), Uses::tell, &uses);
+        const bool echo = std::exchange(echo_, echo_ && ours);
+        aside_ = !ours;
+        const bool fine = nox_check_names(vm_, name.c_str(), text.c_str(), Uses::tell, &uses);
         aside_ = false;
         echo_ = echo;
-    }
+        return fine || !ours;
+    };
+    for (const std::filesystem::path &test : tests) clean = look(test, true) && clean;
+    for (const std::filesystem::path &tool : tools) look(tool, false);
     std::set<std::string> escaped;
     for (const auto &[end, declared] : uses.bare) {
         auto module = uses.imports.find(declared);

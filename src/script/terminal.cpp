@@ -33,14 +33,9 @@ struct Script::Terminal {
         std::string line(textArg(vm, 1));
         std::string code = given(vm, 2) ? styleCode(textArg(vm, 2)) : "";
         if (nox_has_error(vm)) return 0;
-        Script &script = of(vm);
+        const Script &script = of(vm);
         if (script.styled_ && !code.empty()) line = "\x1b[" + code + "m" + line + "\x1b[0m";
-        line += "\n";
-        if (script.printer_) {
-            script.printer_(line.c_str());
-        } else {
-            std::fputs(line.c_str(), stdout);
-        }
+        script.print(line + "\n");
         return 0;
     }
 
@@ -79,7 +74,7 @@ struct Script::Terminal {
             if (script.tap_) script.tap_(more ? &line : nullptr);
         }
         if (!more) return 0;
-        nox_push_lstring(vm, line.data(), line.size());
+        pushValue(vm, line);
         return 1;
     }
 };

@@ -2,7 +2,7 @@
 #include <array>
 #include <cmath>
 #include <functional>
-#include <tuple>
+#include <iterator>
 #include <utility>
 
 #include "../core/cells.hpp"
@@ -26,32 +26,46 @@ constexpr int kFar = 1 << 20;
 
 // A whole number no farther from 0 than [most], or an error.
 int within(NoxVM *vm, int arg, int most) {
-    int value = nox_check_integer(vm, arg);
-    if (!nox_has_error(vm) && (value < -most || value > most)) nox_error_kind(vm, "argument", "argument %d is out of range", arg);
+    const int value = nox_check_integer(vm, arg);
+    if (value < -most || value > most) nox_error_argument(vm, arg, "%d is out of range", value);
     return value;
 }
 
-// A place along a side of the level, no farther than kFar: the cell
-// nearest to it and how many voxels beside that, or an error.
-std::pair<int, int> beside(NoxVM *vm, int arg) {
-    double value = nox_check_number(vm, arg);
-    if (nox_has_error(vm)) return {0, 0};
-    if (!(value >= -kFar && value <= kFar)) {
-        nox_error_kind(vm, "argument", "argument %d is out of range", arg);
-        return {0, 0};
-    }
-    int cell = static_cast<int>(std::lround(value));
-    return {cell, static_cast<int>(std::lround((value - cell) * kCellVoxels))};
+// Arguments [arg] and the next: a cell of the level, or of the grid.
+Point cellNear(NoxVM *vm, int arg) { return {within(vm, arg, kFar), within(vm, arg + 1, kFar)}; }
+
+// Arguments [arg] and the next: a place on the level, as the cell nearest to it
+// and how many voxels beside the middle of that.
+struct Spot {
+    Point cell;
+    Point beside;
+};
+Spot spotArg(NoxVM *vm, int arg) {
+    Spot spot;
+    auto along = [&](int side, int &cell, int &beside) {
+        const double value = nox_check_number(vm, side);
+        if (!(value >= -kFar && value <= kFar)) {
+            nox_error_argument(vm, side, "%.14g is out of range", value);
+            return;
+        }
+        cell = static_cast<int>(std::lround(value));
+        beside = static_cast<int>(std::lround((value - cell) * kCellVoxels));
+    };
+    along(arg, spot.cell.x, spot.beside.x);
+    along(arg + 1, spot.cell.y, spot.beside.y);
+    return spot;
 }
 
 // The number of a model there is, or an error.
 int modelArg(NoxVM *vm, const Scene &scene, int arg = 1) {
-    int model = nox_check_integer(vm, arg);
-    if (!nox_has_error(vm) && (model < 0 || static_cast<std::size_t>(model) >= scene.models.size())) {
-        nox_error_kind(vm, "argument", "no model %d: voxel.model gives their numbers", model);
+    const int model = nox_check_integer(vm, arg);
+    if (model < 0 || static_cast<std::size_t>(model) >= scene.models.size()) {
+        nox_error_argument(vm, arg, "no model %d: voxel.model gives their numbers", model);
     }
     return model;
 }
+// By how many quarters a model is turned, 0 if that is left out.
+int turnArg(NoxVM *vm, int arg) { return nox_opt_integer(vm, arg, 0) & 7; }
 
 }  // namespace
 
@@ -68,20 +82,18 @@ struct Script::Voxel {
         if (nox_has_error(vm)) return 0;
         auto known = script.models_.find(name);
         if (known == script.models_.end()) {
-            std::filesystem::path path = script.root_ / name;
             std::string bytes;
             std::string error;
-            if (path.extension() != ".vox") return nox_error_kind(vm, "argument", "a model must be a .vox file");
-            if (!script.read(path, bytes)) return nox_error_kind(vm, "argument", "no model file %s", name.c_str());
+            if (script.fileArg(1, name, ".vox", bytes).empty()) return 0;
             std::optional<Model> model = Model::read(bytes, error);
-            if (!model) return nox_error_kind(vm, "argument", "cannot read the model %s: %s", name.c_str(), error.c_str());
+            if (!model) return nox_error_argument(vm, 1, "cannot read %s: %s", name.c_str(), error.c_str());
             script.scene_.models.push_back(std::move(*model));
             known = script.models_.emplace(name, static_cast<int>(script.scene_.models.size()) - 1).first;
         }
         Model &model = script.scene_.models[static_cast<std::size_t>(known->second)];
-        if (given(vm, 2) && nox_to_bool(vm, 2)) model.casts = true;
-        if (given(vm, 3) && nox_to_bool(vm, 3)) model.firm = true;
-        nox_push_number(vm, known->second);
+        model.casts = model.casts || nox_to_bool(vm, 2);
+        model.firm = model.firm || nox_to_bool(vm, 3);
+        pushValue(vm, known->second);
         return 1;
     }
 
@@ -92,7 +104,7 @@ struct Script::Voxel {
         std::vector<Model> &models = script.scene_.models;
         const auto [known, missing] = script.models_.try_emplace(std::to_string(model) + "/" + name, static_cast<int>(models.size()));
         if (missing) models.push_back(make(models[static_cast<std::size_t>(model)]));
-        nox_push_number(vm, known->second);
+        pushValue(vm, known->second);
         return 1;
     }
 
@@ -102,7 +114,7 @@ struct Script::Voxel {
         const std::vector<Model> &models = of(vm).scene_.models;
         const int model = modelArg(vm, of(vm).scene_);
         const int other = modelArg(vm, of(vm).scene_, 2);
-        const int turn = nox_opt_integer(vm, 3, 0) & 7;
+        const int turn = turnArg(vm, 3);
         if (nox_has_error(vm)) return 0;
         return made(vm, model, how + std::to_string(other) + "/" + std::to_string(turn),
                     [&](const Model &whole) { return make(whole, models[static_cast<std::size_t>(other)], turn); });
@@ -113,15 +125,14 @@ struct Script::Voxel {
     // corners of the cell, 0 toward x and y, the next ones on from x to y.
     static int part(NoxVM *vm, int) {
         const int model = modelArg(vm, of(vm).scene_);
-        if (nox_has_error(vm)) return 0;
         unsigned corners = 0;
-        const bool fine = nox_is_list(vm, 2) && readList(vm, 2, [&](int i, int) {
-            int corner = 0;
-            if (!numberItem(vm, 2, i, corner) || corner < 0 || corner > 3) return false;
+        const bool fine = listArg(vm, 2, "a corner, 0 to 3", [&](int at) {
+            const int corner = valueAt<int>(vm, at).value_or(-1);
+            if (corner < 0 || corner > 3) return false;
             corners |= 1U << corner;
             return true;
         });
-        if (!fine) return nox_error_kind(vm, "argument", "argument 2 must be a list of corners, from 0 to 3");
+        if (!fine || nox_has_error(vm)) return 0;
         return made(vm, model, std::to_string(corners), [&](const Model &whole) { return whole.part(quarters(corners)); });
     }
 
@@ -145,16 +156,14 @@ struct Script::Voxel {
         const Scene &scene = of(vm).scene_;
         const int model = modelArg(vm, scene);
         const int z = nox_check_integer(vm, 2);
-        const int turn = nox_opt_integer(vm, 3, 0) & 7;
+        const int turn = turnArg(vm, 3);
+        if (z < 0 || z >= kMostHigh) nox_error_argument(vm, 2, "%d is out of range", z);
         if (nox_has_error(vm)) return 0;
-        if (z < 0 || z >= kMostHigh) return nox_error_kind(vm, "argument", "argument 2 is out of range");
         const Rows places = scene.models[static_cast<std::size_t>(model)].places(turn);
         const std::size_t first = static_cast<std::size_t>(z) * kCellVoxels;
         std::vector<Point> found;
-        for (int y = 0; y < kCellVoxels; y++) {
-            for (int x = 0; x < kCellVoxels; x++) {
-                if ((places[first + static_cast<std::size_t>(y)] >> x & 1U) != 0) found.push_back({x, y});
-            }
+        for (Point at : Area{0, 0, kCellVoxels, kCellVoxels}) {
+            if ((places[first + static_cast<std::size_t>(at.y)] >> at.x & 1U) != 0) found.push_back(at);
         }
         return pushPoints(vm, found);
     }
@@ -162,15 +171,15 @@ struct Script::Voxel {
     // voxel.ticks(model): how many ticks the round of a model has, 1 for one
     // that does not move.
     static int ticks(NoxVM *vm, int) {
-        int model = modelArg(vm, of(vm).scene_);
+        const int model = modelArg(vm, of(vm).scene_);
         if (nox_has_error(vm)) return 0;
-        nox_push_number(vm, of(vm).scene_.models[static_cast<std::size_t>(model)].round());
+        pushValue(vm, of(vm).scene_.models[static_cast<std::size_t>(model)].round());
         return 1;
     }
 
     // voxel.count(): how many models stand on the level.
     static int count(NoxVM *vm, int) {
-        nox_push_number(vm, static_cast<double>(of(vm).scene_.things.size()));
+        pushValue(vm, of(vm).scene_.things.size());
         return 1;
     }
 
@@ -178,9 +187,9 @@ struct Script::Voxel {
     // none, if left out.
     static int clear(NoxVM *vm, int) {
         Scene &scene = of(vm).scene_;
-        int count = nox_opt_integer(vm, 1, 0);
+        const int count = nox_opt_integer(vm, 1, 0);
+        if (count < 0 || static_cast<std::size_t>(count) > scene.things.size()) nox_error_argument(vm, 1, "%d is out of range: %d stand there", count, static_cast<int>(scene.things.size()));
         if (nox_has_error(vm)) return 0;
-        if (count < 0 || static_cast<std::size_t>(count) > scene.things.size()) return nox_error_kind(vm, "argument", "there are not so many models to keep");
         scene.things.resize(static_cast<std::size_t>(count));
         scene.changes++;
         return 0;
@@ -195,26 +204,25 @@ struct Script::Voxel {
     // ("#rrggbb"); and moves `late` ticks after others,
     // or is held at the tick `still` of its round.
     static int put(NoxVM *vm, int) {
+        static constexpr std::pair<std::string_view, Look> kLooks[] = {
+            {"lit", Look::kLit}, {"memory", Look::kMemory}, {"felt", Look::kFelt}, {"struck", Look::kStruck}};
         Scene &scene = of(vm).scene_;
-        Placed thing;
-        thing.model = modelArg(vm, scene);
-        std::tie(thing.x, thing.dx) = beside(vm, 2);
-        std::tie(thing.y, thing.dy) = beside(vm, 3);
+        const int model = modelArg(vm, scene);
+        const Spot spot = spotArg(vm, 2);
+        Placed thing{model, spot.cell.x, spot.cell.y};
+        thing.dx = spot.beside.x;
+        thing.dy = spot.beside.y;
         if (given(vm, 4)) thing.z = within(vm, 4, 64);
-        thing.turn = nox_opt_integer(vm, 5, 0) & 7;
+        thing.turn = turnArg(vm, 5);
         if (given(vm, 6)) {
-            std::string look(textArg(vm, 6));
-            if (nox_has_error(vm)) return 0;
-            if (look == "memory") {
-                thing.look = Look::kMemory;
-            } else if (look == "felt") {
-                thing.look = Look::kFelt;
-            } else if (look == "struck") {
-                thing.look = Look::kStruck;
+            const std::string_view look = textArg(vm, 6);
+            const auto *known = std::find_if(std::begin(kLooks), std::end(kLooks), [&](const auto &one) { return one.first == look; });
+            if (known != std::end(kLooks)) {
+                thing.look = known->second;
             } else if (look.starts_with('#')) {
                 thing.tint = colorArg(vm, 6);
-            } else if (look != "lit") {
-                return nox_error_kind(vm, "argument", "a thing is \"lit\", a \"memory\", \"felt\", \"struck\" or of a colour, not \"%s\"", look.c_str());
+            } else {
+                nox_error_argument(vm, 6, "\"lit\", \"memory\", \"felt\", \"struck\" or a colour expected");
             }
         }
         if (given(vm, 7)) thing.late = within(vm, 7, kFar);
@@ -229,10 +237,9 @@ struct Script::Voxel {
     // level, or beside it as voxel.put says: how many voxels above 0 a foot there finds
     // something firm of all that was put so far; 0 where there is none.
     static int ground(NoxVM *vm, int) {
-        const auto [x, dx] = beside(vm, 1);
-        const auto [y, dy] = beside(vm, 2);
+        const Spot spot = spotArg(vm, 1);
         if (nox_has_error(vm)) return 0;
-        nox_push_number(vm, of(vm).scene_.ground({x, y}, {dx, dy}));
+        pushValue(vm, of(vm).scene_.ground(spot.cell, spot.beside));
         return 1;
     }
 
@@ -241,10 +248,9 @@ struct Script::Voxel {
     // seen from above, whatever their heights are.
     static int stain(NoxVM *vm, int) {
         Scene &scene = of(vm).scene_;
-        int model = modelArg(vm, scene);
-        int x = within(vm, 2, kFar);
-        int y = within(vm, 3, kFar);
-        int turn = nox_opt_integer(vm, 4, 0) & 7;
+        const int model = modelArg(vm, scene);
+        const auto [x, y] = cellNear(vm, 2);
+        const int turn = turnArg(vm, 4);
         if (nox_has_error(vm)) return 0;
         for (Placed &thing : scene.things) {
             if (thing.x != x || thing.y != y) continue;
@@ -258,11 +264,10 @@ struct Script::Voxel {
     // voxel.mark(x, y, color): a cell of the level stands out in a colour, until
     // the picture is shown the next time.
     static int mark(NoxVM *vm, int) {
-        int x = within(vm, 1, kFar);
-        int y = within(vm, 2, kFar);
-        std::optional<Color> color = colorArg(vm, 3);
+        const auto [x, y] = cellNear(vm, 1);
+        const std::optional<Color> color = colorArg(vm, 3);
+        if (!color) nox_error_argument(vm, 3, "a colour expected");
         if (nox_has_error(vm)) return 0;
-        if (!color) return nox_error_kind(vm, "argument", "a mark has a colour");
         of(vm).scene_.marks.push_back({x, y, *color});
         return 0;
     }
@@ -295,12 +300,10 @@ struct Script::Voxel {
         Scene &scene = of(vm).scene_;
         scene.dark = said.value_or(Scene{}.dark);
         scene.light = {light->front()->width(), light->front()->height(), shines(kNone)};
-        for (int y = 0; y < scene.light.height(); y++) {
-            for (int x = 0; x < scene.light.width(); x++) {
-                std::array<double, 3> value{};
-                for (std::size_t i = 0; i < 3; i++) value[i] = std::max(0.0, (*light)[i]->at(x, y));
-                if (value != kNone) scene.light.at(x, y) = shines(value);
-            }
+        for (Point at : scene.light.area()) {
+            std::array<double, 3> value{};
+            for (std::size_t i = 0; i < 3; i++) value[i] = std::max(0.0, (*light)[i]->at(at));
+            if (value != kNone) scene.light.at(at) = shines(value);
         }
         scene.changes++;
         return 0;
@@ -333,7 +336,7 @@ struct Script::Voxel {
         if (nox_has_error(vm)) return 0;
         // What each cell lets through, and 1 for one of which that is told.
         using Through = std::array<float, 4>;
-        ByNumber<Through> colours(vm, 2, "a colour for every kind of water", [&](int index) {
+        ByNumber<Through> colours(vm, 2, "colours", [&](int index) {
             std::optional<Color> color = colorAt(vm, index);
             return color ? std::optional(Through{color->r / 255.0F, color->g / 255.0F, color->b / 255.0F, 1}) : std::nullopt;
         });
@@ -361,18 +364,12 @@ struct Script::Voxel {
     // again and again if `every` is more than 0, and `from` voxels out at first.
     static int rings(NoxVM *vm, int) {
         std::vector<Ring> all;
-        const bool fine = nox_is_list(vm, 1) && readList(vm, 1, [&](int, int at) {
-            if (!nox_is_list(vm, at)) return false;
-            Ring ring;
-            const int count = nox_len(vm, at);
-            const bool whole = count >= 3 && count <= 6 && numberItem(vm, at, 0, ring.x) && numberItem(vm, at, 1, ring.y) && numberItem(vm, at, 2, ring.strength) &&
-                               (count < 4 || numberItem(vm, at, 3, ring.late)) && (count < 5 || numberItem(vm, at, 4, ring.every)) &&
-                               (count < 6 || numberItem(vm, at, 5, ring.from));
-            if (!whole || !(std::abs(ring.x) <= kFar && std::abs(ring.y) <= kFar && ring.strength > 0 && ring.strength <= 1 && ring.every >= 0 && ring.from >= 0)) return false;
-            all.push_back(ring);
-            return true;
+        const bool fine = listArg(vm, 1, "[x, y, strength, late?, every?, from?] of a strength up to 1", [&](int at) {
+            Ring &ring = all.emplace_back();
+            return itemsAt(vm, at, 3, ring.x, ring.y, ring.strength, ring.late, ring.every, ring.from) && std::abs(ring.x) <= kFar &&
+                   std::abs(ring.y) <= kFar && ring.strength > 0 && ring.strength <= 1 && ring.every >= 0 && ring.from >= 0;
         });
-        if (!fine) return nox_error_kind(vm, "argument", "rings are a list, each [x, y, strength, late?, every?, from?] and no stronger than 1");
+        if (!fine) return 0;
         Scene &scene = of(vm).scene_;
         scene.rings = std::move(all);
         scene.changes++;
@@ -388,19 +385,18 @@ struct Script::Voxel {
         int width = within(vm, 3, 1000);
         int height = within(vm, 4, 1000);
         // (The eye is over a voxel, never between two.)
-        auto [cellX, besideX] = beside(vm, 5);
-        auto [cellY, besideY] = beside(vm, 6);
-        double zoom = nox_check_number(vm, 7);
+        const Spot eye = spotArg(vm, 5);
+        const double zoom = nox_check_number(vm, 7);
+        if (!(zoom >= 0.01 && zoom <= 1000)) nox_error_argument(vm, 7, "%.14g is out of range", zoom);
         if (nox_has_error(vm)) return 0;
-        if (!(zoom >= 0.01 && zoom <= 1000)) return nox_error_kind(vm, "argument", "a cell of the level is 0.01 to 1000 cells of the grid wide");
         Script &script = of(vm);
         Scene &scene = script.scene_;
         scene.left = left;
         scene.top = top;
         scene.width = std::max(0, width);
         scene.height = std::max(0, height);
-        scene.eyeX = cellX + static_cast<double>(besideX) / kCellVoxels;
-        scene.eyeY = cellY + static_cast<double>(besideY) / kCellVoxels;
+        scene.eyeX = eye.cell.x + static_cast<double>(eye.beside.x) / kCellVoxels;
+        scene.eyeY = eye.cell.y + static_cast<double>(eye.beside.y) / kCellVoxels;
         scene.zoom = zoom;
         scene.marks.clear();
         script.grid_.open(left, top, width, height);
@@ -411,15 +407,13 @@ struct Script::Voxel {
     // [column, row], and voxel.under(column, row): the cell of the level under a
     // cell of the grid, as [x, y]; nil outside the picture.
     static int shown(NoxVM *vm, int) {
-        int x = within(vm, 1, kFar);
-        int y = within(vm, 2, kFar);
+        const auto [x, y] = cellNear(vm, 1);
         if (nox_has_error(vm)) return 0;
         return pushPoint(vm, of(vm).scene_.shown(x, y));
     }
 
     static int under(NoxVM *vm, int) {
-        int column = within(vm, 1, kFar);
-        int row = within(vm, 2, kFar);
+        const auto [column, row] = cellNear(vm, 1);
         if (nox_has_error(vm)) return 0;
         return pushPoint(vm, of(vm).scene_.under(column, row));
     }
@@ -428,17 +422,15 @@ struct Script::Voxel {
     // the most does first: each as [x, y, which], the cell of the level it is
     // on, or nearest to, and how many were put before it.
     static int seen(NoxVM *vm, int) {
-        int column = within(vm, 1, kFar);
-        int row = within(vm, 2, kFar);
+        const auto [column, row] = cellNear(vm, 1);
         if (nox_has_error(vm)) return 0;
         const Scene &scene = of(vm).scene_;
         nox_new_list(vm);
         for (int which : scene.seen(column, row)) {
             const Placed &thing = scene.things[static_cast<std::size_t>(which)];
             pushPoint(vm, Point{thing.x, thing.y});
-            nox_push_number(vm, which);
+            addItem(vm, which);
             nox_append(vm, -2);
-            if (!nox_append(vm, -2)) return nox_error_kind(vm, "memory", "out of memory");
         }
         return 1;
     }
@@ -452,13 +444,10 @@ struct Script::Voxel {
         if (nox_has_error(vm)) return 0;
         // (Along a side of the level it is no farther than across and down.)
         int far = static_cast<int>((scene.width + 2.0 * scene.height) / scene.zoom) + 4;
-        int eyeX = static_cast<int>(scene.eyeX);
-        int eyeY = static_cast<int>(scene.eyeY);
+        const Point eye{static_cast<int>(scene.eyeX), static_cast<int>(scene.eyeY)};
         std::vector<Point> found;
-        for (int y = std::max(0, eyeY - far); y < std::min(field->height(), eyeY + far + 1); y++) {
-            for (int x = std::max(0, eyeX - far); x < std::min(field->width(), eyeX + far + 1); x++) {
-                if (field->at(x, y) != 0 && scene.reaches(x, y)) found.push_back({x, y});
-            }
+        for (Point at : field->about(eye, far)) {
+            if (field->at(at) != 0 && scene.reaches(at.x, at.y)) found.push_back(at);
         }
         return pushPoints(vm, found);
     }

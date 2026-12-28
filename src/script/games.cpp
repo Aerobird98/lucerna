@@ -16,10 +16,8 @@ struct Script::Games {
         if (!script.lister_) return 1;
         for (const GameFile &game : script.lister_()) {
             nox_new_map(vm);
-            nox_push_lstring(vm, game.name.data(), game.name.size());
-            nox_set_field(vm, -2, "name");
-            nox_push_lstring(vm, game.file.data(), game.file.size());
-            nox_set_field(vm, -2, "file");
+            setField(vm, "name", game.name);
+            setField(vm, "file", game.file);
             nox_append(vm, -2);
         }
         return 1;
@@ -28,20 +26,15 @@ struct Script::Games {
     // games.run(file): this game ends once the frame is over, and that one
     // begins.
     static int run(NoxVM *vm, int) {
-        std::string_view file = textArg(vm, 1);
-        if (nox_has_error(vm)) return 0;
-        of(vm).run_ = file;
+        of(vm).run_ = textArg(vm, 1);
         return 0;
     }
 
     // games.folder(): where a user puts games for the list, or nil.
     static int folder(NoxVM *vm, int) {
         const std::string &folder = of(vm).gamesFolder_;
-        if (folder.empty()) {
-            nox_push_nil(vm);
-        } else {
-            nox_push_lstring(vm, folder.data(), folder.size());
-        }
+        if (folder.empty()) return 0;
+        pushValue(vm, folder);
         return 1;
     }
 
@@ -51,7 +44,7 @@ struct Script::Games {
     static int add(NoxVM *vm, int) {
         Script &script = of(vm);
         if (script.adder_) script.adder_();
-        nox_push_bool(vm, static_cast<bool>(script.adder_));
+        pushValue(vm, script.adder_ != nullptr);
         return 1;
     }
 };

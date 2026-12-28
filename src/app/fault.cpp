@@ -1,4 +1,6 @@
 // The screen of a script that failed (fault.hpp).
+#include "fault.hpp"
+
 #include <algorithm>
 #include <cstdlib>
 #include <string>
@@ -9,15 +11,9 @@
 #include "../core/color.hpp"
 #include "../core/grid.hpp"
 #include "../core/utf8.hpp"
-#include "fault.hpp"
 
 namespace lucerna {
 
-// Fills the grid with the script's error, under the buttons of what can
-// be done and a note on where its proof is; gives the buttons. Whatever
-// the grid is, nothing is cut: a button that has no room beside the last
-// goes under it, and a line longer than the grid goes on in the next row.
-// For a finger a button is three rows high, as a game's are.
 std::vector<ErrorButton> showError(Grid &grid, const std::string &error, const std::string &note, bool touch) {
     Color red = Color::fromHex(0xff6060);
     Color text = Color::fromHex(0xe0e0e0);

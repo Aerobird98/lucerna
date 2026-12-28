@@ -1,6 +1,5 @@
 #include <algorithm>
 
-#include "../core/disk.hpp"
 #include "args.hpp"
 #include "nox.h"
 #include "script.hpp"
@@ -15,27 +14,16 @@ struct Script::Sound {
     // The pitch an argument asks for, 1 if left out.
     static double pitch(NoxVM *vm, int arg) { return std::clamp(nox_opt_number(vm, arg, 1), 1 / kHighest, kHighest); }
 
-    // The file the first argument names, checked to be there; false with an
-    // error.
-    static bool file(NoxVM *vm, std::string &name) {
+    // The path of the file the first argument names, which is looked for once;
+    // empty with the error raised if there is none.
+    static std::string file(NoxVM *vm) {
         Script &script = of(vm);
-        std::string_view text = textArg(vm, 1);
-        if (nox_has_error(vm)) return false;
-        std::filesystem::path path = script.root_ / std::string(text);
-        name = textOf(path.generic_u8string());
-        if (!script.sounds_.contains(name)) {
-            std::string bytes;
-            if (path.extension() != ".wav") {
-                nox_error_kind(vm, "argument", "a sound must be a .wav file");
-                return false;
-            }
-            if (!script.read(path, bytes)) {
-                nox_error_kind(vm, "argument", "no sound file %s", name.c_str());
-                return false;
-            }
-            script.sounds_.insert(name);
-        }
-        return true;
+        const std::string name(textArg(vm, 1));
+        if (nox_has_error(vm)) return "";
+        std::string &path = script.sounds_[name];
+        std::string bytes;
+        if (path.empty()) path = script.fileArg(1, name, ".wav", bytes);
+        return path;
     }
 
     // sound.play(name, volume?, pitch?): plays the file, as loud as volume (0
@@ -43,13 +31,11 @@ struct Script::Sound {
     // as fast (1 if left out).
     static int play(NoxVM *vm, int) {
         Script &script = of(vm);
-        std::string name;
-        if (!file(vm, name)) return 0;
-        double volume = nox_opt_number(vm, 2, 1);
-        double high = pitch(vm, 3);
+        const std::string path = file(vm);
+        const double volume = std::clamp(nox_opt_number(vm, 2, 1), 0.0, 1.0) * script.volume_;
+        const double high = pitch(vm, 3);
         if (nox_has_error(vm)) return 0;
-        volume = std::clamp(volume, 0.0, 1.0) * script.volume_;
-        if (script.player_ && volume > 0) script.player_(name, volume, high);
+        if (script.player_ && volume > 0) script.player_(path, volume, high);
         return 0;
     }
 
@@ -58,15 +44,15 @@ struct Script::Sound {
     static int volume(NoxVM *vm, int) {
         Script &script = of(vm);
         if (given(vm, 1)) {
-            double volume = nox_check_number(vm, 1);
+            const double volume = nox_check_number(vm, 1);
             if (nox_has_error(vm)) return 0;
             script.volume_ = std::clamp(volume, 0.0, 1.0);
             // The loops that play are as loud as all else from now on.
             if (script.looper_) {
-                for (auto &[name, asked] : script.loops_) script.looper_(name, asked.volume * script.volume_, 0, asked.pitch);
+                for (const auto &[path, asked] : script.loops_) script.looper_(path, asked.volume * script.volume_, 0, asked.pitch);
             }
         }
-        nox_push_number(vm, script.volume_);
+        pushValue(vm, script.volume_);
         return 1;
     }
 
@@ -75,19 +61,17 @@ struct Script::Sound {
     // seconds (1 if left out); for one that plays already, only these change.
     static int loop(NoxVM *vm, int) {
         Script &script = of(vm);
-        std::string name;
-        if (!file(vm, name)) return 0;
-        double volume = nox_opt_number(vm, 2, 1);
-        double fade = nox_opt_number(vm, 3, 1);
-        double high = pitch(vm, 4);
+        const std::string path = file(vm);
+        const double volume = std::clamp(nox_opt_number(vm, 2, 1), 0.0, 1.0);
+        const double fade = std::max(nox_opt_number(vm, 3, 1), 0.0);
+        const double high = pitch(vm, 4);
         if (nox_has_error(vm)) return 0;
-        volume = std::clamp(volume, 0.0, 1.0);
         if (volume > 0) {
-            script.loops_[name] = {volume, high};
+            script.loops_[path] = {volume, high};
         } else {
-            script.loops_.erase(name);
+            script.loops_.erase(path);
         }
-        if (script.looper_) script.looper_(name, volume * script.volume_, std::max(fade, 0.0), high);
+        if (script.looper_) script.looper_(path, volume * script.volume_, fade, high);
         return 0;
     }
 
@@ -95,16 +79,15 @@ struct Script::Sound {
     // seconds (1 if left out); every loop with no name (or nil).
     static int stop(NoxVM *vm, int) {
         Script &script = of(vm);
-        std::string name;
-        if (given(vm, 1) && !file(vm, name)) return 0;
-        double fade = nox_opt_number(vm, 2, 1);
+        const std::string path = given(vm, 1) ? file(vm) : "";
+        const double fade = std::max(nox_opt_number(vm, 2, 1), 0.0);
         if (nox_has_error(vm)) return 0;
-        if (name.empty()) {
+        if (path.empty()) {
             script.loops_.clear();
         } else {
-            script.loops_.erase(name);
+            script.loops_.erase(path);
         }
-        if (script.looper_) script.looper_(name, 0, std::max(fade, 0.0), 1);
+        if (script.looper_) script.looper_(path, 0, fade, 1);
         return 0;
     }
 };
