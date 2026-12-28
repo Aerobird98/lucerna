@@ -2,6 +2,7 @@
 // under them, and they take no more of it than what is written in them.
 import screen;
 import core.autopilot;
+import core.deeds;
 import core.level;
 import core.monsters;
 import core.moves;
@@ -14,6 +15,7 @@ import outputs.sights;
 import outputs.tiles;
 import outputs.views;
 import outputs.widgets;
+import outputs.wording;
 import play.pointing;
 import play.screens;
 import play.session;
@@ -191,6 +193,49 @@ fun testTheCursorIsSeen() {
   });
 }
 
+// Whom a screen is about comes out from under it, with the ground about its feet:
+// the creature that a sheet is of, and the hero at the end of a game, wherever on
+// the level that is and however much there is to tell.
+fun comesOut(played, who, name) {
+  fun covered() {
+    var at = views.now().shown(played->now(), who.x, who.y);
+    return at == nil or #(for [x, y] in [[0, -2], [-2, 0], [0, 0], [2, 0], [0, 2]] if screen.get(at[0] + x, at[1] + y) == nil or widgets.areaAt(at[0] + x, at[1] + y) != nil { x }) > 0;
+  }
+  for i in range(played->now().width) if covered() { screens.draw(0, nil); }
+  assert(not covered(), "%(name): who is on %(who.x), %(who.y) shows at %(views.now().shown(played->now(), who.x, who.y))");
+  screens.show(nil);
+  screens.draw(0, nil);
+}
+fun testWhomASheetIsOfIsSeen() {
+  everywhere(fun(played, name) {
+    for who, foe in wording.foes(played->now())[:3] {
+      screens.show([= who, mode = "sheet", page = 0]);
+      screens.draw(0, nil);
+      comesOut(played, foe, "%(name), the sheet of %(who)");
+    }
+  });
+}
+fun testThePlaceOfTheEndIsSeen() {
+  everywhere(fun(played, name) {
+    var game = played.game;
+    var [right, bottom] = [game.level.width - 1, game.level.height - 1];
+    for [x, y] in [[0, 0], [right, bottom], [right \ 2, bottom \ 2]] {
+      for done in [0, 4, #deeds.ORDER] {
+        [game.hero.x, game.hero.y] = [x, y];
+        game.deeds = deeds.ORDER[:done];
+        game.over = true;
+        game.loop.acts += 1;
+        screens.settle();
+        screens.draw(0, nil);
+        // (Its text stands as low as it can, so all that is left free is above it.)
+        var left = for y in range(layout.FRAME.top, layout.FRAME.rows) if widgets.areaAt(layout.FRAME.sidebar + layout.FRAME.width \ 2, y) == nil { y };
+        assert(#left >= 7 and left[-1] == layout.FRAME.top + #left - 1, "%(name): the rows %(left) are free after %(done) deeds");
+        comesOut(played, game.hero, "%(name), the end after %(done) deeds");
+      }
+    }
+  });
+}
+
 // A move that is learned stands apart from the commands, which stay where
 // they are.
 fun testAMoveMovesNoCommand() {
@@ -295,10 +340,11 @@ fun testWhatIsLookedAtIsToldWhole() {
 // what is said of the end leaves the map three tenths of the grid at least.
 fun testTheCommandsAreThoseOfWhatIsDone() {
   everywhere(fun(played, name) {
-    // Shows these, and gives what else is there.
+    // Shows these, and gives what else is there, but for the line that turns the
+    // pages of the end.
     var beside = fun(commands) {
       screens.draw(0, nil);
-      var keys = for one in widgets.targets() { one.key };
+      var keys = for one in widgets.targets() if one.key != "do:following" { one.key };
       for key in commands { assert(key in keys, "%(name): %(key) is not in sight"); }
       return for key in keys if key not in commands { key };
     };
@@ -321,15 +367,22 @@ fun testTheCommandsAreThoseOfWhatIsDone() {
 }
 
 // All the commands of a game watched again are seen, none under the row that
-// says how far it is, which has a bar to press.
+// says how far it is, which has a bar to press; at its end too, under the text.
 fun testTheCommandsOfAReplayAreSeen() {
   everywhere(fun(played, name) {
     if not played->state().watching { played->watchReplay(); }
-    screens.draw(0, nil);
-    var seen = for one in widgets.targets() { one.key };
-    for command in side.replayCommands()[0] { assert(command[1] in seen, "%(name): %(command[0]) is not"); }
-    var bar = for x in range(layout.FRAME.cols) if (widgets.areaAt(x, layout.FRAME.rows - 1) or "")->starts("seek:") { x };
-    assert(#bar >= 8, "%(name): the bar has %(#bar) cells");
+    for done in [nil, 0, #deeds.ORDER] {
+      played.game.over = done != nil;
+      played.game.deeds = deeds.ORDER[:done or 0];
+      played.game.loop.acts += 1;
+      screens.show(nil);
+      screens.settle();
+      screens.draw(0, nil);
+      var seen = for one in widgets.targets() { one.key };
+      for command in side.replayCommands()[0] { assert(command[1] in seen, "%(name): %(command[0]) is not"); }
+      var bar = for x in range(layout.FRAME.cols) if (widgets.areaAt(x, layout.FRAME.rows - 1) or "")->starts("seek:") { x };
+      assert(#bar >= 8, "%(name): the bar has %(#bar) cells after %(done) deeds");
+    }
   });
 }
 

@@ -342,23 +342,24 @@ fun sheet(world, menu, at) {
   widgets.box(at, lines, menu);
 }
 
-// The end of a game, won or lost, as the world says it ended: in the middle of
-// the map, which goes on around it. What to do next is no part of it, but
-// stands in the place of the commands.
+// The end of a game, won or lost, as the world says it ended: as low as it can stand
+// down the middle of the map, on what is under that, and with so many rows of the map
+// left `ABOVE` for the place it ended at. What to do next is no part of it, but stands
+// in the place of the commands.
+def ABOVE = 7;
 fun ending(world, menu) {
   var frame = layout.FRAME;
+  var top = frame.top + ABOVE;
+  var under = frame.rows;
+  for widgets.areaAt(frame.sidebar + frame.width \ 2, under - 1) != nil { under -= 1; }
   var end = wording.end(world);
   var lines = for line in end.head { [line, palette.white] };
   if #end.sum > 0 { lines ..= [["", nil]] .. (for line in end.sum { [line, palette.grey3] }); }
   // The deeds done in this game, and what each was done by.
   if #end.deeds > 0 {
-    lines ..= [["", nil], [texts.get("ending.deeds"), palette.grey3]];
-    for [name, line] in end.deeds {
-      lines->push([name, palette.gold3]);
-      for part in widgets.wrap(line, math.min(frame.width - 2, 44)) { lines->push([part, palette.grey2]); }
-    }
+    lines ..= [["", nil], [texts.get("ending.deeds"), palette.gold3]] .. (for [key, line] in end.deeds { [texts.fill("prose.keyed", [= key, line]), palette.grey3] });
   }
-  widgets.box([width = texts.widest(for line in lines { line[0] })], lines, menu, false, [left = frame.sidebar, top = frame.top, width = frame.width, height = frame.height]);
+  widgets.box([width = math.min(60, texts.widest(for line in lines { line[0] })), top = under], lines, menu, false, [= top, left = frame.sidebar, width = frame.width, height = under - top]);
 }
 
 return [= aimCommands, moves, pause, sound, title, replays, seed, CONTROL, controls, helpScreen, waiting, pack, aiming, messages, ending, sheet, deeds, numbers, known];
