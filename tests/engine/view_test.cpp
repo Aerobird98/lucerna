@@ -12,15 +12,9 @@
 #include <unordered_map>
 #include <vector>
 
+#include "test.hpp"
+
 using namespace lucerna;
-
-static int failures = 0;
-
-static void expect(bool condition, const char *what) {
-    if (condition) return;
-    std::cerr << "FAILED: " << what << "\n";
-    failures++;
-}
 
 static void look(SDL_Window *window, SDL_Renderer *renderer, const std::string &cube) {
     // A font of blocks, 2 by 3 pixels each.

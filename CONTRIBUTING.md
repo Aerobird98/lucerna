@@ -102,7 +102,7 @@ A game sees only what the script modules give it, so a change to how the program
 ## Tests
 
 - `ctest --test-dir build` must pass.
-- What the core does is tested in `tests/engine/test_main.cpp`.
+- What the engine does in C++ is tested in `tests/engine`: a `TEST` in the file of its part.
 - Every function of a script module, and every fixed bug a script can reach, gets a script test in `tests/engine/scripts`.
   The test is `name.nox`.
   Beside it, `name.grid` holds the grid it must leave, `name.keys` the keys it gets and `name.error` the error it must fail with.
