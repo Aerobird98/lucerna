@@ -32,7 +32,7 @@ Fire is in `flames.py`, gases are in `air.py`, and bolts, bursts and blood in `e
   What floats says so (`t.floats`), or it is dropped.
 - What stands on a ground is written without it: the game lays it on whatever is there.
   What is let into the floor, such as a grate, is at z = G - 1, in its place.
-- Water is a voxel lower than the floor, and its shallows are laid over it, also round corners.
+- Water is a voxel lower than the floor, and its shallows are laid over it.
 - It is made blue, and the game gives it the colour of its style (`WATERS`), in which all that is in it shows.
   So its foam is glass too: solid foam stayed white.
 - It mirrors what stands about, and one kind of ring runs on it from all that touches it (`rings`): no model draws either.
@@ -70,7 +70,7 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
 
 - A thing stands in the middle of its tile, leaves the groove free and casts a shade from its foot (`casts`).
 - Wood is built as joiners do: a frame a voxel proud, panels that lie back, straps of iron over them.
-- The part that names the thing is too big, as a chest's lid and lock are.
+- The part that names the thing is too big, as a chest's lock is.
 - A door is hung by one builder (`doors.hung`), and each style gives it a face: oak and iron, a slab, logs, boards.
   Outline and stuff tell its style, never a colour alone.
 - A light is one fire in a holder of its style (`lamps.py`), as large and as high in all.
@@ -95,9 +95,9 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
 
 ## Someone on the tile
 
-- Whoever is on a tile is seen (`voxels_test.nox`).
-- An altar or a table keeps its middle empty.
-- What would hide someone is made a second time, cut low.
+- Whoever is on a tile is seen (`voxels_test.nox`), and stands on it (`firm`).
+  Its middle is empty, broad enough for a foot of 8 voxels.
+- What would hide someone is made again, cut low.
 - Grass under a foot is the same tufts, trodden outward and paler.
 - What is spilled is a flat stain, laid over whatever is there by [`voxel.stain`](../../../../../../../docs/voxel.md).
 

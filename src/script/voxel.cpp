@@ -59,9 +59,9 @@ int modelArg(NoxVM *vm, const Scene &scene, int arg = 1) {
 // grid (src/voxel). The script says which models stand where and in what
 // light, and shows the picture in a part of the grid; the host paints it.
 struct Script::Voxel {
-    // voxel.model(file, casts?): the number of the model of a .vox file beside the
-    // main script, read the first time it is asked for; whether it `casts` a shade
-    // in the light of voxel.lamps.
+    // voxel.model(file, casts?, firm?): the number of the model of a .vox file beside
+    // the main script, read the first time it is asked for; whether it `casts` a shade
+    // in the light of voxel.lamps, and whether it is `firm`: ground for voxel.ground.
     static int model(NoxVM *vm, int) {
         Script &script = of(vm);
         std::string name(textArg(vm, 1));
@@ -78,7 +78,9 @@ struct Script::Voxel {
             script.scene_.models.push_back(std::move(*model));
             known = script.models_.emplace(name, static_cast<int>(script.scene_.models.size()) - 1).first;
         }
-        if (given(vm, 2) && nox_to_bool(vm, 2)) script.scene_.models[static_cast<std::size_t>(known->second)].casts = true;
+        Model &model = script.scene_.models[static_cast<std::size_t>(known->second)];
+        if (given(vm, 2) && nox_to_bool(vm, 2)) model.casts = true;
+        if (given(vm, 3) && nox_to_bool(vm, 3)) model.firm = true;
         nox_push_number(vm, known->second);
         return 1;
     }
@@ -221,6 +223,17 @@ struct Script::Voxel {
         scene.things.push_back(thing);
         scene.changes++;
         return 0;
+    }
+
+    // voxel.ground(x, y): how high the ground is under whoever stands on a cell of the
+    // level, or beside it as voxel.put says: how many voxels above 0 a foot there finds
+    // something firm of all that was put so far; 0 where there is none.
+    static int ground(NoxVM *vm, int) {
+        const auto [x, dx] = beside(vm, 1);
+        const auto [y, dy] = beside(vm, 2);
+        if (nox_has_error(vm)) return 0;
+        nox_push_number(vm, of(vm).scene_.ground({x, y}, {dx, dy}));
+        return 1;
     }
 
     // voxel.stain(model, x, y, turn?): the colours of a flat model lie on what was
@@ -452,7 +465,7 @@ struct Script::Voxel {
 };
 
 const NoxFunction Script::kVoxel[] = {
-    {"model", Voxel::model, 1, 2},
+    {"model", Voxel::model, 1, 3},
     {"part", Voxel::part, 2, 2},
     {"fitted", Voxel::fitted, 2, 3},
     {"atop", Voxel::atop, 2, 3},
@@ -461,6 +474,7 @@ const NoxFunction Script::kVoxel[] = {
     {"clear", Voxel::clear, 0, 1},
     {"count", Voxel::count, 0, 0},
     {"put", Voxel::put, 3, 8},
+    {"ground", Voxel::ground, 2, 2},
     {"stain", Voxel::stain, 3, 4},
     {"mark", Voxel::mark, 3, 3},
     {"light", Voxel::light, 1, 2},

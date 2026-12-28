@@ -28,7 +28,7 @@ Pads and reeds are met only in the styles that have light for them (`only`).
 - a rim goes round corners too (`nooks`);
 - where four cells of mud meet a pool stands here and there, or a dry back, over all four of them (`heaves`);
 - a chair alone looks at the table beside it, a chest and a statue at the open ground (`faces`);
-- water with nothing deep near it is a puddle, with the floor to be seen through it;
+- what ran out of a barrel is a puddle that shows the floor, and every other water has a bed;
 - a wall has a face at open ground and at a wall cut low, and goes on around a corner of that (`nook`);
 - the niche of a torch, the strokes of claws and a hole are cut into every face of a wall;
 - what is built into a crypt's wall takes two cells of its front, and before the wall between stand columns (`bay`);
@@ -50,7 +50,8 @@ Pads and reeds are met only in the styles that have light for them (`only`).
 - reeds, flowers, corals and weeds come in groves, and mist in a chasm (`bears`, `runs`);
 - what hides whoever is on it is cut low or trodden down, and so is what burns (`low`);
 - one too big for that (`BROAD`) shoves the chair into a corner, and presses the barrel apart (`shoved`);
-- whoever is on a chair or an altar stands on top, and in water sinks in, to the `NECK` where it is deep (`rises`).
+- whoever stands or goes does so on the ground laid there (`firm`): a seat, a step, the bed of a water;
+- whoever swims is in the water to the `NECK`, and a thing there floats (`swims`).
 
 All of these are only to be seen: the game knows of none, so the tile view and the text say nothing of them.
 What lies on a cell is kept, and worked out again only when something near it has changed.
@@ -100,7 +101,7 @@ All of these are as bright, so no level is harder to see than another.
 
 ## Who is on it
 
-`outputs/voxels.nox` puts them into the picture, with who and what is on them:
+`outputs/voxels.nox` puts them into the picture, and `outputs/figures.nox` says how each stands there:
 
 - a figure is on its cell at once and makes the step there (`outputs/poses.nox`), three poses of its walk of six;
 - whoever hunts the hero looks at it, and all others look the way they last went;
@@ -115,7 +116,6 @@ All of these are as bright, so no level is harder to see than another.
 - the hero is seen in what it wears, holds and has on its back (`voxels/gear/`, laid over its figure in every pose);
 - a condition of the skin colours it (`SKIN`);
 - one arrow, knife, spear or stone lies as it flew, and a few of them are a bundle;
-- what lies in shallow water is on its bed, and in deep water it floats;
 - a fire amid others is a blaze.
 
 ## The models

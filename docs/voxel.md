@@ -25,11 +25,12 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 
 | Function | What it does |
 | --- | --- |
-| `voxel.model(file, casts?)` | The number of a model, read from the game's files the first time. Lamps cast the shade of one that `casts`. |
+| `voxel.model(file, casts?, firm?)` | The number of a model, read from the game's files once. Lamps cast the shade of one that `casts`; a `firm` one is ground. |
 | `voxel.part(model, corners)` | The number of a model that is some quarters of another: those at these corners, from `0` toward x and y on to `3`. |
 | `voxel.fitted(model, other, turn?)` | The number of a model that is only what of a model lies where another, turned as `put` says, has a voxel at rest. |
 | `voxel.atop(model, other, turn?)` | The number of a model that is a model raised, or let down, until it stands right on another, turned as `put` says. |
 | `voxel.layer(model, z, turn?)` | Where a model, turned as `put` says, has a voxel so high at rest, each as `[x, y]`. |
+| `voxel.ground(x, y)` | How high a foot stands in the middle of a cell, or beside it: on the `firm` models put so far, or at 0. |
 | `voxel.clear(count?)` | No model stands anywhere any more, or only the first `count` that were put. |
 | `voxel.count()` | How many models stand on the level now. |
 | `voxel.ticks(model)` | How many ticks a model moves for until it begins again, 1 for one that does not. |

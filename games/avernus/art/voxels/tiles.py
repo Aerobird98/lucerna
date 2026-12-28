@@ -1711,25 +1711,26 @@ def trapdoor(seed=0):
 
 
 def stones(seed=0):
-    """Stepping stones, flush with the floor they lead to: one in the middle of the water and one on the way to each side that
-    can be walked on, each a flat slab with a corner off, dark where the water wets it."""
+    """Stepping stones, flush with the floor they lead to: one in the middle of the water, as broad as a beast that stands on it,
+    and one on the way to each side that can be walked on, each a flat slab with a corner off, dark where the water wets it."""
     t = Tile(seed)
     r = lambda i: h(seed * 9 + i, 13, 57) + 0.5
-    at = [(15 + int(r(1) * 3), 15 + int(r(2) * 3), 5, 4)]
+    at = [(15 + int(r(1) * 2), 15 + int(r(2) * 2), 9, 8)]
     for i, k in enumerate(SIDES):
         if goes(k):
-            u, v = 26 + int(r(5 + i) * 2), 14 + int(r(9 + i) * 4)
+            u, v = 28, 14 + int(r(9 + i) * 4)
             x, y = {"+x": (u, v), "-x": (N - 1 - u, v), "+y": (v, u), "-y": (v, N - 1 - u)}[k]
-            at.append((x, y, 3 + int(r(13 + i) * 1.6), 3))
+            along, across = 2, 3 + int(r(13 + i) * 1.6)
+            at.append((x, y) + ((along, across) if k[1] == "x" else (across, along)))
     for i, (cx, cy, rx, ry) in enumerate(at):
         lost = (int(r(20 + i) * 4)) % 4  # a corner broken off further
+        cut = max(1, ry // 3)
         for x in range(cx - rx, cx + rx + 1):
             for y in range(cy - ry, cy + ry + 1):
-                out = rx + ry - abs(x - cx) - abs(y - cy)
-                corner = (x > cx) + 2 * (y > cy)
-                if out < (3 if corner == lost else 1):
+                out = rx + ry - abs(x - cx) - abs(y - cy) - cut * (1 + 2 * ((x > cx) + 2 * (y > cy) == lost))
+                if out < 0:
                     continue
-                rim = min(rx - abs(x - cx), ry - abs(y - cy)) == 0 or out < (4 if corner == lost else 2)
+                rim = min(rx - abs(x - cx), ry - abs(y - cy), out) == 0
                 for z in range(2, G):
                     t.put(
                         x,

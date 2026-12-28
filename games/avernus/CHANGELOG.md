@@ -4,6 +4,14 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.254.0 (2026-12-28)
+
+- In the voxel view everyone stands and goes on the ground, be it a water's bed, a step or a seat, where some hovered or stood on the water.
+- A small pool has a bed and a shore as every water has, and only what ran out of a barrel is a puddle on the floor.
+- Stepping stones are broad enough for the feet of large beasts.
+- A crayfish that sleeps lies on the floor, where it rose from it with every breath.
+- Lightning that struck a small pool stopped the game in the voxel view.
+
 ## 0.253.0 (2026-12-28)
 
 - What comes of a throw, a shot or a spell is seen, heard and told when it is there, where fire burnt and a flask broke before anything had flown.

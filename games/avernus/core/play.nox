@@ -42,7 +42,7 @@ def DEPTHS = rules.levels.depths;
 def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or armour is known.
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.253.0";                    // A game saved by another version is not
+def VERSION = "0.254.0";                    // A game saved by another version is not
 // played again, as the same actions may not do
 // the same there: it goes on from its last copy
 // (saver.carried).
@@ -650,7 +650,9 @@ class Game {
     if gas != nil { elements.release(self, holds, x, y, rules.terrain.cask.gas); }
     if holds == "water" {
       for at in rl.around(x, y, 1) {
-        if self.level->tile(at[0], at[1]) == level.FLOOR { self.level->setTile(at[0], at[1], level.WATER); }
+        if self.level->tile(at[0], at[1]) != level.FLOOR { continue; }
+        self.level->setTile(at[0], at[1], level.WATER);
+        self.level->setMark(at[0], at[1], "puddle");
       }
     }
     self->happen("barrel", actor, [holds = holds]);

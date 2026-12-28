@@ -15,12 +15,12 @@ def MARKS = [
   ("#") = "wall", ("T") = "torch", (".") = "floor", ("+") = "door", ("t") = "table", ("h") = "chair", ("0") = "barrel", ("b") = "broken", ("%") = "web",
   ("~") = "water", ("W") = "deep", ("w") = "stones", (":") = "chasm", ("=") = "bridge", ("\"") = "grass", ("P") = "statue", ("s") = "secretDoor",
   ("x") = "floor", ("d") = "wall", ("B") = "wall", ("!") = "torch", ("c") = "wall", ("e") = "floor", ("k") = "statue",
-  ("1") = "water", ("2") = "water", ("3") = "water", ("g") = "deep", ("m") = "mud", ("r") = "floor", ("o") = "wall"
+  ("1") = "water", ("2") = "water", ("3") = "water", ("g") = "deep", ("m") = "mud", ("r") = "floor", ("o") = "wall", ("u") = "water"
 ];
 // What some of them have become.
 def DECOR = [
   x = "scorch", d = "dripstone", B = "boulder", ("!") = "torchstone", c = "claws", e = "bed",
-  ("1") = "basin", ("2") = "midbasin", ("3") = "topbasin", g = "glowworms", r = "cracked", o = "hole"
+  ("1") = "basin", ("2") = "midbasin", ("3") = "topbasin", g = "glowworms", r = "cracked", o = "hole", u = "puddle"
 ];
 // A world of which all is known, with these `things` on it.
 fun drawn(rows, things = []) {
@@ -92,7 +92,7 @@ fun lines(place, x, y, style = nil) {
 // Whatever joins others of its kind has a model for the sides it can do so at:
 // a web only in the corners of the walls behind it, all else at any.
 fun testWhatGoesOnHasAModel() {
-  var kinds = for key in (for tile, kind in level.TILES { kind.key }) .. level.DECOR->keys() .. ["puddle", "sward"] { if forms.about(key).joins != nil or forms.about(key).leads { key } };
+  var kinds = for key in (for tile, kind in level.TILES { kind.key }) .. level.DECOR->keys() .. ["sward"] { if forms.about(key).joins != nil or forms.about(key).leads { key } };
   assert(#kinds > 5, "%(kinds)");
   for key in kinds {
     for bits in range(if forms.about(key).leads { 0 } else { 1 }, 16) {
@@ -105,7 +105,7 @@ fun testWhatGoesOnHasAModel() {
 
 // What claws did shows at every open side of a wall, in the rock of a cave
 // whatever that is built of, and on what is left of one cut low. A bed is a ground
-// of its own, in which one lies lower.
+// of its own.
 fun testABeastLeavesItsMarks() {
   var place = drawn([
     "##c###",
@@ -116,7 +116,7 @@ fun testABeastLeavesItsMarks() {
   ]);
   assert(goes(place, 2, 0, "tiles/cave/claws-one1") == "1" and goes(place, 0, 2, "tiles/cave/claws-one1") == "0", "on the faces the eye sees");
   assert(goes(place, 2, 4, "tiles/cave/lowclaws-one1") == "3" and goes(place, 4, 3, "tiles/cave/lowclaws-two1", 2) == "2 3", "and on a low one");
-  assert(#beside.lies(place, 3, 1) == 1 and has(place, forms.tile("bed", nil, 3, 1), 3, 1) and beside.rise(place, [kind = "hero"], 3, 1) < 0);
+  assert(#beside.lies(place, 3, 1) == 1 and has(place, forms.tile("bed", nil, 3, 1), 3, 1));
 }
 
 // Where one came out of the rock there is a hole at every open side of it, in the
@@ -149,7 +149,7 @@ fun testMudDriesInPatches() {
   assert(at("mud", [0], 1) and #beside.lies(place, 1, 1) == 2, "it goes on to the right alone, on the floor");
   assert(at("mud", [2], 3) and at("cracked", [0, 2], 3), "wet mud ends upon the dry");
   assert(at("cracked", [0, 2], 4) and at("cracked", [2], 6), "the dry goes on to the wet and the dry");
-  assert(has(place, forms.tile("cracked", nil, 5, 3), 5, 3) and beside.rise(place, [kind = "hero"], 5, 3) == 0);
+  assert(has(place, forms.tile("cracked", nil, 5, 3), 5, 3));
 }
 
 // Where four cells of mud meet and its ground is low water stands, in all four of
@@ -194,7 +194,7 @@ fun testMudGoesUpAndDownOverItsCells() {
 // What has a rim goes round the corner of a cell that is not of its kind: only the
 // quarter there is another. It does not round one that is not known.
 fun testARimGoesRoundACorner() {
-  for mark, key in [("~") = "puddle", r = "cracked", x = "scorch", ("\"") = "sward", ("1") = "basin", ("3") = "topbasin"] {
+  for mark, key in [u = "puddle", r = "cracked", x = "scorch", ("\"") = "sward", ("1") = "basin", ("3") = "topbasin"] {
     var place = drawn(for y in range(6) { (for x in range(6) { if x == 3 and y == 3 { "." } else if x == 0 and y == 0 { " " } else { mark } })->join("") });
     var form = fun(x, y, nook) { return forms.sided(key, [0, 1, 2, 3], x, y, nil, [], nook); };
     for corner, at in [[2, 2], [4, 2], [4, 4], [2, 4]] {
@@ -220,8 +220,6 @@ fun testFurnitureGoesOn() {
   assert(goes(place, 5, 1, "tiles/chair-one1") == "0" and turn(place, 6, 1, "tiles/chair-across1") != nil);
   assert(turn(place, 1, 3, "tiles/table") != nil and turn(place, 1, 4, "tiles/chair") == 3, "it looks %(turn(place, 1, 4, "tiles/chair")) quarters round");
   assert(goes(place, 6, 4, "tiles/barrel-one1") == "1" and turn(place, 7, 3, "tiles/chair") != nil);
-  // On a bench whoever sits stays high, one chair alone is lower.
-  assert(beside.rise(place, [kind = "hero"], 6, 1) == forms.rise("chair"));
 }
 
 // Whoever is in a wall leans out of it where the ground is open, on the side it
@@ -235,20 +233,17 @@ fun testWhoIsInAWallLeansOut() {
   }
 }
 
-// Whoever swims is in the water to the neck, or to its back if it is flat, and
-// only wades where it is shallow. A thing floats, and who lives in deep water is
-// as it was made.
+// Whoever swims is in the water to the neck, or to its back if it is flat. A thing
+// floats, and who lives in deep water is as it was made.
 fun testWhoSwimsIsUnderToTheNeck() {
-  var place = drawn([".~~WW"]);
-  var high = fun(one, x) { return beside.rise(place, one, x, 0); };
+  var place = drawn(["WW"]);
+  var high = fun(one) { return beside.rise(place, [kind = "monster", x = 1, y = 0] .. one); };
   var hero = [kind = "hero"];
-  assert(high(hero, 0) == 0 and high(hero, 1) == forms.rise("water"));
-  assert(high(hero, 3) + forms.top(hero) == forms.NECK, "%(high(hero, 3)) above the floor");
-  assert(high([kind = "item"], 3) == high(hero, 1));
+  assert(high(hero) + forms.top(hero) == forms.NECK, "%(high(hero)) above the floor");
+  assert(high([kind = "item"]) == -4);
   for key in monsters.BREEDS->keys() {
     var one = [kind = "monster", breed = key];
-    assert(high(one, 3) < forms.rise("water") and (key in forms.DEEPLINGS or high(one, 3) + forms.top(one) >= 0), key);
-    assert((high(one, 3) == forms.rise("deep")) or not (key in forms.DEEPLINGS), key);
+    assert(if key in forms.DEEPLINGS { high(one) == -8 } else { high(one) <= -6 and high(one) + forms.top(one) >= 0 }, "%(key) is %(high(one)) high");
   }
 }
 
@@ -268,19 +263,18 @@ fun testWhoIsBroadKeepsClearOfARim() {
 }
 
 // What runs out of a barrel is a puddle on the floor, also under what is left of
-// it; the same water beside deep water is its rim.
+// it; all other water has a bed and a shore, however small it is.
 fun testSpiltWaterIsAPuddle() {
   var place = drawn([
-    ".....~~WWW",
-    ".~~~.~~WWW",
-    ".~b~.~~wwW",
-    ".~~~.~~WWW",
+    ".....~.WWW",
+    ".uuu...WWW",
+    ".ubu.~~wwW",
+    ".uuu.~~WWW",
     ".........."
   ]);
   assert(turn(place, 2, 1, "tiles/puddle-three1") != nil and goes(place, 1, 1, "tiles/puddle-two1", 2) == "0 1");
   assert(turn(place, 2, 2, "tiles/puddle-all1") != nil and turn(place, 2, 2, "tiles/broken") != nil, "it lies dry");
-  for y in range(4) { assert(beside.known(place, 5, y) == "water", "a puddle at %(y)"); }
-  assert(beside.rise(place, [kind = "hero"], 1, 1) == 0 and beside.rise(place, [kind = "hero"], 5, 1) < 0);
+  assert(has(place, forms.tile("water", nil, 5, 0), 5, 0) and has(place, forms.sided("shore", [0, 1, 2], 5, 0), 5, 0), "a pool of one cell");
   // The ground of a thing is that of most cells beside it.
   assert(turn(place, 4, 4, "tiles/puddle") == nil);
   // Stones lead over the water, and nothing on into the deep.
@@ -883,9 +877,8 @@ fun testWhatIsAtopGoesByTheTurn() {
 // high it is.
 fun testDropsFallIntoEveryWater() {
   var drop = voxel.model("voxels/tiles/drop.vox");
-  // (Water with nothing deep near it is a puddle.)
-  for kind, cell in [puddle = fun(x, y) { return "~"; }, water = fun(x, y) { return if x % 3 == 1 and y % 3 == 1 { "W" } else { "~" }; }, basin = fun(x, y) { return "1"; }, midbasin = fun(x, y) { return "2"; }, topbasin = fun(x, y) { return "3"; }] {
-    var place = drawn(for y in range(14) { (for x in range(14) { cell(x, y) })->join("") });
+  for kind, mark in [puddle = "u", water = "~", basin = "1", midbasin = "2", topbasin = "3"] {
+    var place = drawn(for y in range(14) { (for x in range(14) { mark })->join("") });
     var many = 0;
     for at in place->layer("tile")->cells() {
       var lies = beside.lies(place, at[0], at[1]);
