@@ -120,14 +120,13 @@ So its history says which changes made the game play otherwise.
 
 ## Saved games of old
 
-A game may keep saved games in the folder `saves` of its tests, one folder each, as the store holds them (`tests/saves/current/avernus.save`, ...).
-`ctest` starts the game from a fresh copy of each (`save_avernus_current`) and plays 400 frames.
+A game may keep saved games in the folder `saves` of its tests, one folder each, as the store holds them (`tests/saves/older/avernus.save`, ...).
+`ctest` starts the game from a fresh copy of each (`save_avernus_older`) and plays 400 frames.
 A game saved by an older version, or broken, must be taken up or turned down, never fail.
 
-Avernus keeps one of the current version and the one of the version before it (`older`).
-It also keeps one of another version written by hand and a broken one.
-When a change of the game makes a save of the current version old, that save takes the place of `older`.
-A new `current` is saved.
+In Avernus `older` is of the oldest version whose games go on (`SINCE` in `outputs/saver.nox`).
+A game played in words (`text_avernus_older`) checks that this one does.
+Another is of a version before that, written by hand, and one is broken.
 The folder stays out of the package.
 
 ## The file

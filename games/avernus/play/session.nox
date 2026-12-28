@@ -140,7 +140,7 @@ class Session {
     } else {
       // (What a game says as it is made was said when it began: it is
       // not heard again of one that is taken up.)
-      restored = play.Game(saved.seed, saved.start, []);
+      restored = play.begun(saved.seed, saved.start, []);
       for ear in self->ears() { restored->listen(ear); }
     }
     restored.replay = saved.actions;
@@ -176,7 +176,8 @@ class Session {
   fun leaveBehind(self) {
     var old = self.game;
     var kept = saver.saved();
-    if kept == nil or kept == false or #kept.actions == 0 { return; }
+    // (What was done in another version, before it came over, counts.)
+    if kept == nil or kept == false or (#kept.actions == 0 and not play.cameOver(kept.start)) { return; }
     var known = old != nil and self->own();
     saver.archive(kept.seed, kept.start, kept.actions, if known { texts.line("message.archive.left", [depth = old.level.depth]) } else { texts.line("message.archive.unfinished") }, if known { old.hero.turns } else { nil });
     saver.left(kept);
@@ -402,6 +403,7 @@ class Session {
     self.restoring = false;
     game.replay = nil;
     game->say("message.game.back");
+    if play.cameOver(game.start) and game.next == 0 { game->say("message.game.carried"); }
     var backed = self.backed;
     self.backed = false;
     if backed { self->save(); }  // What was saved is of the game before.

@@ -53,7 +53,7 @@ A folder is a layer (see below the table).
 | `outputs/wording.nox` | What the screens say, with nothing of how it is shown. |
 | `outputs/prose.nox` | The game in words: what was said and what the hero knows as sentences, and the commands as lines. |
 | `play/words.nox`, `text.nox` | The game played in words (`lucerna games/avernus --text`). |
-| `outputs/saver.nox` | What keeps the game between two runs: it hears what happens and writes the files of the store. |
+| `outputs/saver.nox` | What keeps the game between two runs: it hears what happens, writes the files of the store and takes over games of older versions. |
 | `play/session.nox`, `play/replay.nox` | A game as it is played: the game, what the hero knows of it, the commands it takes; and a game watched again. |
 | `outputs/settings.nox` | The player's choices (layout, size, sound, music, language, keys and buttons), kept between runs in one file of the store, `avernus.settings`. |
 | `core/lights.nox` | The colour of each light, by the name of what gives it. |

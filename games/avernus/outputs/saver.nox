@@ -12,9 +12,16 @@ import json;
 import serial;
 import math;
 import core.deeds as feats;
+import core.log;
+import core.percept;
 import core.rules;
 
 def VERSION = play.VERSION;
+// The oldest version whose games go on in this one (see carried). What they
+// hold keeps its meaning: a tile its number, and a field that comes to hold
+// something else gets another name. A change that cannot do so moves this on,
+// and a game of the new oldest version goes into tests/saves/older.
+def SINCE = "0.233.0";
 // The files:
 //   avernus.save      the game being played: [version, seed, start, actions]
 //   avernus.snapshot  a copy of it at a late action
@@ -29,7 +36,8 @@ def GAME = "avernus.game.";
 def DEEDS = "avernus.deeds";
 def RECORD = "avernus.record";
 def START = "avernus.start";
-def KEPT = rules.pace.kept;  // How many games gone by are kept.
+def KEPT = rules.pace.kept;    // How many games gone by are kept.
+def TRIED = rules.pace.tried;  // Actions a game of another version is tried for.
 
 // What a file of JSON holds, or nil.
 fun read(name) {
@@ -55,24 +63,67 @@ fun start() {
   return if type(how) == "map" { how } else { nil };
 }
 
-// The saved game: nil if there is none, false if it is of no use to this
-// version.
-fun saved() {
-  if store.read(SAVE) == nil { return nil; }
-  var kept = read(SAVE);
-  return if playable(kept) { kept } else { false };
-}
-
 // The saved copy of a saved game, if it goes with it: [at, game], or nil.
 fun snapshot(saved) {
   var text = store.read(SNAPSHOT);
   if text == nil { return nil; }
   var kept = nil;
-  try { kept = serial.decode(text, play.KNOWN); } else e { return nil; }
-  if type(kept) != "map" or kept.version != VERSION or kept.seed != saved.seed or type(kept.at) != "number" or kept.at > #saved.actions or not (kept.game is play.Game) {
+  try { kept = serial.decode(text, play.KNOWN, saved.version != VERSION); } else e { return nil; }
+  if type(kept) != "map" or kept.version != saved.version or kept.seed != saved.seed or type(kept.at) != "number" or kept.at > #saved.actions or not (kept.game is play.Game) {
     return nil;
   }
   return kept;
+}
+
+// Writes the game being played. With it, what it has come to in numbers
+// and how deep: so it counts among all games while it waits, and when it
+// is given up unplayed.
+fun save(game) {
+  store.write(SAVE, json.encode([version = VERSION, seed = game.seed, start = game.start, actions = game.record, tally = game.tally, depth = game.level.depth]));
+}
+
+// A version as a number, to tell the older of two.
+fun number(version) {
+  var all = 0;
+  for part in version->split(".") { all = all * 1000 + num(part); }
+  return all;
+}
+
+// Whether a game left in another version goes on in this one, from its last
+// copy: that is how it begins here (see play.begun), as its actions so far may
+// not do the same any more. It is tried first, where nobody sees it.
+fun carried(kept) {
+  try {
+    if number(kept.version) < number(SINCE) { return false; }
+    var game = snapshot(kept).game;
+    game.start = nil;
+    game.next = 0;
+    for _, at in game.arrived { at.next = 0; }
+    // What is made otherwise in this version: the words of what was said, the
+    // light, and what a monster has from the start.
+    game.log = log.Log();
+    game->look();
+    for one in game.monsters .. game.exiles { one.den = one.den or [one.x, one.y]; }
+    game.start = [copy = serial.encode(game, play.KNOWN)];
+    var tried = play.unwatched(game.seed, game.start);
+    var shown = percept.Percept(rules.levels.width, rules.levels.height);
+    for i in range(TRIED) {
+      shown->update(tried);
+      if tried.hero.pilot == nil { tried->auto(); }
+      tried->step(10, true);
+    }
+    save(game);
+    return true;
+  } else e { return false; }
+}
+
+// The saved game: nil if there is none, false if it is of no use to this
+// version.
+fun saved() {
+  if store.read(SAVE) == nil { return nil; }
+  var kept = read(SAVE);
+  if not playable(kept) and carried(kept) { kept = read(SAVE); }
+  return if playable(kept) { kept } else { false };
 }
 
 // No game is saved any more.
@@ -189,11 +240,7 @@ fun keep(game, at, copy) { store.write(SNAPSHOT, serial.encode([version = VERSIO
 // player's own: one played again or watched adds no deed and no ended
 // game, and is not saved.
 def KEEPS = [
-  saves = fun(game, about) {
-    // With it, what it has come to in numbers and how deep: so it counts
-    // among all games while it waits, and when it is given up unplayed.
-    store.write(SAVE, json.encode([version = VERSION, seed = game.seed, start = game.start, actions = game.record, tally = game.tally, depth = game.level.depth]));
-  },
+  saves = fun(game, about) { save(game); },
   ends = fun(game, about) {
     forget();
     archive(game.seed, game.start, game.record, about.what, about.turns);
@@ -214,4 +261,4 @@ fun heard(game, what, actor, about) {
   if KEEPS[what] != nil { KEEPS[what](game, about); }
 }
 
-return [start = start, saved = saved, snapshot = snapshot, forget = forget, past = past, gone = gone, archive = archive, deeds = deeds, record = record, waiting = waiting, left = left, heard = heard, keep = keep];
+return [SINCE = SINCE, start = start, saved = saved, snapshot = snapshot, forget = forget, past = past, gone = gone, archive = archive, deeds = deeds, record = record, waiting = waiting, left = left, heard = heard, keep = keep];

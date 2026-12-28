@@ -43,7 +43,7 @@ class Course {
   // before an action, to go on from there by the actions.
   fun again(self, seed, start, actions, action) {
     var at = self->before(actions, action);
-    var game = if at > 0 { play.fromSnapshot(self.snapshots["%(at)"], actions, self.ears) } else { play.Game(seed, start, self.ears) };
+    var game = if at > 0 { play.fromSnapshot(self.snapshots["%(at)"], actions, self.ears) } else { play.begun(seed, start, self.ears) };
     game.replay = actions;
     return game;
   }

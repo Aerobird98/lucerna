@@ -4,6 +4,11 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.247.0 (2026-12-28)
+
+- A game left in an older version, from 0.233.0 on, goes on where it was left, where a new one began instead.
+- Its replay begins there, and what was done before counts in the numbers of all games.
+
 ## 0.246.0 (2026-12-28)
 
 - In the voxel view the rim of mud, turf, puddles, soot and dried mud runs on round inner corners, where it broke off.
