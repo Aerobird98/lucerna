@@ -6,6 +6,22 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
 ## 0.266.0 (2026-12-28)
 
+### Avernus since the release 0.233.0
+
+- New in caves are a bear in its den, colonies of sleeping bats, pools in steps behind rims of stone, and lakes that glow-worms light.
+- The goblin cook, the crayfish, crows, the viper, the boar, the cave spider and the giant centipede are new.
+- Some beasts are no one's enemy, but strike at whoever comes too near or hurts them, hero or monster.
+- Cobwebs and a crayfish's claw hold whoever they catch; mud slows, hides the scent and does not burn, and fire dries it.
+- In the voxel view lamps cast hard shades, water mirrors what stands about it, and every step and drop sends a ring over it.
+- Halls, crypts, caves and ruins have doors, lights and waters of their own there.
+- Everyone stands on the ground there, and steps, blows, flights and falls are seen one after the other.
+- The log and the text mode tell more, such as what killed a creature in sight and who hunts you, and the Hungarian texts read well.
+- A level is made in little more than half the time that it took, and the tile view draws its map in an eighth.
+- Lightning in a small pool no longer stops the game in the voxel view, nor does the theft of a thing whose card is open.
+- A game left in 0.233.0 goes on where it was left.
+
+### Avernus in 0.266.0
+
 - The end of a game is told as low as there is room, and the place where it ended shows above it, where the text covered it.
 - A creature comes out from under its own sheet on a phone held sideways too.
 - At the end of a replay the row that says how far it is stays in sight, where a long text covered it.

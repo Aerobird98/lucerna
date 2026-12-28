@@ -5,6 +5,17 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.266.0 (2026-12-28)
+
+### Lucerna since the release 0.233.0
+
+- In the voxel view every voxel is lit by itself, what stands casts a hard shade from its foot, and water mirrors what stands about it.
+- New for whoever draws in voxels are `voxel.water`, `rings`, `ground`, `atop`, `fitted`, `part` and `layer`.
+- `rl.dungeon` and `rl.light` take half the time that they took, and `screen.lay` draws a whole map in one call.
+- The window goes on drawing when its graphics device is reset or lost, where it stayed black.
+- Scripts run in Nox 0.119.0, with shorter forms such as `for [x, y] in cells` and `f(..list)`.
+- What a script may have to change is in the [changelog](https://github.com/Aerobird98/lucerna/blob/master/CHANGELOG.md) under 0.256.0 and 0.260.0.
+
 ## 0.265.1 (2026-12-28)
 
 - The window goes on drawing when its graphics device is reset or lost, as by a new driver or a phone that took it back, where it stayed black.
