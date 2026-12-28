@@ -1,5 +1,6 @@
 // Hungarian: the endings its names take, and that a game says in it all
 // that it says in English, with nothing left unsaid.
+import languages.english;
 import languages.hungarian;
 import outputs.looks;
 import rl;
@@ -73,7 +74,7 @@ fun testWhereAThingLies() {
     ["decor.puddle.name", "in a puddle", "egy pocsolyában"], ["decor.bed.name", "in a hollow some big beast sleeps in", "egy nagyvad alvógödrében"],
     ["decor.basin.name", "in a pool with a rim of stone, on the lowest step", "a legalsó kőperemes medencében"],
     ["decor.glowworms.name", "in deep water under glowing threads of worms", "világító hernyófonalak alatti mély vízben"],
-    ["trap.trapdoor.name", "on a trapdoor", "csapóajtón"]
+    ["trap.trapdoor.name", "on a trapdoor", "egy csapóajtón"]
   ];
   var other = [];
   for [path, en, hu] in said {
@@ -85,6 +86,19 @@ fun testWhereAThingLies() {
   }
   texts.use("en");
   assert(#other == 0, "a thing lies %(other)");
+}
+
+// A ground with an article in English has one in Hungarian. (Stairs and the marks of
+// claws are one thing there, and a pool with a rim is the one on its step.)
+fun testAGroundHasItsArticle() {
+  var apart = ["tile.stairs", "decor.claws", "decor.basin", "decor.midbasin", "decor.topbasin"];
+  var article = fun(entry) { (if entry is "string" { entry } else { entry.name })->split(" ")[0] };
+  for layer in ["tile", "decor", "trap"] {
+    for key, entry in english.texts[layer] {
+      var both = (article(entry) in ["a", "an"]) == (article(hungarian.texts[layer][key]) == "egy");
+      assert(both != ("%(layer).%(key)" in apart), "the article of %(layer).%(key)");
+    }
+  }
 }
 
 // English does not count its armor, so that has no article there; in

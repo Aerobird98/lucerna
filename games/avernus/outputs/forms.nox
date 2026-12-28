@@ -414,8 +414,13 @@ fun figureOf(one, what) {
   var coat = (one.coat or 0) % (COATS[one.breed] or 1);
   return figure("%(if what == "fall" { one.breed or "hero" } else { looksOf(one) })%(if coat == 0 { "" } else { coat + 1 })", what);
 }
+// Where the head of someone is, as HEADS tells it: low, if it lies there asleep.
+fun head(one) {
+  var [ahead, high, top] = HEADS[looksOf(one)];
+  return if one.asleep == true { [ahead, math.min(high, 8), math.min(top, 14)] } else { [ahead, high, top] };
+}
 // How high someone is.
-fun top(one) { HEADS[looksOf(one)][2] }
+fun top(one) { head(one)[2] }
 // How far under the floor someone or something is that is in deep water: a thing
 // floats, and the back of one that is flat shows.
 fun swims(one) {
@@ -431,9 +436,9 @@ fun wears(one, key, side) {
   if WORN[key] == "feet" { return [worn(key), 0, 0, 0]; }
   // (The models are made for the hero.)
   if WORN[key] == "body" { return [worn(key), 0, 0, (top(one) - HEADS.hero[2]) \ 2]; }
-  var [ahead, high, _] = HEADS[looksOf(one)];
+  var [ahead, high, _] = head(one);
   var [dx, dy] = SIDES[side];
-  return [worn(key), dx * ahead / 32, dy * ahead / 32, (if one.asleep == true { math.min(high, 8) } else { high }) - BROW];
+  return [worn(key), dx * ahead / 32, dy * ahead / 32, high - BROW];
 }
 fun skin(key) { key in SKIN }
 // The light where no lamp reaches, and the hue of what is remembered: the
@@ -456,4 +461,4 @@ fun dark(facts) {
 // A gas is as many clouds as there is of it, and turned another way on every cell.
 fun gas(key, volume, x, y) { lay("air/%(key)%(if volume <= 3 { 1 } else if volume <= 6 { 2 } else { 3 })", nil, WAYS, x, y) }
 
-return [= ACTS, COATS, WALLS, BAYS, bay, SIDES, sideOf, cornerAt, turned, toward, about, kin, chance, tile, edge, WATERS, cliff, sunk, borne, upon, heave, sided, figure, figureOf, quarters, nook, pieced, brink, fire, blaze, blood, spray, lift, size, low, gas, kind, flight, lies, air, top, worn, wears, skin, dark, has, looksOf, gear, swims, DEEPLINGS, NECK];
+return [= ACTS, COATS, WALLS, BAYS, bay, SIDES, sideOf, cornerAt, turned, toward, about, kin, chance, pick, tile, edge, WATERS, cliff, sunk, borne, upon, heave, sided, figure, figureOf, quarters, nook, pieced, brink, fire, blaze, blood, spray, lift, size, low, gas, kind, flight, lies, air, top, worn, wears, skin, dark, has, looksOf, gear, swims, DEEPLINGS, NECK];

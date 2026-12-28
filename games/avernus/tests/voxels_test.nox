@@ -638,6 +638,28 @@ fun testWhoComesAndStrikesDoesBoth() {
   }
 }
 
+// Whoever has not moved yet shows its face to one side or the other, not all of them
+// to the same, and keeps to that.
+fun testWhoHasNotMovedShowsItsFace() {
+  moments.forget();
+  moments.goes(30);
+  var bats = for i in range(36) { [kind = "monster", id = i, breed = "bat", asleep = true, x = 3 + i % 6, y = 3 + i \ 6] };
+  poses.sees(bats);
+  var ways = for bat in bats { poses.facing(bat) };
+  var right = #(for way in ways if way == 0 { way });
+  assert(12 <= right <= 24 and #(for way in ways if way == 1 { way }) == 36 - right, "they look %(ways)");
+  poses.sees(bats);
+  assert(same(ways, for bat in bats { poses.facing(bat) }));
+  // Who went some way looks that way still when it is seen again.
+  var rat = [kind = "monster", id = 40, breed = "rat", x = 11, y = 3];
+  poses.sees([rat]);
+  rat.x = 10;
+  poses.sees([rat]);
+  poses.sees([]);
+  poses.sees([rat]);
+  assert(poses.facing(rat) == 2, "it turned round out of sight");
+}
+
 // Whoever is hurled slides off as it stands, once the blow is felt, and does not walk.
 fun testWhoIsHurledDoesNotWalk() {
   var rat = [kind = "monster", id = 0, breed = "rat", x = 5, y = 7];
@@ -1048,6 +1070,17 @@ fun testEveryConditionShowsOnEveryone() {
       for side in range(4) { assert(forms.wears(one, condition, side) != nil or forms.skin(condition) or condition == "burning"); }
     });
   }
+}
+
+// One asleep lies low, and so does all it wears; in deep water it shows as much of
+// itself as one that swims.
+fun testWhoSleepsLiesLow() {
+  var [up, down] = for asleep in [false, true] { [= kind = "monster", breed = "goblin", asleep] };
+  for condition in ["confused", "poisoned"] {
+    var [high, low] = for one in [up, down] { forms.wears(one, condition, 0)[3] };
+    assert(low < high, "%(condition) hangs %(low) over one asleep, %(high) over one that stands");
+  }
+  assert(forms.top(down) < forms.top(up) and forms.swims(up) < forms.swims(down) < 0);
 }
 
 // The look knows who lives in deep water.
