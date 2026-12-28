@@ -44,6 +44,18 @@ fun testWhatIsForGoodIsUsedOnceKnown() {
   }
 }
 
+// Of a choice one takes what one would put on, a bow by how it shoots, and
+// something else before what is worse than one's own.
+fun testOfAChoiceTheBetterIsTaken() {
+  var hero = bare();
+  hero.strength = 30;  // (Nothing is too heavy.)
+  hero.weapon = items.Item("sword");
+  var offered = for key in ["healing", "dagger", "shortbow"] { items.Item(key) };
+  assert(choices.prize(hero, offered) == offered[2], "no bow for one who has none");
+  hero.ranged = items.Item("longbow");
+  assert(choices.prize(hero, offered) == offered[0], "a worse bow or blade for one who has better");
+}
+
 fun testWhatIsThrownIsNotTheWeaponInHand() {
   var hero = bare();
   var spears = items.Item("spears");

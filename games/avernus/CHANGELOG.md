@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.252.4 (2026-12-28)
+
+- The hero that plays by itself judges a bow in a vault by how it shoots, where it judged it by a blow with it.
+
 ## 0.252.3 (2026-12-28)
 
 - A quick swipe after a step or a blow strikes the foe that one saw that way, where the hero could dance around it and not strike.
