@@ -7,9 +7,9 @@ A gas is see-through, by the same means as water (the `wet` voxels), and is a fe
 that lean on it (many small puffs are balls in the air, a box is stone). A kind is told by two things, its family and the way it stands and moves:
 caustic = acid green billows; acid = a dark green cloud overhead that drips; confusion = plum puffs going round in two
 rings; paralysis = still gold crystals on a lattice, a glint passing between them; smoke = a slate column that widens as it rises; spores = pink
-motes drifting in a thin haze; methane = a low marsh-coloured sheet creeping over the floor; steam = pale clouds that leave the floor and shrink as they rise.
-The volume (1..8) is how many clouds there are and how large, never their colour. A gas reaches the edges of its cell and is cut there,
-so the gas of two cells side by side meets and reads as one cloud; nothing ever leaves its cell."""
+motes drifting in a thin haze; methane = low marsh-coloured clouds creeping over the floor; steam = pale clouds that leave the floor and shrink as they rise.
+The volume (1..8) is how many clouds there are and how large, never their colour. Clouds keep within their cell, for a cut one shows
+a flat side; the game turns the model another way on every cell, so a gas over many cells has no pattern."""
 
 import math
 
@@ -40,27 +40,28 @@ class Air:
         for (x, y, z), v in heat.items():
             self.dot(x, y, z, *flames.colour(v)[::-1], glow=True)
 
-    def puff(self, x, y, z, r, tone, fam, flat=False):
-        """A diamond: paler on top. flat = a sheet two voxels thick."""
+    def puff(self, x, y, z, r, tone, fam):
+        """A diamond: paler on top."""
         for dx in range(-r, r + 1):
             for dy in range(-r, r + 1):
-                for dz in (0, 1) if flat else range(-r, r + 1):
-                    if abs(dx) + abs(dy) + (0 if flat else abs(dz)) <= r:
+                for dz in range(-r, r + 1):
+                    if abs(dx) + abs(dy) + abs(dz) <= r:
                         self.dot(x + dx, y + dy, z + dz, tone + dz * 0.2, fam, True)
 
-    def cloud(self, x, y, z, r, tone, fam, k=0, breath=0):
-        """One cloud: a heart and three smaller lumps that lean on it, all flat below. They swell by turns (breath), so it rolls."""
+    def cloud(self, x, y, z, r, tone, fam, k=0, breath=0, low=1):
+        """One cloud: a heart and three smaller lumps that lean on it, all flat below. They swell by turns (breath), so it rolls.
+        low = how many times lower it is than a round one."""
         for i, (dx, dy, dz, q) in enumerate(
             ((0, 0, 0, 1.0), (0.95, -0.35, -0.25, 0.68), (-0.5, 0.85, -0.3, 0.72), (-0.55, -0.7, -0.1, 0.6))
         ):
             for _ in range(k % 4):
                 dx, dy = -dy, dx
             rr = r * q + (0.7 if (breath + i) % 4 == 0 else 0)
-            cx, cy, cz = round(x + dx * r), round(y + dy * r), round(z + dz * r)
+            cx, cy, cz = round(x + dx * r), round(y + dy * r), round(z + dz * r / low)
             for lx in range(-8, 9):
                 for ly in range(-8, 9):
                     for lz in range(-2, 7):  # round shoulders, never a point: a point makes a tree of it
-                        if flames.around(lx, ly) <= rr * max(0, 1 - (lz / (rr * 0.85)) ** 2) ** 0.5 - 0.01:
+                        if flames.around(lx, ly) <= rr * max(0, 1 - (lz * low / (rr * 0.85)) ** 2) ** 0.5 - 0.01:
                             self.dot(cx + lx, cy + ly, cz + lz, tone + lz * 0.2 - 0.1, fam, True)
 
 
@@ -152,8 +153,8 @@ def gas(kind, volume=8, seed=0):
         for i in range(n(16)):
             k = (i * 7 + seed) % 16
             x, y = (
-                4 + k % 4 * 8 + (k // 4) % 2 * 3 - 1,
-                4 + k // 4 * 8 + (k % 2) * 3 - 1,
+                3 + k % 4 * 7 + (k // 4) % 2 * 3,
+                3 + k // 4 * 7 + (k % 2) * 3,
             )  # a square lattice, every second one pushed aside
             a.puff(
                 x,
@@ -187,12 +188,10 @@ def gas(kind, volume=8, seed=0):
         for i in range(n(22)):  # the spores themselves: solid, each drifts its own way
             x, y, z = rng.randint(1, 31), rng.randint(1, 31), rng.randint(1, 20)
             a.dot(x + bob(i), y + bob(i + 2), (z + f * (1 + i % 2)) % 22, 3.2 - (i % 3) * 0.5, "plum")
-    elif form == "low":
-        for i in range(n(14)):
-            x, y = rng.randint(0, 32), rng.randint(0, 32)
-            a.puff(
-                (x + f * (1 + i % 2)) % 32, y, i % 3, 3 + i % 3, tone + (i % 3) * 0.3, fam, flat=True
-            )  # it creeps along the floor
+    elif form == "low":  # as the billows, but it creeps along the floor
+        for i in range(max(1, round(4 * full))):
+            x, y = spots[i]
+            a.cloud(x + bob(i), y, 1, 4.0 + 1.4 * full - i * 0.3, tone + (0, 0.3, -0.2, 0.15)[i], fam, i, f, 2.5)
     elif form == "wisps":  # smoke's opposite: pale clouds leave the floor and shrink away as they rise
         for i in range(max(2, round(9 * full))):
             x, y = ((8, 9), (23, 23), (24, 7), (7, 24), (16, 15))[(i + seed) % 5]

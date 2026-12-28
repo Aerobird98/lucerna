@@ -288,7 +288,10 @@ fun testAllGearHasAModel() {
 
 fun testEveryGasHasAModel() {
   every("gas", terrain.GASES->keys(), fun(key) {
-    for volume in [1, 5, 9] { forms.gas(key, volume); }
+    // (And lies another way on every cell, so that no pattern shows.)
+    for volume in [1, 5, 9] {
+      around(fun(x, y) { assert(forms.gas(key, volume, x, y)[1] != forms.gas(key, volume, x + 1, y)[1]); });
+    }
   });
   around(fun(x, y) { assert(forms.fire(x, y)[0] != forms.blaze(x, y)[0]); });
   around(fun(x, y) { forms.blood(x, y); });

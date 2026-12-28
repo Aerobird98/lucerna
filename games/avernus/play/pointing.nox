@@ -14,12 +14,13 @@ fun go(session, x, y) {
 // when there is none. does: the command that waits for its cell, "throw" or
 // "use" (`what`: a place in the pack) or "move" (its key). It waits for as
 // long as the hero's turn (`turn`) lasts: what the game refuses is still
-// aimed.
+// aimed. And no longer than the pack holds as many things as it `held`.
 fun aim(session, does, what = nil) {
   var world = session->now();
   var targets = wording.foes(world);
   var first = if #targets > 0 { targets[0] } else { session->place().facts.hero };
-  return [mode = "target", does = does, what = what, turn = world.facts.sheet.turns, targets = targets, next = 1, x = first.x, y = first.y];
+  var held = if type(what) == "number" { #world.facts.pack } else { nil };
+  return [mode = "target", does = does, what = what, held = held, turn = world.facts.sheet.turns, targets = targets, next = 1, x = first.x, y = first.y];
 }
 
 // Looks around from a cell: the same cursor as aiming, but enter goes

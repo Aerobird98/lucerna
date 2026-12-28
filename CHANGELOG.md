@@ -5,6 +5,11 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.249.0 (2026-12-28)
+
+- In the voxel view what is seen through, as a gas or the dark line about a figure, lies over water as over stone: it hid the water there.
+- The painter keeps what lies behind what only for the patches it paints: 16 bytes a pixel less memory, and up to a tenth less time.
+
 ## 0.248.0 (2026-12-28)
 
 - In the voxel view a pool that lies higher mirrors all that is over its face: its own bed no longer hides parts of that.

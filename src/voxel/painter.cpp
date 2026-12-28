@@ -78,6 +78,13 @@ std::uint64_t paired(int one, int other) { return static_cast<std::uint64_t>(sta
 
 int brightness(int r, int g, int b) { return (r * 77 + g * 151 + b * 28) >> 8; }
 
+// A colour with so much of another, of 256, over it.
+std::uint32_t laid(std::uint32_t behind, std::uint32_t over, std::uint32_t share) {
+    std::uint32_t both = 0xff000000U;
+    for (int shift = 0; shift < 24; shift += 8) both |= (((behind >> shift) & 0xff) * (256 - share) + ((over >> shift) & 0xff) * share) >> 8 << shift;
+    return both;
+}
+
 // Where a number is of so many that go round, below 0 too, and how often it went.
 int around(int number, int many) { return ((number % many) + many) % many; }
 int rounds(int number, int many) { return (number - around(number, many)) / many; }
@@ -762,24 +769,24 @@ void Painter::eachDot(const Shown &one, int from, int to, Visit visit) const {
     }
 }
 
-// Draws what is on a row over what is there, where it is nearer: on the patches
-// that are `stale`, of the canvas from `canvas` on.
-void Painter::blit(const Shown &one, int from, const std::uint8_t *stale, std::size_t canvas) {
+// Draws what is on a row over what is `seen` there, where it is nearer: `lines` says
+// where in that each patch begins, -1 for one that is not painted.
+void Painter::blit(const Shown &one, int from, const std::vector<int> &lines, std::vector<Seen> &seen) const {
     const Placed &thing = *one.thing;
-    const int fromX = around(firstX_, patchesWide_) * kPatch;
     eachDot(one, from, from + kPatch, [&](const Dot &dot, int x, int y, std::int32_t depth) {
         if (x < 0 || x >= wide_) return;
-        x += x + fromX < wide_ ? fromX : fromX - wide_;
-        if (!stale[x / kPatch]) return;
-        std::size_t at = canvas + place(y * wide_ + x);
-        bool through = thing.look == Look::kFelt || (dot.matter & (kGlass | kCloud | kAround)) != 0;
-        std::int32_t &nearest = through ? veil_[at] : depth_[at];
+        const int line = lines[place(x / kPatch)];
+        if (line < 0) return;
+        Seen &there = seen[place((line + y) * kPatch + x % kPatch)];
+        const bool water = isWater(dot, thing);
+        const bool through = thing.look == Look::kFelt || (dot.matter & (kGlass | kCloud | kAround)) != 0;
+        Image &veil = water ? there.water : there.veil;
+        Image &nearest = through ? veil : there.solid;
         // (Of two as near, the one placed later, so drawn before, lies over
         // the other.)
-        if (depth <= nearest) return;
-        nearest = depth;
-        (through ? film_ : pixels_)[at] = shown(dot, one);
-        if (through) keeps_[at] = isWater(dot, thing) ? one.water->keeps[place(one.sprite->facets[dot.facet].spot())] : 0;
+        if (depth <= std::max(nearest.near, there.solid.near)) return;
+        nearest = {depth, shown(dot, one)};
+        if (water) there.keeps = one.water->keeps[place(one.sprite->facets[dot.facet].spot())];
     });
 }
 
@@ -836,10 +843,6 @@ void Painter::follow(int width, int height, int left, int top) {
     stale_.assign(place(patchesWide_ * patchesHigh_), 0);
     std::size_t all = static_cast<std::size_t>(wide) * high;
     pixels_.assign(all, 0);
-    depth_.assign(all, 0);
-    veil_.assign(all, 0);
-    film_.assign(all, 0);
-    keeps_.assign(all, 0);
 }
 
 // The rings that run now.
@@ -1075,18 +1078,9 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
 // Paints those patches of a row, so many from the first that shows, that are to
 // show something else.
 void Painter::paintRow(int row, const std::vector<Shown> &shown) {
-    const std::size_t first = place(around(firstY_ + row, patchesHigh_) * patchesWide_);
-    const std::uint8_t *stale = &stale_[first];
-    if (std::none_of(stale, stale + patchesWide_, [](std::uint8_t one) { return one != 0; })) return;
-    const std::size_t canvas = first * kPatch * kPatch;
-    // The lines of its stale patches, each given to `visit`: where on the canvas it
-    // is, of which patch and which line of the row.
-    auto eachLine = [&](auto visit) {
-        for (int column = 0; column < patchesWide_; column++) {
-            const std::size_t at = patch(column, row);
-            for (int line = 0; stale_[at] != 0 && line < kPatch; line++) visit(canvas + place(line * wide_) + (at - first) * kPatch, column, line);
-        }
-    };
+    // Where in `seen` each of its patches begins that is stale, one under the other.
+    std::vector<int> begins(place(patchesWide_), -1);
+    int high = 0;
     // What would be seen in it, were it all water, for each height that one has here:
     // of the columns that wet patches need, which is a little more than their own.
     const int aside = kAside * scale_;
@@ -1096,26 +1090,25 @@ void Painter::paintRow(int row, const std::vector<Shown> &shown) {
     std::vector<std::uint8_t> needed(place(wide), 0);
     for (int column = 0; column < patchesWide_; column++) {
         const std::size_t at = patch(column, row);
-        if (stale_[at] == 0 || wet_[at] == 0) continue;
+        if (stale_[at] == 0) continue;
+        begins[place(column)] = high;
+        high += kPatch;
+        if (wet_[at] == 0) continue;
         std::fill_n(needed.begin() + column * kPatch, kPatch + 2 * aside, 1);
         deepest = std::max(deepest, wet_[at] - 1);
     }
+    if (high == 0) return;
+    std::vector<Seen> seen(place(high * kPatch));
     std::vector<Mirror> mirrors;
     for (int under : images_) {
         if (under <= deepest) mirrors.push_back({under, std::vector<Image>(place(wide * lines))});
     }
-    eachLine([&](std::size_t at, int, int) {
-        const auto from = static_cast<std::ptrdiff_t>(at);
-        std::fill_n(pixels_.begin() + from, kPatch, 0);
-        std::fill_n(depth_.begin() + from, kPatch, 0);
-        std::fill_n(veil_.begin() + from, kPatch, 0);
-    });
     // From the last to the first, which is mostly from near to far: a dot
     // behind another then costs no more than a look at it.
     for (std::size_t i = shown.size(); i-- > 0;) {
         const Shown &one = shown[i];
         if (!one.mirrored) {
-            blit(one, row * kPatch, stale, canvas);
+            blit(one, row * kPatch, begins, seen);
             continue;
         }
         for (Mirror &mirror : mirrors) {
@@ -1129,54 +1122,52 @@ void Painter::paintRow(int row, const std::vector<Shown> &shown) {
         }
     }
     std::vector<const Swell *> near;
-    eachLine([&](std::size_t at, int column, int line) {
-        if (line == 0) {
-            near.clear();
-            for (const Swell &swell : swells_) {
-                if (stirs(swell, column, row)) near.push_back(&swell);
-            }
+    for (int column = 0; column < patchesWide_; column++) {
+        if (begins[place(column)] < 0) continue;
+        near.clear();
+        for (const Swell &swell : swells_) {
+            if (stirs(swell, column, row)) near.push_back(&swell);
         }
-        veil(at, (firstX_ + column) * kPatch, (firstY_ + row) * kPatch + line, mirrors, line * wide + column * kPatch + aside, wide, near);
-    });
+        const std::size_t at = patch(column, row);
+        const std::size_t across = at % place(patchesWide_);
+        for (int i = 0; i < kPatch * kPatch; i++) {
+            const Seen &one = seen[place(begins[place(column)] * kPatch + i)];
+            std::uint32_t color = one.solid.color;
+            if (one.water.near > one.solid.near) {
+                // Its face mirrors what stands about, but what would be before it.
+                Wave wave;
+                Image image;
+                if (((one.water.near - 1) & 3) == 0) {
+                    wave = this->wave((firstX_ + column) * kPatch + i % kPatch, (firstY_ + row) * kPatch + i / kPatch, one.water.near, near);
+                    const int own = ownOf(wave.under);
+                    const auto mirror = std::find_if(mirrors.begin(), mirrors.end(), [&](const Mirror &that) { return that.under == own; });
+                    if (mirror != mirrors.end()) image = mirror->images[place((i / kPatch + (wave.under - own) * scale_) * wide + column * kPatch + i % kPatch + aside + wave.aside * scale_)];
+                    if (image.near + 4 * wave.under >= one.water.near) image = {};
+                }
+                color = drowned(one, wave, image);
+            }
+            // (What else is seen through shows in the face of water, but not under it.)
+            if (one.veil.near > one.solid.near && one.veil.near >= one.water.near) color = laid(color, one.veil.color, kVeil);
+            pixels_[(at - across) * kPatch * kPatch + place(i / kPatch * wide_) + across * kPatch + place(i % kPatch)] = color;
+        }
+    }
 }
 
-// Lays what is seen through over what is behind it, on a line of a patch: `x` and
-// `y` are its first pixel, from the level's corner, `mirrors` what waters would
-// mirror, from `first` on there and in lines so `wide`, and `swells` the rings
-// that are near.
-void Painter::veil(std::size_t at, int x, int y, const std::vector<Mirror> &mirrors, int first, int wide, const std::vector<const Swell *> &swells) {
-    for (int i = 0; i < kPatch; i++, at++) {
-        if (veil_[at] <= depth_[at]) continue;
-        const std::uint32_t behind = pixels_[at];
-        const std::uint32_t over = film_[at];
-        const std::uint32_t keeps = keeps_[at];
-        // Of water the more shows the deeper it is, and the more of its colour
-        // what is behind it takes. (One voxel straight down is three on the way
-        // from the eye.)
-        const std::uint32_t deep = static_cast<std::uint32_t>(veil_[at] - depth_[at]) / 12;
-        const std::uint32_t share = keeps == 0 ? kVeil : 256 * (deep + 5) / (deep + 11);
-        // And its face mirrors what stands about, but what would be before it.
-        Wave wave;
-        Image image;
-        if (keeps != 0 && ((veil_[at] - 1) & 3) == 0) {
-            wave = this->wave(x + i, y, veil_[at], swells);
-            const int own = ownOf(wave.under);
-            const auto mirror = std::find_if(mirrors.begin(), mirrors.end(), [&](const Mirror &one) { return one.under == own; });
-            if (mirror != mirrors.end()) image = mirror->images[place(first + ((wave.under - own) * wide + wave.aside) * scale_ + i)];
-            if (image.near + 4 * wave.under >= veil_[at]) image = {};
-        }
-        std::uint32_t both = 0xff000000U;
-        for (int c = 0, shift = 16; c < 3; c++, shift -= 8) {
-            std::uint32_t a = (behind >> shift) & 0xff;
-            const std::uint32_t b = (over >> shift) & 0xff;
-            if (keeps != 0) a = a * (256 * 256 - share * (256 - kept(keeps, c))) >> 16;
-            a = (a * (256 - share) + b * share) >> 8;
-            if (image.near != 0) a = (a * (256 - kMirror) + ((image.color >> shift) & 0xff) * kMirror) >> 8;
-            if (wave.crest > 0) a = std::min(255U, a + (static_cast<std::uint32_t>(wave.crest) * (a * 6 + wave.light[place(c)] * 4U) >> 11));
-            both |= a << shift;
-        }
-        pixels_[at] = both;
+// The colour of water before what is behind it, with what its face mirrors.
+std::uint32_t Painter::drowned(const Seen &one, const Wave &wave, const Image &image) const {
+    // The more of it shows the deeper it is, and the more of its colour what is
+    // behind it takes. (One voxel straight down is three on the way from the eye.)
+    const std::uint32_t deep = static_cast<std::uint32_t>(one.water.near - one.solid.near) / 12;
+    const std::uint32_t share = 256 * (deep + 5) / (deep + 11);
+    std::uint32_t both = 0xff000000U;
+    for (int c = 0, shift = 16; c < 3; c++, shift -= 8) {
+        std::uint32_t a = ((one.solid.color >> shift) & 0xff) * (256 * 256 - share * (256 - kept(one.keeps, c))) >> 16;
+        a = (a * (256 - share) + ((one.water.color >> shift) & 0xff) * share) >> 8;
+        if (image.near != 0) a = (a * (256 - kMirror) + ((image.color >> shift) & 0xff) * kMirror) >> 8;
+        if (wave.crest > 0) a = std::min(255U, a + (static_cast<std::uint32_t>(wave.crest) * (a * 6 + wave.light[place(c)] * 4U) >> 11));
+        both |= a << shift;
     }
+    return both;
 }
 
 }  // namespace lucerna

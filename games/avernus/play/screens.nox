@@ -455,7 +455,7 @@ def SCREENS = [
           return;
         }
         if item.asks != nil {
-          open(item.asks, [scroll = menu.slot]);
+          open(item.asks, [scroll = menu.slot, held = menu.held]);
           return;
         }
         send("use", [menu.slot, nil]);
@@ -469,7 +469,7 @@ def SCREENS = [
     }
   }, draw = drawPack],
   pack = [key = fun(name) {
-    pick(name, pack(), fun(slot, item) { open("item", [slot = slot, page = menu.page]); });
+    pick(name, pack(), fun(slot, item) { open("item", [slot = slot, held = #pack(), page = menu.page]); });
   }, draw = drawPack],
   throw = [key = fun(name) {
     pick(name, pack(), fun(slot, item) { menu = pointing.aim(current, "throw", slot); });
@@ -937,11 +937,14 @@ fun front() { return menu; }
 fun show(next) { menu = next; }
 fun titled() { return menu != nil and menu.mode == "title"; }
 // What comes of the frame gone by: the aiming is over with the turn it
-// waited in (pointing.aim), and looking around with the game. The end of a
+// waited in (pointing.aim), and looking around with the game; and a screen
+// about a thing of the pack once that is stolen, burnt or lost, for in its
+// place is another then: menu.held is how many the pack held. The end of a
 // game is a screen like the others: it comes up by itself.
 fun settle() {
   var state = current->state();
   if aims() and (state.ended or (menu.turn != nil and menu.turn != now().facts.sheet.turns)) { menu = nil; }
+  if menu != nil and menu.held != nil and menu.held > #pack() { menu = nil; }
   if state.ended and not state.restoring and menu == nil { open("ending"); }
 }
 // Whether a game is being played, with no screen over it.
