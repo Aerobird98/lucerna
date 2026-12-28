@@ -104,6 +104,6 @@ The words typed in the text view are taken without their accents too (`texts.bar
 How a text is written (the voice, the marks, where an exclamation mark belongs) is in [texts.md](../texts.md).
 
 `python3 games/avernus/tools/texts.py` checks the file against the code.
-It checks that every text asked for is there, that each `{name}` is given a value, and that no text is left unused.
+It checks that every language has each text asked for, that each `{name}` is given a value, and that no text is left unused.
 It also counts the texts and words of every group.
 The same check runs with the tests.
