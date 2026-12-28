@@ -5,6 +5,7 @@ import core.items;
 import core.level;
 import core.monsters;
 import core.play;
+import core.terrain;
 import tests.scene;
 import math;
 import rl;
@@ -105,6 +106,27 @@ fun testATrapGoesOffByTheDoor() {
     var there = for i, _ in (if kind == "fire" { map.fire } else { map.gas }) { map->cell(i) };
     assert(#(for at in there if near(found.machine, ..at) { at }) > 0, "no %(kind) by the door: %(there)");
     assert("message.altar.%(kind)" in scene.said(found.game), "%(scene.said(found.game))");
+  }
+}
+
+// So does one of any kind in the floor, under whoever steps on it, and is
+// known from then on.
+fun testATrapGoesOffUnderfoot() {
+  for key, trap in terrain.TRAPS {
+    var game = scene.alone(3);
+    var hero = game.hero;
+    var map = game.level;
+    var [x, y] = [hero.x + 1, hero.y];
+    var at = map->index(x, y);
+    map.traps[at] = key;
+    actions.step(hero, x, y)->perform(game, hero);
+    var gas = map.gas[at];
+    assert((gas and gas.kind) == trap.gas, "%(key) lets out %(gas and gas.kind)");
+    assert((map.fire[at] != nil) == (trap.fire == true), "%(key) burns: %(map.fire[at])");
+    assert((game.level != map) == (trap.falls == true), "%(key) leads to level %(game.level.depth)");
+    var what = if trap.gas != nil { "gas.foot" } else if trap.fire { "fire.foot" } else if trap.falls { "fall" } else { "alarm.foot" };
+    assert("message.trap.%(what).you" in scene.said(game), "%(key) is told so: %(scene.said(game))");
+    assert(map->tile(x, y) == level.TRAP, "%(key) is not known");
   }
 }
 

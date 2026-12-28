@@ -283,6 +283,15 @@ TEST(Rl) {
     CHECK(step && *step == (Point{1, 4}));
     CHECK(!downhill(distances, {1, 1}));
 
+    // Of steps as low as one another: the one straight on, or else a straight
+    // one. One that is not as low, or not next to it, is none.
+    Field plain(7, 7, 1);
+    Field corners = dijkstra(plain, {{{0, 0}, 0}, {{6, 6}, 0}});
+    CHECK(downhill(corners, {3, 3}) == (Point{4, 4}) && downhill(corners, {3, 3}, {-1, -1}) == (Point{2, 2}));
+    CHECK(downhill(corners, {3, 3}, {1, -1}) == (Point{4, 4}) && downhill(corners, {3, 3}, {-3, -3}) == (Point{4, 4}));
+    Field side = dijkstra(plain, {{{6, 3}, 0}});
+    CHECK(downhill(side, {3, 3}) == (Point{4, 3}) && downhill(side, {3, 3}, {1, 1}) == (Point{4, 4}) && downhill(side, {3, 3}, {}) == (Point{4, 3}));
+
     // No cutting corners: from (1,1) to (2,2) past a wall at (2,1).
     auto [corner, cornerOpaque] = map({
         "....",

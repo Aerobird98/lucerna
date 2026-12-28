@@ -25,6 +25,8 @@ dice->int(1, 6);
 Moves go to all eight neighbours.
 A diagonal step costs as much as a straight one, but never cuts the corner of a blocked cell.
 Both cells beside a diagonal step must be open.
+Of a few steps downhill as good as each other, `rl.downhill` takes the one by `dx` and `dy`, or else a straight one.
+Give it the step before, and one goes straight on.
 
 | Function | What it does |
 | --- | --- |
@@ -33,7 +35,7 @@ Both cells beside a diagonal step must be open.
 | `rl.light(opaque, lights, ambient?)` | Coloured light from a list of lights: a field each for red, green, blue and brightness. |
 | `rl.dijkstra(cost, goals)` | A Dijkstra map: for every cell, the cheapest cost of walking to the nearest goal. |
 | `rl.chokes(cost)` | The chokepoints of a map, as a field: how many cells blocking each open cell would cut off. |
-| `rl.downhill(distances, x, y)` | One step downhill on a Dijkstra map: the `[x, y]` of the lowest neighbour lower than the cell itself, or `nil`. |
+| `rl.downhill(distances, x, y, dx?, dy?)` | One step downhill on a Dijkstra map: the `[x, y]` of the lowest neighbour lower than the cell itself, or `nil`. |
 | `rl.path(cost, x1, y1, x2, y2, straight?)` | The cheapest path (A*): the cells after the start up to the goal, or `nil` when there is none. |
 | `rl.line(x1, y1, x2, y2)` | The cells of a straight line, both ends included. |
 | `rl.around(x, y, reach, own?)` | The cells within `reach` steps of one, row by row, itself among them unless `own` is `false`. |

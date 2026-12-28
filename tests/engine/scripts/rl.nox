@@ -68,6 +68,9 @@ assert(toGoal->get(0, 0) == math.inf);
 var step = rl.downhill(toGoal, 1, 3);
 assert(same(step, [2, 3]));
 assert(rl.downhill(toGoal, 7, 1) == nil);
+// Of steps as short the one straight on.
+var open = rl.dijkstra(rl.field(7, 7, 1), [[6, 3]]);
+assert(rl.downhill(open, 3, 3)->join(" ") == "4 3" and rl.downhill(open, 3, 3, 1, -1)->join(" ") == "4 2");
 // Turned about it leads away from the goal; what is a wall stays one.
 var away = toGoal->copy();
 assert(away->times(-1.5) == away and away->get(1, 3) == -9 and away->get(0, 0) == math.inf);

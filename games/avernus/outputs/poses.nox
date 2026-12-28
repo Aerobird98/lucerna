@@ -6,6 +6,7 @@
 // Only to be seen: no turn waits for it.
 
 import math;
+import rl;
 import voxel;
 import outputs.forms;
 import outputs.moments;
@@ -16,7 +17,7 @@ def HITS = 1;                      // and in which of them the blow is felt: bef
 def TREMOR = 0.1;                  // How long one that flees is a voxel aside.
 var ways = [=];                    // Which way each figure last went or struck.
 var stood = [=];                   // Where each one in sight stands: [x, y, foot, since], the foot it goes on with.
-var slides = [=];                  // Who is still on the way there: [dx, dy, since, seconds, look], from its cell.
+var slides = [=];                  // The way of each that is still on one (see places).
 var hurled = [=];                  // Who does not go but is thrown: the seconds until then.
 var looks = 0;                     // How many times it was looked who is where, and
 var come = [];                     // who has come to another cell since the last look.
@@ -40,12 +41,11 @@ fun round(what, first, count, since, to = nil, pose = 0) {
   since -= pose * moments.POSE;
   return [= what, first, since, until = since + count * moments.POSE, pose, to, look = looks];
 }
-// How far off its cell one who slides is seen still: by two voxels at a time.
-fun off(slide) {
-  var steps = if slide == nil or slide[3] <= 0 { 0 } else { 16 * math.max(math.abs(slide[0]), math.abs(slide[1])) };
-  if steps == 0 { return [0, 0]; }
-  var left = math.min(1, math.ceil((1 - (moments.now() - slide[2]) / slide[3]) * steps) / steps);
-  return [slide[0] * left, slide[1] * left];
+// How many steps of a way are left now: by two voxels at a time.
+fun left(way) {
+  if way == nil or way.seconds <= 0 { return 0; }
+  var part = 1 - (moments.now() - way.since) / way.seconds;
+  return math.ceil(math.max(0, math.min(1, part)) * way.steps * 16) / 16;
 }
 // Someone is seen where it is now. From where it was it walks there, or walks on; one
 // asleep, thrown, or who struck since the last look slides over as it is.
@@ -57,14 +57,19 @@ fun places(one, from) {
   stood[name] = [one.x, one.y, if from == nil { 0 } else { 1 - from[2] }, clock];
   slides[name] = nil;
   if from == nil { return; }
-  // (The next step may come sooner than this one takes: it is over by then, or goes on
-  // from where this one is. All the steps since the last look are one way.)
-  var more = last != nil and last[4] == looks;
-  var at = if more { last } else { off(last) };
-  slides[name] = [
-    from[0] + at[0] - one.x, from[1] + at[1] - one.y,
-    if more { last[2] } else { clock + (thrown or 0) }, if more { last[3] } else { math.min(SLIDE, clock - from[3]) }, looks
-  ];
+  // (All the steps since the last look are one way: `from` where it stood then, `by`
+  // which cells, in how many `steps`. The next way may begin before the last is over: it
+  // does where the one is, or half a step before the end of that, as light that is
+  // carried along is late by one step, and no more.)
+  var way = last;
+  if last == nil or last.look != looks {
+    var rest = math.min(0.5, left(last));
+    way = [= from, rest, first = if rest > 0 { [last.by[-2]] } else { [] }, since = clock + (thrown or 0), seconds = math.min(SLIDE, clock - from[3]), look = looks];
+  }
+  var cells = rl.line(way.from[0], way.from[1], one.x, one.y);
+  way.by = way.first .. cells;
+  way.steps = way.rest + #cells - 1;
+  slides[name] = way;
   if one.asleep == true or thrown != nil { return; }
   ways[name] = forms.toward(one.x - from[0], one.y - from[1]);
   var half = voxel.ticks(forms.figureOf(one, "move")) \ 2;
@@ -90,8 +95,8 @@ fun arrives(one) {
   var name = named(one);
   var from = stood[name];
   if from != nil and not on(one, from) { comes(one, from); }
-  var slide = slides[name];
-  return if slide == nil { 0 } else { math.max(0, slide[2] + slide[3] - moments.now()) };
+  var way = slides[name];
+  return if way == nil { 0 } else { math.max(0, way.since + way.seconds - moments.now()) };
 }
 // What is in sight in a world is seen as it is now. Gives those who have come to
 // another cell than they were last seen on.
@@ -154,7 +159,7 @@ fun goes() {
   var side = math.floor(clock / TREMOR) % 2;
   if afraid and side != trembles { changed = true; }
   trembles = side;
-  for name in slides->keys() if clock - slides[name][2] >= slides[name][3] { slides[name] = nil; }
+  for name in slides->keys() if clock - slides[name].since >= slides[name].seconds { slides[name] = nil; }
   for name in doing->keys() {
     var act = doing[name];
     if act.next != nil and clock >= act.next.since {
@@ -168,15 +173,21 @@ fun goes() {
   }
   return changed;
 }
-// Where a figure is as it goes: on its cell, or on the way to it; and the cell it is
-// over then: from half way between two on the next.
+// Where a figure is as it goes: on its cell, or on the way to it, from cell to cell; and
+// the cell it is over then: from half way between two on the next.
 fun walks(one) {
-  var [dx, dy] = off(slides[named(one)]);
-  return [one.x + dx, one.y + dy];
+  var way = slides[named(one)];
+  var steps = left(way);
+  if steps == 0 { return [one.x, one.y]; }
+  var whole = math.ceil(steps);
+  var part = steps + 1 - whole;
+  var [fromX, fromY] = way.by[-1 - whole];
+  var [toX, toY] = way.by[-whole];
+  return [toX + (fromX - toX) * part, toY + (fromY - toY) * part];
 }
 fun over(one) {
-  var [dx, dy] = for way in off(slides[named(one)]) { math.sign(way) * math.ceil(math.abs(way) - 0.5) };
-  return [one.x + dx, one.y + dy];
+  var way = slides[named(one)];
+  return if way == nil { [one.x, one.y] } else { way.by[-1 - math.ceil(left(way) - 0.5)] };
 }
 // Where it is seen: there, or off it as it strikes or trembles.
 fun stands(one) {

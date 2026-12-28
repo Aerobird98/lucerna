@@ -4,6 +4,17 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.257.0 (2026-12-28)
+
+- Monsters come straight at whom they hunt over open ground, where they came in a bow to one side.
+- The hero that explores by itself goes no more to and fro in dark halls.
+- In the voxel view the hero's long shade flashes up no more as it begins to run.
+- Whoever falls through the floor or down a chasm there is seen to fall, where it was gone at once.
+- Every move has a name that is short enough for its button, and a replay on a phone has a bar to press.
+- In Hungarian a number has the article and the ending it is read with, and a fraction comes after a comma.
+- The letters ű and Ü are clear to read.
+- The screen of a new game has its way back in a line, as every other screen has.
+
 ## 0.255.0 (2026-12-28)
 
 - In the voxel view the quick ones, such as a jackal or a bat, run all of the way they go in a turn, where they were there at once.

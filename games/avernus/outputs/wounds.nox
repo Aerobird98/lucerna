@@ -1,7 +1,8 @@
 // What a blow leaves to be seen in the voxel view for a moment: who is
 // struck blazes, is thrown back a few voxels and stands again, and what it
 // is made of flies off, away from the blow; one that dies falls and
-// sinks down in a moment. Only to be seen: no turn waits for it.
+// sinks down in a moment, and so does one the floor gives way under, only
+// faster and whole. Only to be seen: no turn waits for it.
 
 import math;
 import outputs.forms;
@@ -14,8 +15,9 @@ def THROWN = [5, 4, 3, 2, 1];                    // How many voxels one struck i
 def BLAZES = 2;                                  // For how many poses it blazes.
 def FALLS = 4;                                   // How many poses one that dies falls for,
 def SINKS = [0, 0, 0, 0, 0, 0, 0, 1, 3, 6, 10];  // and how deep it has sunk down.
+def DROPS = [1, 3, 6, 10, 15, 21, 28, 36, 45];   // The same of one that falls through the floor, or down a chasm.
 var struck = [=];                                // Who was: [since, x and y of the way it is thrown], by its name.
-var fallen = [];                                 // Who died: [since, who, whether it has flown apart].
+var fallen = [];                                 // Who is gone (see falls).
 var pose = 0;                                    // Of all of them together: which was last shown.
 
 // What someone is made of, or a pod that bursts holds, flies off a cell to
@@ -29,15 +31,18 @@ fun made(one) { if one.kind == "hero" or one.flesh { "blood" } else { one.breed 
 // Someone is hit from the cell of another, `wait` seconds from now.
 fun hurts(one, by, wait) {
   struck[poses.named(one)] = [moments.now() + wait, math.sign(one.x - by.x), math.sign(one.y - by.y)];
-  for each in fallen if poses.named(each[1]) == poses.named(one) {
+  for each in fallen if poses.named(each.who) == poses.named(one) {
     // It died of this: all of it waits for what hits it.
-    each[0] = moments.now() + wait;
+    each.since = math.max(each.since, moments.now() + wait);
     return;
   }
   flies(made(one), one.x, one.y, forms.toward(one.x - by.x, one.y - by.y), "lit", wait);
 }
-// Someone dies, and is gone from the world: it flies apart as it sinks.
-fun falls(one) { fallen->push([moments.now(), one, false]); }
+// Someone is gone from the world, `since` it is seen to be where it was last: it `dies`
+// there, and `bursts` once as it sinks, or it falls out of sight.
+fun falls(one, dies) {
+  fallen->push([who = one, since = moments.now() + poses.arrives(one), sinks = if dies { SINKS } else { DROPS }, bursts = dies]);
+}
 // To all sides at once, `wait` seconds from now.
 fun bursts(what, x, y, look, wait) { for turn in range(4) { flies(what, x, y, turn, look, wait); } }
 
@@ -45,10 +50,10 @@ fun bursts(what, x, y, look, wait) { for turn in range(4) { flies(what, x, y, tu
 fun goes() {
   if #struck + #fallen == 0 { return false; }
   for name in struck->keys() if moments.poses(struck[name][0]) >= #THROWN { struck[name] = nil; }
-  fallen = for each in fallen if moments.poses(each[0]) < #SINKS { each };
-  for each in fallen if not each[2] and moments.now() >= each[0] {
-    each[2] = true;
-    bursts(made(each[1]), each[1].x, each[1].y, "lit", 0);
+  fallen = for each in fallen if moments.poses(each.since) < #each.sinks { each };
+  for each in fallen if each.bursts and moments.now() >= each.since {
+    each.bursts = false;
+    bursts(made(each.who), each.who.x, each.who.y, "lit", 0);
   }
   var last = pose;
   pose = math.floor(moments.now() / moments.POSE * 2);
@@ -62,20 +67,20 @@ fun stands(one) {
   if at < 0 or at >= #THROWN { return place .. [false]; }
   return [place[0] + hit[1] * THROWN[at] * VOXEL, place[1] + hit[2] * THROWN[at] * VOXEL, at < BLAZES];
 }
-// How one that dies lies: [the pose of its fall, how deep it has sunk]; nil
-// for one that does not, or is not yet hit.
-fun dies(one) {
-  for [since, who, _] in fallen {
-    var at = moments.poses(since);
-    if who == one and at >= 0 { return [math.min(at, FALLS - 1), SINKS[math.min(at, #SINKS - 1)]]; }
+// How one that is gone lies: [the pose of its fall, how deep it has sunk]; nil
+// for one that is not, or not yet.
+fun lies(one) {
+  for each in fallen if each.who == one {
+    var at = moments.poses(each.since);
+    if at >= 0 { return [math.min(at, FALLS - 1), each.sinks[math.min(at, #each.sinks - 1)]]; }
   }
   return nil;
 }
-fun gone() { for each in fallen { each[1] } }
+fun gone() { for each in fallen { each.who } }
 fun forget() {
   struck = [=];
   fallen = [];
 }
 moments.keeps(goes, forget);
 
-return [= hurts, falls, bursts, stands, dies, gone];
+return [= hurts, falls, bursts, stands, lies, gone];

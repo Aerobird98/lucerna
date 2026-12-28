@@ -207,13 +207,14 @@ Field chokes(const Field &cost) {
     return out;
 }
 
-std::optional<Point> downhill(const Field &distances, Point from) {
+std::optional<Point> downhill(const Field &distances, Point from, Point on) {
     if (!distances.inside(from)) return std::nullopt;
     std::optional<Point> best;
     double lowest = distances.at(from);
     for (unsigned steps = stepsFrom(from, [&](Point p) { return distances.inside(p) && std::isfinite(distances.at(p)); }); steps != 0;) {
-        Point next = from + take(steps);
-        if (distances.at(next) < lowest) {
+        Point step = take(steps);
+        Point next = from + step;
+        if (distances.at(next) < lowest || (best && step == on && distances.at(next) == lowest)) {
             lowest = distances.at(next);
             best = next;
         }

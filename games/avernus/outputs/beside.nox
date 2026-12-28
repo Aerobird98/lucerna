@@ -164,11 +164,13 @@ fun joined(world, key, x, y) {
 // goes on.
 fun beneath(world, key, x, y, what) { if what == nil or #joined(world, key, x, y) > 0 { key } else { forms.low(key, what) } }
 // How high someone or something is above the floor, or under it, wherever it is on
-// its way: on the ground as that is laid there, but where it swims.
+// its way: on the ground as that is laid there, but where it swims, or is over a
+// chasm and has yet to fall.
 fun rise(world, one) {
   var over = poses.over(one);
   var key = known(world, ..over);
   if key == "deep" { return forms.swims(one); }
+  if key == "chasm" { return 0; }
   var at = poses.walks(one);
   return voxel.ground(..at) - if key == nil { 0 } else { forms.about(key).soft or 0 };
 }

@@ -195,6 +195,9 @@ fun everyScreen() {
         assert(fault == nil, "%(name): %(fault)");
         assert(not widgets.scrolled(), "%(name): a page of the list is taller than the grid");
         assert(#atTheEdge() == 0, "%(name): at the edge are %(atTheEdge())");
+        // (From the title and the end there is none.)
+        var keys = for one in widgets.targets() { one.key };
+        assert(mode in [nil, "title", "ending"] or widgets.does("back") in keys, "%(name): there is no way back to press");
         drawn += 1;
       }
     }

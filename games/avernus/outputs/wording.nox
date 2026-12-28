@@ -20,13 +20,12 @@ fun latest(world, count) {
 // The things there, as they read.
 fun things(world) { read(world, "things", fun(known) { texts.words(known.things) }) }
 
-// What an actor carries, against what it can carry without slowing down.
-fun load(weight) { "%(math.round(weight.load * 10) / 10)/%(weight.strength)" }
-// The same in a line, and whether it is too much.
+// What the hero carries, against what it can carry without slowing down, in a
+// line, and whether it is too much.
 fun burden(world) {
   var weight = fact(world, "load");
   var burdened = weight.load > weight.strength;
-  return [= line = texts.fill(if burdened { "common.loadBurdened" } else { "common.load" }, [load = load(weight)]), burdened];
+  return [= line = texts.fill(if burdened { "common.loadBurdened" } else { "common.load" }, [load = math.round(weight.load * 10) / 10, strength = weight.strength]), burdened];
 }
 
 // A thing of the pack in a line: its name and how it is in use.

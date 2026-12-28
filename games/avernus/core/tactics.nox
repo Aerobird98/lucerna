@@ -42,8 +42,10 @@ fun downhill(game, actor, distances, enemy) {
   // (Rock is no corner to one that goes through it, but it is one to its blow.)
   if best == 1 and enemy != nil and not map->clear(actor.x, actor.y, enemy.x, enemy.y, "float") { best = 2; }
   var step = nil;
-  for at in rl.around(actor.x, actor.y, 1) {
-    var [x, y] = at;
+  // (Of two as low the straight one, or it would come in a bow.)
+  for [dx, dy] in level.STEPS {
+    var x = actor.x + dx;
+    var y = actor.y + dy;
     var value = distances->get(x, y);
     if value == nil { continue; }
     var other = game->actorAt(x, y);
@@ -56,9 +58,9 @@ fun downhill(game, actor, distances, enemy) {
     if other == nil and not map->enters(actor, x, y) { continue; }
     if not map->clear(actor.x, actor.y, x, y, if other != nil { "float" } else { way }) { continue; }
     best = value;
-    step = at;
+    step = [dx, dy];
   }
-  return if step != nil { actions.step(actor, ..step) };
+  return if step != nil { actions.Walk(..step) };
 }
 
 // Brogue's safety map: distances from what to run from, times -1.2,

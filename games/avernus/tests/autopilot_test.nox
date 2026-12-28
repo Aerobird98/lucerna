@@ -530,6 +530,46 @@ fun testItDoesNotGoToAndFroBetweenTwo() {
   assert(#game.monsters == 0, "it goes to and fro: it is at %([hero.x, hero.y]), %(hero.pilot.doing)");
 }
 
+// In a wide dark hall there is as much to see on one side as on the other: whoever
+// explores it goes on one way, and not to and fro between the two.
+fun testExploringGoesNotToAndFro() {
+  for light in range(3, 8) {
+    for seed in [3, 5] {
+      var game = scene.alone(17, false, seed);
+      var hero = game.hero;
+      hero.light = light;
+      game->look();
+      game->obey("explore", []);
+      var way = [];
+      for i in range(20) {
+        var was = [hero.x, hero.y];
+        game->step(rules.pace.step, true);
+        way->push([hero.x - was[0], hero.y - was[1]]);
+      }
+      for i in range(#way - 2) {
+        var [first, next, after] = way[i:i + 3];
+        assert(first[0] * next[0] + first[1] * next[1] > 0 or not same(first, after), "with a light of %(light) it goes %(way)");
+      }
+      assert(rl.steps(hero.x, hero.y, game.level.width \ 2, game.level.height \ 2) > 5, "it goes nowhere");
+    }
+  }
+}
+
+// Barrels in a corner are opened one by one: where it stands in the place of the first,
+// straight on between two of them is no way to the last.
+fun testBarrelsInACornerAreOpened() {
+  var game = scene.alone(6, true);
+  var hero = game.hero;
+  var map = game.level;
+  var corner = for [dx, dy] in [[4, 4], [5, 4], [4, 5], [5, 5]] { [hero.x + dx, hero.y + dy] };
+  for cell in corner { map->setTile(..cell, level.BARREL); }
+  hero.curiosity = 1;
+  game->look();
+  game->auto();
+  for i in range(20) { game->step(rules.pace.step, true); }
+  for cell in corner { assert(map->tile(..cell) != level.BARREL, "a barrel stands at %(cell) and the hero at %([hero.x, hero.y])"); }
+}
+
 // One that floats goes on over deep water: it is not in it, and does not
 // make for the shore it came from.
 fun testOneThatFloatsGoesOnOverTheWater() {

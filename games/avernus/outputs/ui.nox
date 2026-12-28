@@ -110,7 +110,7 @@ fun title(menu, cols, rows, entries) {
 
 // The games to watch again.
 fun replays(menu, cols, saved, gone) {
-  widgets.list(menu, nil, nil, math.min(cols - 4, 52), texts.get("title.replays"), nil, for line in wording.replays(saved, gone) { [line, true] });
+  widgets.list(menu, nil, nil, math.min(cols - 4, 60), texts.get("title.replays"), nil, for line in wording.replays(saved, gone) { [line, true] });
 }
 
 // The deeds' screens, as the pack's are: their list, and one of them
@@ -197,10 +197,11 @@ fun seed(menu, cols, rows) {
     for row in range(tall) { widgets.area(kx, ky + row, wide, key); }
     screen.print(kx, ky + (tall - 1) \ 2, sign, if widgets.over(kx, ky, wide, tall) { palette.white } else { palette.grey4 });
   }
-  var under = y + 4 + lines * tall;
-  widgets.box(x, under + 1, width, [[texts.get("title.begin"), palette.grey4, widgets.does("confirm"), widgets.hinted("screen", "confirm")]]);
-  for row in range(tall) { widgets.area(x, under + 2 + tall + row, width, widgets.does("back")); }
-  screen.print(x, under + 2 + tall + (tall - 1) \ 2, texts.get("common.back"), palette.indigo2);
+  widgets.box(x, y + 5 + lines * tall, width, [
+    [texts.get("title.begin"), palette.grey4, widgets.does("confirm"), widgets.hinted("screen", "confirm")],
+    ["", nil],
+    [texts.get("common.back"), palette.indigo2, widgets.does("back"), widgets.hinted("screen", "back")]
+  ]);
 }
 
 // How the lines of a screen begin: what it is of, and a blank one.

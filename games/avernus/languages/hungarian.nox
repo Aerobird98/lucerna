@@ -81,9 +81,24 @@ fun letters(word) {
   return out;
 }
 
+// The last word of a number as it is read (36: hat, 40: negyven, 700: száz),
+// which its endings go by.
+def DIGITS = "0123456789";
+def READ = [
+  ["nulla", "egy", "kettő", "három", "négy", "öt", "hat", "hét", "nyolc", "kilenc"],
+  ["nulla", "tíz", "húsz", "harminc", "negyven", "ötven", "hatvan", "hetven", "nyolcvan", "kilencven"]
+];
+fun numeral(word) { #word > 0 and DIGITS->find(word[-1]) != nil }
+fun read(number) {
+  var noughts = 0;
+  for noughts < #number - 1 and number[-1 - noughts] == "0" { noughts += 1; }
+  return if noughts < 2 { READ[noughts][DIGITS->find(number[-1 - noughts])] } else if noughts == 2 { "száz" } else { "ezer" };
+}
+
 // Which vowels a word's endings are of: "back", "round" (front, with
 // rounded lips: ö ő ü ű) or "front".
 fun harmony(word) {
+  if numeral(word) { word = read(word); }
   if word->lower() in BACK_WORDS { return "back"; }
   var sounds = letters(word);
   // The last vowel that is not i or í says it; those alone are front.
@@ -117,9 +132,9 @@ fun ending(form, rule) {
 }
 
 // An ending that begins with a consonant and has a back and a front
-// shape (-nak/-nek, -ba/-be).
+// shape (-nak/-nek, -ba/-be). A number takes it with a hyphen (5-ből).
 fun plain(form, back, front) {
-  ending(form, fun(word) { grown(word) .. (if harmony(word) == "back" { back } else { front }) })
+  ending(form, fun(word) { grown(word) .. (if numeral(word) { "-" } else { "" }) .. (if harmony(word) == "back" { back } else { front }) })
 }
 
 // -t: after a vowel and after the smooth consonants as it is, else
@@ -154,16 +169,10 @@ fun upon(word) {
 // (az 1, az 5, az 1000; a 2, a 10).
 fun article(name) {
   var first = utf8.sub(name->lower(), 0, 1);
-  var az = first in VOWELS;
-  if first in ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"] {
-    var digits = "";
-    for char in utf8.chars(name) {
-      if char not in ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"] { break; }
-      digits ..= char;
-    }
-    // egy, öt (ötven, ötszáz), ezer, egymillió.
-    az = first == "5" or (first == "1" and #digits % 3 == 1);
-  }
+  var digits = 0;
+  for digits < #name and DIGITS->find(name[digits]) != nil { digits += 1; }
+  // egy, öt (ötven, ötszáz), ezer, egymillió.
+  var az = first in VOWELS or first == "5" or (first == "1" and digits % 3 == 1);
   return (if az { "az " } else { "a " }) .. name;
 }
 
@@ -211,6 +220,9 @@ def GRAMMAR = [
   inside = plain("inside", "ban", "ben"),
   from = plain("from", "tól", "től"),
   off = plain("off", "ról", "ről"),
+  out = plain("out", "ból", "ből"),
+  // A number: its fraction comes after a comma.
+  number = fun(said) { said->replace(".", ",") },
   // And of verbs: what another does to something known (the form the
   // game asks for by `does`, and a text by `it`), and what you do to
   // something not known before.
@@ -629,24 +641,24 @@ def HU = [
   move = [
     howl = [name = "üvöltés", verb = "üvöltés", about = "Az üvöltése felébreszt minden szörnyet, aki hallja, és utánad küldi őket.", yours = "Kihívóan felüvöltesz. Minden szörny, aki hallja, felébred és érted jön."],
     roar = [
-      name = "bömbölés",
+      name = "bömbölés", short = "bömböl",
       verb = "bömbölés",
       about = "Akkorát bömböl, hogy ha közel vagy, néhány körig nem mersz ütni, és felébreszt minden szörnyet, aki hallja.",
       yours = "Akkorát bömbölsz, hogy a közeli szörnyek, akik látnak, néhány körig nem mernek ütni, és futnak. Minden szörny felébred, aki hallja."
     ],
     poison = [name = "méreg", verb = "mérgező ütés", about = "A harapása megmérgezhet.", yours = "Az ütéseid megmérgezhetnek. Magától működik, amíg használatban van."],
-    venom = [name = "kígyóméreg", verb = "erősen mérgező ütés", about = "A mérge sokáig dolgozik.", yours = "Az ütéseid hosszú időre megmérgezhetnek. Magától működik, amíg használatban van."],
+    venom = [name = "kígyóméreg", short = "kígyó", verb = "erősen mérgező ütés", about = "A mérge sokáig dolgozik.", yours = "Az ütéseid hosszú időre megmérgezhetnek. Magától működik, amíg használatban van."],
     lunge = [name = "kitörés", verb = "kitörés", about = "Két lépésről kitör, és az az ütés mindig talál.", yours = "Kitörsz egy két lépésre álló szörnyre, és az az ütés mindig talál."],
-    firebolt = [name = "tűznyíl", verb = "tűznyíl", about = "Tűznyilakat lő.", yours = "Tűznyilat lősz, ahogy a tekercs."],
+    firebolt = [name = "tűznyíl", short = "tűznyíl", verb = "tűznyíl", about = "Tűznyilakat lő.", yours = "Tűznyilat lősz, ahogy a tekercs."],
     flames = [
-      name = "lánglehelet",
+      name = "lánglehelet", short = "láng",
       verb = "lánglehelet",
       about = "Néhány lépés hosszú lángsugarat fúj mindenkin át, aki az útjában áll.",
       yours = "Néhány lépés hosszú lángsugarat fújsz mindenkin át, aki az útjában áll, ahogy a bot."
     ],
-    slowness = [name = "lassítás", verb = "lassító sugár", about = "Lassító sugarakat lő.", yours = "Lassító sugarat lősz, ahogy a tekercs."],
+    slowness = [name = "lassítás", short = "lassít", verb = "lassító sugár", about = "Lassító sugarakat lő.", yours = "Lassító sugarat lősz, ahogy a tekercs."],
     overcharge = [
-      name = "túltöltés",
+      name = "túltöltés", short = "túltölt",
       verb = "túltöltés",
       about = "Kicsikar egy lövést a botból, amit cipel, akár van benne töltet, akár nincs.",
       yours = "Kicsikarsz egy lövést egy botból, amit cipelsz, akár van benne töltet, akár nincs. Az elsőből lősz a zsákodban, amelyik árt, különben a legelsőből."
@@ -658,13 +670,13 @@ def HU = [
       yours = "Rálősz arra, amit megcélzol, a készenlétben tartott íjaddal vagy parittyáddal és azzal, ami a tegezedben van (a zsákodban használd őket a választáshoz)."
     ],
     hurl = [
-      name = "taszító ütés",
+      name = "taszító ütés", short = "taszít",
       verb = "taszító ütés",
       about = "Az ütése egy lépéssel hátralökhet, akár egy szakadékba is, ha mögötted van.",
       yours = "Az ütéseid egy lépéssel hátralökhetik, akit eltalálnak, akár egy szakadékba is, ha mögötte van. Magától működik, amíg használatban van."
     ],
     grip = [
-      name = "szorítás",
+      name = "szorítás", short = "szorít",
       verb = "szorítás",
       about = "Az ütése megfoghat. Akkor nem tudsz ellépni, amíg el nem találod.",
       yours = "Az ütéseid megfoghatják, akit eltalálnak. Akkor nem tud ellépni, amíg el nem talál. Magától működik, amíg használatban van."
@@ -676,37 +688,37 @@ def HU = [
       yours = "Az ütéseid elcsenhetnek valamit attól, aki cipel valamit. Magától működik, amíg használatban van."
     ],
     daze = [
-      name = "zavarfelhő",
+      name = "zavarfelhő", short = "zavar",
       verb = "zavarfelhő",
       about = "Néhány lépésről zavaró gáz felhőjét fújja rád.",
       yours = "Zavaró gáz felhőjét fújod arra, amit megcélzol, néhány lépésre. Te magad maradj ki belőle."
     ],
     quicken = [
-      name = "gyorsítás",
+      name = "gyorsítás", short = "gyorsít",
       verb = "gyorsítás",
       about = "Egy ideig kétszer olyan gyorssá tesz egy másik szörnyet a közelében.",
       yours = "Idelent nincs barátod. Magadat gyorsítod fel, néhány körig kétszer olyan gyors vagy."
     ],
     mend = [
-      name = "gyógyítás",
+      name = "gyógyítás", short = "gyógyít",
       verb = "gyógyítás",
       about = "Egy ideig körönként egy keveset záródnak tőle egy másik szörny sebei a közelében.",
       yours = "Idelent nincs barátod. Magadat gyógyítod, egy ideig körönként egy keveset."
     ],
     breath = [
-      name = "maró lehelet",
+      name = "maró lehelet", short = "maró",
       verb = "maró lehelet",
       about = "Néhány lépésről maró gáz felhőjét leheli rád.",
       yours = "Maró gáz felhőjét leheled arra, amit megcélzol, néhány lépésre. Te magad maradj ki belőle."
     ],
     pall = [
-      name = "füstlehelet",
+      name = "füstlehelet", short = "füst",
       verb = "füstlehelet",
       about = "Néhány lépésről sötét füstfelhőt lehel rád. A fényed kialszik, amíg benne állsz.",
       yours = "Sötét füstfelhőt lehelsz arra, amit megcélzol, néhány lépésre. Aki benne áll, annak nincs fénye, és nehéz látni."
     ],
     sap = [
-      name = "sorvasztó érintés",
+      name = "sorvasztó érintés", short = "gyengít",
       verb = "sorvasztó érintés",
       about = "Az érintése egy időre elszívhatja az erődet.",
       yours = "Az ütéseid egy időre elszívhatják annak az erejét, akit eltalálnak. Magától működik, amíg használatban van."
@@ -833,8 +845,8 @@ def HU = [
     replay = "visszajátszás",
     off = "ki",
     fleeing = "menekül",
-    load = "Teher {load}",
-    loadBurdened = "Teher {load}, túlterhelt"
+    load = "Teher {load}/{strength}",
+    loadBurdened = "Teher {load}/{strength}, túlterhelt"
   ],
   decor = [
     scorch = [name = "megperzselt padló"],
@@ -981,7 +993,7 @@ def HU = [
   moves = [
     title = "A fogásaid",
     insteadOf = "Melyiknek a helyére?",
-    slots = "{used} a {slots}-ből készenlétben",
+    slots = "{used} {the out slots} készenlétben",
     none = "Még nincs. Úgy tanulsz meg egy fogást, hogy elégszer látod egy szörnytől.",
     ready = "(készenlétben)",
     waiting = "(kész {turns} kör múlva)",
@@ -1050,17 +1062,18 @@ def HU = [
   replay = [
     pause = [label = "szünet", short = "szünet"],
     stepOn = [label = "lépés előre", short = "lépés +"],
-    stepBack = [label = "lépés vissza", short = "lépés -"],
+    stepBack = [label = "lépés hátra", short = "lépés -"],
     faster = [label = "gyorsabban", short = "tempó +"],
     slower = [label = "lassabban", short = "tempó -"],
     start = [label = "eleje", short = "eleje"],
     end = [label = "vége"],
-    levelBack = [label = "szint vissza", short = "szint -"],
+    levelBack = [label = "szint hátra", short = "szint -"],
     levelOn = [label = "szint előre", short = "szint +"],
     leave = [label = "kilépés", short = "kilép"],
     bar = "{at}. lépés / {all}  mélység {depth}  kör {turn}  {state}",
-    seeking = "a(z) {at}. lépéshez",
-    seekingDepth = "a(z) {depth}. mélységhez",
+    barShort = "{at}/{all}  {state}",
+    seeking = "{the at}. lépéshez",
+    seekingDepth = "{the depth}. mélységhez",
     paused = "szünet",
     speed = "x{speed}"
   ],
@@ -1069,7 +1082,7 @@ def HU = [
     newGame = "új játék",
     replays = "Egy játék újranézése",
     deeds = "tettek",
-    deedsDone = "Tettek: {done} a {all}-ből",
+    deedsDone = "Tettek: {done} {the out all}",
     numbers = "számok",
     left = "az abbahagyott játék",
     past = "{what}, {turns} kör",
@@ -1116,15 +1129,15 @@ def HU = [
     next = "tovább"
   ],
   screen = [
-    unwatched = "Néző nélküli játék: {game}. a {games}-ből",
+    unwatched = "Néző nélküli játék: {game}. {the out games}",
     restoring = "A játékod visszaállítása: {at}. lépés / {all}",
-    seeking = "Ugrás a(z) {at}. lépéshez",
-    seekingDepth = "Ugrás a(z) {depth}. mélységhez",
+    seeking = "Ugrás {the at}. lépéshez",
+    seekingDepth = "Ugrás {the depth}. mélységhez",
     next = "{page}. oldal / {pages}, tovább",
     times = "{text} (x{count})"
   ],
   deeds = [
-    now = "ebben a játékban megvan", progress = "{count} a {of}-ből ebben a játékban",
+    now = "ebben a játékban megvan", progress = "{count} {the out of} ebben a játékban",
     done = "Ezt már megtetted.", not = "Ezt még nem tetted meg."
   ],
   side = [
@@ -1144,7 +1157,7 @@ def HU = [
     asleep = "alszik"
   ],
   known = [
-    title = "Amit ismersz: {known} a {all} fajtából",
+    title = "Amit ismersz: {known} {the all} fajtából",
     not = "Még nem tudod, mit csinál."
   ],
   sound = [
@@ -1256,9 +1269,9 @@ def HU = [
       grave = "Füst gomolyog elő a szobrok alól, és mozog benne valami!"
     ],
     archive = [
-      died = "meghalt {the depth}. mélységben, végzett vele {by}",
+      died = "{depth}. mélység, végzett vele {by}",
       escaped = "kijutott a kazamatából",
-      left = "abbahagyva {the depth}. mélységben",
+      left = "{depth}. mélység, abbahagyva",
       unfinished = "befejezetlen"
     ],
     heal = [it = "{Actor} egészségesebbnek látszik.", you = "A sebeid összezárulnak."],

@@ -199,9 +199,9 @@ def DECOR = [
 for key, decor in DECOR { decor.key = key; }
 texts.dress(DECOR, "decor");
 
-// The four sides of a cell, and the eight ways a step goes, row by row.
+// The four sides of a cell, and the eight ways a step goes, the straight ones first.
 def SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-def STEPS = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+def STEPS = SIDES .. [[1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 // Whether a cell is in a room, and the cell in the middle of one.
 fun inside(room, x, y) { room.x <= x < room.x + room.width and room.y <= y < room.y + room.height }

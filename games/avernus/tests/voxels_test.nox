@@ -403,17 +403,75 @@ fun testABlowIsSeenOnWhoIsStruck() {
   assert(at[0] > 5 and at[1] == 7 and at[2], "nothing is seen of the blow: %(at)");
   moments.goes(11);
   assert(wounds.stands(rat)[0] == 5 and not moments.goes(11.5), "it is not over");
-  wounds.falls(rat);
+  wounds.falls(rat, true);
   wounds.hurts(rat, by, 0.5);
   moments.goes(11.9);
-  assert(#wounds.gone() == 1 and wounds.dies(rat) == nil, "it is gone before the blow comes");
+  assert(#wounds.gone() == 1 and wounds.lies(rat) == nil, "it is gone before the blow comes");
   // It falls first, then sinks.
   moments.goes(12.16);
-  assert(wounds.dies(rat)[0] == 3 and wounds.dies(rat)[1] == 0, "it is %(wounds.dies(rat))");
+  assert(wounds.lies(rat)[0] == 3 and wounds.lies(rat)[1] == 0, "it is %(wounds.lies(rat))");
   moments.goes(12.46);
-  assert(wounds.dies(rat)[0] == 3 and wounds.dies(rat)[1] > 0, "it is %(wounds.dies(rat))");
+  assert(wounds.lies(rat)[0] == 3 and wounds.lies(rat)[1] > 0, "it is %(wounds.lies(rat))");
   moments.goes(13);
   assert(#wounds.gone() == 0);
+  // (And where it has just come to it is seen to come first, whatever hit it.)
+  poses.sees([rat]);
+  moments.goes(14);
+  rat.x = 6;
+  wounds.falls(rat, true);
+  wounds.hurts(rat, by, 0);
+  moments.goes(14 + poses.SLIDE - 0.01);
+  assert(wounds.lies(rat) == nil and wounds.stands(rat)[0] > 5, "it lies there before it comes");
+  moments.goes(14 + poses.SLIDE + 0.01);
+  assert(wounds.lies(rat) != nil);
+}
+
+// Whoever the floor gives way under, or is hurled out over a chasm, is seen to get
+// there, as high as the floor is, and then to go down whole as deep as a chasm is, also
+// if it dies of that.
+fun testWhoFallsIsSeenToGoDown() {
+  for [key, event, first] in [["floor", "sinks", 0], ["chasm", "sinks", 0], ["chasm", "dies", 0], ["deep", "sinks", -8]] {
+    var made = row(["floor", key]);
+    var rat = scene.put(made.game, "rat", made.hero.x + 1, made.hero.y, true);
+    made.shows(5);
+    made.shows(6);
+    var models = voxel.count();
+    rat.x += 1;
+    var who = (for one in made.world.things if one.kind == "monster" { one })[0];
+    who.x += 1;
+    voxels.happens(made.world, event, [= who]);
+    scene.clear(made.game);
+    made.shows(6 + poses.SLIDE - 0.01);
+    var [there] = figures.shows(made.world, who);
+    assert(there.x > who.x - 0.5 and there.x < who.x and there.z == first, "%(event) on %(key): it comes at %(there.x - who.x), %(there.z) high");
+    var before = first;
+    for {
+      made.shows(moments.now() + 0.05);
+      if #wounds.gone() == 0 { break; }
+      var high = figures.shows(made.world, who)[0].z;
+      assert(high < before or high == -44, "%(event) on %(key): it goes from %(before) to %(high)");
+      assert(voxel.count() <= models, "%(event) on %(key): something flies off it");
+      before = high;
+    }
+    assert(before == -44 and 6.5 < moments.now() < 6.65, "%(event) on %(key): it is gone at %(before), %(moments.now())");
+  }
+}
+
+// One that dies on the ground flies apart there to its four sides, once.
+fun testWhoDiesFliesApartOnce() {
+  var made = row(["floor"]);
+  scene.put(made.game, "rat", made.hero.x + 1, made.hero.y, true);
+  made.shows(5);
+  made.shows(6);
+  var models = voxel.count();
+  voxels.happens(made.world, "dies", [who = (for one in made.world.things if one.kind == "monster" { one })[0]]);
+  scene.clear(made.game);
+  var most = 0;
+  for part in range(1, 10) {
+    made.shows(6 + part * moments.POSE);
+    most = math.max(most, voxel.count() - models);
+  }
+  assert(most == 4, "%(most) sprays show");
 }
 
 // One that flees trembles where it stands.
@@ -472,7 +530,7 @@ fun testWhoIsQuickGoesAllTheWay() {
     return way->join(", ");
   };
   assert(goes(6) == "5 7, 6 8", goes(6));
-  assert(goes(7) == "5 7, 6 7, 6 8, 7 8", goes(7));
+  assert(goes(7) == "5 7, 6 8, 7 8", goes(7));
   var there = fun(to, does) {
     var bat = [kind = "monster", id = 0, breed = "bat", x = 5, y = 7];
     moments.forget();
@@ -694,6 +752,57 @@ fun testOnItsWayOneIsOverNoThirdCell() {
       var from = "5 7";
       var to = "%(rat.x) %(rat.y)";
       assert(if part < 8 { over == from } else if part > 8 { over == to } else { over == from or over == to }, "%(part) sixteenths on its way to %(to) it is over %(over)");
+    }
+  }
+}
+
+// However soon the next step comes, and wherever it goes: whoever takes it is over
+// the cell of the last one or over its own, and no more than half a cell off that. So
+// is light that it carries and that is late by one step.
+fun testOnesLightIsNeverAhead() {
+  var turns = [[1, 0], [1, 0], [1, -1], [1, 1], [1, -1], [0, 1], [-1, 1], [1, 1], [-1, 0], [1, 0], [0, -1]];
+  for every in range(1, 13) {
+    for first in range(#turns) {
+      var hero = [kind = "hero", x = 5, y = 7, conditions = []];
+      moments.forget();
+      moments.goes(50);
+      poses.sees([hero]);
+      var was = [5, 7];
+      for picture in range(6 * every) {
+        moments.goes(51 + picture / 60);
+        if picture % every == 0 {
+          var [dx, dy] = turns[(first + picture \ every) % #turns];
+          was = [hero.x, hero.y];
+          hero.x += dx;
+          hero.y += dy;
+        }
+        poses.sees([hero]);
+        var [x, y] = poses.walks(hero);
+        var over = poses.over(hero);
+        var where = "a step in %(every) pictures, the %(picture)th from %(first): at %(x) %(y) it is over %(over)";
+        assert(math.max(math.abs(x - over[0]), math.abs(y - over[1])) <= 0.5, where);
+        assert(same(over, was) or same(over, [hero.x, hero.y]), where);
+      }
+    }
+  }
+}
+
+// And it goes evenly: never more in a picture than about half as much again as at an
+// even pace.
+fun testARunIsEven() {
+  for every in range(1, 13) {
+    var hero = [kind = "hero", x = 5, y = 7, conditions = []];
+    moments.forget();
+    moments.goes(50);
+    poses.sees([hero]);
+    var last = hero.x;
+    for picture in range(6 * every) {
+      moments.goes(51 + picture / 60);
+      if picture % every == 0 { hero.x += 1; }
+      poses.sees([hero]);
+      var at = poses.walks(hero)[0];
+      assert((at - last) * every < 1.6, "a step in %(every) pictures: %(at - last) cells in the %(picture)th");
+      last = at;
     }
   }
 }
@@ -984,7 +1093,7 @@ fun happening() {
     ["flashes", [cells = around, bolt = "fireball"]], ["flashes", [= cells = around, item]], ["flashes", [cells = around, flash = "current", wait = 0]],
     ["flashes", [cells = [[x, y]], flash = "hurt", who = hero, by = [= x = x + 1, y]]], ["explode", [cells = around]], ["explode", [cells = []]], ["notices", [who = hero]], ["afflicted", [who = hero, condition = "wet", fresh = true]],
     ["pickup", [= who = hero, at = [= x, y], item]], ["splashes", [at = [= x, y]]], ["trap", [= x, y]], ["pod", [at = [= x, y], pod = "pods"]], ["heals", [who = hero]],
-    ["teleported", [who = hero, from = [x + 3, y]]], ["mapped", [at = [= x, y], cells = around]], ["makes", [who = hero, move = "howl", cry = true]], ["alarm", [= x, y]], ["level", [depth = 2]]
+    ["teleported", [who = hero, from = [x + 3, y]]], ["sinks", [who = hero]], ["mapped", [at = [= x, y], cells = around]], ["makes", [who = hero, move = "howl", cry = true]], ["alarm", [= x, y]], ["level", [depth = 2]]
   ]];
 }
 
