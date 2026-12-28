@@ -85,3 +85,24 @@ fun testASuffixChangesItsWearer() {
     assert((hero[stat] - before) * WORN[key][1] > 0, "%(key): %(stat) was %(before) and is %(hero[stat])");
   }
 }
+
+// Each level above the one a staff is found at makes what its bolt does so much
+// stronger, whatever that is; the bolt of the data stays as it is.
+fun testAStaffsLevelMakesItsBoltStronger() {
+  var grows = 0;
+  for key, kind in items.KINDS {
+    if kind.category != "staff" { continue; }
+    var staff = items.Item(key);
+    var plain = items.boltOf(staff);
+    assert(plain == items.BOLTS[kind.bolt], "a new %(key) casts another bolt than its kind's");
+    staff.enchant += 4;
+    var strong = items.boltOf(staff);
+    var much = fun(bolt) { return (if bolt.damage != nil { bolt.damage[1] } else { 0 }) + (bolt.turns or 0) + (bolt.volume or 0); };
+    if much(plain) > 0 {
+      assert(much(strong) >= 1.8 * much(plain), "%(key): %(plain) and %(strong)");
+      grows += 1;
+    }
+    assert(items.boltOf(items.Item(key)) == plain, "%(key) changed the data");
+  }
+  assert(grows > 3, "%(grows) staffs grow stronger");
+}

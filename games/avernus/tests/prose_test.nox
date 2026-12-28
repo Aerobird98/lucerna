@@ -18,7 +18,8 @@ import outputs.wording;
 import core.items;
 import core.moves;
 import world;
-import core.terrain;
+import core.caution;
+import core.elements;
 import tests.scene;
 
 // A game played as main.nox plays it, through its session, and its world
@@ -213,21 +214,21 @@ fun testAWalkKeepsOutOfTheGas() {
   var table = Table(room());
   var game = table.game;
   var hero = game.hero;
-  terrain.release(game, "caustic", hero.x + 1, hero.y, 100);
-  var around = terrain.way(game, hero, hero.x + 2, hero.y);
-  assert(around.path != nil and #(for step in around.path { if terrain.harmful(game.level, hero, step[0], step[1]) { step } }) == 0, "the way is not around the gas: %(around)");
+  elements.release(game, "caustic", hero.x + 1, hero.y, 100);
+  var around = caution.way(game, hero, hero.x + 2, hero.y);
+  assert(around.path != nil and #(for step in around.path { if caution.harmful(game.level, hero, step[0], step[1]) { step } }) == 0, "the way is not around the gas: %(around)");
   for y in range(game.level.height) {
-    if game.level->passable(hero.x + 1, y) { terrain.release(game, "caustic", hero.x + 1, y, 100); }
+    if game.level->passable(hero.x + 1, y) { elements.release(game, "caustic", hero.x + 1, y, 100); }
   }
-  var through = terrain.way(game, hero, hero.x + 2, hero.y);
+  var through = caution.way(game, hero, hero.x + 2, hero.y);
   assert(through.path == nil and through.harm != nil, "a way through the gas is walked: %(through)");
   var from = hero.x;
   table.told->heard();
   assert(not game->obey("travel", [hero.x + 2, hero.y]) and hero.x == from, "the walk through the gas was taken");
   assert(texts.get("message.command.harmWay") in table.told->heard(), "why not is not said");
   // One that stands in it walks out of it.
-  terrain.release(game, "caustic", hero.x, hero.y, 100);
-  assert(terrain.way(game, hero, hero.x + 2, hero.y).path != nil, "there is no way out of the gas");
+  elements.release(game, "caustic", hero.x, hero.y, 100);
+  assert(caution.way(game, hero, hero.x + 2, hero.y).path != nil, "there is no way out of the gas");
 }
 
 // And it keeps off the traps the hero has found and the pods: around
@@ -240,8 +241,8 @@ fun testAWalkKeepsOffTheTrapsAndThePods() {
   var map = game.level;
   map->setTile(hero.x + 1, hero.y, level.TRAP);
   game->look();
-  var around = terrain.way(game, hero, hero.x + 2, hero.y);
-  assert(around.path != nil and #(for step in around.path { if terrain.awaits(game, hero, step[0], step[1]) != nil { step } }) == 0, "the way is not around the trap: %(around)");
+  var around = caution.way(game, hero, hero.x + 2, hero.y);
+  assert(around.path != nil and #(for step in around.path { if caution.awaits(game, hero, step[0], step[1]) != nil { step } }) == 0, "the way is not around the trap: %(around)");
   // Walled in but for the trap: the only way there is over it.
   for dy in [-1, 0, 1] {
     for dx in [1, 2, 3] {
@@ -250,7 +251,7 @@ fun testAWalkKeepsOffTheTrapsAndThePods() {
   }
   map->setTile(hero.x + 1, hero.y, level.TRAP);
   game->look();
-  var over = terrain.way(game, hero, hero.x + 2, hero.y);
+  var over = caution.way(game, hero, hero.x + 2, hero.y);
   assert(over.path == nil and over.harm != nil, "a way over the trap is walked: %(over)");
   var from = hero.x;
   table.told->heard();

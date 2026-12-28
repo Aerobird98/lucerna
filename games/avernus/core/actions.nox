@@ -9,7 +9,7 @@
 import core.items;
 import turn;
 import core.level;
-import core.terrain;
+import core.caution;
 import core.rules;
 import core.texts;
 import rl;
@@ -208,15 +208,15 @@ fun met(actor, tile) {
 fun does(actor, tile) { return tile == level.DOOR or (met(actor, tile) != nil and (not (tile in [level.LOCKED, level.LOCKED_CHEST]) or items.keyOf(actor) != nil)); }
 
 // The way the hero walks to a cell when sent there: [path, harm], as
-// terrain.way has it. Where a step into the cell does something (a chest,
+// caution.way has it. Where a step into the cell does something (a chest,
 // a barrel, a locked door), that step ends it: the walk hands over to what
 // is done there. To where no known way goes (a cell not seen yet, a wall,
 // deep water, a chasm), as near as one gets; beside the hero that is the
 // step itself, whatever comes of it.
 fun way(game, hero, x, y) {
-  var known = terrain.way(game, hero, x, y, game.level->known(x, y) and met(hero, game.level->tile(x, y)) != nil);
+  var known = caution.way(game, hero, x, y, game.level->known(x, y) and met(hero, game.level->tile(x, y)) != nil);
   if known.path != nil or known.harm != nil { return known; }
-  return [path = if rl.steps(hero.x, hero.y, x, y) == 1 { [[x, y]] } else { terrain.near(game, hero, x, y) }, harm = nil];
+  return [path = if rl.steps(hero.x, hero.y, x, y) == 1 { [[x, y]] } else { caution.near(game, hero, x, y) }, harm = nil];
 }
 
 // A step, or what comes of one: a stumble, a blow, a chest opened.

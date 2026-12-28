@@ -8,7 +8,7 @@ import core.choices;
 import core.items;
 import core.level;
 import core.stats;
-import core.terrain;
+import core.caution;
 import core.rules;
 import core.texts;
 import rl;
@@ -25,8 +25,8 @@ def EFFECTS = [
       var y = at[1];
       var gap = rl.steps(actor.x, actor.y, x, y);
       // (Never into what a machine keeps to itself: a vault has no way out.)
-      if gap <= most or not game.level->passable(x, y) or game->actorAt(x, y) != nil or terrain.harmful(game.level, actor, x, y) { continue; }
-      if game.level.claimed->get(x, y) != 0 or game.level.traps[game.level->index(x, y)] != nil { continue; }
+      if gap <= most or not game.level->passable(x, y) or game->actorAt(x, y) != nil or caution.harmful(game.level, actor, x, y) { continue; }
+      if game.level.claimed->get(x, y) != 0 or game.level->trap(x, y) != nil { continue; }
       most = gap;
       best = at;
     }
@@ -98,12 +98,7 @@ def EFFECTS = [
   },
   mapping = fun(game, actor, item, target) {
     if actor->heroic() {
-      var hidden = [];
-      for y in range(game.level.height) {
-        for x in range(game.level.width) { if not game.level->known(x, y) { hidden->push([x, y]); } }
-      }
-      game.level->reveal();
-      game->happen("mapped", actor, [cells = for cell in hidden { if game.level->known(cell[0], cell[1]) { cell } }]);
+      game->happen("mapped", actor, [cells = game.level->reveal()]);
       game->say("message.magic.map");
     }
   }

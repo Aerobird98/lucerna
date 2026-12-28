@@ -20,13 +20,13 @@ fun inSight(game, x1, y1, x2, y2) {
 }
 
 // Whether the hero sees a monster: not one under the water.
-fun sees(game, monster) { return game.seen->get(monster.x, monster.y) == 1 and not monster.submerged; }
+fun sees(game, monster) { return game->shows(monster.x, monster.y) and not monster.submerged; }
 
 // Whether an actor sees a cell, by one rule for everyone: in its line of
 // sight, and either in its darkvision or lit, as far as its sight. The
 // hero's is worked out once a look (seen); asleep, nobody sees anything.
 fun seesCell(game, watcher, x, y) {
-  if watcher == game.hero { return game.seen->get(x, y) == 1; }
+  if watcher == game.hero { return game->shows(x, y); }
   if watcher.asleep { return false; }
   var dx = watcher.x - x;
   var dy = watcher.y - y;
@@ -127,7 +127,7 @@ fun oversee(game) {
   }
   map->see(game.seen);
   for item in game.items {
-    if game.seen->get(item.x, item.y) == 1 { item.seen = true; }
+    if game->shows(item.x, item.y) { item.seen = true; }
   }
 }
 
@@ -150,7 +150,7 @@ fun look(game) {
   game.seen = rl.fov(game.level.opaque, hero.x, hero.y, sight, game.light.brightness, LIT, math.max(1, hero.darkvision));
   game.level->see(game.seen);
   for item in game.items {
-    if game.seen->get(item.x, item.y) != 1 or item.seen { continue; }
+    if not game->shows(item.x, item.y) or item.seen { continue; }
     item.seen = true;
     // What lies on an altar is known at sight.
     if game.level->tile(item.x, item.y) == level.ALTAR {

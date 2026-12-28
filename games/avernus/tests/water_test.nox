@@ -7,7 +7,7 @@ import core.monsters;
 import core.play;
 import core.rules;
 import core.stats;
-import core.terrain;
+import core.elements;
 import tests.scene;
 import rl;
 import math;
@@ -121,7 +121,7 @@ fun testFishAreNoOnesEnemy() {
 fun testLightningInTheWaterLeavesMeatOfTheFish() {
   var game = pond();
   var fish = scene.put(game, "fish", 8, 8);
-  terrain.discharge(game, nil, 6, 8, 0);
+  elements.discharge(game, nil, 6, 8, 0);
   assert(not fish->alive(), "the fish live");
   assert(#game.items == 1 and game.items[0].key == "meat", "%(for item in game.items { item.key })");
 }

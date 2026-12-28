@@ -6,17 +6,19 @@ import math;
 import core.texts;
 import rl;
 
+// What is made of a world to be read (`make`, a fun(world)): when it is first
+// asked for in a state of the world, and once for each language.
+fun read(world, name, make) { return world->read("%(name) %(texts.language())", make); }
 // A fact of a world as it reads: every line in it put into words (the world
-// holds lines, and no words of any language), when it is first asked for in
-// a state of the world, and once for each language.
-fun fact(world, name) { return world->read("%(name) %(texts.language())", fun(known) { return texts.words(known.facts[name]); }); }
+// holds lines, and no words of any language).
+fun fact(world, name) { return read(world, name, fun(known) { return texts.words(known.facts[name]); }); }
 // The newest messages of the log as they read, so many of them: it is long,
 // and most of what shows it shows its end.
 fun latest(world, count) {
-  return world->read("latest %(count) %(texts.language())", fun(known) { return texts.words(known.facts.said[math.max(0, #known.facts.said - count):]); });
+  return read(world, "latest %(count)", fun(known) { return texts.words(known.facts.said[math.max(0, #known.facts.said - count):]); });
 }
 // The things there, as they read.
-fun things(world) { return world->read("things %(texts.language())", fun(known) { return texts.words(known.things); }); }
+fun things(world) { return read(world, "things", fun(known) { return texts.words(known.things); }); }
 
 // What an actor carries, against what it can carry without slowing down.
 fun load(weight) { return "%(math.round(weight.load * 10) / 10)/%(weight.strength)"; }
@@ -181,7 +183,7 @@ fun lasts(condition) {
 // those asleep, the nearer first. A list of them, the next to aim at and a
 // place in either are all of this one.
 fun foes(world) {
-  return world->read("foes %(texts.language())", fun(known) {
+  return read(world, "foes", fun(known) {
     var from = nil;
     var seen = [];
     for thing in things(known) {

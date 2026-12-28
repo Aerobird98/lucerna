@@ -21,17 +21,16 @@ def DEFAULTS = [
   sight = 20, darkvision = 1, light = 0, glow = lights.PLAIN
 ];
 
-// Kinds of conditions. mods: what each adds to (or, as times, multiplies)
-// a stat while it lasts; glow: the colour of the light it gives off;
-// poison hurts every turn (cause: what kills, for the end screen); confused walks at
-// random half the time (see actions.Walk). good: whether wisdom makes it
-// last longer, or less long. washes: water ends it, with this text
-// (terrain.wash); steams: and lets out steam as it does. dries: fire does not
-// catch while it lasts, but shortens it (terrain.catch).
+// Kinds of conditions. good: whether wisdom makes it last longer, or less
+// long; mods: what it makes of the stats while it lasts (magic.modded);
+// poison, heal: the health it takes or gives every turn; holds, roots: see
+// `suffers`; washes: water ends it, with this text (elements.wash); steams:
+// and lets out steam as it does; dries: fire does not catch while it lasts,
+// but shortens it (elements.catch); against: those it puts out (`afflict`).
 // The Type Object pattern: a condition is data, Game.afflict gives any of them.
 def CONDITIONS = [
   poisoned = [
-    good = false, mods = [=], poison = 1, against = ["mending"]
+    good = false, poison = 1, against = ["mending"]
   ],
   hasted = [
     good = true, mods = [speed = ["times", 2]], against = ["slowed"]
@@ -39,32 +38,33 @@ def CONDITIONS = [
   slowed = [
     good = false, mods = [speed = ["times", 0.5]], against = ["hasted"]
   ],
+  // Walks at random half the time (actions.Walk).
   confused = [
-    good = false, mods = [=], against = ["brave"]
+    good = false, against = ["brave"]
   ],
   paralysed = [
-    good = false, mods = [=], holds = true
+    good = false, holds = true
   ],
   // It strikes and does all else, but takes no step (`roots`: Level.enters,
   // actions.Walk).
   caught = [
-    good = false, mods = [=], roots = true
+    good = false, roots = true
   ],
   burning = [
     good = false, mods = [light = ["plus", 3]], poison = 3, washes = "message.water.douse", steams = true
   ],
   // Out of the water: lightning strikes harder (Game.harm).
   wet = [
-    good = false, mods = [=], dries = true
+    good = false, dries = true
   ],
   // Out of the mud: no scent is left behind (senses.smell), and a fire goes out
   // in it.
   muddy = [
-    good = true, mods = [=], against = ["burning"], washes = "message.water.mud", dries = true
+    good = true, against = ["burning"], washes = "message.water.mud", dries = true
   ],
-  // Acid on the skin, where nothing was between (terrain.acid).
+  // Acid on the skin, where nothing was between (elements.acid).
   corroded = [
-    good = false, mods = [=], poison = 1, washes = "message.water.rinse"
+    good = false, poison = 1, washes = "message.water.rinse"
   ],
   blinded = [
     good = false, mods = [sight = ["times", 0], darkvision = ["times", 0]], against = ["telepathic"]
@@ -74,7 +74,7 @@ def CONDITIONS = [
   ],
   // Only what it looks like changes (see Game.dream).
   hallucinating = [
-    good = false, mods = [=]
+    good = false
   ],
   brave = [
     good = true, mods = [curiosity = ["plus", 1], aim = ["times", 1.2]], against = ["frightened", "confused"]
@@ -89,7 +89,7 @@ def CONDITIONS = [
     good = false, mods = [light = ["plus", 4], stealth = ["times", 2]], against = ["darkened"]
   ],
   mending = [
-    good = true, mods = [=], heal = 1, against = ["poisoned"]
+    good = true, heal = 1, against = ["poisoned"]
   ],
   weakened = [
     good = false, mods = [strength = ["plus", -2]], against = ["strengthened"]
@@ -100,22 +100,22 @@ def CONDITIONS = [
   // Swims (Actor.swims): deep water is a way like any other, and takes
   // nothing of what is carried.
   gilled = [
-    good = true, mods = [=]
+    good = true
   ],
   // Off the floor (Actor.floats). One whose floating ends over a chasm
   // falls (Game.acted).
   floating = [
-    good = true, mods = [=], against = ["weighted"]
+    good = true, against = ["weighted"]
   ],
   // Heavy: slow, and held to the floor: nothing hurls or drags it
-  // (Game.drag), and in deep water it sinks (terrain.nox).
+  // (Game.drag), and in deep water it sinks (elements.nox).
   weighted = [
     good = false, mods = [speed = ["times", 0.75]], against = ["floating"]
   ],
   // Knows where every mind of the level is (see senses.spots): the
   // blind have it taken from them, and it opens their eyes.
   telepathic = [
-    good = true, mods = [=], against = ["blinded"]
+    good = true, against = ["blinded"]
   ]
 ];
 // The words of these are texts ("condition" of texts.nox), put on them here
@@ -159,6 +159,8 @@ class Actor is turn.Actor {
   var submerged = false;  // Under what hides it (its breed `hides`): not seen, not reached (Game.dive).
 
   fun alive(self) { return self.hp > 0; }
+  // Whether it is at a cell, [x, y].
+  fun at(self, cell) { return self.x == cell[0] and self.y == cell[1]; }
   // Whether it is a hero: one that monsters are against, played by
   // someone. A monster is not.
   fun heroic(self) { return false; }
@@ -251,16 +253,14 @@ fun refresh(actor) {
   for stat, value in DEFAULTS {
     actor[stat] = base[stat] or value;
   }
-  var all = for condition in actor.conditions { condition.kind.mods };
+  var all = for condition in actor.conditions { if condition.kind.mods != nil { condition.kind.mods } };
   for item in [actor.weapon, actor.armour] .. actor.rings {
     if item != nil { all ..= magic.mods(item); }
   }
   // What shines in the hand (a torch) adds to one's light.
   if actor.weapon != nil and actor.weapon.kind.light != nil { all ..= [[light = ["plus", actor.weapon.kind.light]]]; }
   for mods in all {
-    for stat, mod in mods {
-      actor[stat] = if mod[0] == "times" { actor[stat] * mod[1] } else { actor[stat] + mod[1] };
-    }
+    for stat, mod in mods { actor[stat] = magic.modded(actor[stat], mod); }
   }
   for condition in actor.conditions {
     if lights.CONDITIONS[condition.key] != nil { actor.glow = lights.CONDITIONS[condition.key]; }

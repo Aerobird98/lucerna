@@ -9,7 +9,7 @@ import math;
 import turn;
 import core.bolts;
 import core.actions;
-import core.terrain;
+import core.elements;
 import core.choices;
 import core.items;
 import core.level;
@@ -91,8 +91,8 @@ fun shoot(game, actor, move, x, y) { return game->shoot(actor, x, y); }
 // A cloud of the move's gas.
 fun breathe(game, actor, move, x, y) {
   game->told(actor, "message.move.done", [verb = texts.word(move, "verb")]);
-  terrain.release(game, move.gas, x, y, move.volume);
-  terrain.engulf(game);
+  elements.release(game, move.gas, x, y, move.volume);
+  elements.engulf(game);
   return turn.succeed();
 }
 
@@ -359,7 +359,7 @@ fun choose(game, actor, enemy, dice) {
     if move.when != "sees" or not ready(actor, key) { continue; }
     // What the ground helps is made whenever it can be.
     var bolt = items.BOLTS[move.bolt];
-    if (bolt == nil or not terrain.helps(game, actor, enemy, bolt)) and not dice->chance(move.chance) { continue; }
+    if (bolt == nil or not elements.helps(game, actor, enemy, bolt)) and not dice->chance(move.chance) { continue; }
     if move.helps {
       // The hero helps itself; a monster, the nearest friend awake that
       // lacks it.

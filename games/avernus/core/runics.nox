@@ -27,7 +27,7 @@ fun runicsOf(actor, moment) {
 // times m), where m is less for a weapon that hits hard anyway. The
 // enchantment is the item's own: too little strength spoils the blow,
 // not the magic.
-fun chance(item, strength) {
+fun chance(item) {
   var p = magic.SUFFIXES[item.suffix].chance;
   if p == nil { return 0; }
   var enchant = item.enchant;
@@ -38,19 +38,18 @@ fun chance(item, strength) {
 }
 
 // What the runics of a weapon do when its blow lands that is more than
-// a condition or fire (those are in their data, magic.SUFFIXES): one
-// function for each, by its key there (the Type Object pattern's
-// behaviour half, as effects.EFFECTS is for the kinds of items). Given
-// the game, the weapon, who struck and whom, it says whether it worked.
+// a condition or fire (those are in their data, magic.SUFFIXES, as is the
+// `chance` of those that have one): one function for each, by its key there
+// (the Type Object pattern's behaviour half, as effects.EFFECTS is for the
+// kinds of items). Given the game, the weapon, who struck and whom, it says
+// whether it worked.
 def HITS = [
   speed = fun(game, item, attacker, target) {
-    if not game.dice->chance(chance(item, attacker.strength)) { return false; }
     attacker.energy += turn.COST;
     game->told(attacker, "message.runic.speed");
     return true;
   },
   quietus = fun(game, item, attacker, target) {
-    if not game.dice->chance(chance(item, attacker.strength)) { return false; }
     game->told(target, "message.runic.slay");
     target->hurt(game, target.hp, attacker);
     return true;
@@ -79,19 +78,13 @@ fun hit(game, attacker, target, with = nil) {
   for item in all {
     if not target->alive() { return; }
     game->happen("strikes", attacker, [suffix = item.suffix]);
-    var worked = false;
-    // The runics that leave a condition or fire say which in their data.
     var data = magic.SUFFIXES[item.suffix];
-    if (data.gives != nil or data.fire) and game.dice->chance(chance(item, attacker.strength)) {
-      game->befall(target, data);
-      worked = true;
-    }
+    if data.chance != nil and not game.dice->chance(chance(item)) { continue; }
     var works = HITS[item.suffix];
-    if works != nil and works(game, item, attacker, target) { worked = true; }
-    if worked {
-      game->happen("works", attacker, [suffix = item.suffix]);
-      game->reveal(attacker, item);
-    }
+    var worked = if works == nil { game->befall(target, data) } else { works(game, item, attacker, target) };
+    if not worked { continue; }
+    game->happen("works", attacker, [suffix = item.suffix]);
+    game->reveal(attacker, item);
   }
 }
 

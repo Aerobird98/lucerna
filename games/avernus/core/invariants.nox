@@ -31,7 +31,7 @@ fun faults(game) {
       continue;
     }
     var tile = map->tile(actor.x, actor.y);
-    if level.TILES[tile].opens != nil or (not map->open(actor.x, actor.y, actor->way()) and tile != level.DEEP) {
+    if level.shut(tile) or (not map->open(actor.x, actor.y, actor->way()) and tile != level.DEEP) {
       found->push("%(placed(actor)) stands where it cannot be (%(level.TILES[tile].key))");
     }
     if actor.submerged { continue; }
@@ -50,7 +50,7 @@ fun faults(game) {
   var held = [=];
   for item in game.items {
     var tile = map->tile(item.x, item.y);
-    if tile == nil { found->push("%(item.key) lies off the level at %(item.x),%(item.y)"); } else if level.TILES[tile].opens != nil { found->push("%(item.key) lies in a shut door at %(item.x),%(item.y)"); }
+    if tile == nil { found->push("%(item.key) lies off the level at %(item.x),%(item.y)"); } else if level.shut(tile) { found->push("%(item.key) lies in a shut door at %(item.x),%(item.y)"); }
     if held[item] != nil { found->push("%(item.key) lies twice"); }
     held[item] = true;
   }

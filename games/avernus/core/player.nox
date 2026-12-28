@@ -104,7 +104,7 @@ def PILOTS = [
   stairs = fun(game, values) {
     var map = game.level;
     var stairs = map.stairs;
-    if game.hero.x == stairs[0] and game.hero.y == stairs[1] { return game.hero->obey("descend", []); }
+    if game.hero->at(stairs) { return game.hero->obey("descend", []); }
     if map->known(stairs[0], stairs[1]) { return travel(game, stairs[0], stairs[1]); }
     game->say("message.command.noStairs");
     return false;

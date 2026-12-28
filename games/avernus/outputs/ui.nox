@@ -202,16 +202,19 @@ fun seed(menu, cols, rows) {
   screen.print(x, under + 2 + tall + (tall - 1) \ 2, texts.get("common.back"), palette.indigo2);
 }
 
+// How the lines of a screen begin: what it is of, and a blank one.
+fun headed(text) { return [[text, palette.white], ["", nil]]; }
+
 // The menu of the game itself: its lines (`entries`: see offered).
 fun pause(menu, x, width, entries) {
-  var lines = [[texts.get("menu.title"), palette.white], ["", nil]] .. widgets.offered(entries, palette.grey4);
+  var lines = headed(texts.get("menu.title")) .. widgets.offered(entries, palette.grey4);
   widgets.box(x, nil, width, lines, menu);
 }
 
 // How loud the game is: each group of sounds in percent (`loud`, see
 // sounds.LOUD). A line has a letter, as a list's.
 fun sound(menu, x, width, loud) {
-  var lines = [[texts.get("sound.title"), palette.white], ["", nil]];
+  var lines = headed(texts.get("sound.title"));
   for group, percent in loud {
     var state = if percent > 0 { texts.fill("sound.percent", [percent = percent]) } else { texts.get("common.off") };
     lines->push([texts.fill("sound.%(group)", [state = state]), palette.grey4, widgets.LETTER, nil, true]);
@@ -222,7 +225,7 @@ fun sound(menu, x, width, loud) {
 // The help: how to play, then every command, each a line that can be
 // chosen to do it.
 fun helpScreen(menu, x, y, width) {
-  var lines = [[texts.get("help.title"), palette.white], ["", nil]];
+  var lines = headed(texts.get("help.title"));
   // How to play names the keys that walk and choose, as the keyboard has
   // them now.
   var keys = [=];
@@ -266,14 +269,14 @@ fun controls(menu, x, y, width) {
   // Where a press comes: a line each, and one of them opened is the list
   // of its commands (menu.context).
   if menu.context == nil {
-    var lines = [[texts.get("controls.title"), palette.white], ["", nil]];
+    var lines = headed(texts.get("controls.title"));
     for context, commands in bindings.DEFAULTS.keys { lines->push([texts.get("controls.%(context).title"), palette.grey4, CONTROL .. context, ["", nil, nil], true]); }
     lines ..= [["", nil], [texts.get("controls.reset"), palette.grey4, CONTROL, ["", nil, nil]]];
     widgets.box(x, y, width, lines, menu);
     return;
   }
   var context = menu.context;
-  var lines = [[texts.get("controls.%(context).title"), palette.white], ["", nil]];
+  var lines = headed(texts.get("controls.%(context).title"));
   for command, press in bindings.DEFAULTS.keys[context] {
     if not bindings.free(with, context, command) { continue; }
     var name = commandName(context, command);
@@ -299,7 +302,7 @@ fun aiming(world, menu, seen) {
 // The whole message log, newest first, in pages (see box).
 fun messages(world, menu, x, y, width) {
   var log = wording.fact(world, "said");
-  var lines = [[texts.get("log.title"), palette.white], ["", nil]];
+  var lines = headed(texts.get("log.title"));
   for i in range(#log) {
     var line = log[#log - 1 - i];
     for part in widgets.wrap(side.said(line), width) { lines->push([part, side.TONES[line.kind or "plain"][1]]); }
@@ -332,12 +335,12 @@ fun sheet(world, menu, x, y, width) {
   if who == nil {
     // The level: where it is, what it is like, and what is known of it.
     var where = wording.place(world);
-    lines ..= [[where.depth, palette.white], ["", nil]];
+    lines ..= headed(where.depth);
     for line in widgets.wrap(where.about, width) { lines->push([line, palette.grey2]); }
     lines ..= [["", nil], [where.stairs, palette.grey4], [where.traps, palette.grey4]];
   } else if who == "hero" {
     var hero = wording.fact(world, "self");
-    lines ..= [[texts.get("side.you"), palette.white], ["", nil]];
+    lines ..= headed(texts.get("side.you"));
     for line in widgets.wrap(texts.get("sheet.hero"), width) { lines->push([line, palette.grey2]); }
     lines->push(["", nil]);
     for line in wording.hero(world) { lines->push([line, palette.grey4]); }
@@ -349,7 +352,7 @@ fun sheet(world, menu, x, y, width) {
     var seen = wording.foes(world);
     if who < #seen {
       var one = seen[who];
-      lines ..= [[texts.capital(one.name), palette.white], ["", nil]];
+      lines ..= headed(texts.capital(one.name));
       for line in widgets.wrap(one.about, width) { lines->push([line, palette.grey2]); }
       lines ..= [["", nil], [texts.fill("sheet.health", [hp = one.hp, most = one.maxHp]), palette.grey4]];
       if world.commands.fight.open { lines ..= [["", nil], [texts.get("sheet.fight"), palette.indigo2, "f"]]; }

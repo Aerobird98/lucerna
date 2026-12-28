@@ -2,7 +2,7 @@
 // the game by: how far it gets, what kills it, and how often each thing
 // of the game comes up.
 import math;
-import json;
+import core.numbers;
 import core.texts;
 
 // A file "avernus.sim" in the game's store asks for it, JSON such as
@@ -15,11 +15,8 @@ import core.texts;
 def DEFAULTS = [games = 100, seed = 1, turns = 20000];
 def IDLE = 1000;  // Actions of the pilot in a row that take no turn before a game is given up.
 
-// What a run is to play, from the text of the file; nil if there is none.
-fun plan(text) {
-  if text == nil { return nil; }
-  var asked = nil;
-  try { asked = json.decode(text); } else e { asked = nil; }
+// What a run is to play, from what the file holds; nil if that is none.
+fun plan(asked) {
   if type(asked) != "map" { return nil; }
   var run = [played = [], start = if type(asked.start) == "map" { asked.start } else { nil }, idle = 0, last = -1];
   for key, value in DEFAULTS { run[key] = if type(asked[key]) == "number" { math.max(1, math.floor(asked[key])) } else { value }; }
@@ -34,12 +31,18 @@ fun done(run) { return #run.played >= run.games; }
 fun record(run, game) {
   var hero = game.hero;
   var end = if game.won { "won" } else if game.over { "died" } else { "given up" };
-  var by = nil;
-  if game.over {
-    by = if hero.killer == nil { "something" } else if hero.killer == hero { "itself" } else { texts.say(game->cause(hero.killer)) };
-  }
-  // A game given up is one the pilot was stuck in: what it was about.
-  if end == "given up" { by = if hero.pilot != nil and hero.pilot.doing != nil { hero.pilot.doing } else { "nothing" }; }
+  // Of a game given up, one the pilot was stuck in, what that was about.
+  var by = if end == "won" {
+    nil
+  } else if end == "given up" {
+    if hero.pilot != nil and hero.pilot.doing != nil { hero.pilot.doing } else { "nothing" }
+  } else if hero.killer == nil {
+    "something"
+  } else if hero.killer == hero {
+    "itself"
+  } else {
+    texts.say(game->cause(hero.killer))
+  };
   run.played->push([
     seed = game.seed, end = end, by = by, depth = game.level.depth, mood = game.level.mood, turns = hero.turns,
     arrived = game.arrived, tally = game.tally
@@ -93,7 +96,7 @@ fun summary(run) {
     ends[played.end] = (ends[played.end] or 0) + 1;
     if played.by != nil { killers[played.by] = (killers[played.by] or 0) + 1; }
     turns += played.turns;
-    for what, count in played.tally { tally[what] = (tally[what] or 0) + count; }
+    tally = numbers.both(tally, played.tally);
     for depth in range(1, played.depth + 1) {
       for #depths < depth { depths->push([depth = #depths + 1, reached = 0, died = 0, turns = 0]); }
       var row = depths[depth - 1];

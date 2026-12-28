@@ -23,20 +23,25 @@ import core.texts;
 // ones), light (how far one's own light shines) and darkvision (how far
 // one sees in the dark).
 
-// on: the categories it may come on. accuracy and damage: what it adds to
-// a weapon's, as a plus and a times; armour: what it adds to armour's;
-// strength: what it adds to the strength the item asks for; weight: what
-// it multiplies its weight by; thorns: the damage it does to whoever
-// lands a blow on its wearer; mods: what it does to the user's stats, as
-// for conditions.
+// What magic and conditions change a number by is a mod: ["plus", n] or
+// ["times", n]. None leaves the number as it is.
+fun modded(value, mod) {
+  if mod == nil { return value; }
+  return if mod[0] == "times" { value * mod[1] } else { value + mod[1] };
+}
+
+// on: the categories it may come on. accuracy, damage, armour, weight and
+// strength (what the item asks for): a mod of the item's own (see `own`);
+// mods: those of its user's stats, by stat; thorns: the damage it does to
+// whoever lands a blow on its wearer.
 // The Type Object pattern: an affix is data, items carry its key.
 def PREFIXES = [
-  keen = [on = ["weapon"], accuracy = 15, damage = 1],
-  brutal = [on = ["weapon"], accuracy = -10, damage = 1.25],
-  padded = [on = ["armour"], armour = 1],
+  keen = [on = ["weapon"], accuracy = ["plus", 15]],
+  brutal = [on = ["weapon"], accuracy = ["plus", -10], damage = ["times", 1.25]],
+  padded = [on = ["armour"], armour = ["plus", 1]],
   quiet = [on = ["armour"], mods = [stealth = ["times", 0.75]]],
-  light = [on = ["weapon", "armour"], strength = -2, weight = 0.5],
-  heavy = [on = ["weapon"], strength = 2, weight = 1.5, damage = 1.3],
+  light = [on = ["weapon", "armour"], strength = ["plus", -2], weight = ["times", 0.5]],
+  heavy = [on = ["weapon"], strength = ["plus", 2], weight = ["times", 1.5], damage = ["times", 1.3]],
   glowing = [on = ["weapon", "armour"], mods = [light = ["plus", 2]]],
   spiked = [on = ["armour"], thorns = [1, 3]]
 ];
@@ -102,23 +107,10 @@ texts.dress(SUFFIXES, "suffix");
 
 fun prefixOf(item) { return if item.prefix != nil { PREFIXES[item.prefix] } else { nil }; }
 
-// What an item's prefix makes of its numbers.
-fun accuracy(item, value) {
+// What an item's prefix makes of a number of the item's own.
+fun own(item, name, value) {
   var prefix = prefixOf(item);
-  return if prefix != nil and prefix.accuracy != nil { value + prefix.accuracy } else { value };
-}
-fun damage(item, value) {
-  var prefix = prefixOf(item);
-  return if prefix != nil and prefix.damage != nil { value * prefix.damage } else { value };
-}
-fun armour(item, value) {
-  var prefix = prefixOf(item);
-  return if prefix != nil and prefix.armour != nil { value + prefix.armour } else { value };
-}
-
-fun weight(item, value) {
-  var prefix = prefixOf(item);
-  return if prefix != nil and prefix.weight != nil { value * prefix.weight } else { value };
+  return if prefix == nil { value } else { modded(value, prefix[name]) };
 }
 
 // What an item in use does to its user's stats: a list of mods maps.
@@ -140,8 +132,7 @@ fun bless(item, dice, weak, kinds) {
     var fits = for key, prefix in PREFIXES { if category in prefix.on { key } };
     if #fits > 0 {
       item.prefix = dice->pick(fits);
-      var strength = PREFIXES[item.prefix].strength;
-      if strength != nil and item.strength != nil { item.strength += strength; }
+      if item.strength != nil { item.strength = own(item, "strength", item.strength); }
     }
   }
   var good = nil;
@@ -162,6 +153,6 @@ fun suffixNamed(item) {
 }
 
 return [
-  PREFIXES = PREFIXES, SUFFIXES = SUFFIXES, accuracy = accuracy, damage = damage,
-  armour = armour, weight = weight, prefixOf = prefixOf, mods = mods, bless = bless, suffixNamed = suffixNamed
+  PREFIXES = PREFIXES, SUFFIXES = SUFFIXES, prefixOf = prefixOf, modded = modded, own = own,
+  mods = mods, bless = bless, suffixNamed = suffixNamed
 ];

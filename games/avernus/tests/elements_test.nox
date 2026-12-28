@@ -1,0 +1,81 @@
+// What the elements (core/elements.nox) do to whoever they touch, and to what
+// is held, worn or carried: each by a chance, so each test tries till it comes.
+import core.elements;
+import core.items;
+import core.level;
+import core.stats;
+import tests.scene;
+
+// Does a thing until what is asked is so; gives whether it came to that.
+fun until(done, does) {
+  for i in range(500) {
+    if done() { return true; }
+    does();
+  }
+  return done();
+}
+
+// Of a pack in flames one thing at a time burns up, and only what burns.
+fun testFireReachesThePack() {
+  var game = scene.alone(3);
+  var hero = game.hero;
+  hero.backpack = [];
+  var sword = game->give(hero, items.Item("sword"));
+  var scrolls = game->give(hero, items.Item("identify"));
+  scrolls.count = 2;
+  stats.afflict(hero, "burning", 9);
+  var burn = fun() { elements.engulf(game); };
+  assert(until(fun() { return scrolls.count == 1; }, burn), "%(scrolls.count) scrolls are left");
+  assert(until(fun() { return not (scrolls in hero.backpack); }, burn), "the last scroll does not burn");
+  for i in range(50) { burn(); }
+  assert(#hero.backpack == 1 and hero.backpack[0] == sword, "%(#hero.backpack) things are left");
+}
+
+// Acid eats at what is between it and the skin, and at the skin only where
+// nothing is; one of acid takes no harm of it.
+fun testAcidEatsWhatIsBetween() {
+  var game = scene.alone(3);
+  var hero = game.hero;
+  var mound = scene.put(game, "acidmound", hero.x + 1, hero.y);
+  var armour = hero.armour;
+  var enchant = armour.enchant;
+  assert(until(fun() { return armour.enchant < enchant; }, fun() { elements.touched(game, hero, armour, mound); }), "the armour is whole");
+  assert(not hero->under("corroded"), "it went through the armour");
+  assert(until(fun() { return hero->under("corroded"); }, fun() { elements.touched(game, hero, nil, mound); }), "the skin is whole");
+  for i in range(50) { elements.touched(game, mound, nil, mound); }
+  assert(not mound->under("corroded"), "acid harms one of acid");
+}
+
+// Fire does nothing to steel, and sets alight whoever it touches with nothing between.
+fun testFireTouchesTheSkinAlone() {
+  var game = scene.alone(3);
+  var hero = game.hero;
+  var blaze = scene.put(game, "fireelemental", hero.x + 1, hero.y);
+  elements.touched(game, hero, hero.armour, blaze);
+  assert(not hero->under("burning"), "it burns through the armour");
+  elements.touched(game, hero, nil, blaze);
+  assert(hero->under("burning"), "it does not burn");
+}
+
+// Lightning goes through whatever is between.
+fun testLightningGoesThroughSteel() {
+  var game = scene.alone(3);
+  var hero = game.hero;
+  var eel = scene.put(game, "electriceel", hero.x + 1, hero.y);
+  var health = hero.hp;
+  assert(until(fun() { return hero.hp < health; }, fun() { elements.touched(game, hero, hero.armour, eel); }), "the armour keeps it out");
+}
+
+// Deep water drowns whoever cannot swim for himself there, and no one else.
+fun testTheHelplessDrown() {
+  for condition in [nil, "confused", "weighted"] {
+    var game = scene.alone(3);
+    var hero = game.hero;
+    game.level->setTile(hero.x, hero.y, level.DEEP);
+    if condition != nil { stats.afflict(hero, condition, 9); }
+    var health = hero.hp;
+    elements.engulf(game);
+    assert((hero.hp < health) == (condition != nil), "%(condition): %(hero.hp) of %(health)");
+    assert(("message.water.drown.you" in scene.said(game)) == (condition != nil), "%(condition): %(scene.said(game))");
+  }
+}

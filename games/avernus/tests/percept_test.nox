@@ -12,6 +12,8 @@ import core.percept;
 import core.play;
 import core.deeds;
 import core.texts;
+import core.caution;
+import core.elements;
 import core.terrain;
 import core.rules;
 import tests.scene;
@@ -449,18 +451,18 @@ fun testAStepIsHarmOnlyToWhomItHarms() {
     map->setTile(x, hero.y, herb.pod);
     var harms = key in ["puffball", "hemlock", "glowcap", "nettle", "sleepcap", "leadroot"];
     assert(warned() == if harms { "message.walk.pod" } else { nil }, "a pod of %(key): %(warned())");
-    assert(terrain.awaits(g, hero, x, hero.y) == if harms { "pod" } else { "boon" }, "a walk goes over a pod of %(key)");
+    assert(caution.awaits(g, hero, x, hero.y) == if harms { "pod" } else { "boon" }, "a walk goes over a pod of %(key)");
   }
   stats.afflict(hero, "floating", 9);
   for tile in [level.HERBS.sleepcap.pod, level.TRAP] {
     map->setTile(x, hero.y, tile);
-    assert(terrain.awaits(g, hero, x, hero.y) == nil and warned() == nil, "one that floats is warned of %(level.TILES[tile].key)");
+    assert(caution.awaits(g, hero, x, hero.y) == nil and warned() == nil, "one that floats is warned of %(level.TILES[tile].key)");
   }
   map->setTile(x, hero.y, level.FLOOR);
   for key, runic in [caustic = "respiration", acid = "", fire = "dampening"] {
     map.gas = [=];
     map.fire = [=];
-    if key == "fire" { map.fire[map->index(x, hero.y)] = 5; } else { terrain.release(g, key, x, hero.y, 100); }
+    if key == "fire" { map.fire[map->index(x, hero.y)] = 5; } else { elements.release(g, key, x, hero.y, 100); }
     assert(warned() == "message.walk.harm", "%(key) is not warned of");
     if runic == "" { continue; }
     hero.armour.suffix = runic;

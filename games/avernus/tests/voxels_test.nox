@@ -31,6 +31,7 @@ import core.level;
 import core.monsters;
 import core.items;
 import core.stats;
+import core.elements;
 import core.terrain;
 import tests.scene;
 
@@ -288,7 +289,7 @@ fun testAllGearHasAModel() {
 }
 
 fun testEveryGasHasAModel() {
-  every("gas", terrain.GASES->keys(), fun(key) {
+  every("gas", elements.GASES->keys(), fun(key) {
     // (And lies another way on every cell, so that no pattern shows.)
     for volume in [1, 5, 9] {
       around(fun(x, y) { assert(forms.gas(key, volume, x, y)[1] != forms.gas(key, volume, x + 1, y)[1]); });
@@ -344,7 +345,7 @@ fun testALevelShows() {
     for tile, kind in level.TILES { if kind.key == one[2] { g.level->setTile(hero.x + one[0], hero.y + one[1], tile); } }
   }
   for one in [["rat", 1, 1, true], ["bat", -1, 1, false], ["goblin", -2, 0, false]] { scene.put(g, one[0], hero.x + one[1], hero.y + one[2], one[3]); }
-  terrain.release(g, "caustic", hero.x, hero.y - 1, 60);
+  elements.release(g, "caustic", hero.x, hero.y - 1, 60);
   g->lay(items.Item("dagger"), hero.x - 1, hero.y);
   g->look();
   var world = percept.Percept(g.level.width, g.level.height)->update(g);

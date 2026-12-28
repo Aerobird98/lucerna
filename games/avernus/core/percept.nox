@@ -16,6 +16,8 @@ import core.texts;
 import core.moves;
 import core.deeds;
 import core.numbers;
+import core.caution;
+import core.elements;
 import core.terrain;
 import core.rules;
 import core.uses;
@@ -95,11 +97,10 @@ fun skills(hero) {
 // What there is to learn of: the kinds of items one has to try to know,
 // in the order of items.KINDS. Each with the name one who knows it calls
 // it by, whether the hero knows it, and what it does if so.
-def LEARNED = [potion = "naming.potion.known", scroll = "naming.scroll.known", staff = "naming.staff.known", wand = "naming.wand.known", ring = "naming.ring.known"];
 fun learnable(lore) {
   return for key, kind in items.KINDS {
-    if LEARNED[kind.category] != nil {
-      [key = key, name = texts.line(LEARNED[kind.category], [kind = texts.name(kind)]), known = lore->knows(key), about = if lore->knows(key) { texts.word(kind, "about") } else { nil }]
+    if items.CATEGORIES[kind.category].looks != nil {
+      [key = key, name = texts.line("naming.%(kind.category).known", [kind = texts.name(kind)]), known = lore->knows(key), about = if lore->knows(key) { items.about(kind) } else { nil }]
     }
   };
 }
@@ -126,7 +127,7 @@ fun near(map, hero) {
 // a door is, so none on the map tells who goes through it there.
 fun shown(game, x, y) {
   var tile = game.level->tile(x, y);
-  return if tile == level.OPEN_DOOR and game.seen->get(x, y) != 1 { level.DOOR } else { tile };
+  return if tile == level.OPEN_DOOR and not game->shows(x, y) { level.DOOR } else { tile };
 }
 
 // The room of the level an actor stands in, as far as it is known:
@@ -281,10 +282,10 @@ class Percept {
   fun ground(self, game, x, y) {
     var map = game.level;
     var tile = shown(game, x, y);
-    if tile == level.TRAP { return texts.name(terrain.TRAPS[map.traps[map->index(x, y)]]); }
+    if tile == level.TRAP { return texts.name(terrain.TRAPS[map->trap(x, y)]); }
     var mark = map->mark(x, y);
     var name = if mark != nil { texts.name(mark) } else { texts.line("tile.%(level.TILES[tile].key)") };
-    var blood = if game.seen->get(x, y) == 1 { map->blood(x, y) } else { nil };
+    var blood = if game->shows(x, y) { map->blood(x, y) } else { nil };
     if blood != nil and game.rounds - blood[1] <= rules.terrain.blood.fresh { return texts.line("describe.bleeding", [ground = name]); }
     if blood != nil { return texts.line("describe.stained", [ground = name]); }
     return name;
@@ -295,13 +296,13 @@ class Percept {
   // seen now or only remembered.
   fun describe(self, game, x, y) {
     var map = game.level;
-    var sees = game.seen->get(x, y) == 1;
+    var sees = game->shows(x, y);
     if x == game.hero.x and y == game.hero.y { return texts.line("message.look.standing", [ground = self->ground(game, x, y)]); }
     if not map->known(x, y) { return texts.line("message.look.unseen"); }
     var monster = game->actorAt(x, y);
     if monster != nil and senses.sees(game, monster) { return monster->describe(); }
     var name = self->ground(game, x, y);
-    var on = if sees { terrain.describe(game, x, y) } else { nil };
+    var on = if sees { elements.describe(game, x, y) } else { nil };
     if on != nil { name = texts.line("describe.over", [above = on, ground = name]); }
     var item = game->itemAt(x, y);
     if item != nil and item.seen { name = texts.line("describe.on", [item = item->named(game.lore), ground = name]); }
@@ -309,9 +310,9 @@ class Percept {
   }
 
   // What to say before the hero steps by hand into a cell of known harm
-  // (terrain.awaits), or nil; a blow at one there is no step.
+  // (caution.awaits), or nil; a blow at one there is no step.
   fun harm(self, game, x, y) {
-    var what = terrain.awaits(game, game.hero, x, y);
+    var what = caution.awaits(game, game.hero, x, y);
     var there = game->actorAt(x, y);
     return if what in [nil, "boon"] or (there != nil and senses.sees(game, there)) { nil } else { texts.line("message.walk.%(what)") };
   }
@@ -375,7 +376,7 @@ class Percept {
     if actor != nil {
       told.who = self->actor(game, actor);
       if told.who == nil { told.unknown = true; }
-      if actor == hero or (game.seen != nil and game.seen->get(actor.x, actor.y) == 1) { told.at = [x = actor.x, y = actor.y]; }
+      if actor == hero or game->shows(actor.x, actor.y) { told.at = [x = actor.x, y = actor.y]; }
     }
     w->tell(what, told);
     w->deliver();
@@ -392,9 +393,8 @@ class Percept {
   // leave a mark, and so do another game, another level and another loop.
   fun stale(self, game) {
     var loop = game.loop;
-    var marks = [game, game.level, loop, loop.acts, loop.rounds, game.seen, if game.hero == nil { nil } else { game.hero.pilot }, #game.log.lines,
-      if #game.log.lines == 0 { nil } else { game.log.lines[-1] }, if #game.log.lines == 0 { nil } else { game.log.lines[-1].count }, game->ended()
-    ];
+    var last = if #game.log.lines == 0 { nil } else { game.log.lines[-1] };
+    var marks = [game, game.level, loop, loop.acts, loop.rounds, game.seen, if game.hero == nil { nil } else { game.hero.pilot }, #game.log.lines, last, if last == nil { nil } else { last.count }, game->ended()];
     var old = self.marks;
     self.marks = marks;
     if old == nil { return true; }
@@ -440,31 +440,26 @@ class Percept {
     var style = w->layer("style");
     style->fill(built, map.quarter);
     for layer in [tile, solid, shut, style] { layer->fill(0, map.remembered, 0); }
-    for i, trap in map.traps {
-      var at = map->cell(i);
-      if map->known(at[0], at[1]) and map->tile(at[0], at[1]) == level.TRAP { w->put("trap", at[0], at[1], trap); }
-    }
-    for i, mark in map.marks {
-      var at = map->cell(i);
-      if map->known(at[0], at[1]) and map->mark(at[0], at[1]) != nil { w->put("decor", at[0], at[1], mark); }
-    }
+    // What the level keeps by cell: of traps found and of marks all the hero
+    // knows, of blood, fire and gas what is in sight.
+    var each = fun(kept, known, does) {
+      for i, what in kept {
+        var at = map->cell(i);
+        if known->get(at[0], at[1]) == 1 { does(at[0], at[1], what); }
+      }
+    };
+    each(map.traps, map.remembered, fun(x, y, trap) { if map->tile(x, y) == level.TRAP { w->put("trap", x, y, trap); } });
+    each(map.marks, map.remembered, fun(x, y, mark) { if map->mark(x, y) != nil { w->put("decor", x, y, mark); } });
     var blood = w->layer("blood");
-    for i, stain in map.stains {
-      var at = map->cell(i);
-      if seen->get(at[0], at[1]) == 1 { blood->set(at[0], at[1], 1); }
-    }
+    each(map.stains, seen, fun(x, y, stain) { blood->set(x, y, 1); });
     var fire = w->layer("fire");
-    for i, turns in map.fire {
-      var at = map->cell(i);
-      if seen->get(at[0], at[1]) == 1 { fire->set(at[0], at[1], 1); }
-    }
+    each(map.fire, seen, fun(x, y, turns) { fire->set(x, y, 1); });
     var volume = w->layer("volume");
-    for i, gas in map.gas {
-      var at = map->cell(i);
-      if seen->get(at[0], at[1]) != 1 or map.fire[i] != nil { continue; }
-      w->put("gas", at[0], at[1], gas.kind);
-      volume->set(at[0], at[1], gas.volume);
-    }
+    each(map.gas, seen, fun(x, y, gas) {
+      if fire->get(x, y) == 1 { return; }
+      w->put("gas", x, y, gas.kind);
+      volume->set(x, y, gas.volume);
+    });
     w->lay("seen", seen->copy());
     self.sight = seen;
     w->lay("red", game.light.red->copy());
@@ -508,29 +503,22 @@ class Percept {
   fun told(self, game) {
     var w = self.world;
     var hero = game.hero;
+    // The kinds of things there are to learn of, and which the hero knows.
+    w.facts.kinds = learnable(game.lore);
+    // What the game has told the hero, oldest first.
+    w.facts.said = for line in game.log.lines { [text = line.line, count = line.count, age = line.age, kind = line.kind, place = line.place] };
     // What the hero carries, in the order of the pack, and how heavy it
     // is against what the hero can carry.
     w.facts.pack = if hero == nil { [] } else { for item in hero.backpack { packed(game, item) } };
-    w.facts.load = if hero == nil { nil } else { [load = hero.load, strength = hero.strength] };
-    // The kinds of things there are to learn of, and which the hero knows.
-    w.facts.kinds = learnable(game.lore);
-    w.facts.sheet = if hero == nil { nil } else { sheet(game, hero) };
-    w.facts.moves = if hero == nil { nil } else { skills(hero) };
-    // What the game has told the hero, oldest first.
-    w.facts.said = for line in game.log.lines { [text = line.line, count = line.count, age = line.age, kind = line.kind, place = line.place] };
+    if hero == nil { return; }
+    w.facts.load = [load = hero.load, strength = hero.strength];
+    w.facts.sheet = sheet(game, hero);
+    w.facts.moves = skills(hero);
     // The deeds there are: which are done in this game, and how far those
     // of some number are ([count, of]).
-    w.facts.deeds = if hero == nil {
-      nil
-    } else {
-      for key in deeds.ORDER { [key = key, name = texts.name(deeds.DEEDS[key]), about = texts.word(deeds.DEEDS[key], "about"), now = key in game.deeds, progress = deeds.progress(game, key)] }
-    };
+    w.facts.deeds = for key in deeds.ORDER { [key = key, name = texts.name(deeds.DEEDS[key]), about = texts.word(deeds.DEEDS[key], "about"), now = key in game.deeds, progress = deeds.progress(game, key)] };
     // How the game ended, once it has.
-    w.facts.end = if hero == nil or not game->ended() {
-      nil
-    } else {
-      [won = game.won == true, by = game->killedBy(), sum = numbers.brief(game.tally), lowest = game.noted.lowest]
-    };
+    w.facts.end = if game->ended() { [won = game.won == true, by = game->killedBy(), sum = numbers.brief(game.tally), lowest = game.noted.lowest] } else { nil };
   }
 
   // Where this is, and how it is with the hero there.
@@ -540,14 +528,10 @@ class Percept {
     var hero = game.hero;
     var living = hero != nil and hero->alive();
     // Where this is: how deep of how many, and what the place is like.
-    var found = 0;
-    for index, kind in map.traps {
-      if map->tile(index % map.width, index \ map.width) == level.TRAP { found += 1; }
-    }
     w.facts.place = [
       room = if living { enclosing(map, hero) } else { nil },
       depth = map.depth, depths = game.depths, mood = map.mood, style = if hero == nil { nil } else { map->styleAt(hero.x, hero.y) },
-      stairs = map.stairs != nil and map->known(map.stairs[0], map.stairs[1]), traps = found
+      stairs = map.stairs != nil and map->known(map.stairs[0], map.stairs[1]), traps = #map.tiles->cells(level.TRAP)
     ];
     w.facts.near = if hero == nil { nil } else { near(map, hero) };
     w.facts.dreaming = hero != nil and hero->under("hallucinating");

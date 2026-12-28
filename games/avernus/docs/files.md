@@ -26,7 +26,8 @@ A folder is a layer (see below the table).
 | `core/monsters.nox`, `core/tactics.nox` | The breeds and how a monster thinks; how to fight, the same for everyone. |
 | `core/items.nox`, `core/effects.nox`, `core/magic.nox`, `core/runics.nox`, `core/uses.nox` | The kinds of items, what an item does, its prefixes and suffixes, what runics do, and what using an item does. |
 | `core/stats.nox`, `core/moves.nox` | What the hero and a monster have in common (`Actor`), what an actor is made of and the conditions; the moves. |
-| `core/actions.nox`, `core/bolts.nox`, `core/terrain.nox` | What actors do; how a bolt flies; gas, fire and traps. |
+| `core/actions.nox`, `core/bolts.nox` | What actors do; how a bolt flies. |
+| `core/elements.nox`, `core/terrain.nox`, `core/caution.nox` | Fire, gas, acid, water and lightning; traps, herbs, webs and blood; how one keeps out of harm. |
 | `core/senses.nox` | What is lit, who sees what, how far the hero is heard and where its scent lies. |
 | `core/invariants.nox` | What must hold of a game between two steps; every step checks it (`Game.step`). |
 | `core/autopilot.nox`, `play/sim.nox` | The pilots that play for the hero; many games played unwatched, to measure. |
@@ -53,6 +54,7 @@ A folder is a layer (see below the table).
 | `outputs/wording.nox` | What the screens say, with nothing of how it is shown. |
 | `outputs/prose.nox` | The game in words: what was said and what the hero knows as sentences, and the commands as lines. |
 | `play/words.nox`, `text.nox` | The game played in words (`lucerna games/avernus --text`). |
+| `outputs/files.nox` | The files of the store that hold data, as JSON: what the saver, the settings and a run of unwatched games read and write. |
 | `outputs/saver.nox` | What keeps the game between two runs: it hears what happens, writes the files of the store and takes over games of older versions. |
 | `play/session.nox`, `play/replay.nox` | A game as it is played: the game, what the hero knows of it, the commands it takes; and a game watched again. |
 | `outputs/settings.nox` | The player's choices (layout, size, sound, music, language, keys and buttons), kept between runs in one file of the store, `avernus.settings`. |
@@ -76,7 +78,7 @@ What there is in the dungeon is data of its module: a new monster, item or room 
 | `BREEDS` | `core/monsters.nox` | A kind of monster. |
 | `KINDS` | `core/items.nox` | A kind of item. |
 | `MOVES`, `CONDITIONS` | `core/moves.nox`, `core/stats.nox` | A move; a condition. |
-| `BOLTS`, `GASES`, `TRAPS`, `CASKS` | `core/items.nox`, `core/terrain.nox` | What a staff or wand shoots; a gas; a trap; what a barrel keeps. |
+| `BOLTS`, `GASES`, `TRAPS`, `CASKS` | `core/items.nox`, `core/elements.nox`, `core/terrain.nox` | What a staff or wand shoots; a gas; a trap; what a barrel keeps. |
 | `BLUEPRINTS`, `HOLDERS`, `SPRINGS` | `core/machines.nox` | A machine: a vault, an altar, a cage, a chest; where its key is; what a trap of one does. |
 | `PLANS` | `core/rooms.nox` | A room drawn by hand. |
 | `STYLES`, `MOODS`, `STREWN`; `DECOR` | `core/architect.nox`; `core/level.nox` | How a quarter is built, what a level's mood changes, what stands about and what is only to be seen. |
