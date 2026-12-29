@@ -28,6 +28,9 @@ A finger is broad: a tap beside an enemy next to the hero, or a swipe nearly its
 To step past an enemy, swipe that way.
 What is asked for faster than one can see what a blow did is never a step after the enemy.
 
+The sidebar lists the nearest creatures in sight, and says of each how it stands to you.
+It is asleep, unaware of you, fleeing or after others, or it lets you be; one of which it says nothing hunts you.
+
 A click on the level, the hero or a creature in the sidebar tells more of it, and one on the messages shows them all.
 While you aim or look around, one on a creature there puts the cursor on it.
 What stands around an open screen can be clicked too: the screen makes way for it.

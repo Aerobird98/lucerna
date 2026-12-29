@@ -75,7 +75,7 @@ fun places(one, from) {
   way.by = way.first .. cells;
   way.steps = way.rest + #cells - 1;
   slides[name] = way;
-  if one.asleep == true or thrown != nil { return; }
+  if one.mind == "asleep" or thrown != nil { return; }
   ways[name] = forms.toward(one.x - from[0], one.y - from[1]);
   var half = voxel.ticks(forms.figureOf(one, "move")) \ 2;
   var now = doing[name];
@@ -110,7 +110,7 @@ fun sees(things) {
   var last = stood;
   stood = [=];
   for one in things if one.kind != "item" and one.seen != false {
-    if one.fleeing { afraid = true; }
+    if one.mind == "fleeing" { afraid = true; }
     var from = last[named(one)];
     if from == nil {
       places(one, nil);
@@ -198,7 +198,7 @@ fun over(one) {
 fun stands(one) {
   var at = walks(one);
   var goes = fun([dx, dy], far) { at = [at[0] + dx * far, at[1] + dy * far]; };
-  if one.fleeing { goes([1, -1], trembles / 32); }
+  if one.mind == "fleeing" { goes([1, -1], trembles / 32); }
   var act = doing[named(one)];
   if act != nil and act.to != nil and act.pose < #LUNGE { goes(act.to, LUNGE[act.pose] / 32); }
   return at;
@@ -215,7 +215,7 @@ fun brings(world) {
 // stands, with none) and what that is.
 fun posed(one) {
   var act = doing[named(one)];
-  var what = if act != nil { act.what } else if one.asleep == true { "asleep" } else { "idle" };
+  var what = if act != nil { act.what } else if one.mind == "asleep" { "asleep" } else { "idle" };
   var model = forms.figureOf(one, what);
   return [model, if act != nil { (act.first + act.pose) % voxel.ticks(model) }, what];
 }

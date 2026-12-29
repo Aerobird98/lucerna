@@ -406,7 +406,7 @@ fun has(one, key) {
 // held to the floor and crawls there.
 fun looksOf(one) {
   if one.kind == "hero" { return "hero"; }
-  return if one.breed == "bat" and one.asleep != true and one.conditions != nil and not has(one, "floating") { "bat-down" } else { one.breed };
+  return if one.breed == "bat" and one.mind != "asleep" and one.conditions != nil and not has(one, "floating") { "bat-down" } else { one.breed };
 }
 // The figure of someone, in its own coat, as it does `what`. (A bat that is held
 // to the floor falls as any other.)
@@ -417,7 +417,7 @@ fun figureOf(one, what) {
 // Where the head of someone is, as HEADS tells it: low, if it lies there asleep.
 fun head(one) {
   var [ahead, high, top] = HEADS[looksOf(one)];
-  return if one.asleep == true { [ahead, math.min(high, 8), math.min(top, 14)] } else { [ahead, high, top] };
+  return if one.mind == "asleep" { [ahead, math.min(high, 8), math.min(top, 14)] } else { [ahead, high, top] };
 }
 // How high someone is.
 fun top(one) { head(one)[2] }

@@ -4,6 +4,11 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.269.0 (2026-12-29)
+
+- The sidebar and the text mode also say when a creature is unaware of you, lets you be or hunts others.
+- The sheet of a creature that has not noticed you says so, where it said that it wanders.
+
 ## 0.268.0 (2026-12-29)
 
 - Every part of the screen and every box stands in a frame, with its title in the upper line, and all the commands are in one.

@@ -413,15 +413,15 @@ class Prose {
     var how = [];
     if thing.kind == "monster" {
       how->push(texts.fill("prose.life", [hp = thing.hp, maxHp = thing.maxHp]));
-      if thing.hunts { how->push(texts.get("prose.hunts")); }
-      if thing.fleeing { how->push(texts.get("common.fleeing")); }
+      if thing.mind != "asleep" { how->push(texts.get("common.mind.%(thing.mind)")); }
       how ..= for condition in thing.conditions { wording.lasts(condition) };
     }
     var more = if #how == 0 { "" } else { " " .. texts.fill("prose.more", [details = how->join(", ")]) };
     return self->numbered(one, whereabouts(thing.x - hero.x, thing.y - hero.y), more);
   }
   fun numbered(self, one, where, more = "") {
-    texts.fill("prose.numbered", [number = one.number, line = texts.line(if one.thing.asleep { "prose.sleeps" } else { "prose.thing" }, [= name = one.name, where, more])])
+    var sleeps = one.thing.mind == "asleep";
+    return texts.fill("prose.numbered", [number = one.number, line = texts.line(if sleeps { "prose.sleeps" } else { "prose.thing" }, [= name = one.name, where, more])]);
   }
 
   // How far each way is free, in words: the ways with an end known, and
