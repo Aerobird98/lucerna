@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.279.0 (2026-12-30)
+
+- In the tile view a locked chest has a clasp on its front, so its shape tells it from any other chest, and not its colour alone.
+
 ## 0.278.0 (2026-12-30)
 
 - Whoever hunts you comes down the stairs after you, as much later as it was behind, so the stairs are no way out of a fight.
