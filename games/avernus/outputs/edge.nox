@@ -1,0 +1,53 @@
+// Whoever is in sight and not in the picture, for it is too far out or a part of the
+// screen stands over it: its sign shows where the way to it leaves the picture, with an
+// arrow on. Both are signs of the grid, in either view. A press there is one on whoever
+// it is.
+
+import math;
+import outputs.layout;
+import outputs.looks;
+import outputs.palette;
+import outputs.widgets;
+import rl;
+import screen;
+
+var marks = [];  // What was drawn last: [x, y, whom it is of] for each cell of it.
+
+// Whom the sign in a cell of the grid is of, if there is one.
+fun at(x, y) {
+  var mark = marks->first(fun(mark) { mark[0] == x and mark[1] == y });
+  return if mark != nil { mark[2] };
+}
+
+// Whether the level shows in a cell of the grid.
+fun open(x, y) { screen.get(x, y) != nil and widgets.areaAt(x, y) == nil and at(x, y) == nil }
+
+// Draws the signs of those of `all` that are not in the picture, once all else is there.
+fun draw(world, view, all) {
+  marks = [];
+  var frame = layout.FRAME;
+  var middle = [frame.sidebar + frame.width \ 2, frame.top + frame.height \ 2];
+  var eye = view.centre(world);
+  for one in all {
+    var shown = view.shown(world, one.x, one.y);
+    if shown != nil and open(..shown) { continue; }
+    var [dx, dy] = view.back(one.x - eye.x, one.y - eye.y);
+    // (The arrow, and to which side of it the sign is.)
+    var [arrow, inX, inY] = if math.abs(dx) > math.abs(dy) { if dx > 0 { ["→", -1, 0] } else { ["←", 1, 0] } } else if dy > 0 { ["↓", 0, -1] } else { ["↑", 0, 1] };
+    var cells = [];
+    for cell in rl.line(..middle, middle[0] + math.round(dx), middle[1] + math.round(dy)) {
+      if not open(..cell) { break; }
+      cells->push(cell);
+    }
+    // As far out as there is room for both.
+    for [x, y] in cells->reverse() if open(x + inX, y + inY) {
+      var [sign, color] = looks.BREEDS[one.breed];
+      screen.put(x, y, arrow, palette.white, palette.black);
+      screen.put(x + inX, y + inY, sign, color, palette.black);
+      marks ..= [[x, y, one], [x + inX, y + inY, one]];
+      break;
+    }
+  }
+}
+
+return [= at, draw];

@@ -1,0 +1,129 @@
+// Whoever is in sight and not in the picture has its sign at the edge of that
+// (edge.nox), on grids of many sizes and in both views.
+import math;
+import screen;
+import core.stats;
+import outputs.edge;
+import outputs.layout;
+import outputs.looks;
+import outputs.settings;
+import outputs.sights;
+import outputs.views;
+import outputs.widgets;
+import outputs.wording;
+import play.screens;
+import play.session;
+import tests.scene;
+
+// The smallest of each shape, a wide monitor and a tablet.
+def GRIDS = [keys = [[80, 34], [40, 43], [120, 67]], finger = [[60, 30], [33, 51], [73, 33], [64, 40]]];
+def REACH = 14;
+
+// Does something with a game in both views on each of them, once it is drawn: the
+// hero is on open ground, and those that are put there shine from afar.
+fun everywhere(foes, act) {
+  for view in ["tiles", "voxels"] {
+    for input, sizes in GRIDS {
+      for size in sizes {
+        var frame = layout.lay(input, ..size);
+        screen.open([cols = frame.cols, rows = frame.rows]);
+        settings.set("view", view);
+        var played = session.Session();
+        played->adopt(scene.alone(REACH));
+        var hero = played.game.hero;
+        for [breed, dx, dy] in foes { stats.afflict(scene.put(played.game, breed, hero.x + dx, hero.y + dy), "radiant", 99); }
+        played.game->look();
+        played.game.loop.acts += 1;
+        screens.begin(played, sights.Sights(played->place()), [size = fun() { nil }], false);
+        screens.draw(0, nil);
+        act(played, "%(view) for %(input) on %(size)");
+      }
+    }
+  }
+  settings.set("view", nil);
+}
+
+// The cells of the grid that hold the sign of one.
+fun cells(one) {
+  var out = [];
+  for y in range(layout.FRAME.rows) { for x in range(layout.FRAME.cols) if edge.at(x, y) != nil and edge.at(x, y).id == one.id { out->push([x, y]); } }
+  return out;
+}
+
+// Whoever is in sight shows in the picture or by its sign, never by both: that and
+// an arrow the way it is, side by side where no part of the screen stands.
+fun testWhoeverIsInSightShows() {
+  var all = [["goblin", 13, -13], ["jackal", -13, 13], ["rat", -13, -13], ["troll", 13, 13], ["bat", 13, 0], ["bloat", 0, -13], ["gnoll", 2, 2], ["archer", 12, -13]];
+  var marked = 0;
+  everywhere(all, fun(played, name) {
+    var world = played->now();
+    var view = views.now();
+    var foes = wording.foes(world);
+    assert(#foes == #all, "%(name): in sight are %(#foes)");
+    for one in foes {
+      var at = view.shown(world, one.x, one.y);
+      var on = cells(one);
+      if at != nil and widgets.areaAt(..at) == nil and edge.at(..at) == nil {
+        assert(#on == 0, "%(name): the %(one.breed) shows twice");
+        continue;
+      }
+      marked += 1;
+      assert(#on == 2, "%(name): the %(one.breed) has %(#on) cells");
+      var hero = world.facts.hero;
+      var [dx, dy] = view.back(one.x - hero.x, one.y - hero.y);
+      // (Which of the two is the arrow, and which way that is.)
+      var signs = for cell in on { screen.get(..cell) };
+      var arrow = signs->first(fun(sign) { sign in ["←", "→", "↑", "↓"] });
+      assert(looks.BREEDS[one.breed][0] in signs and arrow != nil, "%(name): the %(one.breed) is %(signs)");
+      var goes = match arrow { "←" { dx < 0 } "→" { dx > 0 } "↑" { dy < 0 } } else { dy > 0 };
+      assert(goes, "%(name): the %(one.breed), %([dx, dy]) from the hero, is %(arrow)");
+      for cell in on { assert(widgets.areaAt(..cell) == nil, "%(name): the %(one.breed) is on a part of the screen"); }
+    }
+  });
+  assert(marked > 20, "only %(marked) are out of the picture");
+}
+
+// A press on the sign is one on whom it is of, and so is a look at it; under a screen
+// there is none.
+fun testASignAtTheEdgeIsWhomItIsOf() {
+  everywhere([["goblin", 13, -13]], fun(played, name) {
+    var world = played->now();
+    var one = wording.foes(world)[0];
+    for cell in cells(one) {
+      played->place()->take();
+      screens.click(..cell, "left");
+      var asked = played->place()->take();
+      assert(#asked == 1 and same(asked[0].values, [one.x, one.y]), "%(name): a press on it asks for %(asked)");
+      screens.hover(..cell);
+      var at = screens.pointed();
+      assert(at != nil and at.x == one.x and at.y == one.y, "%(name): the pointer is on %(at)");
+      screens.hover(nil, nil);
+      screens.hold(..cell);
+      for frame in range(80) { screens.draw(frame / 60, nil); }
+      assert(#cells(one) == 0, "%(name): looked at, it is still out of the picture");
+      screens.show(nil);
+      screens.draw(2, nil);
+    }
+    screens.show([mode = "pause"]);
+    screens.draw(3, nil);
+    assert(#cells(one) == 0, "%(name): its sign is over a screen");
+    screens.show(nil);
+  });
+}
+
+// What is so far over the grid is as far on the level, there and back.
+fun testTheWayOverTheGridGoesBothWays() {
+  everywhere([], fun(played, name) {
+    var world = played->now();
+    var view = views.now();
+    var hero = world.facts.hero;
+    var from = view.shown(world, hero.x, hero.y);
+    for [dx, dy] in [[1, 0], [0, 1], [-2, 3], [4, -1]] {
+      var far = view.back(dx, dy);
+      var there = view.way(..far);
+      assert(math.abs(there[0] - dx) + math.abs(there[1] - dy) < 0.001, "%(name): %([dx, dy]) and back is %(there)");
+      var at = view.shown(world, hero.x + dx, hero.y + dy);
+      if at != nil { assert(math.abs(at[0] - from[0] - far[0]) + math.abs(at[1] - from[1] - far[1]) <= 2, "%(name): %([dx, dy]) is %(far) over the grid, and shows at %(at) from %(from)"); }
+    }
+  });
+}

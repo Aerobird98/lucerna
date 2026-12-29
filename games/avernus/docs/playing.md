@@ -12,6 +12,7 @@ The D-pad steps over them, A presses the one in focus and B leaves them.
 Move with `w`, `a`, `s` and `d`, aslant with `q`, `e`, `z` and `c` around them, and wait a turn with `x`.
 Move into a monster to attack it.
 Shift and a direction runs.
+A key held down stops for a moment as a creature comes in sight, but not in a fight.
 
 A click walks there or attacks: it is for what shows there, not for the ground behind it.
 The walk ends with what a step there does: a chest opened, a thing taken off an altar.
@@ -27,6 +28,11 @@ Taken back to where it began, a swipe is none.
 A finger is broad: a tap beside an enemy next to the hero, or a swipe nearly its way, strikes it.
 To step past an enemy, swipe that way.
 What is asked for faster than one can see what a blow did is never a step after the enemy.
+
+The sidebar lists the nearest creatures in sight, and says of each how it stands to you.
+It is asleep, unaware of you, fleeing or after others, or it lets you be; one of which it says nothing hunts you.
+A creature in sight but out of the picture has its letter at the edge, with an arrow.
+A click on that is one on the creature.
 
 A click on the level, the hero or a creature in the sidebar tells more of it, and one on the messages shows them all.
 While you aim or look around, one on a creature there puts the cursor on it.

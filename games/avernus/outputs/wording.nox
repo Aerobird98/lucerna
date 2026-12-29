@@ -189,10 +189,8 @@ fun foes(world) {
     var seen = for thing in things(known) if thing.kind == "monster" and thing.seen { thing };
     if from == nil { return seen; }
     var steps = fun(to) { rl.steps(from.x, from.y, to.x, to.y) };
-    return seen->sort(fun(a, b) {
-      for last in ["neutral", "asleep"] if a[last] != b[last] { return b[last]; }
-      return steps(a) < steps(b);
-    });
+    var rank = fun(one) { (if one.neutral { 2 } else { 0 }) + if one.mind == "asleep" { 1 } else { 0 } };
+    return seen->sort(fun(a, b) { if rank(a) == rank(b) { steps(a) < steps(b) } else { rank(a) < rank(b) } });
   })
 }
 

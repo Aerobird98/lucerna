@@ -302,6 +302,34 @@ fun testAQuickPressAfterABlowIsNoStep() {
   settings.set("view", nil);
 }
 
+// A key held down stops as another comes in sight, until one can have seen it; not
+// for one that only runs, nor in a fight.
+fun testAHeldKeyStopsForWhoComesInSight() {
+  var played = begun("tiles", "keys");
+  var hero = played.game.hero;
+  hero.accuracy = 0;
+  // How many turns it makes in so many frames of a key held down, where another
+  // comes in sight with the first of them.
+  var holds = fun(breed, dx, frames) {
+    scene.clear(played.game);
+    if dx == nil { foe(played, "rat", 1, 0); }
+    goes(played, 1);
+    foe(played, breed, 0, -3);
+    var turns = hero.turns;
+    for i in range(frames) {
+      played->send("walk", [dx or 1, 0, false]);
+      goes(played, FRAME);
+    }
+    return hero.turns - turns;
+  };
+  var seen = math.floor(rules.pace.seen / FRAME);
+  assert(holds("goblin", 1, seen) == 1, "it goes on before one can have seen who comes");
+  assert(holds("goblin", -1, seen + 6) > 2, "it does not go on after that");
+  assert(holds("crows", 1, 6) > 2, "it stops for crows");
+  assert(holds("goblin", nil, 6) > 2, "it stops in the midst of a fight");
+  settings.set("view", nil);
+}
+
 // A hand strikes at packs of foes for so many seconds, `by` a press or a swipe:
 // how many blows that makes, and how many steps.
 fun strikes(played, by, seconds) {

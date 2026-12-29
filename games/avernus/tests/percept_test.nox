@@ -216,7 +216,32 @@ fun testTheWorldSaysWhatTheSidebarShows() {
   assert(self.hp == hero.hp and self.maxHp == hero.maxHp and not self.burdened and self.pilot == nil, "the hero is not as it is");
   assert(#self.conditions == 1 and self.conditions[0].key == "hasted" and self.conditions[0].turns == 7, "the hero's condition is not said");
   var seen = for thing in w.things if thing.kind == "monster" { thing };
-  assert(#seen == 1 and texts.say(seen[0].name) == "rat" and seen[0].hp == 1 and seen[0].maxHp == near.maxHp and not seen[0].fleeing, "the rat is not as it shows");
+  assert(#seen == 1 and texts.say(seen[0].name) == "rat" and seen[0].hp == 1 and seen[0].maxHp == near.maxHp and seen[0].mind == "unaware", "the rat is not as it shows");
+}
+
+// How a creature stands to the hero is one word in the world, and what is told of the
+// creature says the same: that it hunts another, or that it lets the hero be, too.
+fun testTheWorldSaysHowOneStandsToTheHero() {
+  var g = scene.alone(3);
+  var hero = g.hero;
+  var other = scene.put(g, "rat", hero.x, hero.y + 2);
+  var stands = fun(mind, breed, minded) {
+    var one = scene.put(g, breed, hero.x + 2, hero.y);
+    minded(one);
+    var seen = scene.seen(g).things->first(fun(thing) { thing.x == one.x and thing.y == one.y });
+    assert(seen.mind == mind, "a %(breed) that is %(mind) is said to be %(seen.mind)");
+    var said = texts.say(texts.line("seen.%(mind)", [other = other->named()]));
+    assert(said in texts.say(seen.about), "of a %(breed) that is %(mind) is told: %(texts.say(seen.about))");
+    one.hp = 0;
+    g.monsters = [other];
+  };
+  stands("unaware", "goblin", fun(one) {});
+  stands("asleep", "goblin", fun(one) { one.asleep = true; });
+  stands("fleeing", "goblin", fun(one) { one.fleeing = true; });
+  stands("hunting", "goblin", fun(one) { one->spot(g, hero); });
+  stands("calm", "bear", fun(one) {});
+  stands("after", "bear", fun(one) { one->spot(g, other); });
+  stands("hunting", "bear", fun(one) { one->spot(g, hero); });
 }
 
 fun testTheWorldSaysWhatThePackHolds() {

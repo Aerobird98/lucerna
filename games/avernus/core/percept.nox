@@ -180,9 +180,10 @@ fun conditions(actor) {
 //            the floor that was seen; `seems` is what it seems made of,
 //            `count` how many of it lie there and `seen` whether it is in
 //            sight now
-//            [kind = "monster", breed, asleep, seen]: a creature in sight,
-//            or one felt from afar (`seen` false); one in sight has an
-//            `id`, the same while the hero is on the level
+//            [kind = "monster", breed, mind, seen]: a creature in sight,
+//            or one felt from afar (`seen` false), and how it stands to the
+//            hero (Monster.mind); one in sight has an `id`, the same while
+//            the hero is on the level
 //            [kind = "hero", hp, maxHp, gear]: the hero, while alive;
 //            `gear` has the keys of its armour, weapon and ranged weapon
 //            solid   1 where the tile known stops a look
@@ -261,8 +262,8 @@ class Percept {
     // (By `coat`, a number of its own, a view may tell it from others of its
     // kind.)
     return [=
-      x = actor.x, y = actor.y, kind = "monster", id, coat = actor.den[0] * 3 + actor.den[1] * 5, breed = breed.key, name = texts.name(breed), flesh = breed.flesh == true, neutral = not actor->hostile(), asleep = actor.asleep,
-      hunts = actor->stalks() and not actor.asleep and not actor.fleeing, fleeing = actor.fleeing == true, hp, maxHp, conditions = conditions(actor), about = actor->describe()
+      x = actor.x, y = actor.y, kind = "monster", id, coat = actor.den[0] * 3 + actor.den[1] * 5, breed = breed.key, name = texts.name(breed), flesh = breed.flesh == true, neutral = not actor->hostile(), mind = actor->mind(),
+      hp, maxHp, conditions = conditions(actor), about = actor->describe()
     ];
   }
 
@@ -473,7 +474,7 @@ class Percept {
         known.seen = true;
         w->add(known);
       } else if telepathic {
-        w->add([x = monster.x, y = monster.y, kind = "monster", breed = monster->seems().key, asleep = monster.asleep, seen = false]);
+        w->add([x = monster.x, y = monster.y, kind = "monster", breed = monster->seems().key, mind = monster->mind(), seen = false]);
       }
     }
     // The hero as it is, also when it is no more among the living.

@@ -31,6 +31,8 @@ fun centre(world) {
 // How far on the level it is so many cells across the grid and down, or parts of
 // them, as [x, y].
 fun way(dx, dy) { [dx, dy] }
+// And the other way round.
+fun back(dx, dy) { [dx, dy] }
 // (A sign has one size.)
 fun nearer(by) {}
 // The cell of the level at the top left of the grid, which may lie beyond its
@@ -99,7 +101,7 @@ fun tint(thing, color, dreaming, beat) {
   if thing.kind == "hero" { return color; }
   if not thing.seen { return if thing.kind == "item" { palette.grey1 } else { palette.magenta2 }; }
   if dreaming { return looks.rainbow(thing.x, thing.y, beat); }
-  return if thing.asleep { palette.grey1 } else { color };
+  return if thing.mind == "asleep" { palette.grey1 } else { color };
 }
 
 // Draws a world (as percept.nox fills it) over the whole grid, so that what
@@ -145,4 +147,4 @@ fun draw(world, left, top, width, height, time) {
   screen.shade(0, 0, cols, rows, [red = world->layer("red"), green = world->layer("green"), blue = world->layer("blue")], from.x, from.y, world->layer("seen"), DARK);
 }
 
-return [= draw, centre, way, nearer, shown, onLevel, happens, mark];
+return [= draw, centre, way, back, nearer, shown, onLevel, happens, mark];

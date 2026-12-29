@@ -1412,8 +1412,13 @@ class Game {
       if seen and not monster.noticed {
         // (Counted under a name of its own: the breed it seems, asleep or not.)
         var kind = "%(monster->seems().key) %(monster.asleep)";
-        if news[kind] == nil { news[kind] = [count = 0, shy = monster->shies(), kind = if monster.asleep { texts.line("message.see.asleep", [kind = monster->kind()]) } else { monster->kind() }]; }
+        if news[kind] == nil { news[kind] = [count = 0, kind = if monster.asleep { texts.line("message.see.asleep", [kind = monster->kind()]) } else { monster->kind() }]; }
         news[kind].count += 1;
+        // (One that only runs is no reason to stop.)
+        if not monster->shies() {
+          self->disturb();
+          self->happen("appears", monster);
+        }
       }
       // (One that only runs is news only once, however often it comes and goes.)
       monster.noticed = seen or (monster.noticed and monster->shies());
@@ -1423,10 +1428,8 @@ class Game {
         monster.seenAt = nil;
       }
     }
-    // (And no reason to stop.)
     for _, seen in news {
       self->put(if seen.count == 1 { texts.line("message.see.one", [kind = texts.a(seen.kind)]) } else { texts.line("message.see.many", [count = seen.count, kinds = texts.many(seen.kind)]) });
-      if not seen.shy { self->disturb(); }
     }
     if not self.hero->alive() and not self.over {
       self.over = true;

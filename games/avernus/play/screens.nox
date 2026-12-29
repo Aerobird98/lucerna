@@ -8,6 +8,7 @@
 import outputs.palette;
 import screen;
 import math;
+import outputs.edge;
 import outputs.eye;
 import outputs.layout;
 import outputs.widgets;
@@ -79,9 +80,14 @@ fun onMap() { menu == nil or aims() or watches() }
 
 // The level is seen where nothing of the screen, as it was last drawn, stands
 // over it. The cells of it that show in a cell of the screen, that of which the
-// most does first; the one a press there is for, or nil; and whether one of the
-// level's cells is seen, with all of whoever stands there.
-fun shows(x, y) { if onMap() and widgets.areaAt(x, y) == nil { views.now().onLevel(current->place(), x, y) } else { [] } }
+// most does first (where the sign of one out of the picture is, that one's: edge.nox);
+// the one a press there is for, or nil; and whether one of the level's cells is seen,
+// with all of whoever stands there.
+fun shows(x, y) {
+  if not onMap() or widgets.areaAt(x, y) != nil { return []; }
+  var out = edge.at(x, y);
+  return if out != nil { [out] } else { views.now().onLevel(current->place(), x, y) };
+}
 fun under(x, y) { shows(x, y)->first() }
 def ABOUT = [[0, 0], [-2, 0], [2, 0], [0, -2], [0, 2]];
 fun seen(x, y) {
@@ -875,6 +881,7 @@ fun drawGame(time, state, pointer) {
   var own = if menu != nil { SCREENS[menu.mode].commands };
   var commands = if state.watching { side.replayCommands() } else if own != nil { [own()] } else if state.ended { [] } else { side.sideCommands(now()) };
   side.parts(now(), told, aims(), commands, if state.watching { current->replaying() });
+  edge.draw(now(), view, if state.catching == nil and (menu == nil or aims()) { wording.foes(now()) } else { [] });
 }
 
 // A frame of the game: the hero may act once.

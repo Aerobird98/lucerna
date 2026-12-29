@@ -416,23 +416,39 @@ fun testTheCommandsOfAReplayAreSeen() {
 }
 
 // The whole name of a monster stands in the panel, however narrow that is, and
-// how it is under it.
+// under it how it stands to the hero, whole as well, unless it hunts it.
 fun testAMonsterIsNamedWhole() {
-  everywhere(fun(played, name) {
-    var all = played.game.monsters;
-    var one = clone(all[-1]);
-    one.asleep = true;
-    played.game.monsters = [one];
-    for key in ["centipede", "fireeater", "spore"] {
-      one.breed = monsters.BREEDS[key];
-      played.game.loop.acts += 1;
-      screens.draw(0, nil);
-      var seen = scene.written(" ");
-      var missing = for word in texts.capital(texts.say(texts.name(one.breed)))->split(" ") .. [texts.capital(texts.get("side.asleep"))] if word not in seen { word };
-      assert(#missing == 0, "%(name): not in sight are %(missing)");
+  var minds = [
+    asleep = fun(one) { one.asleep = true; }, fleeing = fun(one) { one.fleeing = true; }, unaware = fun(one) {},
+    calm = fun(one) { one.breed = monsters.BREEDS.bear; }, hunting = fun(one) { one.target = [one.x, one.y]; },
+    after = fun(one) {
+      one.target = [one.x, one.y];
+      one.prey = clone(one);
     }
-    played.game.monsters = all;
-  });
+  ];
+  for language in texts.LANGUAGES {
+    texts.use(language);
+    everywhere(fun(played, name) {
+      var all = played.game.monsters;
+      var keys = ["centipede", "fireeater", "spore"];
+      for i, mind in minds->keys() {
+        var one = clone(all[-1]);
+        one.breed = monsters.BREEDS[keys[i % #keys]];
+        one.target = nil;
+        minds[mind](one);
+        played.game.monsters = [one];
+        played.game.loop.acts += 1;
+        screens.draw(0, nil);
+        var seen = scene.written(" ");
+        var missing = for word in texts.capital(texts.say(texts.name(one.breed)))->split(" ") if word not in seen { word };
+        assert(#missing == 0, "%(name), %(language): not in sight are %(missing)");
+        var how = texts.capital(texts.get("common.mind.%(mind)"));
+        assert((how in seen) == (mind != "hunting"), "%(name), %(language): of one %(mind) is %(if how in seen { "" } else { "not " })said %(how)");
+      }
+      played.game.monsters = all;
+    });
+  }
+  texts.use(texts.LANGUAGES[0]);
 }
 
 // The depth stands in one row, in every language and however narrow the column.

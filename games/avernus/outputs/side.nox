@@ -159,15 +159,14 @@ fun heroPart(world, pen) {
 }
 
 // The monsters in sight, as Brogue lists them: the nearest first, as many as
-// fit above the row `under`, each with how it is in the row under its health:
-// asleep or fleeing, and its conditions.
+// fit above the row `under`, each with how it is in the row under its health: how it
+// stands to the hero, unless it hunts it, as most do, and its conditions.
 fun sighted(world, pen, under) {
   for i, monster in wording.foes(world)[:layout.LISTED] {
     var lines = under - pen.y - 2;
     if lines < 1 { break; }
     entry(pen, looks.BREEDS[monster.breed], texts.capital(monster.name), lines, monster.hp, monster.maxHp, palette.orange1, palette.orange0, widgets.does("sheet:%(i)"));
-    var state = if monster.asleep { "side.asleep" } else if monster.fleeing { "common.fleeing" };
-    var how = if state == nil { [] } else { [[texts.get(state), palette.grey2]] };
+    var how = if monster.mind == "hunting" { [] } else { [[texts.get("common.mind.%(monster.mind)"), palette.grey2]] };
     for condition in monster.conditions { how->push([condition.name, looks.CONDITIONS[condition.key]]); }
     if #how > 0 { ground(pen, 1); }
     var x = pen.x;

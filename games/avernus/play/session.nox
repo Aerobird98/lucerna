@@ -34,7 +34,8 @@ class Session {
   var cleared;
   var warned;                             // The cell the player was last warned of, and the turn: [x, y, turn].
   var stood = [x = 0, y = 0, foes = []];  // Where the hero and its foes were when it was
-  var calm = 0;                           // last told to do something, and for how long nothing has happened since.
+  var calm = 0;                           // last told to do something (and whether another came in sight since, `news`),
+                                          // and for how long nothing has happened since.
   // A game is played in one of three ways (the State pattern): it is the
   // player's own to play, or
   var restoring = false;  // its actions are played again at once, to go on with after,
@@ -57,6 +58,7 @@ class Session {
         nil { return; }
         "acts" { return self->keep(told, about.at); }
         "cut" { return told->say(if self.replay != nil { "message.game.replayCut" } else { "message.game.cutShort" }); }
+        "appears" { self.stood.news = true; }
       }
       if self.saved and self->own() { saver.heard(told, what, actor, about); }
       if self.restoring or (self.replay != nil and self.replay.seek != nil) { return; }
@@ -262,7 +264,7 @@ class Session {
   fun foes(self) {
     var hero = self.game.hero;
     var lands = fun(one) { rl.steps(hero.x, hero.y, one.x, one.y) == 1 and self.game.level->clear(hero.x, hero.y, one.x, one.y, "float") };
-    return for one in self->now().things if one.seen and (one.hunts or one.fleeing) and lands(one) { one };
+    return for one in self->now().things if one.seen and one.mind in ["hunting", "fleeing"] and lands(one) { one };
   }
   // The ways to them as a player sees them, and whose each is: as they are now,
   // and in one breath with the hero's last action as they were before it, for one
@@ -328,9 +330,11 @@ class Session {
   // have seen what came of it, goes by its foes before it. For one that is gone
   // from its cell it is a blow, and never a step after it: at that one, if it was
   // pointed at (it shows on more than its cell) and can be struck where it is
-  // now, and else nothing.
+  // now, and else nothing. Nor is anything done where another has come in sight, so
+  // that a key held down does not lead on to it, but by one in a fight.
   fun breath(self, sent, means) {
     if means == nil or self.calm >= rules.pace.seen { return means; }
+    if self.stood.news and #self.stood.foes == 0 { return nil; }
     var hero = self.game.hero;
     var pointed = sent.name == "travel";
     var at = if pointed { sent.values } else if means[0] == "walk" { [hero.x + means[1], hero.y + means[2]] };

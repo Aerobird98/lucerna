@@ -360,7 +360,7 @@ fun testALevelShows() {
   world->layer("fire")->set(hero.x + 1, hero.y, 1);
   world->layer("blood")->set(hero.x, hero.y + 1, 1);
   // One only felt from afar, as the telepathic know it.
-  world->add([x = hero.x + 2, y = hero.y, kind = "monster", breed = "bat", asleep = false, seen = false]);
+  world->add([x = hero.x + 2, y = hero.y, kind = "monster", breed = "bat", mind = "unaware", seen = false]);
   var eye = world.facts.hero;
   for changed in range(2) {
     voxels.draw(world, 10, 0, 60, 34, 0);
@@ -487,7 +487,7 @@ fun testWhoDiesFliesApartOnce() {
 
 // One that flees trembles where it stands.
 fun testWhoFleesTrembles() {
-  var rat = [kind = "monster", id = 0, breed = "rat", fleeing = true, x = 5, y = 7];
+  var rat = [kind = "monster", id = 0, breed = "rat", mind = "fleeing", x = 5, y = 7];
   moments.forget();
   poses.sees([rat]);
   var places = [];
@@ -496,13 +496,13 @@ fun testWhoFleesTrembles() {
     places->push(poses.stands(rat)[0]);
   }
   assert(places[0] != places[1] and moments.goes(20.05), "it stands still at %(places)");
-  rat.fleeing = false;
+  rat.mind = "unaware";
   assert(poses.stands(rat)[0] == 5);
 }
 
 // One asleep that another moves out of its way slides over as it lies.
 fun testWhoSleepsIsMovedAsItLies() {
-  var rat = [kind = "monster", id = 0, breed = "rat", asleep = true, x = 5, y = 7];
+  var rat = [kind = "monster", id = 0, breed = "rat", mind = "asleep", x = 5, y = 7];
   moments.forget();
   moments.goes(25);
   poses.sees([rat]);
@@ -643,7 +643,7 @@ fun testWhoComesAndStrikesDoesBoth() {
 fun testWhoHasNotMovedShowsItsFace() {
   moments.forget();
   moments.goes(30);
-  var bats = for i in range(36) { [kind = "monster", id = i, breed = "bat", asleep = true, x = 3 + i % 6, y = 3 + i \ 6] };
+  var bats = for i in range(36) { [kind = "monster", id = i, breed = "bat", mind = "asleep", x = 3 + i % 6, y = 3 + i \ 6] };
   poses.sees(bats);
   var ways = for bat in bats { poses.facing(bat) };
   var right = #(for way in ways if way == 0 { way });
@@ -1075,7 +1075,7 @@ fun testEveryConditionShowsOnEveryone() {
 // One asleep lies low, and so does all it wears; in deep water it shows as much of
 // itself as one that swims.
 fun testWhoSleepsLiesLow() {
-  var [up, down] = for asleep in [false, true] { [= kind = "monster", breed = "goblin", asleep] };
+  var [up, down] = for mind in ["hunting", "asleep"] { [= kind = "monster", breed = "goblin", mind] };
   for condition in ["confused", "poisoned"] {
     var [high, low] = for one in [up, down] { forms.wears(one, condition, 0)[3] };
     assert(low < high, "%(condition) hangs %(low) over one asleep, %(high) over one that stands");
@@ -1281,7 +1281,7 @@ fun testWhatLiesUnderSomeoneIsNotSeen() {
     var made = row(["floor"]);
     made.game->lay(items.Item("longbow"), made.hero.x + 1, made.hero.y);
     made.shows(5);
-    made.world->add([= kind = "monster", breed = "rat", asleep = false, conditions = [], seen, x = made.hero.x + 1, y = made.hero.y]);
+    made.world->add([= kind = "monster", breed = "rat", mind = "unaware", conditions = [], seen, x = made.hero.x + 1, y = made.hero.y]);
     made.world.changes += 1;
     voxels.draw(made.world, 10, 0, 60, 34, 6);
     shown->push(voxel.count());

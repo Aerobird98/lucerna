@@ -35,6 +35,7 @@ A folder is a layer (see below the table).
 | `core/percept.nox` | What the hero knows of a game, said to the game's world (`lib/world.nox`): the one thing the view reads. |
 | `outputs/tiles.nox` | The tile view: how a level shows in signs of the font. |
 | `outputs/views.nox`, `outputs/eye.nox` | The views a level can be shown in, and which one the player chose; where on the level it looks. |
+| `outputs/edge.nox` | The signs of those in sight but out of the picture, at its edge. |
 | `outputs/voxels.nox`, `outputs/forms.nox`, `voxels/` | The voxel view of a level: how it shows, which model stands for a thing, the models. |
 | `outputs/beside.nox`, `outputs/figures.nox` | Which models lie on a cell, by what lies beside it; how whoever and whatever is on it shows. |
 | `outputs/poses.nox`, `outputs/wounds.nox`, `outputs/moments.nox` | The steps and blows of its figures, what a blow leaves, and the clock these go by. |
