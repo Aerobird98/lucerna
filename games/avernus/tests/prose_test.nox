@@ -44,6 +44,11 @@ class Table {
     self.session->offer();
   }
 
+  // One thing of the pack, one of the moves, and a throw at a cell, as they are said.
+  fun item(self, rest) { self.told->item(rest, fun(x, y, does, what) { self.session->shot(x, y, does, what) }) }
+  fun move(self, word) { self.told->move(word, fun(x, y, does, what) { self.session->shot(x, y, does, what) }) }
+  fun toss(self, x, y) { self.told->shot(self.session->shot(x, y, "throw"), "a throw") }
+
   // A line asked, and the game played until the hero has done it.
   fun say(self, line) {
     var why = self.told->ask(line);
@@ -374,24 +379,58 @@ fun testThePackIsSaidByItsPlaces() {
   var pack = table.told->pack();
   assert(#pack == #table.game.hero.backpack + 1 and pack[0] == "0: a dagger (in hand)" and pack[-1]->starts("Load "), "the pack is not said: %(pack)");
   // One thing of it: what it is, and the line that uses it.
-  var dagger = table.told->item(["0"]);
+  var dagger = table->item(["0"]);
   assert(dagger[0] == pack[0] and "Damage" in dagger[1] and dagger[-1] == "Say use 0 to do this with it: take off.", "the dagger is not said: %(dagger)");
-  assert(table.told->item(["9"]) == nil and table.told->item([]) == nil and table.told->item(["0.5"]) == nil, "a place that holds nothing was said");
+  assert(table->item(["9"]) == nil and table->item([]) == nil and table->item(["0.5"]) == nil, "a place that holds nothing was said");
   // What it is to wear is read against what is worn, and what works on
   // another thing says so.
   table.game.hero.backpack->push(items.Item("scale"));
   table.game.hero.backpack->push(items.Item("enchanting"));
   table.game.loop.acts += 1;
   table->show();
-  var scale = table.told->item(["2"]);
+  var scale = table->item(["2"]);
   assert(#scale == 4 and "eather" in scale[2], "what is worn is not read against it: %(scale)");
-  assert("use 3 on place" in table.told->item(["3"])[-1], "what a scroll asks for is not said: %(table.told->item(["3"]))");
+  assert("use 3 on place" in table->item(["3"])[-1], "what a scroll asks for is not said: %(table->item(["3"]))");
   table.game.hero.backpack = [];
   table.game.hero.weapon = nil;
   table.game.hero.armour = nil;
   table.game.loop.acts += 1;
   table->show();
   assert(table.told->pack()[0] == texts.get("prose.empty"), "an empty pack is not said");
+}
+
+// What a thing or a move would do let fly at each creature in sight is said with it, by
+// the number a look gave the creature: what the screens tell while one aims.
+fun testWhatIsLetFlyIsSaidOfThoseInSight() {
+  var made = room();
+  var hero = made.hero;
+  hero.moves = ["lunge", "howl"];
+  hero.slots = ["lunge", "howl"];
+  var place = fun(key) { hero.backpack->find(made->give(hero, items.Item(key))) };
+  var [knives, potion, scroll, wand] = [place("knives"), place("healing"), place("mapping"), place("fireballwand")];
+  hero.backpack[knives].count = 3;
+  hero.backpack[wand].charges = 2;
+  for key in ["healing", "fireballwand"] { made.lore->learn(key); }
+  var table = Table(made);
+  var told = fun(slot) { table->item(["%(slot)"])[-1] };
+  assert("Say throw" not in told(knives) and told(knives)->starts("Say use %(knives)"), "with no one in sight a throw is said: %(told(knives))");
+  var rat = scene.put(made, "rat", hero.x + 1, hero.y);
+  var far = scene.put(made, "rat", hero.x + 3, hero.y);
+  for one in [rat, far] { one->spot(made, hero); }
+  made->look();
+  table->show();
+  table.told->look();
+  var chance = math.round(100 * stats.odds(items.accuracyOf(hero.backpack[knives], hero.strength), rat));
+  var lines = table->item(["%(knives)"])[-2:];
+  assert(lines[0] == "throw %(knives) at 1: A throwing knife would get there. It hits %(chance)% of the time.", "a knife is not said: %(lines)");
+  assert(lines[1] == "throw %(knives) at 2: A throwing knife would meet the rat first.", "a knife goes through a rat: %(lines)");
+  assert(told(potion) == "throw %(potion) at 2: A potion of healing would meet the rat first. It would reach you as well.", "a potion is not said: %(told(potion))");
+  assert("throw" not in told(scroll), "what only falls is said to do more: %(told(scroll))");
+  assert(told(wand)->starts("use %(wand) at 2: ") and told(wand)->ends("It would reach you as well."), "a wand is not said: %(told(wand))");
+  // So is a move that asks for a cell, and only that.
+  assert(table->move("lunge")[-1] == "move 0 at 2: The lunge would meet the rat first." and #table->move("howl") == 3, "a move is not said: %(table->move("lunge")) %(table->move("howl"))");
+  // What it is said by is what does it.
+  assert(table.told->ask("throw %(knives) at 1") == nil and table.told->ask("use %(wand) at 2") == nil and table.told->ask("move 0 at 2") == nil, "what is said cannot be said");
 }
 
 // A game is watched again in words: in it from its start, a few lines
@@ -616,9 +655,9 @@ fun testWhatIsOnTheHeroAndTheMovesItKnowsAreSaid() {
   var known = table.told->moves();
   assert(#known == 3 and known[0]->starts("0: lunge") and known[1]->starts("1: howl") and known[2] == "0 of %(moves.SLOTS) kept ready", "the moves are not said: %(known)");
   // One of them: what it does and how it is made.
-  var lunge = table.told->move("lunge");
-  assert(#lunge == 3 and lunge[0] == known[0] and lunge[2] == texts.get("moves.active") and table.told->move("dance") == nil, "the lunge is not said: %(lunge)");
-  assert(same(table.told->move("0"), lunge) and table.told->move("2") == nil and table.told->move("0.5") == nil, "a move is not called by its number");
+  var lunge = table->move("lunge");
+  assert(#lunge == 3 and lunge[0] == known[0] and lunge[2] == texts.get("moves.active") and table->move("dance") == nil, "the lunge is not said: %(lunge)");
+  assert(same(table->move("0"), lunge) and table->move("2") == nil and table->move("0.5") == nil, "a move is not called by its number");
   for line, values in ["slot 1 0" = ["howl", "lunge"], "slot howl lunge" = ["howl", "lunge"], "slot 0" = ["lunge", nil], "move 1 e" = ["howl", hero.x + 1, hero.y]] {
     assert(table.told->ask(line) == nil and same(table.known.world->take()[0].values, values), "%(line) is taken for something else");
   }
@@ -920,7 +959,7 @@ fun testTheRoomItsWaysOutAndTheWayOfAThrowAreSaid() {
   table.told->look();
   // A throw: at a cell next to the hero it gets there, a wall stops it,
   // a creature in its way is met first, and what is far is too far.
-  var shot = fun(x, y) { table.told->shot(table.known->shot(made, x, y, "throw")) };
+  var shot = fun(x, y) { table->toss(x, y) };
   assert(shot(hero.x + 1, hero.y) == "A throw would get there.", "a throw next to the hero does not get there");
   made.level->setTile(hero.x + 2, hero.y, level.WALL);
   made->look();
@@ -931,7 +970,7 @@ fun testTheRoomItsWaysOutAndTheWayOfAThrowAreSaid() {
   table->show();
   assert(shot(hero.x + 3, hero.y) == "A throw would meet the rat first." and shot(hero.x + 1, hero.y) == "A throw would get there.", "the rat in the way is not said");
   var far = [cells = [], ends = "far"];
-  assert(shot(hero.x - 3, hero.y + 9) == "A throw would be stopped on the way." and table.told->shot(far) == "A throw could not get that far.", "what is far is reached");
+  assert(shot(hero.x - 3, hero.y + 9) == "A throw would be stopped on the way." and table.told->shot(far, "a throw") == "A throw could not get that far.", "what is far is reached");
   // A way out known to be a door is called a door, in sight or not.
   var [x, y] = around.exits[0];
   made.level->setTile(x, y, level.DOOR);

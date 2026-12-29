@@ -34,6 +34,8 @@ fun packed(game, item) {
   var place = items.placeOf(kind);
   return [
     name = item->named(lore),
+    // One of a heap of it, which is what flies (Game.part).
+    one = if item.count > 1 { items.Item(item.key)->named(lore) } else { item->named(lore) },
     category = kind.category,
     using = items.using(hero, item),
     known = item->known(lore),
@@ -43,6 +45,8 @@ fun packed(game, item) {
     // What the pack calls using it: its category's word, but what is in
     // use is taken off, and a weapon that shoots has its own.
     use = if items.inUse(hero, item) { "takeOff" } else if kind.shoots != nil { "shoot" } else { items.CATEGORIES[kind.category].use },
+    // Whether it does more to whom it is thrown at than fall there.
+    flung = kind.category in ["weapon", "potion"],
     // What a use of it asks for first (uses.asks), and the places of the
     // pack it may work on, where it asks for one.
     asks = uses.asks(hero, item),
@@ -50,8 +54,16 @@ fun packed(game, item) {
   ];
 }
 
-// The chance that a blow of such an accuracy lands on an actor, for all the hero knows.
+// The chance that a blow of such an accuracy lands on an actor, for all the hero knows; and
+// how often in a hundred it does so on one that may be off its guard, where it always does.
 fun lands(accuracy, actor) { if caution.kept(actor, "vulnerability") { 1 } else { stats.odds(accuracy, actor) } }
+fun often(accuracy, actor) { if actor->unguarded() { 100 } else { math.round(100 * lands(accuracy, actor)) } }
+
+// The cells that what bursts so `wide` around one gets to, for all the hero knows: a wall
+// it knows is none of them.
+fun burst(map, [x, y], wide) {
+  for cell in rl.around(x, y, wide) if not map->known(..cell) or map.opaque->get(..cell) == 0 { cell }
+}
 
 // How a fight goes as a rule, for all the hero knows: the chance (in a hundred) that a blow of
 // one lands on the other, struck or shot, whichever is harder, and how many turns of the
@@ -63,10 +75,11 @@ fun outlook(hero, one, other) {
   var [least, most] = if shoots { shot } else { one.damage };
   if most == 0 { return nil; }
   var each = (least + most) / 2;
-  var chance = lands(if shoots { items.accuracyOf(one.ranged, one.strength) } else { one.accuracy }, other);
+  var accuracy = if shoots { items.accuracyOf(one.ranged, one.strength) } else { one.accuracy };
+  var chance = lands(accuracy, other);
   var open = other->unguarded();
   var blows = if open { 1 + math.max(0, other.hp / each - rules.combat.unguarded) / chance } else { other.hp / each / chance };
-  return [= chance = if open { 100 } else { math.round(100 * chance) }, open, turns = math.max(1, math.ceil(blows * hero.speed / one.speed))];
+  return [= chance = often(accuracy, other), open, turns = math.max(1, math.ceil(blows * hero.speed / one.speed))];
 }
 
 // The hero's sheet: what it fights with and wears, as the hero knows
@@ -350,16 +363,24 @@ class Percept {
 
   // The way of what the hero lets fly at a cell, as far as it knows
   // (Game.flight): what it does is a command ("throw", "use" or "move"),
-  // and `what` its place in the pack or the move's key. [cells, reached,
-  // met, ends, why]: the cells of its way and of the line on to the cell;
-  // how many of them it gets to; the creature it meets first, if any; what
-  // ends it before the cell, or nil: whom it "meets", something that has it
-  // "stopped", or it is too "far"; and why the game would not take it, a line,
-  // or nil.
+  // and `what` its place in the pack or the move's key. Gives a map:
+  // - cells: those of its way and of the line on to the cell; reached: how many
+  //   of them it gets to; met: the creature it meets first, if any.
+  // - ends: what ends it before the cell, or nil: whom it "meets", something that
+  //   has it "stopped", or it is too "far".
+  // - why: why the game would not take it, a line, or nil.
+  // - chance: how often in a hundred it lands on whom it meets, or nil where
+  //   there is no telling: it cannot miss, or does no harm.
+  // - area: the cells it bursts on, none for most; own: whether the hero is there.
   fun shot(self, game, x, y, does, what = nil) {
     var hero = game.hero;
     var move = if does == "move" { moves.MOVES[what] };
-    var flies = if move != nil { moves.flies(hero, move) } else if does == "use" { items.flies(hero, hero.backpack[what]) } else { [=] };
+    var thing = if move == nil and what != nil { hero.backpack[what] };
+    var flies = if move != nil { moves.flies(hero, move) } else if does == "use" { items.flies(hero, thing) } else { [=] };
+    // Thrown, a weapon may miss, as one that shoots may, and a potion splashes.
+    var thrown = if does == "throw" and thing != nil { thing.kind.category };
+    var arm = if move != nil and move.shoots { hero.ranged } else if thrown == "weapon" { thing };
+    var wide = if thrown == "potion" { rules.combat.splash } else { flies.blast };
     var barred = game->barred(hero, x, y, flies);
     var flight = game->flight(hero, x, y, flies, true);
     var reached = #flight.path;
@@ -372,10 +393,16 @@ class Percept {
     } else {
       "far"
     };
+    var end = if wide != nil and reached > 0 { flight.path[-1] };
+    var whom = flight.hit;
     return [=
       cells = flight.path .. rl.line(hero.x, hero.y, x, y)[1 + reached:], reached, ends,
-      met = if flight.hit != nil { self->actor(game, flight.hit) },
-      why = if move != nil { moves.refusal(game, hero, move, x, y) } else if barred != nil { texts.line(barred) }
+      met = if whom != nil { self->actor(game, whom) },
+      why = if move != nil { moves.refusal(game, hero, move, x, y) } else if barred != nil { texts.line(barred) },
+      // (Of one in another's shape no one can tell, as on its sheet.)
+      chance = if arm != nil and whom != nil and whom.guise == nil { often(items.accuracyOf(arm, hero.strength), whom) },
+      area = if end != nil { burst(game.level, end, wide) } else { [] },
+      own = end != nil and rl.steps(hero.x, hero.y, ..end) <= wide
     ];
   }
 

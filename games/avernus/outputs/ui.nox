@@ -265,17 +265,18 @@ fun controls(menu, at) {
 }
 
 // The commands while the hero aims or looks around, in the place of those of
-// the map; and what is told then: what flies, or why it would not get there
-// (`shot`: Percept.shot), and what is on the cell.
+// the map; and what is told then: what flies, what comes of it (`shot`:
+// Percept.shot), and what is on the cell.
 fun aimCommands(menu) {
   fun one(command, sign, name) { [name, widgets.does(command), sign, name, widgets.hinted("aim", command)] }
   return [one("confirm", if menu.does == "look" { ">" } else { "σ" }, texts.get("aim.%(menu.does).go")), one("next", "!", texts.get("aim.next")), one("back", "←", texts.get("common.back"))];
 }
 fun aiming(world, menu, shot, seen) {
   if menu.does == "look" { return seen; }
-  var what = if menu.does == "move" { wording.move(world, "key", menu.what) } else { wording.fact(world, "pack")[menu.what] };
-  var fails = wording.short(shot, if menu.does == "move" { texts.form(what.name, "the") } else { what.name });
-  return texts.sentences([fails or texts.fill("aim.%(menu.does).how", [what = what.name]), seen]);
+  var move = menu.does == "move";
+  var what = if move { wording.move(world, "key", menu.what).name } else { wording.fact(world, "pack")[menu.what].one };
+  var how = texts.fill("aim.%(menu.does).how", [= what]);
+  return texts.sentences([wording.aimed(shot, if move { texts.form(what, "the") } else { what }, how), seen]);
 }
 
 // The whole message log, newest first, in pages (see box).

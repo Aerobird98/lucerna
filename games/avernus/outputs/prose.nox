@@ -551,9 +551,11 @@ class Prose {
   }
 
   // One thing of the pack, by its place as it is said (see place): what it
-  // is, what is in its place now to read against it, and how it is used.
-  // Nil where the place holds nothing.
-  fun item(self, rest) {
+  // is, what is in its place now to read against it, how it is used, and
+  // what it would do let fly at those in sight (see flights; `shoots` is
+  // Percept.shot, asked of a cell, a command and what it is made with). Nil
+  // where the place holds nothing.
+  fun item(self, rest, shoots) {
     var carried = wording.fact(self.world, "pack");
     var slot = place(rest, carried);
     if slot == nil { return nil; }
@@ -568,7 +570,23 @@ class Prose {
       [texts.get("prose.word.on"), texts.get("prose.takes.slot")]
     };
     var use = texts.fill("prose.used", [line = ([texts.get("prose.command.use"), "%(slot)"] .. asks)->join(" "), use = texts.get("pack.%(item.use)")]);
-    return [texts.fill("prose.keyed", [key = slot, line = wording.packLine(item)]), item.about] .. (if item.beside == nil { [] } else { [item.beside] }) .. [use];
+    // (What takes a cell is used at it, a weapon or a potion thrown.)
+    var does = if item.asks == "cell" { "use" } else if item.flung { "throw" };
+    var flights = if does != nil { self->flights(does, slot, item.one, fun(x, y) { shoots(x, y, does, slot) }) } else { [] };
+    return [texts.fill("prose.keyed", [key = slot, line = wording.packLine(item)]), item.about] .. (if item.beside == nil { [] } else { [item.beside] }) .. [use] .. flights;
+  }
+
+  // What the hero would do to each creature in sight with what it lets fly by a
+  // command, with the thing or the move at a `place` of their lists, called
+  // `name`: a line each, what to say for it and what comes of it. shoots: the
+  // Percept.shot at a cell.
+  fun flights(self, command, place, name, shoots) {
+    for key, one in self.shown if one.thing.kind == "monster" and one.thing.seen {
+      texts.fill("prose.keyed", [
+        key = [texts.get("prose.command.%(command)"), "%(place)", texts.get("prose.word.at"), "%(one.number)"]->join(" "),
+        line = self->shot(shoots(one.thing.x, one.thing.y), name)
+      ])
+    }
   }
 
   // What the hero is: where it is, what it has on it and what is on it.
@@ -595,13 +613,14 @@ class Prose {
     return (for i, move in all { texts.fill("prose.keyed", [key = i, line = wording.moveLine(move)]) }) .. [wording.moveSlots(self.world)];
   }
 
-  // The move that a word says: what it does and how it is made. Nil where
-  // it says none.
-  fun move(self, word) {
+  // The move that a word says: what it does, how it is made, and what it would
+  // do to those in sight, as with a thing (see item). Nil where it says none.
+  fun move(self, word, shoots) {
     var at = self->skill(word);
     if at is not "number" { return nil; }
     var move = wording.fact(self.world, "moves").all[at];
-    return [self->moves()[at], move.about, wording.moveState(move)];
+    var flights = if move.aims { self->flights("move", at, texts.form(move.name, "the"), fun(x, y) { shoots(x, y, "move", move.key) }) } else { [] };
+    return [self->moves()[at], move.about, wording.moveState(move)] .. flights;
   }
 
   // The kinds of things there are to know, each by its number: those
@@ -629,9 +648,9 @@ class Prose {
     return if at != nil { [texts.capital(all[at].name), wording.kindSays(all[at])] };
   }
 
-  // What a throw at a cell would do (Percept.shot), in a sentence: whether
-  // it gets there, or what keeps it.
-  fun shot(self, shot) { wording.short(shot, texts.get("prose.throw")) or texts.get("prose.clear") }
+  // What a thing of such a name let fly at a cell would do (Percept.shot), in
+  // sentences: whether it gets there, or what keeps it, and what comes of it.
+  fun shot(self, shot, name) { wording.aimed(shot, name, texts.fill("prose.clear", [what = name])) }
 
   // All that was said in the game, oldest first.
   fun log(self) {

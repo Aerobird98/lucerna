@@ -75,8 +75,8 @@ A game that has ended is told as the ending screen tells it, and the view goes o
 | `help` | Lists what can be said now. |
 | `look` | Says all that is around again. |
 | `what 1` | What the hero knows of a cell or of who is there, and how a throw at it or a fight would go. |
-| `pack`, `pack 2` | What is carried, by the numbers of its places; one thing of it with the line that uses it. |
-| `moves`, `moves 0` | The moves known or seen, by their numbers; one of them. |
+| `pack`, `pack 2` | What is carried, by the numbers of its places; one thing of it: its use, and what it would do to each creature in sight. |
+| `moves`, `moves 0` | The moves known or seen, by their numbers; one of them, and what it would do to each creature in sight. |
 | `sheet` | What the hero is and where, and what is on it. |
 | `known`, `deeds`, `numbers` | What those screens list; with a number, one of their lines opened. |
 | `log` | All that was said. |
