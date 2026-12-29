@@ -21,6 +21,7 @@ import core.elements;
 import core.terrain;
 import core.rules;
 import core.uses;
+import math;
 import rl;
 
 // A thing of the pack as the hero knows it, for whoever lists the pack
@@ -49,6 +50,25 @@ fun packed(game, item) {
   ];
 }
 
+// The chance that a blow of such an accuracy lands on an actor, for all the hero knows.
+fun lands(accuracy, actor) { if caution.kept(actor, "vulnerability") { 1 } else { stats.odds(accuracy, actor) } }
+
+// How a fight goes as a rule, for all the hero knows: the chance (in a hundred) that a blow of
+// one lands on the other, struck or shot, whichever is harder, and how many turns of the
+// hero's it takes to kill so. The first at one off its guard (`open`) is sure to land. Nil
+// for one that does no harm.
+fun outlook(hero, one, other) {
+  var shot = if items.loaded(one) != nil { items.shotOf(one.ranged, one.strength) } else { [0, 0] };
+  var shoots = shot[0] + shot[1] > one.damage[0] + one.damage[1];
+  var [least, most] = if shoots { shot } else { one.damage };
+  if most == 0 { return nil; }
+  var each = (least + most) / 2;
+  var chance = lands(if shoots { items.accuracyOf(one.ranged, one.strength) } else { one.accuracy }, other);
+  var open = other->unguarded();
+  var blows = if open { 1 + math.max(0, other.hp / each - rules.combat.unguarded) / chance } else { other.hp / each / chance };
+  return [= chance = if open { 100 } else { math.round(100 * chance) }, open, turns = math.max(1, math.ceil(blows * hero.speed / one.speed))];
+}
+
 // The hero's sheet: what it fights with and wears, as the hero knows
 // its things.
 fun sheet(game, hero) {
@@ -59,7 +79,8 @@ fun sheet(game, hero) {
     damage = hero.damage->copy(),
     ranged = if shot != nil { [name = hero.ranged->named(lore), damage = shot] },
     quiver = if hero.quiver != nil { hero.quiver->named(lore) },
-    armour = hero.defense \ 10,
+    armour = hero.defense \ rules.combat.armour,
+    aside = 100 - math.round(100 * lands(100, hero)),
     strength = hero.strength,
     noise = senses.noise(game, hero),
     rings = for ring in hero.rings { ring->named(lore) },
@@ -152,9 +173,9 @@ fun enclosing(map, actor) {
 
 fun keyed(item) { if item != nil { item.key } }
 
-// What is on an actor now: each [key, name, turns].
+// What is on an actor now: each [key, name, about, turns].
 fun conditions(actor) {
-  for condition in actor.conditions { [key = condition.key, name = texts.name(condition.kind), turns = condition.turns] }
+  for condition in actor.conditions { [key = condition.key, name = texts.name(condition.kind), about = texts.word(condition.kind, "about"), turns = condition.turns] }
 }
 
 // The world is made anew only when the game has changed (the Dirty Flag
@@ -183,7 +204,8 @@ fun conditions(actor) {
 //            [kind = "monster", breed, mind, seen]: a creature in sight,
 //            or one felt from afar (`seen` false), and how it stands to the
 //            hero (Monster.mind); one in sight has an `id`, the same while
-//            the hero is on the level
+//            the hero is on the level, and how the hero fares against it,
+//            and it against the hero: `gives`, `takes` (outlook)
 //            [kind = "hero", hp, maxHp, gear]: the hero, while alive;
 //            `gear` has the keys of its armour, weapon and ranged weapon
 //            solid   1 where the tile known stops a look
@@ -260,10 +282,11 @@ class Percept {
     var breed = actor->seems();
     var [hp, maxHp] = actor->shownHealth();
     // (By `coat`, a number of its own, a view may tell it from others of its
-    // kind.)
+    // kind. And of one in another's shape no one can tell how it fights.)
+    var hero = if actor.guise == nil { game.hero };
     return [=
       x = actor.x, y = actor.y, kind = "monster", id, coat = actor.den[0] * 3 + actor.den[1] * 5, breed = breed.key, name = texts.name(breed), flesh = breed.flesh == true, neutral = not actor->hostile(), mind = actor->mind(),
-      hp, maxHp, conditions = conditions(actor), about = actor->describe()
+      hp, maxHp, conditions = conditions(actor), about = actor->describe(), gives = if hero != nil { outlook(hero, hero, actor) }, takes = if hero != nil { outlook(hero, actor, hero) }
     ];
   }
 
@@ -285,7 +308,7 @@ class Percept {
     var underfoot = game.hero->at([x, y]);
     if not underfoot and not map->known(x, y) { return texts.line("message.look.unseen"); }
     var monster = if not underfoot { game->actorAt(x, y) };
-    if monster != nil and senses.sees(game, monster) { return monster->describe(); }
+    if monster != nil and senses.sees(game, monster) { return monster->describe(for one in conditions(monster) { texts.line("seen.condition", [name = one.name]) }); }
     var ground = self->ground(game, x, y);
     var item = game->itemAt(x, y);
     if item != nil and item.seen { ground = texts.line("describe.on", [= item = item->named(game.lore), ground]); }

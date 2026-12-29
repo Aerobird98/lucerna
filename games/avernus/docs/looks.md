@@ -99,6 +99,7 @@ Only what is told of a cell looked at does, in a brighter frame, if its place is
 A screen is a box above the hero, as wide as its lines need (`box` in `outputs/widgets.nox`).
 Around it the game is darker, and a click there goes back (`behind`).
 Whom it is about comes out from under it: the creature of a sheet, or the hero at the end of a game (`whose`).
+It leaves a few rows of the map for that one (`FREE`).
 Under the title and what it leads to, the game is not drawn at all (`apart`).
 
 No size of a layout is set by hand.

@@ -325,6 +325,10 @@ fun tick(game, actor) {
   return ended;
 }
 
+// The chance that a blow of such an accuracy lands on one that is on its guard: a point of
+// defense takes 1.4% of it.
+fun odds(accuracy, target) { math.min(1, accuracy * rules.combat.dodge ** target.defense / 100) }
+
 // Whether the actor heals by itself now.
 fun heals(actor) { not actor->under("poisoned") }
 
@@ -336,5 +340,5 @@ fun mend(actor) {
 
 return [=
   CONDITIONS, held, refresh, afflict, cure,
-  tick, mend, Actor, Condition
+  tick, odds, mend, Actor, Condition
 ];

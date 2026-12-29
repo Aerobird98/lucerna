@@ -88,13 +88,26 @@ fun hero(world) {
     arm(has.weapon or texts.get("side.bareHands"), has.damage),
     if has.ranged != nil { arm(has.ranged.name, has.ranged.damage) },
     has.quiver,
-    texts.fill("side.armour", [armour = has.armour]),
+    texts.fill("sheet.armour", [armour = has.armour, aside = has.aside]),
     texts.fill("sheet.strength", [strength = has.strength]),
-    texts.fill("side.stealth", [noise = has.noise]),
+    texts.fill("sheet.stealth", [noise = has.noise]),
     burden(world).line
   ];
   return for line in lines .. has.rings if line != nil { texts.capital(line) };
 }
+
+// How a creature in sight fares, a line each: its health, and how a fight with it goes as a
+// rule, for the hero and for it.
+fun creature(one) {
+  var [gives, takes] = [one.gives, one.takes];
+  var lines = [
+    texts.fill("sheet.health", [hp = one.hp, most = one.maxHp]),
+    if gives != nil { texts.fill(if gives.open { "sheet.open" } else { "sheet.gives" }, [chance = gives.chance, turns = gives.turns]) },
+    if takes != nil { texts.fill("sheet.takes", [chance = takes.chance, turns = takes.turns]) }
+  ];
+  return for line in lines if line != nil { line };
+}
+
 // The one of the moves the hero knows of that is so by name: of this `key`,
 // or in this `slot`; nil if none is.
 fun move(world, name, value) { fact(world, "moves").all->first(fun(one) { one[name] == value }) }
@@ -179,6 +192,9 @@ fun lasts(condition) {
   return texts.fill("side.condition", [= name, turns = condition.turns]);
 }
 
+// And as a sheet does, which says what it does too.
+fun explained(condition) { texts.sentences([texts.capital(lasts(condition)) .. ".", condition.about]) }
+
 // The creatures in sight of the world's hero as they read, in the order they
 // are gone at: those that fight before those that do not, those awake before
 // those asleep, the nearer first. A list of them, the next to aim at and a
@@ -195,6 +211,6 @@ fun foes(world) {
 }
 
 return [=
-  foes, fact, latest, lasts, burden, packLine, moveLine, moveState, moveSlots, place, hero,
+  foes, fact, latest, lasts, explained, burden, packLine, moveLine, moveState, moveSlots, place, hero, creature,
   move, ready, logLine, replays, deedLine, deedSays, deedsDone, kindsKnown, kindSays, end
 ];
