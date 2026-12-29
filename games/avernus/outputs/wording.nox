@@ -117,12 +117,20 @@ fun ready(world) {
   return if #kept != 0 { texts.fill("sheet.ready", [moves = kept->join(", ")]) };
 }
 
-// Why what the hero lets fly at a cell (Percept.shot) does not get there, a
-// sentence, `what` the name of what flies; or why the game would not take it. Nil
-// where it gets there.
-fun short(shot, what) {
-  if shot.ends != nil { return texts.fill("aim.%(shot.ends)", [= what, name = if shot.met != nil { shot.met.name }]); }
-  return if shot.why != nil { texts.say(shot.why) };
+// What comes of what the hero lets fly at a cell (Percept.shot), in sentences, `what` the
+// name of what flies: why it does not get there or the game would not take it, or else
+// `there` and how often it lands; and that it would reach the hero as well.
+fun aimed(shot, what, there) {
+  var fails = if shot.ends != nil {
+    texts.fill("aim.%(shot.ends)", [= what, name = if shot.met != nil { shot.met.name }])
+  } else if shot.why != nil {
+    texts.say(shot.why)
+  };
+  return texts.sentences([
+    fails or there,
+    if fails == nil and shot.chance != nil { texts.fill("aim.lands", [chance = shot.chance]) },
+    if shot.own { texts.get("aim.own") }
+  ]);
 }
 
 // A message of the log as it reads: a place of the pack in it called as
@@ -229,5 +237,5 @@ fun foes(world) {
 
 return [=
   foes, fact, latest, lasts, explained, burden, packLine, moveLine, moveState, moveSlots, place, hero, creature,
-  move, ready, short, logLine, replays, deedLine, deedSays, deedsDone, kindsKnown, kindLine, kindSays, end
+  move, ready, aimed, logLine, replays, deedLine, deedSays, deedsDone, kindsKnown, kindLine, kindSays, end
 ];

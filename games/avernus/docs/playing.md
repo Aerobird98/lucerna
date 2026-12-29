@@ -40,6 +40,7 @@ That of a creature says how likely each of you is to hit the other, and in about
 
 While you aim or look around, a click on a creature in the sidebar puts the cursor on it.
 What you aim says why it would not get there: it is too far, or something or someone is in the way.
+A weapon says how often it lands, and what bursts marks the cells it reaches, and says when you stand there yourself.
 What stands around an open screen can be clicked too: the screen makes way for it.
 
 What the mouse drags is moved, as two fingers move it, until the hero goes on.

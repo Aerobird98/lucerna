@@ -18,6 +18,9 @@ fun leave(current) {
   if current->mine() { current->save(); }
 }
 
+// What comes of what the hero lets fly in a session (Percept.shot), to ask.
+fun shoots(current) { fun(x, y, does, what) { current->shot(x, y, does, what) } }
+
 // What the view is asked itself: the lines of each, given the reader,
 // the session and the words said after it; nil for all of a look.
 def ASKED = [
@@ -26,12 +29,12 @@ def ASKED = [
     var where = told->cell(rest);
     if where == nil or where[2] != #rest { return [texts.get("prose.whatTakes")]; }
     var [x, y] = where[:2];
-    return (told->creature(x, y) or [texts.say(current->describe(x, y))]) .. [told->shot(current->shot(x, y, "throw"))];
+    return (told->creature(x, y) or [texts.say(current->describe(x, y))]) .. [told->shot(current->shot(x, y, "throw"), texts.get("prose.throw"))];
   },
   // The whole of a list, or the one of it that is named: where there is
   // no such one, the list.
-  pack = fun(told, current, rest, view) { told->item(rest) or told->pack() },
-  moves = fun(told, current, rest, view) { (if #rest == 1 { told->move(rest[0]) }) or told->moves() },
+  pack = fun(told, current, rest, view) { told->item(rest, shoots(current)) or told->pack() },
+  moves = fun(told, current, rest, view) { (if #rest == 1 { told->move(rest[0], shoots(current)) }) or told->moves() },
   sheet = fun(told, current, rest, view) { told->sheet() },
   known = fun(told, current, rest, view) {
     told->kind(rest) or told->kinds(#rest == 1 and prose.meant(rest[0], "word", ["all"]) != nil)

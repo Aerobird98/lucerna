@@ -1209,8 +1209,8 @@ class Game {
       self->voice(texts.chain([texts.line("message.shatters", [item = name]), known]));
       self->happen("shatter", nil, [by = actor]);
     }
-    self->happen("flashes", actor, [= cells = rl.around(x, y, 1), item]);
-    self->near(x, y, 1, fun(other) {
+    self->happen("flashes", actor, [= cells = rl.around(x, y, rules.combat.splash), item]);
+    self->near(x, y, rules.combat.splash, fun(other) {
       if actor != nil and actor->heroic() { other->hurt(self, 0, actor); }  // It notices.
       if not holds(item) { self->affect(other, item); }
     });

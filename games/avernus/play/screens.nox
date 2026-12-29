@@ -808,13 +808,14 @@ fun pointed() {
 }
 
 // What the pointer shows on the map: when aiming, the way of the `shot`
-// (Percept.shot); else the way a click would take, Brogue style (not under a
-// finger, which is already on its way, or swiping), and the cell itself. Looking
-// around, the cursor is the pointer.
+// (Percept.shot) and what it bursts on; else the way a click would take, Brogue
+// style (not under a finger, which is already on its way, or swiping), and the
+// cell itself. Looking around, the cursor is the pointer.
 fun drawPointer(view, state, at, shot) {
   fun mark(x, y, color) { view.mark(current->place(), x, y, color); }
   if shot != nil {
     for i, cell in shot.cells { mark(..cell, if i < shot.reached { palette.green0 } else { palette.red0 }); }
+    for cell in shot.area { mark(..cell, palette.orange0); }
     mark(at.x, at.y, if shot.why == nil { palette.green1 } else { palette.red1 });
     return;
   }

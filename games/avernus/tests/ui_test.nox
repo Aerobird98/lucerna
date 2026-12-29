@@ -4,6 +4,7 @@ import outputs.layout;
 import outputs.widgets;
 import outputs.ui;
 import outputs.wording;
+import core.items;
 import core.numbers;
 import core.texts;
 import math;
@@ -143,9 +144,19 @@ fun testAimingSaysWhyAShotDoesNotGetThere() {
   var eye = scene.eye(g);
   var world = eye->update(g);
   var told = fun(dx, does = "throw", what = 0) { ui.aiming(world, [= does, what], eye->shot(g, hero.x + dx, hero.y, does, what), "There.") };
-  assert(told(2) == "Throwing a dagger. There." and told(3) == "A dagger would meet the rat first. There.", "%(told(2)) %(told(3))");
+  // (At one that does not know of the hero it is sure to land.)
+  assert(told(2) == "Throwing a dagger. It hits 100% of the time. There." and told(3) == "A dagger would meet the rat first. There.", "%(told(2)) %(told(3))");
+  assert(told(1) == "Throwing a dagger. There.", "a throw at no one is said to hit: %(told(1))");
   assert(told(0) == "Where? Pick a spot first. There.", told(0));
   assert(told(2, "move", "lunge") == "Aiming your lunge. There." and told(3, "move", "lunge") == "The lunge would meet the rat first. There.", told(3, "move", "lunge"));
   assert(told(1, "move", "lunge") == "You cannot lunge there. There.", told(1, "move", "lunge"));
   assert(told(3, "look") == "There.", "looking around says what is aimed");
+  // What bursts by the hero says so, and one of a heap is thrown.
+  hero.backpack = [items.Item("healing"), items.Item("knives")];
+  hero.backpack[1].count = 4;
+  g.lore->learn("healing");
+  g.loop.acts += 1;
+  world = eye->update(g);
+  assert(told(1) == "Throwing a potion of healing. It would reach you as well. There." and told(2) == "Throwing a potion of healing. There.", "%(told(1)) %(told(2))");
+  assert(told(1, "throw", 1) == "Throwing a throwing knife. There.", told(1, "throw", 1));
 }

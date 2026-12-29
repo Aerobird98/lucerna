@@ -4,6 +4,12 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.275.0 (2026-12-29)
+
+- While you aim a weapon to throw or a shot, the game says how often it hits.
+- A thrown potion or a ball of fire marks the cells it reaches while you aim, and the game says when it would reach you as well.
+- In the text mode `pack` and `moves` say the same of a thing or a move, for each creature in sight.
+
 ## 0.274.0 (2026-12-29)
 
 - While you aim, the game says in words why a throw or a shot would not get there: it is too far, stopped on the way, or meets another first.

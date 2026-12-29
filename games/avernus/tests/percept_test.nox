@@ -627,6 +627,55 @@ fun testTheWayOfWhatIsAimedIsHowItFlies() {
   assert(shot(4).reached == 0 and shot(4).why.key == "message.item.noShot", "it goes off into a door beside the hero");
 }
 
+// What may miss says how often it lands on whom it meets, by what the hero knows of
+// them; and what bursts, on which cells, and whether the hero is there.
+fun testWhatIsAimedSaysHowOftenItLandsAndWhereItBursts() {
+  var g = scene.alone(3);
+  var hero = g.hero;
+  var map = g.level;
+  for dx in range(-1, 9) { for dy in [-1, 0, 1] { map->setTile(hero.x + dx, hero.y + dy, level.FLOOR); } }
+  var place = fun(key) { hero.backpack->find(g->give(hero, items.Item(key))) };
+  var [javelin, potion, scroll] = [place("javelins"), place("healing"), place("mapping")];
+  g->look();
+  var eye = scene.eye(g);
+  var shot = fun(dx, does, what) { eye->shot(g, hero.x + dx, hero.y, does, what) };
+  // With no one there, there is no one to miss.
+  assert(shot(4, "throw", javelin).chance == nil and #shot(4, "throw", javelin).area == 0, "a javelin at no one: %(shot(4, "throw", javelin))");
+  var rat = scene.put(g, "rat", hero.x + 4, hero.y);
+  assert(shot(4, "throw", javelin).chance == 100, "one that knows of no one is missed");
+  rat->spot(g, hero);
+  g->look();
+  var odds = stats.odds(items.accuracyOf(hero.backpack[javelin], hero.strength), rat);
+  assert(odds < 1 and shot(4, "throw", javelin).chance == math.round(100 * odds), "a javelin lands %(shot(4, "throw", javelin).chance) times, not %(100 * odds)");
+  assert(shot(6, "throw", javelin).chance == shot(4, "throw", javelin).chance, "it is not of whom it meets first");
+  rat->disguise("goblin");
+  assert(shot(4, "throw", javelin).chance == nil, "the odds tell who is in a guise");
+  rat.guise = nil;
+  // A bow's shot goes by the bow; what cannot miss, and what does no harm, say nothing.
+  hero.moves = ["shot", "firebolt"];
+  hero.slots = ["shot", "firebolt"];
+  assert(shot(4, "move", "shot").chance == nil and shot(4, "move", "firebolt").chance == nil, "a chance with no bow, or of a bolt");
+  hero.ranged = items.Item("shortbow");
+  hero.quiver = items.Item("arrows");
+  assert(shot(4, "move", "shot").chance == math.round(100 * stats.odds(items.accuracyOf(hero.ranged, hero.strength), rat)), "a shot lands %(shot(4, "move", "shot").chance) times");
+  assert(shot(4, "throw", potion).chance == nil and shot(4, "throw", scroll).chance == nil, "a potion or a scroll may miss");
+  // A potion splashes all around where it shatters, the hero too when near; a scroll only falls.
+  assert(#shot(4, "throw", potion).area == 9 and not shot(4, "throw", potion).own, "a potion splashes %(#shot(4, "throw", potion).area) cells");
+  assert(shot(1, "throw", potion).own and #shot(4, "throw", scroll).area == 0 and not shot(1, "throw", scroll).own, "whom it reaches is wrong");
+  // A wall the hero knows is no part of it.
+  map->setTile(hero.x + 5, hero.y, level.WALL);
+  g->look();
+  assert(#shot(4, "throw", potion).area == 8, "a wall is splashed");
+  map->setTile(hero.x + 5, hero.y, level.FLOOR);
+  scene.clear(g);
+  g->look();
+  // A ball of fire bursts, once it is known to be one.
+  var [ball, pull] = [place("fireballwand"), place("beckonwand")];
+  assert(#shot(4, "use", ball).area == 0, "a wand not known says that it bursts");
+  for key in ["fireballwand", "beckonwand"] { g.lore->learn(key); }
+  assert(#shot(4, "use", ball).area == 9 and shot(1, "use", ball).own and not shot(4, "use", ball).own and #shot(4, "use", pull).area == 0, "a fireball bursts on %(#shot(4, "use", ball).area) cells");
+}
+
 // The way shown goes where the hero knows a way; to a cell it does not
 // know, as near as it can get.
 fun testTheWayGoesAsFarAsTheHeroKnows() {
