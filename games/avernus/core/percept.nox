@@ -201,11 +201,12 @@ fun conditions(actor) {
 //            the floor that was seen; `seems` is what it seems made of,
 //            `count` how many of it lie there and `seen` whether it is in
 //            sight now
-//            [kind = "monster", breed, mind, seen]: a creature in sight,
-//            or one felt from afar (`seen` false), and how it stands to the
-//            hero (Monster.mind); one in sight has an `id`, the same while
-//            the hero is on the level, and how the hero fares against it,
-//            and it against the hero: `gives`, `takes` (outlook)
+//            [kind = "monster", id, breed, name, mind, seen]: a creature in
+//            sight, or one felt from afar (`seen` false): its `id`, the same
+//            while the hero is on the level, and how it stands to the hero
+//            (Monster.mind); of one in sight also its health, what is on it,
+//            and how the hero fares against it, and it against the hero:
+//            `gives`, `takes` (outlook)
 //            [kind = "hero", hp, maxHp, gear]: the hero, while alive;
 //            `gear` has the keys of its armour, weapon and ranged weapon
 //            solid   1 where the tile known stops a look
@@ -240,7 +241,7 @@ class Percept {
   var marks;                           // What the world was last made of: see stale.
   var sight;                           // The game's field of what is in sight that the world's is a copy of.
   var route = [at = nil, path = nil];  // The way last found: see way.
-  var met;                             // The creatures the hero has seen on this level, each known again: see actor.
+  var met;                             // The creatures the hero has known of on this level, each known again: see number.
   var where;                           // The level they were met on.
 
   fun init(self, width, height) {
@@ -257,8 +258,18 @@ class Percept {
   fun item(self, game, item) {
     [key = item.key, category = item.kind.category, seems = game.lore.looks[item.key], fits = item.kind.fits, count = item.count, name = item->named(game.lore)]
   }
+  // The number a creature is known again by on this level: its place among
+  // those the hero knew here, the same for as long as the hero is here.
+  fun number(self, game, actor) {
+    if self.where != game.level {
+      self.where = game.level;
+      self.met = [];
+    }
+    if actor not in self.met { self.met->push(actor); }
+    return self.met->find(actor);
+  }
   // An actor as the hero knows it, in the shape it has; nil for one the
-  // hero does not know of.
+  // hero does not see.
   fun actor(self, game, actor) {
     if actor == game.hero {
       return [
@@ -268,17 +279,7 @@ class Percept {
       ];
     }
     if actor->heroic() or not senses.sees(game, actor) { return nil; }
-    // One seen before on this level is known again: `id` is its place
-    // among those met here, the same for as long as the hero is here.
-    if self.where != game.level {
-      self.where = game.level;
-      self.met = [];
-    }
-    var id = self.met->find(actor);
-    if id == nil {
-      id = #self.met;
-      self.met->push(actor);
-    }
+    var id = self->number(game, actor);
     var breed = actor->seems();
     var [hp, maxHp] = actor->shownHealth();
     // (By `coat`, a number of its own, a view may tell it from others of its
@@ -300,15 +301,16 @@ class Percept {
     return if mark != nil { texts.name(mark) } else { texts.line("tile.%(level.TILES[tile].key)") };
   }
 
-  // What the hero knows of a cell, a line: a creature in sight, or the
-  // ground with what lies on it, and while it is in sight the blood there
-  // and what is over it. Of the hero's own cell it is what is underfoot.
+  // What the hero knows of a cell, a line: a creature in sight or felt from
+  // afar, or the ground with what lies on it, and while it is in sight the blood
+  // there and what is over it. Of the hero's own cell it is what is underfoot.
   fun describe(self, game, x, y) {
     var map = game.level;
     var underfoot = game.hero->at([x, y]);
-    if not underfoot and not map->known(x, y) { return texts.line("message.look.unseen"); }
     var monster = if not underfoot { game->actorAt(x, y) };
     if monster != nil and senses.sees(game, monster) { return monster->describe(for one in conditions(monster) { texts.line("seen.condition", [name = one.name]) }); }
+    if monster != nil and game.hero->under("telepathic") { return texts.chain([texts.line("message.look.feel", [name = texts.name(monster->seems())]), monster->stance()]); }
+    if not underfoot and not map->known(x, y) { return texts.line("message.look.unseen"); }
     var ground = self->ground(game, x, y);
     var item = game->itemAt(x, y);
     if item != nil and item.seen { ground = texts.line("describe.on", [= item = item->named(game.lore), ground]); }
@@ -349,18 +351,31 @@ class Percept {
   // The way of what the hero lets fly at a cell, as far as it knows
   // (Game.flight): what it does is a command ("throw", "use" or "move"),
   // and `what` its place in the pack or the move's key. [cells, reached,
-  // met, fits]: the cells of its way and of the line on to the cell, how
-  // many of them it gets to, the creature it meets first, if any, and
-  // whether the game would take it.
+  // met, ends, why]: the cells of its way and of the line on to the cell;
+  // how many of them it gets to; the creature it meets first, if any; what
+  // ends it before the cell, or nil: whom it "meets", something that has it
+  // "stopped", or it is too "far"; and why the game would not take it, a line,
+  // or nil.
   fun shot(self, game, x, y, does, what = nil) {
     var hero = game.hero;
     var move = if does == "move" { moves.MOVES[what] };
     var flies = if move != nil { moves.flies(hero, move) } else if does == "use" { items.flies(hero, hero.backpack[what]) } else { [=] };
+    var barred = game->barred(hero, x, y, flies);
     var flight = game->flight(hero, x, y, flies, true);
-    return [
-      cells = flight.path .. rl.line(hero.x, hero.y, x, y)[1 + #flight.path:], reached = #flight.path,
+    var reached = #flight.path;
+    var ends = if reached >= rl.steps(hero.x, hero.y, x, y) {
+      nil
+    } else if flight.hit != nil and not flies.pierces {
+      "meets"
+    } else if reached < (flies.reach or rules.combat.throwRange) {
+      "stopped"
+    } else {
+      "far"
+    };
+    return [=
+      cells = flight.path .. rl.line(hero.x, hero.y, x, y)[1 + reached:], reached, ends,
       met = if flight.hit != nil { self->actor(game, flight.hit) },
-      fits = (if move != nil { moves.refusal(game, hero, move, x, y) } else { game->barred(hero, x, y, flies) }) == nil
+      why = if move != nil { moves.refusal(game, hero, move, x, y) } else if barred != nil { texts.line(barred) }
     ];
   }
 
@@ -497,7 +512,8 @@ class Percept {
         known.seen = true;
         w->add(known);
       } else if telepathic {
-        w->add([x = monster.x, y = monster.y, kind = "monster", breed = monster->seems().key, mind = monster->mind(), seen = false]);
+        var breed = monster->seems();
+        w->add([x = monster.x, y = monster.y, kind = "monster", id = self->number(game, monster), breed = breed.key, name = texts.name(breed), mind = monster->mind(), seen = false]);
       }
     }
     // The hero as it is, also when it is no more among the living.

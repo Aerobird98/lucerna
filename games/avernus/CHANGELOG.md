@@ -4,6 +4,13 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.274.0 (2026-12-29)
+
+- While you aim, the game says in words why a throw or a shot would not get there: it is too far, stopped on the way, or meets another first.
+- With telepathy, pointing at a creature sensed from afar tells what it is and how it stands to you, and the text mode tells of all of them.
+- The list of the deeds and that of what you know say in words which are done and known, no longer by a brighter line alone.
+- What asks for a thing of your pack, as a scroll of enchanting does, lists only what it works on.
+
 ## 0.273.0 (2026-12-29)
 
 - The end of a game tells its story turn by turn: each new depth, deed, move learned, thing put on and great danger, down to how it ended.

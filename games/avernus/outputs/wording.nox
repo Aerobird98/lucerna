@@ -117,6 +117,14 @@ fun ready(world) {
   return if #kept != 0 { texts.fill("sheet.ready", [moves = kept->join(", ")]) };
 }
 
+// Why what the hero lets fly at a cell (Percept.shot) does not get there, a
+// sentence, `what` the name of what flies; or why the game would not take it. Nil
+// where it gets there.
+fun short(shot, what) {
+  if shot.ends != nil { return texts.fill("aim.%(shot.ends)", [= what, name = if shot.met != nil { shot.met.name }]); }
+  return if shot.why != nil { texts.say(shot.why) };
+}
+
 // A message of the log as it reads: a place of the pack in it called as
 // `label` gives it, and how often it was said if more than once.
 fun logLine(line, label) {
@@ -139,10 +147,13 @@ fun replays(left, gone) {
   })
 }
 
-// A deed as a line of their list: its name, and how it stands.
+// A deed as a line of their list: its name, whether it was ever done, and how it
+// stands.
 fun deedLine(deed, mine) {
   var state = deedState(mine);
-  return texts.sentences([deed.name, if state != nil { "(%(state))" }]);
+  var ever = if deed.done and not (mine != nil and mine.now) { texts.get("deeds.ever") };
+  var said = for one in [ever, state] if one != nil { one };
+  return texts.sentences([deed.name, if #said != 0 { "(%(said->join(", ")))" }]);
 }
 // What is said of one deed: what it is, whether it was ever done (left
 // out of one done in the game at hand), and how it stands in that game;
@@ -163,6 +174,8 @@ fun kindsKnown(world) {
   var all = fact(world, "kinds");
   return texts.fill("known.title", [known = #(for one in all if one.known { one }), all = #all]);
 }
+// One of them as a line of their list: its name, and whether the hero knows it.
+fun kindLine(one) { texts.sentences([one.name, if one.known { "(%(texts.get("known.is")))" }]) }
 // What is said of one kind: what it does, if that is known.
 fun kindSays(one) { if one.known { one.about } else { texts.get("known.not") } }
 
@@ -216,5 +229,5 @@ fun foes(world) {
 
 return [=
   foes, fact, latest, lasts, explained, burden, packLine, moveLine, moveState, moveSlots, place, hero, creature,
-  move, ready, logLine, replays, deedLine, deedSays, deedsDone, kindsKnown, kindSays, end
+  move, ready, short, logLine, replays, deedLine, deedSays, deedsDone, kindsKnown, kindLine, kindSays, end
 ];

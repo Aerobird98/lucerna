@@ -262,15 +262,13 @@ fun choose(name, key) {
 // What draws a screen by the world as it is now: a part of the interface.
 fun drawn(part) { fun(at) { part(now(), menu, at); } }
 
-// A screen that asks which thing of the pack another is used on
-// (menu.scroll, its place): one it works with (its `fits`, of the world).
+// A screen that asks which thing of the pack another (menu.scroll, its place) is
+// used on, of those it works with (its `fits`, of the world).
 fun choosing() {
   [key = fun(name) {
-    pick(name, pack(), fun(slot, item) {
-      if slot in pack()[menu.scroll].fits {
-        send("use", [menu.scroll, ["item", slot]]);
-        menu = nil;
-      }
+    pick(name, pack()[menu.scroll].fits, fun(i, slot) {
+      send("use", [menu.scroll, ["item", slot]]);
+      menu = nil;
     });
   }, draw = drawn(ui.pack)]
 }
@@ -441,11 +439,9 @@ def SCREENS = [
     }
   }, draw = drawn(ui.moves)],
   instead = [back = "moves", key = fun(name) {
-    pick(name, now().facts.moves.all, fun(i, one) {
-      if one.slot != nil {
-        send("slot", [menu.move, one.key]);
-        open("move", [move = menu.move]);
-      }
+    pick(name, for one in now().facts.moves.all if one.slot != nil { one }, fun(i, one) {
+      send("slot", [menu.move, one.key]);
+      open("move", [move = menu.move]);
     });
   }, draw = drawn(ui.moves)],
   item = [back = "pack", key = fun(name) {
@@ -811,17 +807,15 @@ fun pointed() {
   return if way != nil { [x = hero().x + way[0], y = hero().y + way[1]] };
 }
 
-// What the pointer shows on the map: when aiming, the way the throw would
-// fly; else the way a click would take, Brogue style (not under a finger,
-// which is already on its way, or swiping), and the cell itself. Looking
+// What the pointer shows on the map: when aiming, the way of the `shot`
+// (Percept.shot); else the way a click would take, Brogue style (not under a
+// finger, which is already on its way, or swiping), and the cell itself. Looking
 // around, the cursor is the pointer.
-fun drawPointer(view, state, at) {
+fun drawPointer(view, state, at, shot) {
   fun mark(x, y, color) { view.mark(current->place(), x, y, color); }
-  if aims() and menu.does != "look" {
-    // (By what the hero knows, as all that is shown: Percept.shot.)
-    var shot = current->shot(at.x, at.y, menu.does, menu.what);
+  if shot != nil {
     for i, cell in shot.cells { mark(..cell, if i < shot.reached { palette.green0 } else { palette.red0 }); }
-    mark(at.x, at.y, if shot.fits { palette.green1 } else { palette.red1 });
+    mark(at.x, at.y, if shot.why == nil { palette.green1 } else { palette.red1 });
     return;
   }
   if not state.piloted and not layout.arranged().touch {
@@ -865,7 +859,9 @@ fun drawGame(time, state, pointer) {
   // While the game is caught up with (restoring, or a replay going to a
   // step), the map would only flicker by: the wait shows instead.
   if state.catching == nil { view.draw(now(), shape.sidebar, shape.top, shape.width, shape.height, time); }
-  if pointer != nil { drawPointer(view, state, pointer); }
+  // (What is aimed goes by what the hero knows, as all that is shown.)
+  var shot = if aims() and menu.does != "look" { current->shot(pointer.x, pointer.y, menu.does, menu.what) };
+  if pointer != nil { drawPointer(view, state, pointer, shot); }
   var who = whose();
   if who != nil { view.mark(now(), who.x, who.y, palette.indigo0); }
   // The effects of the turn loop show where the view has their cells.
@@ -873,7 +869,7 @@ fun drawGame(time, state, pointer) {
   side.latest(now(), shape.sidebar + 1, shape.width - 2);
   // What is told of that cell, by what the hero knows, in words.
   var told = if pointer != nil { texts.say(current->describe(pointer.x, pointer.y)) } else { "" };
-  if aims() { told = ui.aiming(now(), menu, told); }
+  if aims() { told = ui.aiming(now(), menu, shot, told); }
   // The commands: lines at the bottom of the sidebar on the desk, big
   // buttons right of the map in the hand; those of what the hero is doing, and
   // none when its game is over.

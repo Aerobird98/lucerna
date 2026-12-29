@@ -273,13 +273,24 @@ fun testAThingIsGivenWhatItAsksFor() {
     return screens.front().mode;
   };
   assert(use("firestaff") == "target", "a staff is not aimed: %(screens.front())");
+  // Only what it works on is there to choose.
   assert(use("enchanting") == "enchanting", "a scroll does not ask for what it works on: %(screens.front())");
   played->world()->take();
-  press(["abcd"[slot("mapping")]]);
+  screens.draw(0, nil);
+  var shown = scene.written();
+  assert("mace" in shown and "staff" in shown and "mapping" not in shown, "there is to choose of%(shown)");
+  press(["c"]);
   assert(screens.front() != nil and #played->world()->take() == 0, "a scroll is made better");
-  press(["abcd"[slot("mace")]]);
+  press(["b"]);
   var sent = for command in played->world()->take() { [command.name, command.values] };
   assert(screens.front() == nil and same(sent, [["use", [slot("enchanting"), ["item", slot("mace")]]]]), "it is not used on the mace: %(sent)");
+  // With nothing it works on that is said.
+  hero.backpack = for item in hero.backpack if item.key in ["enchanting", "mapping"] { item };
+  game.loop.acts += 1;
+  screens.draw(0, nil);
+  assert(use("enchanting") == "enchanting", "a scroll with nothing to work on asks for %(screens.front())");
+  screens.draw(0, nil);
+  assert(texts.get("pack.none") in scene.written(), "that nothing fits is not said:%(scene.written())");
 }
 
 // A game that is over: with its end in front.
