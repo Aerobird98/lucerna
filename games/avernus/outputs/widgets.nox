@@ -107,10 +107,10 @@ fun drawHint(x, y, [key, button, icon], color) {
 def LETTERS = "abcdefghijklmnopqrstuvwxyz";
 def LETTER = "letter";
 
-// How many things of the pack a page holds: the rows of the grid less
-// the heading (3), the lines that turn the page and the one that goes
-// back, as the box counts them.
-fun perPage() { math.max(1, math.min(#LETTERS, (layout.FRAME.rows - 7 - 3 * layout.arranged().tall) \ layout.arranged().tall)) }
+// How many things of the pack a page holds: the rows of the grid less the two
+// lines of the frame, the heading (2), the lines that turn the page and the one
+// that goes back, as the box counts them.
+fun perPage() { math.max(1, math.min(#LETTERS, (layout.FRAME.rows - 6 - 2 * layout.arranged().tall) \ layout.arranged().tall)) }
 
 // Where the i-th item of the pack is: its letter, and its page if not the
 // first.
@@ -139,6 +139,15 @@ fun over(x, y, width, rows = 1) {
 
 fun area(x, y, width, key) { clicks.areas->push([= x, y, width, key]); }
 
+// What is drawn so far lies behind the screen that comes now: darker, and
+// nothing of it can be clicked. (Its areas stay, for the map is covered there.)
+def BEHIND = "behind";
+def DIMMED = 0.4;
+fun behind() {
+  screen.dim(0, 0, layout.FRAME.cols, layout.FRAME.rows, DIMMED);
+  for a in clicks.areas { a.key = BEHIND; }
+}
+
 fun areaAt(x, y) {
   for a in clicks.areas[:]->reverse() if y == a.y and a.x <= x < a.x + a.width { return a.key; }
   return nil;
@@ -158,7 +167,7 @@ var focus = nil;
 // What can be in focus: the areas, those of one button together.
 fun targets() {
   var out = [];
-  for a in clicks.areas if a.key != "none" {
+  for a in clicks.areas if a.key != "none" and a.key != BEHIND {
     var known = out->first(fun(t) { t.key == a.key and t.x == a.x and t.width == a.width and t.top - 1 <= a.y <= t.bottom + 1 });
     if known == nil {
       out->push([key = a.key, x = a.x, width = a.width, top = a.y, bottom = a.y]);
@@ -228,6 +237,33 @@ fun ground(x, y, width, rows) {
   for row in range(rows) { area(x, y + row, width, "none"); }
 }
 
+// A line across a frame, between two parts in it.
+fun parting(x, y, width, color) {
+  screen.fill(x, y, width, 1, "─", color);
+  screen.put(x, y, "├", color);
+  screen.put(x + width - 1, y, "┤", color);
+}
+
+// The lines around what stands over the map, after Hauberk's: the upper one is
+// double, with the `title` in it. Those of what the player is at (`front`) are
+// brighter than those of the parts that are always there. The lowest line can be the
+// upper one of a frame under it as well (`shared`).
+def EDGE = [part = palette.slate1, front = palette.slate3];
+fun frame(x, y, width, rows, color, title = "", shared = false) {
+  var [right, low] = [x + width - 1, y + rows - 1];
+  screen.fill(x, y, width, 1, "═", color);
+  screen.fill(x, y + 1, 1, rows - 2, "│", color);
+  screen.fill(right, y + 1, 1, rows - 2, "│", color);
+  screen.put(x, y, "╒", color);
+  screen.put(right, y, "╕", color);
+  parting(x, low, width, color);
+  if not shared {
+    screen.put(x, low, "└", color);
+    screen.put(right, low, "┘", color);
+  }
+  if title != "" { screen.print(x + 2, y, " %(title) ", palette.white); }
+}
+
 // A line of text that a click on works as a key; lit when chosen.
 fun line(x, y, width, text, color, key, lit) {
   if lit { screen.fill(x, y, width, 1, " ", nil, palette.slate0); }
@@ -295,13 +331,18 @@ fun pager(page, pages) {
   [["", nil], [texts.fill("screen.next", [= page = page + 1, pages]), palette.indigo2, does("following"), hinted("screen", "following")]]
 }
 
-// How the lines of a box are set: in its width, a choice with a column before it
-// for its hint.
+// How the lines of a box are set: a choice with a column before it for its hint,
+// and all in a width that is given or, with none, as wide as the longest of them
+// needs, but no less than LEAST, and `most` at most. What is only read makes it no
+// wider than READ.
+def LEAST = 24;
+def READ = 44;
 class Setting {
   var width, column;
-  fun init(self, width, lines) {
-    self.width = width;
+  fun init(self, width, most, lines) {
     self.column = hintColumn(for line in lines if hintOf(line) != nil { hintOf(line) });
+    var widths = for line in lines { if #line > 2 { self.column + texts.wide(line[0]) } else { math.min(READ, texts.wide(line[0])) } };
+    self.width = math.min(most, width or math.max(LEAST, ..widths));
   }
   // What is no choice goes by rows: each of its text is a line, so a page may end
   // between any two.
@@ -339,16 +380,6 @@ class Setting {
     }
     return rows;
   }
-}
-
-// The heading of a box, what is above the first empty line and that line,
-// and the lines under it.
-fun headed(lines) {
-  for i, line in lines {
-    if #line > 2 { break; }
-    if empty(line) { return [lines[:i + 1], lines[i + 1:]]; }
-  }
-  return [[], lines];
 }
 
 // Lines by pages, as much on each as `left` rows hold and as there are
@@ -413,12 +444,11 @@ fun around(rows, room, menu) {
 }
 
 // Where a box of so many cells begins in a stretch of the grid, its edges
-// within it too: at `at`, or in the middle (nil).
-fun placed(at, cells, from, all) { math.clamp(at or from + (all - cells) \ 2, from + 1, from + all - 1 - cells) }
+// within it too: at `at`, or as near to that as they leave it.
+fun placed(at, cells, from, all) { math.clamp(at, from + 1, from + all - 1 - cells) }
 
 // Draws the rows of a box.
 fun show(x, y, width, rows, menu) {
-  ground(x - 1, y - 1, width + 2, #rows + 2);
   for i, [text, color, key, which, hint] in rows {
     if key == nil {
       screen.print(x, y + i, text, color);
@@ -440,21 +470,33 @@ fun show(x, y, width, rows, menu) {
 // (`tall`), so that a finger hits it. A fifth, true, is one of a list:
 // [text, colour, key, nil, true] is cut to its place if it is longer.
 //
-// Where it goes is `at`: `left`, `top` and `width`, as layout.room gives them.
-// No box leaves the grid, or the part of it that it is `within` ([left, top,
-// width, height]): it is no wider, and moved into it, or in its middle where it
-// has no `left` or no `top`. What it is too low for goes on by pages
-// (menu.page), every screen the same way. What stands above the first
-// empty line is the heading, there on every page, as the foot is; a
-// line between them says which page it is and turns to the next, the
-// last to the first (right, or left back, page up and down).
+// What the box is like is `at`. It is as wide as its lines need, `most` cells at
+// most, or its `width`. It stands about its `middle` column, from its `top` row down.
+// With no `top` it is above the middle of the grid, where the hero is: a quarter of
+// the rows left are over it. No box leaves the grid, or the part of it that it is
+// `within` ([left, top, width, height]): it is no wider, and moved into it.
+//
+// It has a frame, unless it is `bare`, with its `title` in that, or under it if it is
+// too long. The title and the lines `under` it are there on every page, as the foot
+// is: what the grid is too low for goes on by pages (menu.page), every screen the same
+// way. A line above the foot says which page it is and turns to the next, the last to
+// the first (right, or left back, page up and down). Gives the cell its rows begin at.
 fun box(at, lines, menu = nil, back = true, within = nil) {
   if within == nil { within = [left = 0, top = 0, width = layout.FRAME.cols, height = layout.FRAME.rows]; }
-  var width = math.min(at.width, within.width - 2);
   var room = within.height - 2;
   var foot = if menu != nil and back { [["", nil], [texts.get("common.back"), palette.indigo2, does("back"), hinted("screen", "back")]] } else { [] };
-  var setting = Setting(width, lines .. pager(0, 1) .. foot);
-  var [head, body] = headed(setting->split(lines));
+  var title = at.title or "";
+  var under = at.under or [];
+  // (In the frame the title has two cells at each end.)
+  var setting = Setting(at.width, math.min(at.most or within.width, within.width - 2), [[title .. BLANK[:4], nil]] .. under .. lines .. pager(0, 1) .. foot);
+  var width = setting.width;
+  if texts.wide(title) > width - 4 {
+    under = [[title, palette.white]] .. under;
+    title = "";
+  }
+  var head = setting->split(under);
+  if #head > 0 { head->push(["", nil]); }
+  var body = setting->split(lines);
   // The lines that turn the page are counted in, so a page holds the same
   // whether there are more or not.
   var left = room;
@@ -469,7 +511,14 @@ fun box(at, lines, menu = nil, back = true, within = nil) {
   var rows = setting->rows(lines .. foot);
   if menu != nil { menu.cursor = math.clamp(menu.cursor or 0, 0, #clicks.choices - 1); }
   rows = around(rows, room, menu);
-  show(placed(at.left, width, within.left, within.width), placed(at.top, #rows, within.top, within.height), width, rows, menu);
+  // (Pages of other heights begin in the same row.)
+  var over = 1 + (room - (if clicks.pages > 1 { room } else { #rows })) \ 4;
+  var x = placed((at.middle or within.left + within.width \ 2) - width \ 2, width, within.left, within.width);
+  var y = placed(at.top or within.top + over, #rows, within.top, within.height);
+  ground(x - 1, y - 1, width + 2, #rows + 2);
+  if not at.bare { frame(x - 1, y - 1, width + 2, #rows + 2, EDGE.front, title); }
+  show(x, y, width, rows, menu);
+  return [x, y];
 }
 
 // How many pages the box drawn last goes by (see box): 1 if it fits.
@@ -486,10 +535,6 @@ fun scrolled() {
   return was;
 }
 
-// The bare ground drawn so far takes no click any more: what is written on it
-// still does.
-fun bare() { clicks.areas = for a in clicks.areas if a.key != "none" { a }; }
-
 // The two elements of the screens about things (the pack, what is known,
 // the moves): a list to choose one from, and the card of one.
 //
@@ -497,22 +542,20 @@ fun bare() { clicks.areas = for a in clicks.areas if a.key != "none" { a }; }
 // none, and its `entries`, each [its line, whether it can be chosen now]:
 // a line with a letter, bright or dim. `none` is what an empty one says.
 fun list(menu, at, title, under, entries, none = nil) {
-  var lines = [[title, palette.white]];
-  if under != nil { lines->push(under); }
-  lines->push(["", nil]);
+  var lines = [];
   for [text, open] in entries { lines->push([text, if open { palette.grey4 } else { palette.grey2 }, LETTER, nil, true]); }
   if #entries == 0 and none != nil { lines->push([none, palette.grey2]); }
-  box(at, lines, menu);
+  box(at .. [= title, under = if under != nil { [under] }], lines, menu);
 }
 // A card: what it is, what there is to read of it (`parts`, each [text,
 // colour], a blank line before each), and what can be done with it
 // (`actions`, each [text, key]).
 fun card(menu, at, title, parts, actions) {
-  var lines = [[title, palette.white]];
+  var lines = [];
   for part in parts { lines ..= [["", nil], part]; }
   if #actions > 0 { lines->push(["", nil]); }
   for [text, key] in actions { lines->push([text, palette.indigo2, key]); }
-  box(at, lines, menu);
+  box(at .. [= title], lines, menu);
 }
 
-return [= focused, focusOn, focusOff, focusKey, focusMove, focusDraw, ground, kind, DO, bare, choice, choices, choiceAt, lights, asCommands, line, scrolled, paged, picked, targets, begin, areaAt, BLANK, LETTER, area, bar, box, buttons, card, does, drawHint, hintColumn, hinted, label, list, offered, over, progress, wrap, fitted];
+return [= focused, focusOn, focusOff, focusKey, focusMove, focusDraw, ground, frame, parting, EDGE, BEHIND, behind, READ, kind, DO, choice, choices, choiceAt, lights, asCommands, line, scrolled, paged, picked, targets, begin, areaAt, BLANK, LETTER, area, bar, box, buttons, card, does, drawHint, hintColumn, hinted, label, list, offered, over, progress, wrap, fitted];

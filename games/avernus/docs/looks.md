@@ -82,23 +82,22 @@ Wide has the hero and the monsters in sight in a column left of the map (and the
 Upright has them above the map side by side and the commands under it.
 Every one of the four shows the same parts, drawn by the same code (`status`, `heroPart`, `sighted`, `told` and the commands in `outputs/side.nox`).
 
-A shape is a grid of tracks around the map, as a page's grid is in a browser.
-It only says which parts go in which.
+A shape is a grid of tracks around the map, and only says which parts go in which.
 There is a column left of the map and one right of it, columns in the head above it, and the foot under it.
 
 The map goes from wall to wall, under all of them.
 What it looks at is in the middle of its own track, where no part stands.
-In the others a part takes no more of it than its lines, on a black ground that comes down with them (`ground` in `outputs/side.nox`).
-A press on that ground is the part's, and beside it the map's (`under` in `play/screens.nox`).
+In the others a part takes no more of it than its lines, in a frame that ends where they do (`column` in `outputs/side.nox`).
+A press in that frame is the part's, and beside it the map's (`under` in `play/screens.nox`).
 `side_test.nox` holds the parts to this.
 
 The commands are those of what is being done, always in the same place.
 Whoever aims has other ones there, and so has the end of a game (`commands` in `SCREENS`).
 So what there is to choose takes nothing more of the map.
-Only what is told of a cell looked at does, if its place is too small for all the words (`told`).
+Only what is told of a cell looked at does, in a brighter frame, if its place is too small (`told`).
 
-A screen is a box over the map, which goes on around it.
-The parts stay beside it on a wide desk, and make way for it where there is no room for both (`cover`).
+A screen is a box above the hero, as wide as its lines need (`box` in `outputs/widgets.nox`).
+Around it the game is darker, and a click there goes back (`behind`).
 Whom it is about comes out from under it: the creature of a sheet, or the hero at the end of a game (`whose`).
 Under the title and what it leads to, the game is not drawn at all (`apart`).
 

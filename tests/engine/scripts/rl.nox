@@ -270,6 +270,14 @@ for wrong in [nil, opaque, [red = opaque], [red = opaque, green = opaque, blue =
   try { screen.shade(8, 5, 1, 1, wrong, 6, 3); assert(false); } else e { assert(e.kind == "argument"); }
 }
 
+// A dimmed cell keeps what is in it, in darker colours.
+screen.put(8, 5, "x", "#804020", "#402010");
+screen.dim(8, 5, 1, 1, 0.5);
+assert(screen.get(8, 5) == "x");
+for wrong in [-0.1, 1.1, "half"] {
+  try { screen.dim(8, 5, 1, 1, wrong); assert(false); } else e { assert(e.kind == "argument"); }
+}
+
 // Snapshots: clone copies fields and generators, serial writes and reads
 // them, infinite distances included.
 import serial;

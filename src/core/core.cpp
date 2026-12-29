@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 
 #include "color.hpp"
 #include "grid.hpp"
@@ -92,6 +93,7 @@ void Grid::write(Point at, char32_t glyph, std::optional<Color> fg, std::optiona
     if (bg) {
         cell.bg = *bg;
         cell.open = false;
+        cell.under = 255;
     }
 }
 
@@ -114,6 +116,17 @@ void Grid::open(int x, int y, int width, int height) {
     for (Point at : cells_.part(x, y, width, height)) cells_.at(at) = {U' ', kWhite, kBlack, true};
 }
 
+void Grid::dim(int x, int y, int width, int height, double light) {
+    auto channel = [light](std::uint8_t value) { return static_cast<std::uint8_t>(std::lround(value * light)); };
+    auto dimmed = [&](Color color) { return Color{channel(color.r), channel(color.g), channel(color.b)}; };
+    for (Point at : cells_.part(x, y, width, height)) {
+        Cell &cell = cells_.at(at);
+        cell.fg = dimmed(cell.fg);
+        cell.bg = dimmed(cell.bg);
+        if (cell.open) cell.under = channel(cell.under);
+    }
+}
+
 void Grid::clear(Color bg) { cells_.fill(Cell{U' ', kWhite, bg}); }
 
 std::uint64_t Grid::hash(std::uint64_t seed) const {
@@ -126,7 +139,7 @@ std::uint64_t Grid::hash(std::uint64_t seed) const {
         mix(static_cast<std::uint32_t>(cell.glyph));
         mix(static_cast<std::uint32_t>(cell.fg.r << 16 | cell.fg.g << 8 | cell.fg.b));
         mix(static_cast<std::uint32_t>(cell.bg.r << 16 | cell.bg.g << 8 | cell.bg.b));
-        if (cell.open) mix(1);
+        if (cell.open) mix(256U - cell.under);
     }
     return seed;
 }

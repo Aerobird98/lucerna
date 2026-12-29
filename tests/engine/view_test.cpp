@@ -76,6 +76,23 @@ static void look(SDL_Window *window, SDL_Renderer *&renderer, const std::string 
     time = 0.2;
     expect(changes(), "but is as it moves");
 
+    // It is dimmed with the cells it shows under.
+    auto brightest = [&] {
+        std::vector<std::uint8_t> shown = pixels(renderer);
+        int most = 0;
+        for (std::size_t i = 0; i + 3 < shown.size(); i += 4) most = std::max(most, shown[i] + shown[i + 1] + shown[i + 2]);
+        return most;
+    };
+    Grid whole = grid;
+    grid.fill(0, 0, 16, 8, U' ', kWhite, kBlack);
+    grid.open(4, 2, 8, 4);
+    expect(changes(), "the cube alone");
+    int bright = brightest();
+    grid.dim(4, 2, 8, 4, 0.5);
+    expect(changes() && bright > 0 && std::abs(brightest() - bright / 2) <= 3, "a dimmed cube is half as bright");
+    grid = whole;
+    changes();
+
     // What the window lost, or has another size for, is drawn anew.
     view.renew();
     expect(changes(), "a window that lost its picture has it drawn anew");

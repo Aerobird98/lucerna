@@ -45,7 +45,7 @@ fun buttons(touch) { for command in COMMANDS if (if touch { command.hand } else 
 // columns side by side in the `head` between the log and the map, and
 // the `foot` under it, where commands go `per` in a row. The map says
 // the fewest cells it is worth showing in (`map`), and whether a screen
-// takes the place of all the parts (`cover`) is the shape's too. Nothing
+// may lie over the parts as well (`cover`) is the shape's too. Nothing
 // else but the `LOG` is counted by hand: the rows of a track are
 // what its parts need (`needs`), the fewest cells of a shape are the sum
 // of its tracks (`measured`), and the cells a grid has over that go to
@@ -194,13 +194,12 @@ fun lay(input, cols, rows) {
   return FRAME;
 }
 
-// Where a screen goes (`left`, `top`, `width`, and the `middle` column): over
-// the map beside the parts, or in their place where there is no room for both;
-// one `apart` from the game has the grid to itself, and stands in its middle.
+// Where a screen goes: about the `middle` column, `most` cells wide at most. It is
+// over the map beside the parts, or over all of the grid where there is no room for
+// both; one `apart` from the game has the grid to itself.
 fun room(apart) {
-  if not apart and not layout.cover { return [left = FRAME.sidebar + 2, top = LOG + 2, width = FRAME.width - 4, middle = FRAME.sidebar + FRAME.width \ 2]; }
-  var width = if apart { math.min(FRAME.cols - 4, 60) } else { FRAME.cols - 4 };
-  return [= left = (FRAME.cols - width) \ 2, top = 1, width, middle = FRAME.cols \ 2];
+  if not apart and not layout.cover { return [most = FRAME.width - 4, middle = FRAME.sidebar + FRAME.width \ 2]; }
+  return [most = if apart { math.min(FRAME.cols - 4, 60) } else { FRAME.cols - 4 }, middle = FRAME.cols \ 2];
 }
 
 // What the game was played with last: "keys", "pad" (a controller) or

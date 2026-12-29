@@ -5,6 +5,10 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.268.0 (2026-12-29)
+
+- `screen.dim` makes a rectangle of cells darker, with the voxels that show under them, for a game that draws a box over what goes on behind it.
+
 ## 0.266.0 (2026-12-28)
 
 ### Lucerna since the release 0.233.0
