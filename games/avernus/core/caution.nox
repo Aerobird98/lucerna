@@ -14,8 +14,8 @@ def NEVER = 1000;  // The turns until a fire is where nothing burns: more than a
 def TINDER = [=];  // The tiles that burn, each a turn for the fire to pass.
 for tile in level.TILES->keys() if elements.burns(tile) { TINDER[tile] = 1; }
 
-// Whether an actor knows that something it has on keeps a thing from it
-// (runics.wards).
+// Whether an actor has something on with a runic that it knows of: one that keeps
+// a thing from it (runics.wards), or one that lets every blow through.
 fun kept(actor, suffix) {
   var item = runics.wearing(actor, suffix);
   return item != nil and item.revealed;
@@ -175,4 +175,4 @@ fun near(game, hero, x, y) {
   return if best != nil { rl.path(cost, hero.x, hero.y, ..best) };
 }
 
-return [= harmful, awaits, harms, trespasses, wary, heedful, way, near];
+return [= kept, harmful, awaits, harms, trespasses, wary, heedful, way, near];

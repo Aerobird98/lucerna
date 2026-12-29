@@ -244,6 +244,91 @@ fun testTheWorldSaysHowOneStandsToTheHero() {
   stands("hunting", "bear", fun(one) { one->spot(g, hero); });
 }
 
+// What the world says of a creature in the game by its place: see percept.outlook.
+fun foe(g, one) { scene.seen(g).things->first(fun(thing) { thing.x == one.x and thing.y == one.y }) }
+
+// The odds the world tells of a fight are those of the fight: struck many times over, as many
+// blows land, and one is dead of them in about as many turns; one off its guard too.
+fun testTheOddsAreThoseOfTheFight() {
+  var g = scene.alone(3);
+  var hero = g.hero;
+  // Of many fights, how many blows of a hundred land, and how many turns of the hero's
+  // one takes to kill the other.
+  var fights = fun(one, other, rests) {
+    var blows = 0;
+    var landed = 0;
+    for i in range(300) {
+      if rests { other->forget(); }
+      var left = other.maxHp;
+      for left > 0 {
+        other.hp = 1000;
+        g->blow(one, other, [accuracy = one.accuracy, damage = one.damage]);
+        blows += 1;
+        if other.hp < 1000 { landed += 1; }
+        left -= 1000 - other.hp;
+      }
+      other.hp = other.maxHp;
+    }
+    return [chance = 100 * landed / blows, turns = blows / 300 * hero.speed / one.speed];
+  };
+  var near = fun(told, are, name) {
+    assert(told.open or math.abs(told.chance - are.chance) <= 6, "%(name): of 100 blows %(are.chance) land, and %(told.chance) are told");
+    assert(math.abs(told.turns - are.turns) <= 1 + are.turns / 8, "%(name): it takes %(are.turns) turns, and %(told.turns) are told");
+  };
+  var home = [hero.x, hero.y];
+  for breed in ["goblin", "jackal", "troll", "bear"] {
+    var one = scene.put(g, breed, hero.x + 1, hero.y);
+    var told = foe(g, one);
+    assert(told.gives.open, "a %(breed) that knows of no one is on its guard");
+    near(told.gives, fights(hero, one, true), "at a %(breed) off its guard");
+    one->spot(g, hero);
+    told = foe(g, one);
+    assert(not told.gives.open and not told.takes.open, "a %(breed) that hunts is off its guard");
+    near(told.gives, fights(hero, one, false), "at a %(breed)");
+    near(told.takes, fights(one, hero, false), "of a %(breed)");
+    // (A blow may hurl the hero or leave something on it.)
+    [hero.x, hero.y] = home;
+    hero.conditions = [];
+    scene.clear(g);
+  }
+}
+
+// What the hero cannot know of a fight is not told, nor what is no fight.
+fun testTheOddsAreAsTheHeroKnows() {
+  var g = scene.alone(3);
+  var hero = g.hero;
+  var one = scene.put(g, "archer", hero.x + 2, hero.y);
+  one->spot(g, hero);
+  var takes = fun() { foe(g, one).takes };
+  // One that shoots does the more harm so, for as long as it has what to shoot.
+  g->give(one, items.Item("shortbow"));
+  g->give(one, items.Item("arrows"));
+  one.ranged = one.backpack->first(fun(item) { item.key == "shortbow" });
+  one.quiver = one.backpack->first(fun(item) { item.key == "arrows" });
+  var shot = takes();
+  one.quiver = nil;
+  assert(takes().turns > shot.turns, "its arrows are not told of: %(shot) with them, %(takes()) without");
+  // An armour that lets every blow through is known by its runic alone.
+  var guarded = takes().chance;
+  assert(scene.seen(g).facts.sheet.aside > 0 and guarded < one.accuracy, "its armour does nothing for the hero");
+  hero.armour.suffix = "vulnerability";
+  hero.armour.revealed = false;
+  assert(takes().chance == guarded, "a runic not known shows in the odds");
+  hero.armour.revealed = true;
+  assert(takes().chance == 100 and scene.seen(g).facts.sheet.aside == 0, "a runic known does not show in the odds");
+  // Whoever cannot move is struck whatever it wears.
+  hero.armour.suffix = nil;
+  stats.afflict(hero, "paralysed", 5);
+  assert(takes().chance == 100, "one paralysed is missed");
+  stats.cure(hero, "paralysed");
+  // In another's shape no one can tell, and one that does no harm takes nothing.
+  one->disguise("rat");
+  assert(foe(g, one).gives == nil and takes() == nil, "the odds tell who is in a guise");
+  scene.clear(g);
+  one = scene.put(g, "crows", hero.x + 2, hero.y);
+  assert(foe(g, one).gives != nil and takes() == nil, "crows are said to kill");
+}
+
 fun testTheWorldSaysWhatThePackHolds() {
   var g = scene.alone(3);
   var hero = g.hero;

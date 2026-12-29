@@ -296,14 +296,21 @@ fun waiting(text, x, y, width, done, all) {
   widgets.progress(left, y, wide, done, all);
 }
 
+// A screen that is about someone on the level leaves so many rows of the map for that one.
+def FREE = 7;
+
+// What is on someone, in the colour of each.
+fun on(one) { for condition in one.conditions { [wording.explained(condition), looks.CONDITIONS[condition.key]] } }
+
 // The sheet of one that lives (menu.who): the hero ("hero") or a monster
 // in sight (its place among those the world lists): what it is, and all
 // that the sidebar has no room for. A monster's has a line that fights
-// it. With no one, the sheet of the level.
+// it, and leaves it to be seen. With no one, the sheet of the level.
 fun sheet(world, menu, at) {
   var who = menu.who;
   var title = nil;
   var lines = [];
+  var within = nil;
   if who == nil {
     // The level: where it is, what it is like, and what is known of it.
     var where = wording.place(world);
@@ -314,35 +321,28 @@ fun sheet(world, menu, at) {
     title = texts.get("side.you");
     lines = [[texts.get("sheet.hero"), palette.grey2], ["", nil]];
     for line in wording.hero(world) { lines->push([line, palette.grey4]); }
-    for condition in hero.conditions {
-      lines->push([texts.capital(wording.lasts(condition)), looks.CONDITIONS[condition.key]]);
-    }
+    lines ..= on(hero);
     if wording.ready(world) != nil { lines->push([wording.ready(world), palette.grey4]); }
   } else {
     var seen = wording.foes(world);
     if who < #seen {
       var one = seen[who];
       title = texts.capital(one.name);
-      lines = [[one.about, palette.grey2], ["", nil], [texts.fill("sheet.health", [hp = one.hp, most = one.maxHp]), palette.grey4]];
+      lines = [[one.about, palette.grey2], ["", nil]] .. (for line in wording.creature(one) { [line, palette.grey4] }) .. on(one);
       if world.commands.fight.open { lines ..= [["", nil], [texts.get("sheet.fight"), palette.indigo2, "f"]]; }
+      within = [left = 0, top = 0, width = layout.FRAME.cols, height = widgets.gap()[1] - FREE];
     }
   }
-  widgets.box(at .. [= title], lines, menu);
+  widgets.box(at .. [= title], lines, menu, true, within);
 }
 
 // The end of a game, won or lost, as the world says it ended: as low as it can stand
-// down the middle of the map, on what is under that, and with so many rows of the map
-// left `ABOVE` for the place it ended at. What to do next is no part of it, but stands
-// in the place of the commands.
-def ABOVE = 7;
+// down the middle of the map, on what is under that, with the place it ended at above it.
+// What to do next is no part of it, but stands in the place of the commands.
 fun ending(world, menu) {
   var frame = layout.FRAME;
-  var covered = fun(y) { widgets.areaAt(frame.sidebar + frame.width \ 2, y) != nil };
-  var top = frame.top;
-  var under = frame.rows;
-  for covered(top) { top += 1; }
-  for covered(under - 1) { under -= 1; }
-  top += ABOVE;
+  var [top, under] = widgets.gap();
+  top += FREE;
   var end = wording.end(world);
   var lines = for line in end.sum { [line, palette.grey3] };
   // The deeds done in this game, and what each was done by.

@@ -717,15 +717,14 @@ class Game {
   // One blow, however it is struck: by hand, or with a thing thrown or
   // shot (`thing`, its kind, and `with`, the weapon whose runic it
   // carries). how: [accuracy, damage = [least, most], sure (it cannot
-  // miss), thing, with]. The chance to hit is the accuracy, less 1.4% for
-  // every point of the target's defense; one with a runic of vulnerability is
-  // always hit, and so is one off its guard (stats.Actor.unguarded), several
-  // times as hard.
+  // miss), thing, with]. How often it hits is stats.odds; one with a runic of
+  // vulnerability is always hit, and so is one off its guard
+  // (stats.Actor.unguarded), several times as hard.
   // Whoever lives through a blow by hand gets what follows it (landed);
   // through a thing, its weapon's runic and what the thing does.
   fun blow(self, attacker, target, how) {
     var open = target->unguarded();
-    var odds = if how.sure or open or runics.exposed(target) { 1 } else { how.accuracy * rules.combat.dodge ** target.defense / 100 };
+    var odds = if how.sure or open or runics.exposed(target) { 1 } else { stats.odds(how.accuracy, target) };
     var thing = how.thing;
     if thing == nil { self->happen("aims", attacker, [x = target.x, y = target.y]); }
     if not self.dice->chance(odds) {

@@ -99,17 +99,10 @@ fun seen(x, y) {
   }
   return true;
 }
-// How many rows the middle of the map is under that of the most rows of it in a row,
-// down its middle, that nothing stands over.
+// How many rows the middle of the map is under that of what is seen of it.
 fun lower() {
-  var end = shape.top + shape.height;
-  var most = [0, 0];
-  var from = shape.top;
-  for y in range(shape.top, end + 1) if y == end or widgets.areaAt(shape.sidebar + shape.width \ 2, y) != nil {
-    if y - from > most[1] - most[0] { most = [from, y]; }
-    from = y + 1;
-  }
-  return shape.top + shape.height / 2 - (most[0] + most[1]) / 2;
+  var [first, after] = widgets.gap();
+  return shape.top + shape.height / 2 - (first + after) / 2;
 }
 
 // The cursor turns to one of the creatures in sight, by its place among them:

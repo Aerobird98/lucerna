@@ -4,6 +4,14 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.272.0 (2026-12-29)
+
+- Your sheet says what share of the blows your armour turns aside, how far off sleepers hear you, and what each condition on you does.
+- The sheet of a creature says how likely each of you is to hit the other, in about how many turns either wins, and what is on it.
+- Of a creature off its guard its sheet says that your first blow is sure to land, three times as hard.
+- In the text mode `what` and `sheet` say all of this too.
+- A long sheet of a creature goes on by pages on a small screen, so that the creature stays in sight.
+
 ## 0.271.0 (2026-12-29)
 
 - A key held down stops for 0.4 seconds as a creature comes in sight, so that it no longer leads on to it, but not in a fight.

@@ -153,6 +153,19 @@ fun areaAt(x, y) {
   return nil;
 }
 
+// The most rows after each other, down the middle of the map, that nothing drawn stands
+// over: the first of them, and the one after the last.
+fun gap() {
+  var frame = layout.FRAME;
+  var most = [0, 0];
+  var from = frame.top;
+  for y in range(from, frame.rows + 1) if y == frame.rows or areaAt(frame.sidebar + frame.width \ 2, y) != nil {
+    if y - from > most[1] - most[0] { most = [from, y]; }
+    from = y + 1;
+  }
+  return most;
+}
+
 // The key of the i-th of what can be chosen on the screen drawn last, how
 // many there are, and which of them a cell of it is for, or nil.
 fun choice(i) { if i != nil and 0 <= i < #clicks.choices { clicks.choices[i] } }
@@ -558,4 +571,4 @@ fun card(menu, at, title, parts, actions) {
   box(at .. [= title], lines, menu);
 }
 
-return [= focused, focusOn, focusOff, focusKey, focusMove, focusDraw, ground, frame, parting, EDGE, BEHIND, behind, READ, kind, DO, choice, choices, choiceAt, lights, asCommands, line, scrolled, paged, picked, targets, begin, areaAt, BLANK, LETTER, area, bar, box, buttons, card, does, drawHint, hintColumn, hinted, label, list, offered, over, progress, wrap, fitted];
+return [= focused, focusOn, focusOff, focusKey, focusMove, focusDraw, ground, frame, parting, EDGE, BEHIND, behind, READ, kind, DO, choice, choices, choiceAt, lights, asCommands, line, scrolled, paged, picked, targets, begin, areaAt, gap, BLANK, LETTER, area, bar, box, buttons, card, does, drawHint, hintColumn, hinted, label, list, offered, over, progress, wrap, fitted];

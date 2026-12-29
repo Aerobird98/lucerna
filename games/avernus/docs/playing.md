@@ -35,6 +35,8 @@ A creature in sight but out of the picture has its letter at the edge, with an a
 A click on that is one on the creature.
 
 A click on the level, the hero or a creature in the sidebar tells more of it, and one on the messages shows them all.
+Your own sheet says what your armour and your stealth do, and so does it of whatever is on you.
+That of a creature says how likely each of you is to hit the other, and in about how many turns the fight ends.
 While you aim or look around, one on a creature there puts the cursor on it.
 What stands around an open screen can be clicked too: the screen makes way for it.
 

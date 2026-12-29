@@ -569,8 +569,15 @@ class Prose {
     var w = self.world;
     if self->hero() == nil { return [texts.get("prose.nobody")]; }
     var where = wording.place(w);
-    var conditions = for condition in wording.fact(w, "self").conditions { texts.capital(wording.lasts(condition)) };
+    var conditions = for condition in wording.fact(w, "self").conditions { wording.explained(condition) };
     return [where.depth, where.about, where.stairs, where.traps] .. wording.hero(w) .. conditions .. (if wording.ready(w) == nil { [] } else { [wording.ready(w)] });
+  }
+
+  // What a creature in sight at a cell is, how it fares and what is on it, or nil with none
+  // there.
+  fun creature(self, x, y) {
+    var one = wording.foes(self.world)->first(fun(one) { one.x == x and one.y == y });
+    return if one != nil { [one.about] .. wording.creature(one) .. for condition in one.conditions { wording.explained(condition) } };
   }
 
   // The moves the hero knows or has seen, each by its number, and how many

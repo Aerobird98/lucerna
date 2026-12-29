@@ -445,6 +445,22 @@ fun testAGameIsToldAndLeftAndTakenUp() {
   assert(#(for line in asked if line->starts("You see ") or line->starts("You remember ") or line == texts.get("message.look.unseen") { line }) > 0, "a cell is not told of: %(asked)");
 }
 
+// What is on someone is told with what it does, of the hero and of a creature it asks
+// about; and of that how a fight with it goes, but nothing of one it does not see.
+fun testWhatIsOnSomeoneIsExplained() {
+  var made = room();
+  var hero = made.hero;
+  var one = scene.put(made, "goblin", hero.x + 2, hero.y);
+  for on in [hero, one] { stats.afflict(on, "poisoned", 4); }
+  var table = Table(made);
+  var does = "Poisoned 4. %(stats.CONDITIONS.poisoned.about)";
+  assert(does in table.told->sheet(), "what is on the hero is not explained: %(table.told->sheet())");
+  var told = table.told->creature(one.x, one.y);
+  assert("A goblin." in told[0] and does in told, "what is on the goblin is not explained: %(told)");
+  assert(#(for line in told if "your first blow is sure to land" in line or line->starts("It hits you ") { line }) == 2, "how a fight goes is not told: %(told)");
+  assert(table.told->creature(hero.x + 1, hero.y) == nil, "there is a creature where none is");
+}
+
 // A cell is said as a way and its steps too, and a way alone is a step.
 fun testACellIsSaidByAWayAndItsSteps() {
   var table = Table(room());
