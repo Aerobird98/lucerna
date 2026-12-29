@@ -38,6 +38,9 @@ A click on the level, the hero or a creature in the sidebar tells more of it, an
 Your own sheet says what your armour and your stealth do, and so does it of whatever is on you.
 That of a creature says how likely each of you is to hit the other, and in about how many turns the fight ends.
 
+What a new player has yet to learn, a hint says among the messages, in blue, when it is first of use.
+Each is said once, and no other game says it again.
+
 While you aim or look around, a click on a creature in the sidebar puts the cursor on it.
 What you aim says why it would not get there: it is too far, or something or someone is in the way.
 A weapon says how often it lands, and what bursts marks the cells it reaches, and says when you stand there yourself.

@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.276.0 (2026-12-30)
+
+- Eight hints in blue tell a new player what is good to know, among the messages, each once and when it is first of use.
+
 ## 0.275.0 (2026-12-29)
 
 - While you aim a weapon to throw or a shot, the game says how often it hits.

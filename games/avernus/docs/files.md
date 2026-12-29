@@ -60,6 +60,7 @@ A folder is a layer (see below the table).
 | `outputs/saver.nox` | What keeps the game between two runs: it hears what happens, writes the files of the store and takes over games of older versions. |
 | `play/session.nox`, `play/replay.nox` | A game as it is played: the game, what the hero knows of it, the commands it takes; and a game watched again. |
 | `outputs/settings.nox` | The player's choices (layout, size, sound, music, language, keys and buttons), kept between runs in one file of the store, `avernus.settings`. |
+| `outputs/hints.nox` | What a new player is told once, when it is first of use (`HINTS`); which were told is kept with the choices. |
 | `core/lights.nox` | The colour of each light, by the name of what gives it. |
 
 The modules stand in layers (the Ports and Adapters pattern).
@@ -86,4 +87,5 @@ What there is in the dungeon is data of its module: a new monster, item or room 
 | `STYLES`, `MOODS`, `STREWN`; `DECOR` | `core/architect.nox`; `core/level.nox` | How a quarter is built, what a level's mood changes, what stands about and what is only to be seen. |
 | `COMMANDS`, `INPUTS` | `outputs/layout.nox` | A command of the map; how the screen is laid out for keys, touch or a controller. |
 | `DEFAULTS` | `inputs/bindings.nox` | What is pressed for a command, on each device and where the press comes. |
+| `HINTS` | `outputs/hints.nox` | A hint: when it is of use. |
 | `COMMANDS`, `PILOTS` | `core/player.nox` | What the hero may be asked to do, and what sets the hero to act by itself. |

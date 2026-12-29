@@ -1,0 +1,135 @@
+// The hints (hints.nox): each is told once, when it is first of use, and only to one
+// who plays and has the time to read it.
+import core.items;
+import core.stats;
+import core.texts;
+import outputs.hints;
+import outputs.layout;
+import outputs.settings;
+import outputs.widgets;
+import play.session;
+import store;
+import tests.scene;
+
+// As it is for one who was told nothing yet.
+fun clear() {
+  store.remove(settings.FILE);
+  settings.renew();
+}
+
+// What makes each of use to a hero on open ground, with no one else there; and what is much
+// like it, but makes none of use.
+def SCENES = [
+  fire = [fun(game, hero) { stats.afflict(hero, "burning", 5); }, fun(game, hero) { stats.afflict(hero, "poisoned", 5); }],
+  flight = [fun(game, hero) {
+    hunted(game, hero);
+    hero.hp = 5;
+    game.level->reveal();
+  }, fun(game, hero) {
+    // (Where the stairs are is not known.)
+    hunted(game, hero);
+    hero.hp = 5;
+  }],
+  crowd = [fun(game, hero) { for dx in [3, -3] { hunted(game, hero, dx); } }, fun(game, hero) { hunted(game, hero); }],
+  surprise = [fun(game, hero) { scene.put(game, "goblin", hero.x + 3, hero.y); }, fun(game, hero) { scene.put(game, "bear", hero.x + 3, hero.y, true); }],
+  calm = [fun(game, hero) { scene.put(game, "boar", hero.x + 5, hero.y); }, fun(game, hero) { scene.put(game, "crows", hero.x + 5, hero.y); }],
+  rest = [fun(game, hero) { hero.hp = 12; }, fun(game, hero) { hero.hp = 13; }],
+  potion = [fun(game, hero) { hero.backpack->push(items.Item("healing")); }, fun(game, hero) { hero.backpack->push(items.Item("mapping")); }],
+  move = [fun(game, hero) { hero.watched.lunge = 1; }, fun(game, hero) { hero.moves->push("lunge"); }]
+];
+fun hunted(game, hero, dx = 3) { scene.put(game, "goblin", hero.x + dx, hero.y)->spot(game, hero); }
+def LATER = ["rest", "potion", "move"];  // Those that wait for the end of a fight.
+
+fun testEachIsToldWhenItIsOfUse() {
+  assert(same(SCENES->keys(), hints.HINTS->keys()), "a hint has no scene");
+  var told = fun(scenes) {
+    var game = scene.alone(7);
+    for make in scenes { make(game, game.hero); }
+    game->look();
+    clear();
+    var line = hints.due(scene.seen(game));
+    return if line != nil { line.key };
+  };
+  assert(told([]) == nil, "one alone and well is told something");
+  for name, [use, none] in SCENES {
+    assert(told([use]) == "hint.%(name)", "%(name): %(told([use]))");
+    assert(told([none]) == nil, "%(name) is no use, but %(told([none])) is told");
+    if name in LATER { assert(told([use, hunted]) == nil, "%(told([use, hunted])) is told in a fight"); }
+  }
+  clear();
+}
+
+// A game of the player's own, on open ground with no one else there. And the hero rests a turn.
+fun begun() {
+  var table = session.Session();
+  table->begin(7);
+  scene.clear(table.game);
+  scene.ground(table.game, 7);
+  table.game->look();
+  return table;
+}
+fun rest(table) {
+  table->offer();
+  table->send("rest", []);
+  table->obey();
+  table->advance(10);
+}
+// Which hints its log has.
+fun given(table) { for line in table.game.log.lines if line.kind == "hint" { line.line.key->split(".")[1] } }
+
+fun testAHintIsToldInOneGameAlone() {
+  clear();
+  var table = begun();
+  scene.put(table.game, "goblin", table.game.hero.x + 5, table.game.hero.y, true);
+  table.game.hero.backpack->push(items.Item("healing"));
+  table->advance(10);
+  assert(same(given(table), ["surprise"]), "not one at a time: %(given(table))");
+  for i in range(3) { rest(table); }
+  assert(same(given(table), ["surprise", "potion"]), "not each once: %(given(table))");
+  settings.renew();
+  var next = begun();
+  scene.put(next.game, "goblin", next.game.hero.x + 5, next.game.hero.y, true);
+  rest(next);
+  assert(#given(next) == 0, "told again in another game: %(given(next))");
+  clear();
+}
+
+// Not one who only watches a game, or whose hero goes by itself, nor in a game that is not kept.
+fun testOnlyOneAtPlayIsToldHints() {
+  clear();
+  var table = begun();
+  rest(table);
+  table->watchReplay();
+  table.game.hero.backpack->push(items.Item("healing"));
+  for i in range(5) { table->advance(10); }
+  assert(#given(table) == 0, "one who watches is told hints");
+  var other = session.Session();
+  other->adopt(scene.alone(7));
+  other.game.hero.backpack->push(items.Item("healing"));
+  rest(other);
+  assert(#given(other) == 0, "a game that is not kept tells hints");
+  var piloted = begun();
+  piloted.game.hero.backpack->push(items.Item("healing"));
+  piloted->offer();
+  piloted->send("explore", []);
+  piloted->obey();
+  piloted->advance(0.01);
+  assert(piloted->state().piloted and #given(piloted) == 0, "one that goes by itself is told hints");
+  piloted->still();
+  rest(piloted);
+  assert(same(given(piloted), ["potion"]), "one that has stopped is told none");
+  clear();
+}
+
+// The log of a phone has room for one, and for what was said before it.
+fun testAHintFitsAPhone() {
+  var width = layout.least("finger")[0] - 2;
+  for tongue in texts.LANGUAGES {
+    texts.use(tongue);
+    for name in hints.HINTS->keys() {
+      var rows = widgets.fitted(texts.get("hint.%(name)"), width, layout.LOG);
+      assert(#rows < layout.LOG, "%(tongue): %(rows)");
+    }
+  }
+  texts.use("en");
+}
