@@ -22,7 +22,8 @@ build/lucerna games/avernus/main.nox
 | [Playing in words](docs/words.md) | The same game on a console, read and typed. |
 | [What is in the dungeon](docs/dungeon.md) | The monsters, the things, the moves and the levels. |
 | [The files](docs/files.md) | Where each part of the game is, and how the folders depend on each other. |
-| [Colours, sounds and layouts](docs/looks.md) | The palette and the pictures, the sounds, the shapes of the screen and the controllers. |
+| [Colours and sounds](docs/looks.md) | The palette and the pictures, and the sounds. |
+| [Layouts and controllers](docs/layout.md) | The shapes of the screen, its parts and its boxes, and the buttons of a controller. |
 | [The voxel view](docs/voxels.md) | What the level looks like built of small cubes, and how its models are made. |
 | [Tuning and texts](docs/changing.md) | The numbers of the game, and what it says in each language. |
 | [Measuring](docs/measuring.md) | A game that plays by itself and counts, and the pilots that play it. |
