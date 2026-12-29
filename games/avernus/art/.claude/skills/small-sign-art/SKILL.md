@@ -15,7 +15,7 @@ The user's rule: a sign taken from Hauberk stays, and we draw only what Hauberk 
 
 1. Look the thing up in Hauberk's source: `lib/src/content/tiles.dart` for tiles, `lib/src/content/item/` for items.
 2. If Hauberk has the thing, it has Hauberk's sign, even where another drawing would read better.
-3. If it does not, look for a sign that means nearly the same: its candle, brazier, low wall, helm and shield are still unused.
+3. If it does not, look for a sign that means nearly the same: its candle, low wall, helm and shield are still unused.
 4. Only then draw one of our own.
    Never borrow the sign of something else: gloves and boots once stood for herbs.
 
@@ -77,7 +77,8 @@ What belongs together shares a build, and one feature of it changes.
 ## Letters
 
 - A creature has the first letter of its English name, a capital if it is big.
-- If that is taken or too alike, take the letter that looks like the creature: a spider is an x, for its legs.
+- If that is taken or too alike, take the letter that looks like the creature.
+  A spider is an x, for its legs, and a bat a v, for its wings.
 - Pairs this font draws alike: b h, c o, e o, g s, g y.
 - And of its capitals: B D O R, G B O S, H N K R.
 - Kinds of one people share a letter.

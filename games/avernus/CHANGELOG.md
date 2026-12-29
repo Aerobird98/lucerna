@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.267.0 (2026-12-29)
+
+- The bat is a `v` in the tile view, for its wings, so it no longer looks like the four bloats, which are best hit from afar.
+
 ## 0.266.0 (2026-12-28)
 
 ### Avernus since the release 0.233.0
