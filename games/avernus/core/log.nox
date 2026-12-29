@@ -9,8 +9,21 @@ import core.texts;
 
 def KEPT = rules.pace.messages;  // How many are kept to read again.
 
+// What of it is the story of a game, told at its end: how the hero got where it was, what
+// it had there, what it did, and what befell it.
+def STORY = [
+  "message.game.descend", "message.chasm.you", "message.trap.fall.you", "message.magic.sink.you", "message.magic.banished.you",
+  "message.item.putOn.weapon.you", "message.item.putOn.ranged.you", "message.item.putOn.armour.you", "message.item.putOn.ring.you",
+  "message.deed", "message.move.learn.you", "message.magic.life.you",
+  "message.altar.fire", "message.altar.gas", "message.altar.grave", "message.altar.floor", "message.trap.alarm.altar.you",
+  "message.move.steal.you", "message.fire.you", "message.explosion.caught.you", "message.game.die", "message.game.win"
+];
+
 class Log {
   var lines = [];
+  // The moments of the story, oldest first: each [turn (the hero's), at (how many actions of
+  // the hero the game had come to), lines ([line, kind], what was said then)].
+  var story = [];
 
   // A message (a texts.line) of a kind (a key of side.TONES, or nil for a plain one). The
   // same again counts on the last line; the oldest goes when there are
@@ -27,10 +40,17 @@ class Log {
     if #self.lines > KEPT { self.lines->remove(0); }
   }
 
+  // Whether a message is of the story, or one said in the same breath; and one that is.
+  fun tells(self, line) { line != nil and (line.key in STORY or self->tells(line.then)) }
+  fun remember(self, line, kind, turn, at) {
+    if #self.story == 0 or self.story[-1].at != at { self.story->push([= turn, at, lines = []]); }
+    self.story[-1].lines->push([line, kind]);
+  }
+
   // Called once a turn of the hero's: older messages fade.
   fun age(self) {
     for line in self.lines { line.age += 1; }
   }
 }
 
-return [= Log];
+return [= Log, STORY];

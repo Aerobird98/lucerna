@@ -2,11 +2,13 @@
 // nothing on it, ground of their own about the hero, and one creature at a
 // time, where they want it. And how they look at them: the world as the hero
 // knows it, and the screen of a desk.
+import core.deeds;
 import core.level;
 import core.monsters;
 import core.percept;
 import core.play;
 import core.rules;
+import core.texts;
 import outputs.layout;
 import rl;
 import screen;
@@ -54,6 +56,15 @@ fun put(game, breed, x, y, asleep = false) {
   game->add(one);
   game->look();
   return one;
+}
+
+// The story of a game (log.nox) made up, of so many moments: a deed done every ten turns.
+fun story(game, moments) {
+  game.log.story = [];
+  for i in range(1, moments + 1) {
+    var deed = deeds.DEEDS[deeds.ORDER[i % #deeds.ORDER]];
+    game.log->remember(texts.chain([texts.line("message.deed", [name = texts.name(deed)]), texts.word(deed, "about")]), "deed", 10 * i, 10 * i);
+  }
 }
 
 // A game that plays by itself for so many frames, or to its end.
@@ -106,4 +117,4 @@ fun aged(version, was = [=]) {
   }
 }
 
-return [= clear, ground, alone, put, played, eye, seen, desk, written, rests, went, said, aged];
+return [= clear, ground, alone, put, story, played, eye, seen, desk, written, rests, went, said, aged];

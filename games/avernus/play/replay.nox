@@ -9,6 +9,7 @@ def WATCH_SPEED = rules.pace.watchSpeed;        // The pace a replay starts with
 def WATCH_STEPS = rules.pace.watch;             // these: seconds between two actions of a replay, slowest to fastest.
 def SEEK_STEPS = rules.pace.restore;            // Actions played again a frame, seeking.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two snapshots.
+def LEAD = rules.pace.lead;                     // Seconds of what led to a moment that it begins with.
 
 // What is kept of the course of a game, however often it is gone back in
 // or watched again.
@@ -85,6 +86,11 @@ class Replay {
     if action < game.next or self.course->before(game.replay, action) > game.next { self->show(self.course->again(game.seed, game.start, game.replay, action)); }
     self->run(action);
   }
+  // Goes on from a moment, a little before its action, to be seen as it comes.
+  fun from(self, action) {
+    self->seekTo(action - math.ceil(LEAD / WATCH_STEPS[self.speed]));
+    self.paused = false;
+  }
   fun pause(self) {
     self.paused = not self.paused;
     self.game.hero.ready = false;
@@ -145,7 +151,7 @@ class Replay {
 }
 
 // The controls of a replay, by their command (bindings.nox): `seek` goes
-// to the action given with it.
+// to the action given with it, and `from` goes on from there.
 def CONTROLS = [
   pause = fun(replay, at) { replay->pause(); },
   stepOn = fun(replay, at) { replay->seekTo(replay.game.next + 1); },
@@ -156,7 +162,8 @@ def CONTROLS = [
   end = fun(replay, at) { replay->seekTo(#replay.game.replay); },
   levelOn = fun(replay, at) { replay->deeper(); },
   levelBack = fun(replay, at) { replay->levelStart(); },
-  seek = fun(replay, at) { replay->seekTo(at); }
+  seek = fun(replay, at) { replay->seekTo(at); },
+  from = fun(replay, at) { replay->from(at); }
 ];
 
 return [= Course, Replay, CONTROLS];

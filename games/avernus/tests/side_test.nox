@@ -2,7 +2,6 @@
 // under them, and they take no more of it than what is written in them.
 import screen;
 import core.autopilot;
-import core.deeds;
 import core.level;
 import core.monsters;
 import core.moves;
@@ -13,6 +12,7 @@ import outputs.settings;
 import outputs.side;
 import outputs.sights;
 import outputs.tiles;
+import outputs.ui;
 import outputs.views;
 import outputs.widgets;
 import outputs.wording;
@@ -249,17 +249,17 @@ fun testThePlaceOfTheEndIsSeen() {
     var game = played.game;
     var [right, bottom] = [game.level.width - 1, game.level.height - 1];
     for [x, y] in [[0, 0], [right, bottom], [right \ 2, bottom \ 2]] {
-      for done in [0, 4, #deeds.ORDER] {
+      for moments in [0, 4, 40] {
         [game.hero.x, game.hero.y] = [x, y];
-        game.deeds = deeds.ORDER[:done];
+        scene.story(game, moments);
         game.over = true;
         game.loop.acts += 1;
         screens.settle();
         screens.draw(0, nil);
         // (Its text stands as low as it can, so all that is left free is above it.)
         var left = for y in range(layout.FRAME.top, layout.FRAME.rows) if widgets.areaAt(layout.FRAME.sidebar + layout.FRAME.width \ 2, y) == nil { y };
-        assert(#left >= 7 and left[-1] == left[0] + #left - 1, "%(name): the rows %(left) are free after %(done) deeds");
-        comesOut(played, game.hero, "%(name), the end after %(done) deeds");
+        assert(#left >= 7 and left[-1] == left[0] + #left - 1, "%(name): the rows %(left) are free after %(moments) moments");
+        comesOut(played, game.hero, "%(name), the end after %(moments) moments");
       }
     }
   });
@@ -382,10 +382,10 @@ fun testTheCommandsAreThoseOfWhatIsDone() {
     assert("do:sheet" in around and "do:messages" in around and "do:auto" not in around, "%(name): beside the aiming there are %(around)");
     screens.show(nil);
     played.game.over = true;
-    played.game.deeds = ["halfway", "trollslayer", "fireworks", "gardener", "locksmith"];
+    scene.story(played.game, 2);
     played.game.loop.acts += 1;
     screens.settle();
-    var left = beside(["n", "r", "t"]);
+    var left = for key in beside(["n", "r", "t"]) if not key->starts(ui.MOMENT) { key };
     assert(left->join() == around->join(), "%(name): beside the end there are %(left), not %(around)");
     var cells = #free(played, name);
     assert(10 * cells > 3 * layout.FRAME.rows * layout.FRAME.cols, "%(name): %(cells) cells of the map are seen at the end");
@@ -400,9 +400,9 @@ fun testTheCommandsAreThoseOfWhatIsDone() {
 fun testTheCommandsOfAReplayAreSeen() {
   everywhere(fun(played, name) {
     if not played->state().watching { played->watchReplay(); }
-    for done in [nil, 0, #deeds.ORDER] {
-      played.game.over = done != nil;
-      played.game.deeds = deeds.ORDER[:done or 0];
+    for moments in [nil, 0, 40] {
+      played.game.over = moments != nil;
+      scene.story(played.game, moments or 0);
       played.game.loop.acts += 1;
       screens.show(nil);
       screens.settle();
@@ -410,7 +410,7 @@ fun testTheCommandsOfAReplayAreSeen() {
       var seen = for one in widgets.targets() { one.key };
       for command in side.replayCommands()[0] { assert(command[1] in seen, "%(name): %(command[0]) is not"); }
       var bar = for x in range(layout.FRAME.cols) if (widgets.areaAt(x, layout.FRAME.rows - 1) or "")->starts("seek:") { x };
-      assert(#bar >= 8, "%(name): the bar has %(#bar) cells after %(done) deeds");
+      assert(#bar >= 8, "%(name): the bar has %(#bar) cells after %(moments) moments");
     }
   });
 }

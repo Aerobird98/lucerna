@@ -149,7 +149,7 @@ fun heed(game, what, actor, about) {
     if far != nil and far.count < far.of { continue; }
     game.deeds->push(key);
     game->happen("deed", nil, [deed = key]);
-    game->mention("message.deed", [name = texts.name(deed)], "deed");
+    game->put(texts.chain([texts.line("message.deed", [name = texts.name(deed)]), texts.word(deed, "about")]), "deed");
   }
 }
 

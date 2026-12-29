@@ -350,7 +350,12 @@ def SCREENS = [
   }, commands = fun() { ui.aimCommands(menu) }],
   // (Chosen by a press as the lines of a box are, and like the title left by
   // that alone: whoever clicked in the last fight sees how it ended.)
-  ending = [stays = true, back = fun() { choose("ending", "t"); }, key = fun(name) { choose("ending", name); }, commands = fun() { widgets.asCommands(lines("ending"), menu.cursor or 0) }, draw = fun(at) { ui.ending(now(), menu); }],
+  ending = [stays = true, back = fun() { choose("ending", "t"); }, key = fun(name) {
+    var at = after(name, ui.MOMENT);
+    if at == nil { return choose("ending", name); }
+    current->watchReplay(num(at));
+    menu = nil;
+  }, commands = fun() { widgets.asCommands(lines("ending"), menu.cursor or 0) }, draw = fun(at) { ui.ending(now(), menu); }],
   title = [apart = true, stays = true, back = leave, key = fun(name) { choose("title", name); }, draw = fun(at) {
     backdrop.draw(shape.cols, shape.rows);
     ui.title(menu, shape.cols, shape.rows, lines("title"));
@@ -630,10 +635,11 @@ fun mapKey(name) {
 
 // A press in a replay.
 fun replayKey(name) {
-  // From its end a step on is to the next page of what is said of it. Any
-  // other press goes past that: it is back if the end is (see settle).
+  // At its end a line of what is said of it is chosen as on any screen, and
+  // so is the next page. Any other press goes past that: it is back if the
+  // end is (see settle).
   if ended() {
-    if commandOf(name, "screen") == "following" {
+    if commandOf(name, "screen") in ["up", "down", "confirm", "following"] or after(name, ui.MOMENT) != nil {
       menuKey(name);
       return;
     }
