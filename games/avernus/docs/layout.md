@@ -35,6 +35,13 @@ Whom it is about comes out from under it: the creature of a sheet, or the hero a
 It leaves a few rows of the map for that one (`FREE`).
 Under the title and what it leads to, the game is not drawn at all (`apart`).
 
+## What shows for a moment
+
+The interface shows where something has changed, by what the last frame had there (`outputs/lately.nox`).
+That is only to be seen: no turn waits for it, and nothing is told by it alone.
+
+What a life has lost stays on its bar for a quarter of a second, and then runs out of it (`filled` in `outputs/widgets.nox`).
+
 ## Sizes
 
 No size of a layout is set by hand.

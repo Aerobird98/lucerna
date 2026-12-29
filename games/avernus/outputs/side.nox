@@ -114,9 +114,9 @@ fun say(pen, text, color) {
 
 // One that lives, as the sidebar shows every one of them, the hero and a
 // monster alike: its sign and its name, in as many lines as that needs and there
-// are (`lines`), and under them its health, a bar. A click on it opens its sheet
-// (`key`).
-fun entry(pen, look, name, lines, hp, most, fill, empty, key) {
+// are (`lines`), and under them its health, a bar, known again by `whose` it is. A click
+// on it opens its sheet (`key`).
+fun entry(pen, look, name, lines, hp, most, fill, empty, key, whose) {
   var room = pen.inner - 2;
   var named = widgets.wrap(name, room);
   if #named > lines { named = [name]; }
@@ -125,7 +125,7 @@ fun entry(pen, look, name, lines, hp, most, fill, empty, key) {
   screen.put(pen.x, pen.y, ..look);
   for i, line in named { screen.print(pen.x + 2, pen.y + i, texts.cut(line, room), palette.grey3); }
   pen.y += #named;
-  widgets.bar(pen.x, pen.y, pen.inner, texts.get("side.health"), hp, most, fill, empty);
+  widgets.bar(pen.x, pen.y, pen.inner, texts.get("side.health"), hp, most, fill, empty, whose);
   pen.y += 1;
 }
 
@@ -152,7 +152,7 @@ fun heroPart(world, pen) {
   var hero = wording.fact(world, "self");
   if hero == nil { return; }
   var health = looks.health(hero);
-  entry(pen, looks.hero(hero), texts.get("side.you"), 1, hero.hp, hero.maxHp, health[2], health[3], widgets.does("sheet"));
+  entry(pen, looks.hero(hero), texts.get("side.you"), 1, hero.hp, hero.maxHp, health[2], health[3], widgets.does("sheet"), "hero");
   for condition in hero.conditions {
     say(pen, texts.capital(wording.lasts(condition)), looks.CONDITIONS[condition.key]);
   }
@@ -165,10 +165,11 @@ fun heroPart(world, pen) {
 // fit above the row `under`, each with how it is in the row under its health: how it
 // stands to the hero, unless it hunts it, as most do, and its conditions.
 fun sighted(world, pen, under) {
+  var depth = wording.fact(world, "place").depth;
   for i, monster in wording.foes(world)[:layout.LISTED] {
     var lines = under - pen.y - 2;
     if lines < 1 { break; }
-    entry(pen, looks.BREEDS[monster.breed], texts.capital(monster.name), lines, monster.hp, monster.maxHp, palette.orange1, palette.orange0, widgets.does("sheet:%(i)"));
+    entry(pen, looks.BREEDS[monster.breed], texts.capital(monster.name), lines, monster.hp, monster.maxHp, palette.orange1, palette.orange0, widgets.does("sheet:%(i)"), "%(depth) %(monster.id)");
     var how = if monster.mind == "hunting" { [] } else { [[texts.get("common.mind.%(monster.mind)"), palette.grey2]] };
     for condition in monster.conditions { how->push([condition.name, looks.CONDITIONS[condition.key]]); }
     if #how > 0 { ground(pen, 1); }

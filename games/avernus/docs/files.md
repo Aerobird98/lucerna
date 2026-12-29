@@ -44,6 +44,7 @@ A folder is a layer (see below the table).
 | `core/log.nox` | The messages of a game: the game keeps the newest (`rules.pace.messages`) for the interface, and those of `STORY` for its end. |
 | `outputs/layout.nox` | How the screen is shared out among the map and the parts, for each kind of input. |
 | `outputs/widgets.nox` | What the screens are built of: hints, lines to choose, the focus of a controller, a box, a list and a card. |
+| `outputs/lately.nox` | What the interface drew a moment ago, to show where something has changed. |
 | `outputs/side.nox` | The parts around the map: where the hero is, the hero, what is in sight, the messages and the commands. |
 | `outputs/ui.nox` | The screens over the map, every one a box of lines. |
 | `inputs/bindings.nox` | What a press is for: the layout of the keys, of a controller and of the mouse, and the player's changes to it. |

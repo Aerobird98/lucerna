@@ -5,6 +5,7 @@ import screen;
 import math;
 import core.texts;
 import inputs.bindings;
+import outputs.lately;
 import outputs.layout;
 
 // Text broken into lines of at most width.
@@ -318,12 +319,27 @@ fun gauge(x, y, width, filled, color, empty) {
 // How far something has got.
 fun progress(x, y, width, done, all) { gauge(x, y, width, if all > 0 { math.round(width * done / all) } else { width }, palette.slate1, palette.slate0); }
 
-// A bar Brogue style: the label on a background filled in proportion.
-fun bar(x, y, width, label, value, most, color, empty) {
-  gauge(x, y, width, if most > 0 { width * value \ most } else { 0 }, color, empty);
+// How many cells of a bar are filled, and how many are with what it has just lost: that
+// stays for a moment and then runs out of it (lately.nox, by `whose` the bar is).
+def STAYS = 0.25;  // Seconds until it does,
+def RUNS = 0.35;   // and that it takes.
+fun filled(width, value, most, whose) {
+  var cells = fun(value, most) { if most > 0 { width * value \ most } else { 0 } };
+  var full = cells(value, most);
+  var [was, ago] = lately.changed(whose, [value, most], STAYS);
+  var lost = math.max(0, cells(..was) - full) * math.clamp(1 - (ago - STAYS) / RUNS, 0, 1);
+  return [full, full + math.ceil(lost)];
+}
+
+// A bar Brogue style: the label on a background filled in proportion. (Dark on what is
+// lost, which is bright.)
+fun bar(x, y, width, label, value, most, color, empty, whose) {
+  var [full, lost] = filled(width, value, most, whose);
+  gauge(x, y, width, full, color, empty);
   var text = texts.fill("side.bar", [= label, value, most]);
   if texts.wide(text) > width { text = texts.fill("side.barShort", [= value, most]); }
   screen.print(x + (width - texts.wide(text)) \ 2, y, text, palette.white);
+  for i in range(full, lost) { screen.put(x + i, y, nil, palette.black, palette.gold3); }
 }
 
 // The big buttons of the hand: `per` of them in a row (a column of them
@@ -588,4 +604,4 @@ fun card(menu, at, title, parts, actions) {
   box(at .. [= title], lines, menu);
 }
 
-return [= focused, focusOn, focusOff, focusKey, focusMove, focusDraw, ground, frame, parting, edge, BEHIND, behind, READ, kind, DO, choice, choices, choiceAt, lights, asCommands, line, scrolled, paged, picked, targets, begin, areaAt, gap, BLANK, LETTER, area, bar, box, buttons, card, does, drawHint, hintColumn, hinted, label, list, offered, over, progress, wrap, fitted];
+return [= focused, focusOn, focusOff, focusKey, focusMove, focusDraw, ground, frame, parting, edge, BEHIND, behind, READ, kind, DO, choice, choices, choiceAt, lights, asCommands, line, scrolled, paged, picked, targets, begin, areaAt, gap, BLANK, LETTER, area, bar, filled, box, buttons, card, does, drawHint, hintColumn, hinted, label, list, offered, over, progress, wrap, fitted];

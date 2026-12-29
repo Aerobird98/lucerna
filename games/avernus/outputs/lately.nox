@@ -1,0 +1,30 @@
+// What the interface draws under a name, and what that was a moment ago: a life that has
+// fallen, say. Whoever draws it shows by it that something has changed. It is only to be
+// seen: it goes by the seconds of the frames, and no turn waits for it.
+
+def LONG = 1000;  // Seconds that no change shows for any more.
+
+var clock = 0;     // The seconds gone by as this frame is drawn.
+var before = [=];  // What the last frame had under each name: [what, what it was before, since when],
+var drawn = [=];   // and what this one has.
+
+// A frame is drawn, at its time in seconds. What the last one did not have is forgotten.
+fun begin(time) {
+  clock = time;
+  before = drawn;
+  drawn = [=];
+}
+
+// What there was under a name before it was this, and how many seconds ago that was. What
+// changes again `within` so many seconds has changed once. What is new has always been so.
+fun changed(name, what, within = 0) {
+  var [last, was, since] = before[name] or [what, what, clock - LONG];
+  if not same(last, what) {
+    if clock - since >= within { was = last; }
+    since = clock;
+  }
+  drawn[name] = [what, was, since];
+  return [was, clock - since];
+}
+
+return [= begin, changed];

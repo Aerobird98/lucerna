@@ -1,5 +1,6 @@
 // The layout of the screen for each way of playing (layout.INPUTS): never
 // on less than the least grid, and a bigger grid only adds to it.
+import outputs.lately;
 import outputs.layout;
 import outputs.widgets;
 import outputs.ui;
@@ -88,6 +89,29 @@ fun testALineOfAListIsCutBetweenLetters() {
     widgets.box([= width], [["ő éő űáé öüóőú íűáőéúöü óüő a b", 7, "it", ["", nil, nil], true]]);
     assert(".." in scene.written(), "at %(width) it is %(scene.written()->trim())");
   }
+}
+
+// What a life loses stays on its bar for a moment and then runs out of it, on a bar of any
+// width; what it gains is there at once.
+fun testWhatALifeLosesShowsOnItsBar() {
+  // How many cells are filled, and how many with what is lost, as frames go by.
+  var shows = fun(whose, frames) {
+    var out = [];
+    for [time, width, life, most] in frames {
+      lately.begin(time);
+      out->push(widgets.filled(width, life, most, whose));
+    }
+    return out;
+  };
+  var struck = shows("struck", [[0, 20, 40, 40], [1, 20, 20, 40], [1.2, 20, 20, 40], [1.42, 20, 20, 40], [1.5, 10, 20, 40], [1.7, 20, 20, 40]]);
+  assert(same(struck[:3], [[20, 20], [10, 20], [10, 20]]), "after a blow the bar shows %(struck)");
+  var [full, lost] = struck[3];
+  assert(full == 10 and 10 < lost < 20 and struck[4][0] == 5 and 5 < struck[4][1] < 10 and same(struck[5], [10, 10]), "what is lost does not run out: %(struck)");
+  var healed = shows("healed", [[0, 20, 5, 40], [1, 20, 30, 40], [1.1, 20, 30, 40]]);
+  assert(same(healed, [[2, 2], [15, 15], [15, 15]]), "what is gained shows late: %(healed)");
+  // (In the eyes of one who sees things it is of another kind every moment, as much of it whole.)
+  var dreamt = shows("dreamt", [[0, 20, 10, 20], [1, 20, 5, 10]]);
+  assert(same(dreamt, [[10, 10], [10, 10]]), "one in another shape has lost %(dreamt)");
 }
 
 // The place of a thing in the pack is told as the list of it has it: by its

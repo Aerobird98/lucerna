@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.280.0 (2026-12-30)
+
+- What a life has just lost stays on its bar in gold for a moment and then runs out of it: yours, and that of any creature in sight.
+
 ## 0.279.0 (2026-12-30)
 
 - In the tile view a locked chest has a clasp on its front, so its shape tells it from any other chest, and not its colour alone.
