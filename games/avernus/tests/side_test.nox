@@ -8,6 +8,7 @@ import core.moves;
 import core.stats;
 import core.texts;
 import outputs.layout;
+import outputs.palette;
 import outputs.settings;
 import outputs.side;
 import outputs.sights;
@@ -171,6 +172,32 @@ fun testWhateverIsOverTheMapIsInAFrame() {
     }
     screens.show(nil);
   });
+}
+
+// The lines of the frames are red while the hero's heart is heard, brighter as a beat
+// begins, and what is in front is brighter than the rest at any time. On the title no heart
+// is seen.
+fun testTheFramesBeatWithTheHeart() {
+  var played = session.Session();
+  played->begin(7);
+  screens.begin(played, sights.Sights(played->place()), [size = fun() { nil }], false);
+  var hero = played.game.hero;
+  fun lines(life, time) {
+    hero.hp = life;
+    played.game.loop.acts += 1;
+    screens.draw(time, nil);
+    return [widgets.edge("part"), widgets.edge("front")];
+  }
+  var calm = lines(hero.maxHp, 0);
+  var beaten = lines(1, 0);
+  var between = lines(1, 0.3);
+  assert(same(calm, [palette.slate1, palette.slate3]) and same(calm, lines(hero.maxHp, 0.3)), "the lines are %(calm) without a heart to be heard");
+  assert(same(between, [palette.red1, palette.red2]) and same(beaten, [palette.red2, palette.red3]), "the lines are %(beaten) at a beat and %(between) after it");
+  assert(same(lines(0, 0), calm), "the heart of the dead is seen");
+  hero.hp = 1;
+  screens.show([mode = "title", cursor = 0]);
+  assert(screens.heard() == nil, "a heart beats on the title");
+  screens.show(nil);
 }
 
 // A press on a part is none of the map's, on whatever cell of it.

@@ -75,9 +75,4 @@ def fire(seconds=7, crackles=12):
     return [voice(noise, " ".join(out))]
 
 
-def heart(seconds=0.6):
-    """The hero's own, when little life is left: one beat a loop, a hundred a minute."""
-    return [voice(HOLLOW, "A3~A2*6@15>5 -*6 A3~A2*7@11>2"), voice(noise, "A7*3@12>4 -*9 A7*3@9>2")]
-
-
-PLACES = {"hum": (hum, 8), "drips": (drips, 17), "water": (water, 11), "wind": (wind, 13), "leaves": (leaves, 9), "fire": (fire, 7), "heart": (heart, 0.6)}
+PLACES = {"hum": (hum, 8), "drips": (drips, 17), "water": (water, 11), "wind": (wind, 13), "leaves": (leaves, 9), "fire": (fire, 7)}

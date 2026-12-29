@@ -829,6 +829,13 @@ fun drawPointer(view, state, at, shot) {
 // leads to.
 fun apart() { menu != nil and (SCREENS[menu.mode].apart == true or menu.from == "title") }
 
+// The world that is heard, and whose hero's heart shows on the frames: none on a screen
+// apart or while a saved game is caught up with, and whoever has won is out of there.
+fun heard() {
+  var state = current->state();
+  return if not apart() and not state.restoring and not state.won { now() };
+}
+
 // The screen in front.
 fun drawFront() {
   var front = SCREENS[menu.mode];
@@ -888,7 +895,8 @@ fun draw(time, simulation) {
   var pointer = pointed();
   eye.follows(now(), views.now(), if aims() { menu } else { whose() }, seen, lower);
   screen.clear();
-  widgets.begin(mouse);
+  var world = heard();
+  widgets.begin(mouse, if world != nil { sounds.beat(world, time) });
   if not apart() { drawGame(time, state, pointer); }
   if menu != nil and not aims() { drawFront(); }
   drawWait(state, simulation);
@@ -959,4 +967,4 @@ fun hover(x, y) {
 // moves again.
 fun unpoint() { mouse = nil; }
 
-return [= begin, front, show, apart, titled, ended, settle, playing, key, click, hold, drag, dragging, pointed, slide, hover, unpoint, draw, monkey];
+return [= begin, front, show, apart, heard, titled, ended, settle, playing, key, click, hold, drag, dragging, pointed, slide, hover, unpoint, draw, monkey];

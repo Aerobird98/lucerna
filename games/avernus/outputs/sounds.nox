@@ -22,7 +22,7 @@ def SOUNDS = [
   smash = ["break", 0.5], shatter = ["shatter", 0.5], shoot = ["shoot", 0.5], read = ["read", 0.5],
   pod = ["pod", 0.5], notices = ["notice", 0.5], howl = ["howl", 0.5], roar = ["roar", 0.65], caws = ["caw", 0.4],
   throw = ["throw", 0.45], fire = ["fire", 0.45], drink = ["drink", 0.45],
-  miss = ["miss", 0.4], eat = ["eat", 0.4], splashes = ["splash", 0.35], squelches = ["squelch", 0.3], rustles = ["rustle", 0.3], scratches = ["scratch", 0.35], hisses = ["hiss", 0.45],
+  beats = ["heart", 0.5], miss = ["miss", 0.4], eat = ["eat", 0.4], splashes = ["splash", 0.35], squelches = ["squelch", 0.3], rustles = ["rustle", 0.3], scratches = ["scratch", 0.35], hisses = ["hiss", 0.45],
   door = ["door", 0.3]  // Heard most of all.
 ];
 
@@ -32,7 +32,7 @@ def LOOPS = [
   sounds = [
     hum = ["loop-hum", 0.2], drips = ["loop-drips", 0.2], water = ["loop-water", 0.2],
     wind = ["loop-wind", 0.2], leaves = ["loop-leaves", 0.2],
-    fire = ["loop-fire", 0.4], heart = ["loop-heart", 0.5]
+    fire = ["loop-fire", 0.4]
   ],
   music = [
     title = ["tune-title", 0.6], death = ["tune-death", 0.6], win = ["tune-win", 0.6],
@@ -54,8 +54,9 @@ def FADE = 1;  // Seconds what is heard takes to become otherwise.
 def UNDER = [[3, "upper"], [6, "middle"], [99, "lower"]];
 
 // How many times as high the last level sounds as the first: a pure fifth
-// lower, a semitone a level, and as much slower.
+// lower, a semitone a level, and as much slower. And how high a level does.
 def SINK = 2 / 3;
+fun height(place) { SINK ** ((place.depth - 1) / (place.depths - 1)) }
 // And how high what a creature does sounds, by its health when whole: a
 // fourth higher from a small one, a fifth lower from a big one.
 def SIZES = [[8, 4 / 3], [20, 1], [999, 2 / 3]];
@@ -90,42 +91,33 @@ fun setVolumes(kept) {
 
 // What is heard again and again where the hero is, as the game's world
 // says it, and how much of each: the place, what is near it there (fire,
-// deep water), its own heart when little life is left (rules.pace.heard),
-// and the tune of the depth.
+// deep water: rules.pace.heard), and the tune of the depth.
 fun around(world) {
   var place = world.facts.place;
   var near = world.facts.near;
-  var hero = world.facts.self;
   var heard = rules.pace.heard;
   var mix = clone(PLACES[place.mood]);
   if near.fire != nil { mix.fire = 1 - near.fire / heard.fire; }
   if near.water != nil { mix.water = math.max(mix.water or 0, 1 - near.water / heard.water); }
-  if 0 < hero.hp <= hero.maxHp * heard.heart { mix.heart = 1; }
   mix[within(UNDER, place.depth)] = 1;
   return mix;
 }
 
+// How far the hero's heart is into a beat at a time in seconds: from 0 to 1,
+// or nil as long as it is not heard, for it is when little life is left
+// (rules.pace.heard). Each beat is heard here and seen on the frames
+// (widgets.edge), by this one clock.
+def BEAT = 0.6;  // Seconds from one to the next on the first level.
+fun beat(world, time) {
+  var hero = world.facts.self;
+  if hero.hp <= 0 or hero.hp > hero.maxHp * rules.pace.heard.heart { return nil; }
+  return time * height(world.facts.place) / BEAT % 1;
+}
+
 var pitch = 1;      // How high all sounds now,
 var playing = [=];  // how loud each loop was last asked to be,
-var struck = [=];   // and what was heard since the last frame.
-
-// What is heard from this frame on, again and again: what is around the
-// hero (nil: nothing is), or in its place the tune of a screen that has
-// one. Asked for every frame, it only does something for what changes.
-fun surround(world, tune) {
-  struck = [=];
-  var place = if world != nil { world.facts.place };
-  var high = if place == nil { 1 } else { SINK ** ((place.depth - 1) / (place.depths - 1)) };
-  var mix = if tune != nil { [(tune) = 1] } else if world != nil { around(world) } else { [=] };
-  for group, loops in LOOPS {
-    for name, [file, loudness] in loops {
-      var volume = (mix[name] or 0) * loudness * loud[group] / 100;
-      if volume != playing[name] or high != pitch { sound.loop("sounds/%(file).wav", volume, FADE, high); }
-      playing[name] = volume;
-    }
-  }
-  pitch = high;
-}
+var struck = [=];   // what was heard since the last frame,
+var beaten = nil;   // and how far the heart was into its beat in that.
 
 // What is heard of an event: the file, how loud and how high it plays;
 // nil if nothing is.
@@ -145,4 +137,25 @@ fun hear(name, about) {
   sound.play("sounds/%(one[0]).wav", one[1], one[2]);
 }
 
-return [= surround, around, heard, hear, SOUNDS, PLACES, LOUD, quieter, volumes, setVolumes];
+// What is heard from this frame on, again and again: what is around the
+// hero (nil: nothing is), or in its place the tune of a screen that has
+// one. Asked for every frame, at its time in seconds, it only does something
+// for what changes.
+fun surround(world, tune, time) {
+  struck = [=];
+  var high = if world == nil { 1 } else { height(world.facts.place) };
+  var mix = if tune != nil { [(tune) = 1] } else if world != nil { around(world) } else { [=] };
+  for group, loops in LOOPS {
+    for name, [file, loudness] in loops {
+      var volume = (mix[name] or 0) * loudness * loud[group] / 100;
+      if volume != playing[name] or high != pitch { sound.loop("sounds/%(file).wav", volume, FADE, high); }
+      playing[name] = volume;
+    }
+  }
+  pitch = high;
+  var at = if world != nil { beat(world, time) };
+  if at != nil and beaten != nil and at < beaten { hear("beats", [=]); }
+  beaten = at;
+}
+
+return [= surround, around, beat, heard, hear, SOUNDS, PLACES, LOUD, quieter, volumes, setVolumes];
