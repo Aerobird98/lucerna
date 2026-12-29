@@ -81,7 +81,17 @@ fun testACreatureFeltFromAfarIsThereUnseen() {
   stats.afflict(g.hero, "telepathic", 10);
   g->look();
   var felt = things(scene.seen(g), "monster");
-  assert(#felt == 1 and felt[0].breed == "jackal" and not felt[0].seen, "the creature felt is not known as felt");
+  assert(#felt == 1 and felt[0].breed == "jackal" and not felt[0].seen and felt[0].mind == "unaware" and felt[0].hp == nil, "the creature felt is not known as felt");
+  // Pointed at, it is told as that, and it is the same one once it is in sight.
+  var eye = scene.eye(g);
+  assert(texts.say(eye->describe(g, ..far)) == "You sense a jackal there. It has not noticed you.", "it is told as %(texts.say(eye->describe(g, ..far)))");
+  var id = things(eye->update(g), "monster")[0].id;
+  var one = g.monsters[0];
+  one.x = g.hero.x + 2;
+  one.y = g.hero.y;
+  g->look();
+  var seen = things(eye->update(g), "monster")[0];
+  assert(seen.seen and seen.id == id, "in sight it is another: %(seen.id), not %(id)");
 }
 
 fun testACreatureInAnothersShapeIsThatOther() {
@@ -579,8 +589,8 @@ fun testAStepIsHarmOnlyToWhomItHarms() {
 }
 
 // What is aimed goes by what it is: it stops at a door, at whom it meets
-// first and at its reach, or goes on through; and it is said whether the
-// game would take it.
+// first and at its reach, or goes on through; and it is said what ends it, and
+// why the game would not take it.
 fun testTheWayOfWhatIsAimedIsHowItFlies() {
   var g = scene.alone(3);
   var hero = g.hero;
@@ -590,10 +600,12 @@ fun testTheWayOfWhatIsAimedIsHowItFlies() {
   var one = scene.eye(g);
   var shot = fun(dx, does = "throw", what = 0) { one->shot(g, hero.x + dx, hero.y, does, what) };
   var far = rules.combat.throwRange;
-  assert(#shot(12).cells == 12 and shot(12).reached == far and shot(3).reached == 3 and shot(3).fits, "a throw does not go as far as one does");
-  assert(#shot(0).cells == 0 and not shot(0).fits, "a throw at the hero's own cell is taken");
+  assert(#shot(12).cells == 12 and shot(12).reached == far and shot(12).ends == "far", "a throw does not end where one does: %(shot(12).reached) %(shot(12).ends)");
+  assert(shot(3).reached == 3 and shot(3).ends == nil and shot(3).why == nil, "a throw near by does not get there");
+  assert(#shot(0).cells == 0 and shot(0).why.key == "message.command.where", "a throw at the hero's own cell is taken");
   scene.put(g, "rat", hero.x + 3, hero.y);
-  assert(shot(6).reached == 3 and shot(6).met.breed == "rat" and shot(6).fits, "it does not end at the rat: %(shot(6).reached) %(shot(6).fits)");
+  assert(shot(6).reached == 3 and shot(6).met.breed == "rat" and shot(6).ends == "meets" and shot(6).why == nil, "it does not end at the rat: %(shot(6))");
+  assert(shot(3).ends == nil, "at the rat itself it is said to end before");
   // Each by its own bolt, once it is known.
   var place = fun(key) { hero.backpack->find(g->give(hero, items.Item(key))) };
   var flames = place("flamestaff");
@@ -602,13 +614,17 @@ fun testTheWayOfWhatIsAimedIsHowItFlies() {
   assert(shot(9, "use", flames).reached == 9, "an unknown staff says how far it goes");
   g.lore->learn("flamestaff");
   assert(shot(9, "use", flames).reached == items.BOLTS.flames.reach, "flames go %(shot(9, "use", flames).reached) steps");
+  // (They go on through whom they meet.)
+  scene.put(g, "rat", hero.x + 2, hero.y);
+  assert(shot(9, "use", flames).ends == "far" and shot(9).ends == "meets", "flames end at the first they meet");
+  scene.clear(g);
   // A closed door stops all of it, and one beside the hero lets nothing go.
   map->setTile(hero.x + 2, hero.y, level.DOOR);
   g->look();
-  assert(shot(4).reached == 1 and shot(4).fits, "it goes through a door");
+  assert(shot(4).reached == 1 and shot(4).ends == "stopped" and shot(4).why == nil, "it goes through a door");
   map->setTile(hero.x + 1, hero.y, level.DOOR);
   g->look();
-  assert(shot(4).reached == 0 and not shot(4).fits, "it goes off into a door beside the hero");
+  assert(shot(4).reached == 0 and shot(4).why.key == "message.item.noShot", "it goes off into a door beside the hero");
 }
 
 // The way shown goes where the hero knows a way; to a cell it does not

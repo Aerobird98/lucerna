@@ -26,8 +26,7 @@ def ASKED = [
     var where = told->cell(rest);
     if where == nil or where[2] != #rest { return [texts.get("prose.whatTakes")]; }
     var [x, y] = where[:2];
-    var shot = told->shot(current->shot(x, y, "throw"));
-    return (told->creature(x, y) or [texts.say(current->describe(x, y))]) .. (if shot == nil { [] } else { [shot] });
+    return (told->creature(x, y) or [texts.say(current->describe(x, y))]) .. [told->shot(current->shot(x, y, "throw"))];
   },
   // The whole of a list, or the one of it that is named: where there is
   // no such one, the list.
@@ -47,10 +46,7 @@ def ASKED = [
     if one != nil {
       return [texts.capital(feats[one].name)] .. (for [text, _] in wording.deedSays(feats[one], at(one)) { text });
     }
-    var bright = fun(i) { feats[i].done or (at(i) != nil and at(i).now) };
-    return [wording.deedsDone(feats)] .. (for i, deed in feats {
-      texts.fill("prose.keyed", [key = i, line = if bright(i) { wording.deedLine(deed, at(i)) } else { texts.fill("prose.dim", [line = wording.deedLine(deed, at(i))]) }])
-    });
+    return [wording.deedsDone(feats)] .. (for i, deed in feats { texts.fill("prose.keyed", [key = i, line = wording.deedLine(deed, at(i))]) });
   },
   // The numbers of this game and of all: the groups, or the rows of one.
   numbers = fun(told, current, rest, view) {

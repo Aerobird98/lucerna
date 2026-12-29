@@ -7,7 +7,6 @@
 
 import math;
 import rl;
-import core.rules;
 import core.texts;
 import outputs.wording;
 
@@ -45,6 +44,9 @@ def OVER = [
 
 // How many steps one cell is from another.
 fun far(dx, dy) { math.max(math.abs(dx), math.abs(dy)) }
+
+// Whether a thing is a creature only felt from afar.
+fun felt(thing) { thing.kind == "monster" and not thing.seen }
 
 // The way from one cell towards another, as a line names it.
 fun toward(dx, dy) {
@@ -362,11 +364,11 @@ class Prose {
 
   // What there is around to name, each [thing, key, name]: what it is and
   // where, the key it is known again by, and its name as a line. The
-  // creatures in sight, the things known to lie about, the places, and
-  // the ways out of the room that are none of those.
+  // creatures in sight or felt from afar, the things known to lie about, the
+  // places, and the ways out of the room that are none of those.
   fun nameable(self, hero) {
     var w = self.world;
-    var all = for thing in w.things if thing.kind == "monster" and thing.seen {
+    var all = for thing in w.things if thing.kind == "monster" {
       [= thing, key = "monster %(thing.id)", name = texts.the(thing.name)]
     };
     all ..= for thing in w.things if thing.kind == "item" { [= thing, key = "item %(thing.key) %(thing.x) %(thing.y)", name = thing.name] };
@@ -411,7 +413,9 @@ class Prose {
   fun lineOf(self, one, hero) {
     var thing = one.thing;
     var how = [];
-    if thing.kind == "monster" {
+    if felt(thing) {
+      how->push(texts.get("common.mind.%(thing.mind)"));
+    } else if thing.kind == "monster" {
       how->push(texts.fill("prose.life", [hp = thing.hp, maxHp = thing.maxHp]));
       if thing.mind != "asleep" { how->push(texts.get("common.mind.%(thing.mind)")); }
       how ..= for condition in thing.conditions { wording.lasts(condition) };
@@ -420,8 +424,9 @@ class Prose {
     return self->numbered(one, whereabouts(thing.x - hero.x, thing.y - hero.y), more);
   }
   fun numbered(self, one, where, more = "") {
-    var sleeps = one.thing.mind == "asleep";
-    return texts.fill("prose.numbered", [number = one.number, line = texts.line(if sleeps { "prose.sleeps" } else { "prose.thing" }, [= name = one.name, where, more])]);
+    var thing = one.thing;
+    var how = if felt(thing) { "prose.felt" } else if thing.mind == "asleep" { "prose.sleeps" } else { "prose.thing" };
+    return texts.fill("prose.numbered", [number = one.number, line = texts.line(how, [= name = one.name, where, more])]);
   }
 
   // How far each way is free, in words: the ways with an end known, and
@@ -476,8 +481,9 @@ class Prose {
     var listed = for one in all if not under(one) { one };
     self->number(listed);
     listed->sort(fun(a, b) { a.number < b.number });
+    // (Of one only felt a look says where it is by now: it is no news.)
     var named = for one in listed {
-      one .. [line = self->lineOf(one, hero), moves = one.thing.kind == "monster", steps = far(one.thing.x - hero.x, one.thing.y - hero.y)]
+      one .. [line = self->lineOf(one, hero), moves = one.thing.kind == "monster" and one.thing.seen, steps = far(one.thing.x - hero.x, one.thing.y - hero.y)]
     };
     var below = for one in all if under(one) { texts.words(texts.line("prose.under", [name = one.name])) };
     var reaches = self->reaches(hero);
@@ -485,7 +491,7 @@ class Prose {
       depth = place.depth,
       here = texts.fill("prose.here", [depth = place.depth, depths = place.depths, hp = hero.hp, maxHp = hero.maxHp]),
       notes = self->notes(hero) .. (for line in below { [= key = line, line] }),
-      // The creatures first, then the rest, each by its number.
+      // The creatures in sight first, then the rest, each by its number.
       named = (for one in named if one.moves { one }) .. (for one in named if not one.moves { one }),
       ways = self->ways(reaches),
       // What the ways are known again by: the ground alone, so that a
@@ -513,8 +519,8 @@ class Prose {
     if was == nil or now.here != was.here { lines->push([now.here, "here"]); }
     var noted = for note in if was == nil { [] } else { was.notes } { note.key };
     for note in now.notes if note.key not in noted { lines->push([note.line, "note"]); }
-    var told = [=];
-    for one in if was == nil { [] } else { was.named } { told[one.key] = one.line; }
+    var had = [=];
+    for one in if was == nil { [] } else { was.named } { had[one.key] = one; }
     var here = for one in now.named { one.key };
     for one in if was == nil or was.depth != now.depth { [] } else { was.named } if one.moves and one.key not in here { lines->push([self->numbered(one, texts.get("prose.gone")), "thing"]); }
     var still = (for one in now.named if not one.moves { one.steps })->sort();
@@ -525,7 +531,8 @@ class Prose {
         far += 1;
         continue;
       }
-      if told[one.key] == nil or (one.moves and one.line != told[one.key]) { lines->push([one.line, "thing"]); }
+      var old = had[one.key];
+      if old == nil or ((one.moves or old.moves) and one.line != old.line) { lines->push([one.line, "thing"]); }
     }
     if far > 0 { lines->push([texts.fill("prose.farther", [count = far, look = texts.get("prose.ask.look"), all = texts.get("prose.word.all")]), "note"]); }
     if was == nil or now.ground != was.ground { lines->push([now.ways, "ways"]); }
@@ -598,17 +605,17 @@ class Prose {
   }
 
   // The kinds of things there are to know, each by its number: those
-  // known, and how many more there are; `whole`, all of them, those not
-  // known marked. And one of them: what it does, if that is known.
+  // known, and how many more there are; `whole`, all of them, those
+  // known said to be. And one of them: what it does, if that is known.
   fun kinds(self, whole) {
     var all = wording.fact(self.world, "kinds");
     var lines = [wording.kindsKnown(self.world)];
     var rest = 0;
     for i, one in all {
-      if one.known {
+      if whole {
+        lines->push(texts.fill("prose.keyed", [key = i, line = wording.kindLine(one)]));
+      } else if one.known {
         lines->push(texts.fill("prose.keyed", [key = i, line = one.name]));
-      } else if whole {
-        lines->push(texts.fill("prose.keyed", [key = i, line = texts.fill("prose.dim", [line = one.name])]));
       } else {
         rest += 1;
       }
@@ -623,14 +630,8 @@ class Prose {
   }
 
   // What a throw at a cell would do (Percept.shot), in a sentence: whether
-  // it gets there, and whom it meets first on its way. Nil for the hero's
-  // own cell.
-  fun shot(self, shot) {
-    if #shot.cells == 0 { return nil; }
-    if shot.reached == #shot.cells { return texts.get("prose.shot.clear"); }
-    if shot.met != nil { return texts.fill("prose.shot.meets", [name = texts.the(shot.met.name)]); }
-    return texts.get(if shot.reached < rules.combat.throwRange { "prose.shot.stopped" } else { "prose.shot.far" });
-  }
+  // it gets there, or what keeps it.
+  fun shot(self, shot) { wording.short(shot, texts.get("prose.throw")) or texts.get("prose.clear") }
 
   // All that was said in the game, oldest first.
   fun log(self) {

@@ -24,6 +24,7 @@ It is played with no picture at all, so nothing said and nothing typed has the n
 What there is to go to has a number:
 
 - the creatures in sight (each with its life and what is on it),
+- those only sensed from afar, with telepathy,
 - the things known to lie about,
 - the stairs once known,
 - the doors, chests and altars in sight,
@@ -64,6 +65,7 @@ After a command only what is not as it was last told is written.
 A thing keeps its number for as long as it is there.
 So only what is new and the creatures that are elsewhere now are said again.
 So is what is on the hero when it is another thing.
+Where one only sensed is by now, a look says.
 
 What the place is like and what is heard near (fire, water) are said with it.
 A game that has ended is told as the ending screen tells it, and the view goes on answering.

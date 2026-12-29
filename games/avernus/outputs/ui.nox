@@ -32,8 +32,8 @@ fun pack(world, menu, at) {
   var weight = wording.burden(world);
   var under = [weight.line, if weight.burdened { palette.gold3 } else { palette.indigo2 }];
   // One to choose for another works with it (fits, of the world).
-  var entries = for slot, item in carried { [wording.packLine(item), menu.scroll == nil or slot in carried[menu.scroll].fits] };
-  widgets.list(menu, at, title, under, entries, texts.get("pack.empty"));
+  var entries = for slot in if menu.scroll == nil { range(#carried) } else { carried[menu.scroll].fits } { [wording.packLine(carried[slot]), true] };
+  widgets.list(menu, at, title, under, entries, if menu.scroll == nil { texts.get("pack.empty") } else { texts.get("pack.none") });
 }
 
 // What the hero knows of them: the kinds, those known bright;
@@ -46,7 +46,7 @@ fun known(world, menu, at) {
     widgets.card(menu, at, texts.capital(one.name), [[wording.kindSays(one), palette.grey2]], []);
     return;
   }
-  widgets.list(menu, at, wording.kindsKnown(world), nil, for one in all { [one.name, one.known] });
+  widgets.list(menu, at, wording.kindsKnown(world), nil, for one in all { [wording.kindLine(one), one.known] });
 }
 
 // The moves' screens, as the pack's are: their list (those kept ready
@@ -68,7 +68,7 @@ fun moves(world, menu, at) {
   }
   var title = if menu.mode == "instead" { texts.get("moves.insteadOf") } else { texts.get("moves.title") };
   var under = [wording.moveSlots(world), palette.indigo2];
-  var entries = for one in known.all { [wording.moveLine(one), if menu.mode == "instead" { one.slot != nil } else { one.known }] };
+  var entries = for one in known.all if menu.mode != "instead" or one.slot != nil { [wording.moveLine(one), one.known] };
   widgets.list(menu, at, title, under, entries, texts.get("moves.none"));
 }
 
@@ -265,15 +265,17 @@ fun controls(menu, at) {
 }
 
 // The commands while the hero aims or looks around, in the place of those of
-// the map; and what is told then: what flies, and what is on the cell.
+// the map; and what is told then: what flies, or why it would not get there
+// (`shot`: Percept.shot), and what is on the cell.
 fun aimCommands(menu) {
   fun one(command, sign, name) { [name, widgets.does(command), sign, name, widgets.hinted("aim", command)] }
   return [one("confirm", if menu.does == "look" { ">" } else { "σ" }, texts.get("aim.%(menu.does).go")), one("next", "!", texts.get("aim.next")), one("back", "←", texts.get("common.back"))];
 }
-fun aiming(world, menu, seen) {
+fun aiming(world, menu, shot, seen) {
   if menu.does == "look" { return seen; }
   var what = if menu.does == "move" { wording.move(world, "key", menu.what) } else { wording.fact(world, "pack")[menu.what] };
-  return texts.fill("aim.%(menu.does).how", [what = what.name]) .. " " .. seen;
+  var fails = wording.short(shot, if menu.does == "move" { texts.form(what.name, "the") } else { what.name });
+  return texts.sentences([fails or texts.fill("aim.%(menu.does).how", [what = what.name]), seen]);
 }
 
 // The whole message log, newest first, in pages (see box).

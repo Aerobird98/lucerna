@@ -3,6 +3,7 @@
 import outputs.layout;
 import outputs.widgets;
 import outputs.ui;
+import outputs.wording;
 import core.numbers;
 import core.texts;
 import math;
@@ -115,4 +116,36 @@ fun testTheNumbersNameWhatEndedMostGames() {
   ui.numbers([mode = "numbers", group = 0, page = 0], [most = frame.cols - 4], numbers.groups(nil, [=], ended), false);
   var shown = scene.written();
   assert("jackal" in shown and "eel" not in shown, "the numbers do not name what ended most games");
+}
+
+// What a brighter line tells is in its words too: which deeds were ever done, and
+// which kinds of things the hero knows.
+fun testALineSaysWhatItsColorDoes() {
+  var line = fun(done, now = nil, count = nil) {
+    wording.deedLine([= name = "Halfway down", done], if now != nil { [= now, progress = if count != nil { [= count, of = 9] }] })
+  };
+  assert(line(false) == "Halfway down" and line(true) == "Halfway down (done)", "%(line(false)), %(line(true))");
+  assert(line(true, true) == "Halfway down (done in this game)", line(true, true));
+  assert(line(false, false, 3) == "Halfway down (3 of 9 in this game)" and line(true, false, 3) == "Halfway down (done, 3 of 9 in this game)", line(true, false, 3));
+  assert(wording.kindLine([name = "a potion of life", known = true]) == "a potion of life (known)");
+  assert(wording.kindLine([name = "a potion of life", known = false]) == "a potion of life");
+}
+
+// So is what the way of a shot does: why it would not get there, or why the game
+// would not take it; what is aimed alone where it would.
+fun testAimingSaysWhyAShotDoesNotGetThere() {
+  var g = scene.alone(3);
+  var hero = g.hero;
+  hero.moves = ["lunge"];
+  hero.slots = ["lunge"];
+  scene.put(g, "rat", hero.x + 2, hero.y);
+  g->look();
+  var eye = scene.eye(g);
+  var world = eye->update(g);
+  var told = fun(dx, does = "throw", what = 0) { ui.aiming(world, [= does, what], eye->shot(g, hero.x + dx, hero.y, does, what), "There.") };
+  assert(told(2) == "Throwing a dagger. There." and told(3) == "A dagger would meet the rat first. There.", "%(told(2)) %(told(3))");
+  assert(told(0) == "Where? Pick a spot first. There.", told(0));
+  assert(told(2, "move", "lunge") == "Aiming your lunge. There." and told(3, "move", "lunge") == "The lunge would meet the rat first. There.", told(3, "move", "lunge"));
+  assert(told(1, "move", "lunge") == "You cannot lunge there. There.", told(1, "move", "lunge"));
+  assert(told(3, "look") == "There.", "looking around says what is aimed");
 }

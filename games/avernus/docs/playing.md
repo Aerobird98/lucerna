@@ -37,7 +37,9 @@ A click on that is one on the creature.
 A click on the level, the hero or a creature in the sidebar tells more of it, and one on the messages shows them all.
 Your own sheet says what your armour and your stealth do, and so does it of whatever is on you.
 That of a creature says how likely each of you is to hit the other, and in about how many turns the fight ends.
-While you aim or look around, one on a creature there puts the cursor on it.
+
+While you aim or look around, a click on a creature in the sidebar puts the cursor on it.
+What you aim says why it would not get there: it is too far, or something or someone is in the way.
 What stands around an open screen can be clicked too: the screen makes way for it.
 
 What the mouse drags is moved, as two fingers move it, until the hero goes on.

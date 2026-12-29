@@ -74,6 +74,8 @@ What a game of this repository shows has to be easy to read, and it is measured.
 The measure is the contrast of two colours as [WCAG 2](https://www.w3.org/TR/WCAG22/#contrast-minimum) counts it.
 It goes from 1 to 1 (the same) to 21 to 1 (black and white).
 
+- Nothing is told by colour alone, nor by sound alone: a word, a sign or a shape says it too.
+  A line of a list that is brighter because it is done says that it is done.
 - Text is 4.5 to 1 or more against what is behind it.
   Text is the messages, the sidebar, the screens, the hints and what is written on a button.
 - A glyph on the level and a picture of the interface (an icon, a controller's button) is 3 to 1 or more.
