@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.270.0 (2026-12-29)
+
+- A creature in sight but out of the picture has its letter at the edge, with an arrow, in both views; a press there is one on the creature.
+
 ## 0.269.0 (2026-12-29)
 
 - The sidebar and the text mode also say when a creature is unaware of you, lets you be or hunts others.
