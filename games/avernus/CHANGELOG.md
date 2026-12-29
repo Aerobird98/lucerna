@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.271.0 (2026-12-29)
+
+- A key held down stops for 0.4 seconds as a creature comes in sight, so that it no longer leads on to it, but not in a fight.
+
 ## 0.270.0 (2026-12-29)
 
 - A creature in sight but out of the picture has its letter at the edge, with an arrow, in both views; a press there is one on the creature.

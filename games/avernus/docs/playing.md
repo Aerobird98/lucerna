@@ -12,6 +12,7 @@ The D-pad steps over them, A presses the one in focus and B leaves them.
 Move with `w`, `a`, `s` and `d`, aslant with `q`, `e`, `z` and `c` around them, and wait a turn with `x`.
 Move into a monster to attack it.
 Shift and a direction runs.
+A key held down stops for a moment as a creature comes in sight, but not in a fight.
 
 A click walks there or attacks: it is for what shows there, not for the ground behind it.
 The walk ends with what a step there does: a chest opened, a thing taken off an altar.
