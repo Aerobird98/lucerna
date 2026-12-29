@@ -19,11 +19,7 @@ fun receive(game) {
   for monster in game.exiles {
     var at = chance.tried(rules.levels.spawnTries * 4, fun() { game.level->anywhere(game.dice) }, fun(at) { game->vacant(..at) and game.level->common(..at) });
     if at == nil { continue; }
-    monster.x = at[0];
-    monster.y = at[1];
-    monster.away = false;
-    monster.asleep = false;
-    monster.submerged = false;  // (On dry land.)
+    monster->come(..at);
     game->add(monster);
   }
   game.exiles = [];

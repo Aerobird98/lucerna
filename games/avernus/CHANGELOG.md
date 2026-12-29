@@ -4,6 +4,11 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.278.0 (2026-12-30)
+
+- Whoever hunts you comes down the stairs after you, as much later as it was behind, so the stairs are no way out of a fight.
+- No one jumps after you into a chasm, and whoever sleeps, runs or does not know of you stays where it is.
+
 ## 0.277.0 (2026-12-30)
 
 - With a quarter of your life or less left, the frames around everything on the screen turn red and flare up at each beat of your heart.
