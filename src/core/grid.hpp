@@ -19,8 +19,10 @@ struct Cell {
     Color fg = kWhite;
     Color bg = kBlack;
     // No ground of its own: what is drawn under the grid shows (Grid::open),
-    // until a ground is painted on the cell.
+    // until a ground is painted on the cell. How brightly it does: 255 as it is
+    // drawn, less where the cell is dimmed.
     bool open = false;
+    std::uint8_t under = 255;
 
     friend bool operator==(const Cell &, const Cell &) = default;
 };
@@ -63,6 +65,10 @@ class Grid {
     // Every cell of the rectangle becomes a blank one with no ground, for a
     // picture that lies under the grid.
     void open(int x, int y, int width, int height);
+
+    // The cells of the rectangle that are inside become [light] times as bright
+    // (0 to 1), and so does what shows under the open ones.
+    void dim(int x, int y, int width, int height, double light);
 
     // Every cell becomes a space on [bg], keeping no glyph or colour.
     void clear(Color bg = kBlack);

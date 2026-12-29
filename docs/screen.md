@@ -77,6 +77,7 @@ It returns `true` if the game went back a step, and calls `debug.break()` where 
 | `screen.keyAt(place)`, `screen.placeOf(name)` | The key that is where a US keyboard has the key `place`, and the place of the key `name` (see [Keys](#keys)). |
 | `screen.lay(x, y, width, height, field, fx, fy, mask, looks, ground?)` | Draws a field over a rectangle, each cell as `looks` has it for its number. |
 | `screen.shade(x, y, width, height, light, lx, ly, mask?, least?)` | Tints the colours of a rectangle of cells by a light from `rl.light`. |
+| `screen.dim(x, y, width, height, light)` | Makes cells `light` times as bright (0 to 1), with the voxels under them. |
 
 Cells are counted from 0, from the top left.
 A glyph the font does not have is drawn as `?`.

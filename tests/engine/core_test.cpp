@@ -68,6 +68,17 @@ TEST(Grid) {
     grid.fill(-1, -1, 3, 3, U'.');
     CHECK(grid.text() == "..efg\n..\n   xy\n");
 
+    // Dimmed, the cells keep their glyphs, and an open one shows less of what is
+    // under it.
+    grid.put(1, 1, U'#', Color::fromHex(0x80ff40), Color::fromHex(0x0000ff));
+    grid.open(2, 1, 1, 1);
+    std::uint64_t bright = grid.hash(0);
+    grid.dim(0, 0, 9, 9, 0.5);
+    CHECK(grid.at(1, 1).glyph == U'#' && grid.at(1, 1).fg == Color::fromHex(0x408020) && grid.at(1, 1).bg == Color::fromHex(0x000080));
+    CHECK(grid.at(2, 1).open && grid.at(2, 1).under == 128 && grid.hash(0) != bright);
+    grid.open(2, 1, 1, 1);
+    CHECK(grid.at(2, 1).under == 255);
+
     grid.clear(Color::fromHex(0x102030));
     CHECK(grid.text().empty());
     CHECK(grid.at(4, 2).bg == Color::fromHex(0x102030));

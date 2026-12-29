@@ -68,8 +68,8 @@ def TONES = [
 fun said(line) { wording.logLine(line, widgets.label) }
 
 // The newest messages of a log, broken into lines of the width: as many as the
-// log has rows for, each whole, on a ground no longer than they are. A click on
-// them shows them all.
+// log has rows for, each whole, in a frame of their own. A click on them shows them
+// all.
 fun latest(world, x, width) {
   var rows = [];
   for line in wording.latest(world, layout.LOG)[:]->reverse() {
@@ -79,11 +79,11 @@ fun latest(world, x, width) {
     var bright = if line.age == 0 { fresh } else if line.age < 3 { recent } else { older };
     rows = (for part in lines { [part, bright] }) .. rows;
   }
+  widgets.ground(x - 1, 0, width + 2, layout.LOG + 2);
+  widgets.frame(x - 1, 0, width + 2, layout.LOG + 2, widgets.EDGE.part);
   for i, [text, tone] in rows {
-    var wide = texts.wide(text);
-    widgets.ground(x - 1, 1 + i, wide + 2, 1);
     screen.print(x, 1 + i, text, tone);
-    widgets.area(x, 1 + i, wide, widgets.does("messages"));
+    widgets.area(x, 1 + i, texts.wide(text), widgets.does("messages"));
   }
 }
 
@@ -94,7 +94,7 @@ fun latest(world, x, width) {
 //
 // The map goes on beside them and under them: they take no more of it than
 // what is written needs. So their ground comes down with the pen, from where
-// it was last to so many rows more.
+// it was last to so many rows more, and the frame around them ends there (column).
 fun ground(pen, rows) {
   widgets.ground(pen.x - 1, pen.ground, pen.inner + 2, pen.y + rows - pen.ground);
   pen.ground = pen.y + rows;
@@ -194,7 +194,8 @@ fun told(describe, pen, under, alone, whole) {
   var lines = widgets.fitted(describe, pen.inner, room);
   if alone and #lines > 0 {
     pen.y = under - #lines;
-    pen.ground = pen.y - 1;
+    pen.first = pen.y - 1;
+    pen.ground = pen.first;
   }
   for line in lines { say(pen, line, palette.grey2); }
 }
@@ -216,44 +217,56 @@ fun listed(x, y, width, per, column, commands) {
   }
 }
 
-// The commands, a block of them after the other: from the row `under` up, or
-// where the column is theirs alone from its top down. Buttons for a finger,
-// lines for keys, `per` in a row, on a ground as wide as they are. Gives the
-// row they leave the parts above them to end at.
+// The commands, a block of them after the other, in one frame: from the row `under`
+// up, or where the column is theirs alone from its top down. Buttons for a finger,
+// lines for keys, `per` in a row. Gives the row they leave the parts above them to
+// end at.
 fun offered(pen, under, per, alone, blocks) {
   var laid = layout.arranged();
-  // (There is room about the name on a button; a line has a row above it.)
-  var above = if laid.touch { 0 } else { 1 };
-  var each = (pen.inner + 2) \ per;
-  var top = if alone { pen.y } else { under };
   blocks = for block in blocks if #block > 0 { block };
-  if #blocks == 0 { return top; }
+  if #blocks == 0 { return under; }
+  // (There is room for the frame about the names on buttons; lines have a row above
+  // and under them for it.)
+  var air = if laid.touch { 0 } else { 1 };
+  var deep = for block in blocks { (#block + per - 1) \ per * laid.press };
+  var rows = 0;
+  for each in deep { rows += each; }
+  var top = if alone { pen.y + air } else { under - rows };
+  widgets.ground(pen.x - 1, top - air, pen.inner + 2, rows + 2 * air);
   // (The keys of all the blocks are in one column.)
   var hints = [];
   for block in blocks { for command in block { hints->push(command[4]); } }
   var column = math.max(4, widgets.hintColumn(hints));
-  if not alone { widgets.ground(pen.x - 1, under, pen.inner + 2, layout.FRAME.rows - under); }
-  for block in blocks {
-    var deep = (#block + per - 1) \ per * laid.press;
-    if not alone { top -= deep; }
-    widgets.ground(pen.x - 1, top - above, if #block < per { #block * each } else { pen.inner + 2 }, deep + above);
-    if laid.touch { widgets.buttons(pen.x - 1, top, each, laid.press, per, block); } else { listed(pen.x, top, pen.inner, per, column, block); }
-    if alone { top += deep; }
+  var y = if alone { top } else { under };
+  for i, block in blocks {
+    if not alone { y -= deep[i]; }
+    if laid.touch { widgets.buttons(pen.x - 1, y, (pen.inner + 2) \ per, laid.press, per, block); } else { listed(pen.x, y, pen.inner, per, column, block); }
+    if alone { y += deep[i]; }
   }
-  return top - above;
+  widgets.frame(pen.x - 1, top - air, pen.inner + 2, rows + 2 * air, widgets.EDGE.part);
+  return top - air;
 }
 
-// Parts one under the other, from the pen down to the row `under`, a
-// row between two of them, and the commands at the bottom of the column. The
-// monsters in sight leave the parts after them the rows they need, and what
-// is under the pointer takes what is left.
+// Parts one under the other, from the pen down to the row `under`, a line
+// between two of them, and the commands at the bottom of the column, all in one
+// frame. The monsters in sight leave the parts after them the rows they need, and
+// what is under the pointer takes what is left; what is looked at (`whole`) has the
+// brighter frame of what the player is at.
+//
+// The pen keeps what the frame is drawn by: the `first` row of it and the `last`,
+// the rows of the lines across it (`gaps`), and whether there is anything in it
+// (`drawn`). Columns side by side share one: they are `joined` (heads).
 fun column(world, names, pen, under, per, describe, whole, commands) {
-  if "commands" in names { under = offered(pen, under, per, #names == 1, commands); }
-  pen.ground = math.max(0, pen.y - 1);
-  var drawn = false;
+  var ends = "commands" in names;
+  if ends { under = offered(pen, under, per, #names == 1, commands); }
+  pen.first = math.max(0, pen.y - 1);
+  pen.ground = pen.first;
+  pen.gaps = [];
+  pen.drawn = false;
+  var inner = pen.inner;
   for n, name in names {
     var from = pen.y;
-    if drawn { pen.y += 1; }
+    if pen.drawn { pen.y += 1; }
     var start = pen.y;
     if name == "status" {
       status(world, pen);
@@ -264,14 +277,47 @@ fun column(world, names, pen, under, per, describe, whole, commands) {
       for later in names[n + 1:] if later != "commands" { kept += layout.needs(later, layout.arranged(), per)[0] + 1; }
       sighted(world, pen, under - kept);
     } else if name == "told" {
-      told(describe, pen, under, not drawn, whole);
+      told(describe, pen, under, not pen.drawn, whole);
     }
-    if pen.y == start { pen.y = from; } else { drawn = true; }
+    if pen.y == start {
+      pen.y = from;
+      continue;
+    }
+    if pen.drawn { pen.gaps->push(from); }
+    pen.drawn = true;
   }
-  // (A row of ground goes under the last of them too, if the column has one.)
-  if drawn and pen.ground < under {
-    pen.y = pen.ground;
-    ground(pen, 1);
+  pen.last = pen.ground;
+  if pen.joined or not pen.drawn { return; }
+  // (The row under the last of them is that of the line, which can be the upper one
+  // of the commands.)
+  pen.y = pen.last;
+  ground(pen, 1);
+  // What is looked at is the lowest, and can be wider than the others.
+  var top = if not whole or "told" not in names { pen.last } else if #pen.gaps > 0 { pen.gaps[-1] } else { pen.first };
+  var shared = ends and pen.last == under;
+  if top > pen.first { widgets.frame(pen.x - 1, pen.first, inner + 2, top - pen.first + 1, widgets.EDGE.part, "", shared); }
+  for y in pen.gaps if y < top { widgets.parting(pen.x - 1, y, inner + 2, widgets.EDGE.part); }
+  if top < pen.last { widgets.frame(pen.x - 1, top, pen.inner + 2, pen.last - top + 1, widgets.EDGE.front, "", shared and pen.inner == inner); }
+}
+
+// The columns of the head, in one frame that the log over them shares a line with,
+// a line down between two of them.
+fun heads(pens) {
+  var top = layout.LOG + 1;
+  var low = math.max(..for pen in pens { pen.last });
+  for pen in pens { widgets.ground(pen.x - 1, pen.last, pen.inner + 2, low + 1 - pen.last); }
+  widgets.frame(0, top, layout.FRAME.cols, low + 1 - top, widgets.EDGE.part);
+  widgets.parting(0, top, layout.FRAME.cols, widgets.EDGE.part);
+  pens = for pen in pens if pen.drawn { pen };
+  // (The columns of the lines between two of them, and of the edges.)
+  var downs = [0] .. (for pen in pens[1:] { pen.x - 2 }) .. [layout.FRAME.cols - 1];
+  for x in downs[1:-1] {
+    screen.fill(x, top, 1, low - top, "│", widgets.EDGE.part);
+    screen.put(x, top, "┬", widgets.EDGE.part);
+    screen.put(x, low, "┴", widgets.EDGE.part);
+  }
+  for i, pen in pens {
+    for y in pen.gaps { widgets.parting(downs[i], y, downs[i + 1] - downs[i] + 1, widgets.EDGE.part); }
   }
 }
 
@@ -303,11 +349,14 @@ fun parts(world, describe, whole, commands, replay = nil) {
   var last = frame.rows - 1;
   if #place.left > 0 { column(world, place.left, [x = 1, y = 1, inner = frame.sidebar - 2], last, 1, describe, whole, commands); }
   if #place.right > 0 { column(world, place.right, [x = frame.cols - frame.right + 1, y = 0, inner = frame.right - 2], frame.rows, 1, describe, whole, commands); }
+  var pens = [];
   for i, names in place.head {
     var left = frame.cols * i \ #place.head;
     var right = frame.cols * (i + 1) \ #place.head;
-    column(world, names, [x = left + 1, y = layout.LOG + 2, inner = right - left - 2], frame.top, 1, describe, whole, commands);
+    pens->push([x = left + 1, y = layout.LOG + 2, inner = right - left - 2, joined = true]);
+    column(world, names, pens[-1], frame.top, 1, describe, whole, commands);
   }
+  if #pens > 0 { heads(pens); }
   if #place.foot > 0 { column(world, place.foot, [x = 1, y = frame.rows - frame.foot, inner = frame.cols - 2], if replay == nil and layout.arranged().touch { frame.rows } else { last }, layout.arranged().per, describe, whole, commands); }
   if replay != nil { replayBar(replay, frame.sidebar, last, frame.width); }
 }

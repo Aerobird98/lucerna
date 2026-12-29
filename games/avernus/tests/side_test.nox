@@ -85,31 +85,40 @@ fun free(played, name) {
   return out;
 }
 
-// The map goes on beside the parts, and the hero is under none of them.
+// The map goes on under a column beside it, and the hero is under no part.
 fun testTheMapShowsWhereNoPartIs() {
   everywhere(fun(played, name) {
     var hero = played->now().facts.hero;
     var at = views.now().shown(played->now(), hero.x, hero.y);
     assert(widgets.areaAt(..at) == nil, "%(name): the hero is under a part");
-    var beside = for cell in free(played, name) if cell[0] < layout.FRAME.sidebar or cell[1] < layout.FRAME.top { cell };
-    assert(#beside > 0, "%(name): the map ends where the parts begin");
+    var beside = for cell in free(played, name) if cell[0] < layout.FRAME.sidebar { cell };
+    assert(#beside > 0 or layout.FRAME.sidebar == 0, "%(name): the map ends where the parts begin");
   });
 }
 
-// A screen stands beside the parts, or in their place where there is no room for
-// both, and the map goes on around it.
+// The cells whose area is one that `takes`.
+fun covers(takes) {
+  var out = [];
+  for y in range(layout.FRAME.rows) { for x in range(layout.FRAME.cols) if takes(widgets.areaAt(x, y)) { out->push([x, y]); } }
+  return out;
+}
+
+// A screen stands over the parts and the map, which go on around it: darker, and
+// with nothing in them to press.
 fun testTheMapGoesOnAroundAScreen() {
   everywhere(fun(played, name) {
     for mode in ["pause", "pack", "moves"] {
+      screens.show(nil);
+      screens.draw(0, nil);
+      var parts = covers(fun(key) { key != nil });
       screens.show([= mode]);
       screens.draw(0, nil);
-      var hero = for one in widgets.targets() if one.key == "do:sheet" { one };
-      if layout.arranged().cover {
-        var cells = #free(played, "%(name), %(mode)");
-        assert(#hero == 0 and 4 * cells > layout.FRAME.rows * layout.FRAME.cols, "%(name): around %(mode) are %(hero) and %(cells) cells of the map");
-      } else {
-        assert(#hero == 1, "%(name): the hero is not seen beside %(mode)");
-      }
+      var behind = covers(fun(key) { key == widgets.BEHIND });
+      assert(3 * #behind > #parts, "%(name): of %(#parts) cells of the parts %(#behind) are behind %(mode)");
+      var cells = #free(played, "%(name), %(mode)");
+      assert(10 * cells > layout.FRAME.rows * layout.FRAME.cols, "%(name): around %(mode) are %(cells) cells of the map");
+      var lines = for i in range(widgets.choices()) { widgets.choice(i) };
+      for one in widgets.targets() { assert(one.key in lines, "%(name): %(one) can be pressed behind %(mode)"); }
     }
     screens.show(nil);
   });
@@ -142,6 +151,28 @@ fun testAPartCoversWhatIsWrittenInIt() {
   });
 }
 
+// Whatever stands over the map is in a frame, but for the bar of a replay: from any
+// cell of it a line stands on each side, with nothing of the map between.
+fun testWhateverIsOverTheMapIsInAFrame() {
+  var lines = "═│─╒╕└┘├┤┬┴";
+  everywhere(fun(played, name) {
+    for mode in [nil, "look", "pack"] {
+      screens.show(if mode == "look" { pointing.look(played, played.game.monsters[-1].x, played.game.monsters[-1].y) } else if mode != nil { [= mode] });
+      screens.draw(0, nil);
+      for y in range(layout.FRAME.rows) {
+        for x in range(layout.FRAME.cols) if widgets.areaAt(x, y) != nil {
+          for step in [-1, 1] {
+            var at = x;
+            for screen.get(at, y) != nil and widgets.areaAt(at, y) != nil and (screen.get(at, y) or " ") not in lines { at += step; }
+            assert(screen.get(at, y) != nil and widgets.areaAt(at, y) != nil, "%(name), %(mode): there is no line beside %(x), %(y)");
+          }
+        }
+      }
+    }
+    screens.show(nil);
+  });
+}
+
 // A press on a part is none of the map's, on whatever cell of it.
 fun testAPressOnAPartIsNotForTheMap() {
   everywhere(fun(played, name) {
@@ -158,15 +189,13 @@ fun testAPressOnAPartIsNotForTheMap() {
   });
 }
 
-// With a screen in front a click on the bare ground of a part goes back, as
-// beside the screen anywhere.
+// With a screen in front a click on a part goes back, as beside the screen
+// anywhere.
 fun testAClickBesideAScreenGoesBack() {
   everywhere(fun(played, name) {
-    var ground = [];
-    for y in range(layout.FRAME.rows) { for x in range(layout.FRAME.cols) if widgets.areaAt(x, y) == "none" { ground->push([x, y]); } }
     screens.show([mode = "log", page = 0]);
     screens.draw(0, nil);
-    ground = for at in ground if widgets.areaAt(..at) == nil { at };
+    var ground = covers(fun(key) { key == widgets.BEHIND });
     assert(#ground > 5, "%(name): the screen is over all parts");
     for at in ground {
       screens.show([mode = "log", page = 0]);
@@ -229,7 +258,7 @@ fun testThePlaceOfTheEndIsSeen() {
         screens.draw(0, nil);
         // (Its text stands as low as it can, so all that is left free is above it.)
         var left = for y in range(layout.FRAME.top, layout.FRAME.rows) if widgets.areaAt(layout.FRAME.sidebar + layout.FRAME.width \ 2, y) == nil { y };
-        assert(#left >= 7 and left[-1] == layout.FRAME.top + #left - 1, "%(name): the rows %(left) are free after %(done) deeds");
+        assert(#left >= 7 and left[-1] == left[0] + #left - 1, "%(name): the rows %(left) are free after %(done) deeds");
         comesOut(played, game.hero, "%(name), the end after %(done) deeds");
       }
     }
@@ -280,7 +309,7 @@ fun testTheNameOnAButtonIsWhole() {
         hero.slots = hero.moves;
         played.game.loop.acts += 1;
         screens.draw(0, nil);
-        var rows = for row in scene.written()->split("\n") { " %(row) " };
+        var rows = for row in scene.written()->replace("│", " ")->split("\n") { " %(row) " };
         var from = [=];
         for block in side.sideCommands(played->world()) {
           for command in block {
@@ -418,7 +447,7 @@ fun testTheDepthIsOneRow() {
 
 // The log shows the newest messages, each of them whole and as many as it has
 // rows for, from the row on that the parts beside it begin in. One that has not
-// room enough alone ends in "...". A screen beside it leaves it as it is.
+// room enough alone ends in "...".
 fun testTheLogShowsWholeMessages() {
   fun written() {
     screens.draw(0, nil);
@@ -435,11 +464,6 @@ fun testTheLogShowsWholeMessages() {
       told->push(texts.get("message.%(key)"));
       var rows = written();
       assert(rows[0] == "" and rows[1] != "", "%(name): the log begins with %(rows[:2])");
-      if not layout.arranged().cover {
-        screens.show([mode = "pack"]);
-        assert(written()->join("|") == rows->join("|"), "%(name): beside a screen %(rows) is %(written())");
-        screens.show(nil);
-      }
       rows = for row in rows if row != "" { row };
       var last = rows->join(" ");
       if last[-3:] == "..." {

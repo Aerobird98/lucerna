@@ -4,6 +4,13 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.268.0 (2026-12-29)
+
+- Every part of the screen and every box stands in a frame, with its title in the upper line, and all the commands are in one.
+- Behind an open box the game goes dark, on a phone too, where the parts around the map vanished; a click there closes it.
+- Every box opens in the middle, above the hero, and is only as wide as its lines need.
+- What is told of the cell looked at or aimed at has a brighter frame than the other parts.
+
 ## 0.267.0 (2026-12-29)
 
 - The bat is a `v` in the tile view, for its wings, so it no longer looks like the four bloats, which are best hit from afar.

@@ -216,7 +216,7 @@ def MENUS = [
     [key = "k", sign = "ç", text = "menu.known", act = opens("known")],
     [key = "d", sign = "*", text = "menu.deeds", act = opens("deeds", [from = "pause"])],
     [key = "u", sign = "#", text = "menu.numbers", act = opens("numbers", [from = "pause"])],
-    [key = "c", sign = "╛", text = "menu.controls", act = opens("controls")],
+    [key = "c", sign = "¥", text = "menu.controls", act = opens("controls")],
     [key = "f3", sign = "≡", text = fun() { texts.fill("menu.layout", [name = texts.get("layout.%(layout.arranged().name)")]) }, act = relay],
     [key = "f8", sign = "+", text = fun() {
       var size = host.size();
@@ -226,7 +226,7 @@ def MENUS = [
       repaged();
     }],
     [key = "f6", sign = "▒", text = fun() { texts.fill("menu.view", [name = texts.get("view.%(views.chosen())")]) }, act = views.following],
-    [key = "s", sign = "┐", text = "menu.sound", act = opens("sound")],
+    [key = "s", sign = "∩", text = "menu.sound", act = opens("sound")],
     // The language can be chosen where there is more than one.
     [key = "f7", sign = "A", text = fun() { texts.fill("menu.language", [name = texts.get("language")]) }, when = fun() { #texts.ORDER > 1 }, act = settings.speakNext],
     [key = "t", sign = "«", text = "menu.toTitle", act = fun() {
@@ -301,7 +301,7 @@ fun drawDeeds(at) { ui.deeds(menu, at, saver.deeds(), if menu.from != "title" { 
 //
 // `key` gets what is left, if there is anything: the key of a line, as it is
 // written; `command` the commands a screen has of its own. `draw` puts it on
-// the screen, given where a screen goes (`at`: left, top, width, middle); the
+// the screen, given where a screen goes (`at`: see layout.room); the
 // map goes on around it. One with `commands` has them in the place of those of
 // the map, and all that is around that stays as it is.
 //
@@ -335,7 +335,7 @@ def SCREENS = [
     current->watch();
     saved = false;
     menu = nil;
-  }, draw = fun(at) { ui.seed(menu, shape.cols, shape.rows); }],
+  }, draw = fun(at) { ui.seed(menu, at); }],
   // Aiming, or looking around (pointing.aim).
   target = [list = false, command = fun(command) {
     var move = bindings.WAYS[command];
@@ -379,7 +379,7 @@ def SCREENS = [
       return;
     }
     menu = nil;
-  }, draw = fun(at) { ui.replays(menu, shape.cols, saved, gone); }],
+  }, draw = fun(at) { ui.replays(menu, at, saved, gone); }],
   pause = [key = fun(name) { choose("pause", name); }, draw = fun(at) { ui.pause(menu, at, lines("pause")); }],
   // How loud: a line chosen is a step quieter, and after off, full again.
   sound = [back = "pause", key = fun(name) {
@@ -734,7 +734,7 @@ fun click(x, y, button) {
     return;
   }
   var pressed = widgets.areaAt(x, y);
-  if pressed != nil {
+  if pressed != nil and pressed != widgets.BEHIND {
     if pressed != "none" { key(pressed); }
     return;
   }
@@ -832,9 +832,9 @@ fun apart() { menu != nil and (SCREENS[menu.mode].apart == true or menu.from == 
 // The screen in front.
 fun drawFront() {
   var front = SCREENS[menu.mode];
-  // Beside a screen, a click goes back: on the ground of what is around it as on
-  // the map.
-  if front.commands == nil { widgets.bare(); }
+  // What is around it takes no click but the one beside a screen, which goes back.
+  // (One with commands has them among the parts, which stay as they are.)
+  if front.commands == nil and not apart() { widgets.behind(); }
   front.draw(layout.room(apart()));
 }
 
@@ -865,10 +865,6 @@ fun drawGame(time, state, pointer) {
   if who != nil { view.mark(now(), who.x, who.y, palette.indigo0); }
   // The effects of the turn loop show where the view has their cells.
   if state.catching == nil { shown->draw(); }
-  // Where there is no room for both, a screen stands in the place of the parts,
-  // unless it has commands among them.
-  var own = if menu != nil { SCREENS[menu.mode].commands };
-  if menu != nil and own == nil and layout.arranged().cover { return; }
   side.latest(now(), shape.sidebar + 1, shape.width - 2);
   // What is told of that cell, by what the hero knows, in words.
   var told = if pointer != nil { texts.say(current->describe(pointer.x, pointer.y)) } else { "" };
@@ -876,6 +872,7 @@ fun drawGame(time, state, pointer) {
   // The commands: lines at the bottom of the sidebar on the desk, big
   // buttons right of the map in the hand; those of what the hero is doing, and
   // none when its game is over.
+  var own = if menu != nil { SCREENS[menu.mode].commands };
   var commands = if state.watching { side.replayCommands() } else if own != nil { [own()] } else if state.ended { [] } else { side.sideCommands(now()) };
   side.parts(now(), told, aims(), commands, if state.watching { current->replaying() });
 }

@@ -4,6 +4,7 @@ import outputs.layout;
 import outputs.widgets;
 import outputs.ui;
 import core.numbers;
+import core.texts;
 import math;
 import screen;
 import tests.scene;
@@ -47,8 +48,8 @@ fun testMoreRoomNeverShrinksAPart() {
   }
 }
 
-// A box is in the middle of the part of the grid it is given, or as near to
-// where it is wanted as its edges leave it there.
+// A box is in the middle of the part of the grid it is given, with a quarter of the
+// rows left over it, or as near to where it is wanted as its edges leave it there.
 fun testABoxKeepsToItsPartOfTheGrid() {
   layout.lay("keys", 80, 34);
   screen.open([cols = 80, rows = 34]);
@@ -56,7 +57,7 @@ fun testABoxKeepsToItsPartOfTheGrid() {
   var drawn = fun(x, y, width, count, menu, within) {
     widgets.begin(nil);
     screen.clear();
-    widgets.box([= left = x, top = y, width], for i in range(count) { ["line", 7] }, menu, false, within);
+    widgets.box([= middle = x, top = y, width], for i in range(count) { ["line", 7] }, menu, false, within);
     var on = [80, -1, 34, -1];
     for y in range(34) {
       for x in range(80) if widgets.areaAt(x, y) != nil {
@@ -66,8 +67,8 @@ fun testABoxKeepsToItsPartOfTheGrid() {
     return on->join();
   };
   var part = [left = 10, top = 5, width = 30, height = 20];
-  assert(drawn(nil, nil, 10, 4, nil, nil) == [34, 45, 14, 19]->join(), "in the middle of the grid it is at %(drawn(nil, nil, 10, 4, nil, nil))");
-  assert(drawn(nil, nil, 10, 4, nil, part) == [19, 30, 12, 17]->join(), "in the middle of a part it is at %(drawn(nil, nil, 10, 4, nil, part))");
+  assert(drawn(nil, nil, 10, 4, nil, nil) == [34, 45, 7, 12]->join(), "in the middle of the grid it is at %(drawn(nil, nil, 10, 4, nil, nil))");
+  assert(drawn(nil, nil, 10, 4, nil, part) == [19, 30, 8, 13]->join(), "in the middle of a part it is at %(drawn(nil, nil, 10, 4, nil, part))");
   assert(drawn(0, 0, 10, 4, nil, part) == [10, 21, 5, 10]->join(), "at the corner of a part it is at %(drawn(0, 0, 10, 4, nil, part))");
   // One that is too much for the part fills it, and goes on by pages.
   var menu = [page = 0];
@@ -82,8 +83,23 @@ fun testALineOfAListIsCutBetweenLetters() {
   screen.open([cols = 80, rows = 34]);
   for width in range(10, 24) {
     screen.clear();
-    widgets.box([= left = 0, top = 0, width], [["ő éő űáé öüóőú íűáőéúöü óüő a b", 7, "it", ["", nil, nil], true]]);
+    widgets.box([= width], [["ő éő űáé öüóőú íűáőéúöü óüő a b", 7, "it", ["", nil, nil], true]]);
     assert(".." in scene.written(), "at %(width) it is %(scene.written()->trim())");
+  }
+}
+
+// The place of a thing in the pack is told as the list of it has it: by its
+// letter, and its page if that is not the first.
+fun testALetterIsThatOfTheList() {
+  for input, sizes in [keys = [[80, 34], [40, 43]], finger = [[60, 30], [33, 51], [33, 73]]] {
+    for size in sizes {
+      var frame = layout.lay(input, ..size);
+      screen.open([cols = frame.cols, rows = frame.rows]);
+      widgets.begin(nil);
+      widgets.list([mode = "pack", page = 1], layout.room(false), "What you carry", ["Burden 3/12", 7], for i in range(60) { ["a thing", true] });
+      var first = widgets.picked("a");
+      assert(widgets.label(first) == texts.fill("pack.place", [letter = "a", page = 2]) and #widgets.label(first - 1) == 1, "%(input) on %(size): %(first) begins the second page, and is called %(widgets.label(first)) after %(widgets.label(first - 1))" );
+    }
   }
 }
 
@@ -96,7 +112,7 @@ fun testTheNumbersNameWhatEndedMostGames() {
   var jackal = [key = "monster.jackal.name", values = [=], form = "a"];
   var eel = [key = "monster.eel.name", values = [=], form = "a"];
   var ended = [games = 3, won = 0, deepest = 2, causes = ["monster.jackal.name" = [count = 2, by = jackal], "monster.eel.name" = [count = 1, by = eel]]];
-  ui.numbers([mode = "numbers", group = 0, page = 0], [left = 2, top = 1, width = frame.cols - 4], numbers.groups(nil, [=], ended), false);
+  ui.numbers([mode = "numbers", group = 0, page = 0], [most = frame.cols - 4], numbers.groups(nil, [=], ended), false);
   var shown = scene.written();
   assert("jackal" in shown and "eel" not in shown, "the numbers do not name what ended most games");
 }

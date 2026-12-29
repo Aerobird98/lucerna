@@ -312,6 +312,19 @@ struct Script::Screen {
         return 0;
     }
 
+    // screen.dim(x, y, width, height, light): makes a rectangle of cells darker,
+    // [light] times as bright (0 to 1), and what is drawn under them as well.
+    static int dim(NoxVM *vm, int) {
+        const Point at = cellArg(vm, 1);
+        int width = nox_check_integer(vm, 3);
+        int height = nox_check_integer(vm, 4);
+        double light = nox_check_number(vm, 5);
+        if (nox_has_error(vm)) return 0;
+        if (!(light >= 0 && light <= 1)) return nox_error_argument(vm, 5, "the light must be between 0 and 1");
+        of(vm).grid_.dim(at.x, at.y, width, height, light);
+        return 0;
+    }
+
     // screen.tile(n): the character that stands for tile n (from 0) of the
     // tiles that screen.open asked for.
     static int tile(NoxVM *vm, int) {
@@ -362,6 +375,7 @@ const NoxFunction Script::kScreen[] = {
     {"get", Screen::get, 2, 2},
     {"lay", Screen::lay, 9, 10},
     {"shade", Screen::shade, 7, 9},
+    {"dim", Screen::dim, 5, 5},
     {"tile", Screen::tile, 1, 1},
     {"display", Screen::display, 0, 0},
     {"keyAt", Screen::keyAt, 1, 1},

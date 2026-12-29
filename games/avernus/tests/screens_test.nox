@@ -163,12 +163,13 @@ def SCENES = [
   }]
 ];
 
-// What is written in the cells at the edge of the grid. (The level goes on to
-// the edge; the parts and the screens keep a cell off it.)
+// What is written in the cells at the sides of the grid and in its last row, but
+// for the lines of a frame. (The level goes on to the edge; the parts and the
+// screens have nothing but their frame there.)
 fun atTheEdge() {
   var out = [];
   for y in range(layout.FRAME.rows) {
-    for x in if y in [0, layout.FRAME.rows - 1] { range(layout.FRAME.cols) } else { [0, layout.FRAME.cols - 1] } if widgets.areaAt(x, y) != nil and (screen.get(x, y) or " ") != " " {
+    for x in if y == layout.FRAME.rows - 1 { range(layout.FRAME.cols) } else { [0, layout.FRAME.cols - 1] } if widgets.areaAt(x, y) != nil and (screen.get(x, y) or " ") not in " ═│─╒╕└┘├┤" {
       out->push("%(screen.get(x, y)) on %(x), %(y)");
     }
   }
@@ -424,10 +425,9 @@ fun testAControllerGoesOverTheButtons() {
   assert(not widgets.focused(), "the focus is not taken off");
 }
 
-// What stands around a screen (the lines of the sidebar, the log, the
-// commands) can be pressed beside it, as it can with none in front, at the
-// end of a game and in a replay too.
-fun testWhatIsInSightAroundAScreenCanBePressed() {
+// What is in sight (the lines of the sidebar, the log, the commands) can be
+// pressed, while the hero looks around, at the end of a game and in a replay too.
+fun testWhatIsInSightCanBePressed() {
   for input in ["keys", "finger"] {
     grid = GRIDS[input][0];
     arrange(input, true);
@@ -457,7 +457,7 @@ fun testWhatIsInSightAroundAScreenCanBePressed() {
         pressed += 1;
       }
     };
-    for name in [nil, "do:pack", "do:throw", "do:moves", "do:known", "do:sheet", "do:messages", "do:help", "do:look", "do:menu"] { every(name); }
+    for name in [nil, "do:look"] { every(name); }
     assert(pressed > 15, "%(pressed) presses for %(input)");
     screens.show(nil);
     game.over = true;
@@ -586,12 +586,11 @@ fun testNumbersStandInColumnsOnEveryGrid() {
         press(["do:menu", "u", "b"]);
         assert(screens.front() != nil and screens.front().mode == "numbers" and screens.front().group == 1, "the numbers of the fights are not in front");
         var frame = layout.FRAME;
-        var at = layout.room(false);
         var edge = nil;
         var rows = 0;
         for y in range(frame.rows) {
           var last = nil;
-          for x in range(at.left, at.left + at.width) if (screen.get(x, y) or " ") != " " { last = x; }
+          for x in range(frame.cols) if widgets.areaAt(x, y) not in [nil, widgets.BEHIND] and (screen.get(x, y) or " ") not in " │" { last = x; }
           if last == nil or screen.get(last, y) not in "0123456789" { continue; }
           rows += 1;
           if edge == nil { edge = last; }

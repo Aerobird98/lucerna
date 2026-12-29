@@ -135,7 +135,7 @@ bool View::draw(const Grid &grid, const Animations &animations, const std::unord
     const Atlas &atlas = *atlas_;
     float texWidth = static_cast<float>(atlas.width());
     float texHeight = static_cast<float>(atlas.height());
-    auto quad = [&](int x, int y, int slot, Color color) {
+    auto quad = [&](int x, int y, int slot, Color color, float alpha = 1.0f) {
         int first = static_cast<int>(vertices_.size());
         float x0 = static_cast<float>(left_ + x * cellSize);
         float y0 = static_cast<float>(top_ + y * cellSize);
@@ -145,7 +145,7 @@ bool View::draw(const Grid &grid, const Animations &animations, const std::unord
         float v0 = atlas.slotY(slot) / texHeight;
         float u1 = (atlas.slotX(slot) + cellSize) / texWidth;
         float v1 = (atlas.slotY(slot) + cellSize) / texHeight;
-        SDL_FColor c{color.r / 255.0f, color.g / 255.0f, color.b / 255.0f, 1.0f};
+        SDL_FColor c{color.r / 255.0f, color.g / 255.0f, color.b / 255.0f, alpha};
         vertices_.push_back({{x0, y0}, c, {u0, v0}});
         vertices_.push_back({{x1, y0}, c, {u1, v0}});
         vertices_.push_back({{x1, y1}, c, {u1, v1}});
@@ -163,7 +163,12 @@ bool View::draw(const Grid &grid, const Animations &animations, const std::unord
         }
     };
     cells([&](int x, int y, const Cell &cell) {
-        if (!cell.open) quad(x, y, 0, cell.bg);
+        // (What shows under a dimmed cell is dimmed by black over it.)
+        if (!cell.open) {
+            quad(x, y, 0, cell.bg);
+        } else if (cell.under < 255) {
+            quad(x, y, 0, kBlack, 1.0f - cell.under / 255.0f);
+        }
     });
     cells([&](int x, int y, const Cell &cell) {
         if (cell.glyph != U' ') quad(x, y, atlas.slot(cell.glyph), cell.fg);

@@ -140,7 +140,9 @@ python3 games/avernus/art/signs.py near
 5. Show it without its name to somebody who has not seen it, if there is anybody, and ask what it is.
 6. The user picks, from the picture.
    No sign of the game changes before that.
-7. What is picked goes into `SIGNS` of `tiles.py`, under a cell of `LINES` that is still free, and its character into `looks.nox`.
+7. What is picked goes into `SIGNS` of `tiles.py`, and its character into `looks.nox`.
+   Its cell is an empty one of the font, or that of a sign that the game does not use (`UNUSED`).
+   It is none of the lines of the frames, 179 to 218.
    A cell is never that of a letter: `looks_test.nox` checks it.
 
 ## What the user chose

@@ -81,32 +81,33 @@ for ink, button in ["k1", "k2", "k3", "k4", "Ji", "eK", "75", "85", "65", "15"]:
 # tiles are only the buttons of a controller, from tile 0 (see GLYPHS in
 # outputs/widgets.nox).
 #
-# Signs of our own in cells the font leaves empty, or in those of its lines
-# for frames (LINES), of which the game draws none. They are drawn as its
-# own are (one colour, 7 by 7 from the top left); the game writes them by
-# the character of the cell (code page 437) and gives them a colour.
-LINES = [cell for cell in range(179, 219) if cell not in (209, 210)]  # Those two are a table and an altar.
+# Signs of our own in cells the font leaves empty, or in those of its signs
+# that the game draws none of (UNUSED). (Its lines for frames, 179 to 218, are
+# around the parts of the screen: frame in outputs/widgets.nox.) They are drawn
+# as its own are (one colour, 7 by 7 from the top left); the game writes them
+# by the character of the cell (code page 437) and gives them a colour.
+UNUSED = {130, 141, 142, 143, 151, 155, 156, 157, 239, 241, 28, 127}
 SIGNS = {
     224: ["........", "..###...", ".##.##..", ".#...#..", ".##.##..", "..###...", "........", "........"],  # vent
     228: ["........", ".##.....", "#..#....", "#..####.", ".##..#.#", "........", "........", "........"],  # key
     # What Hauberk has no sign for, by the rule of the skill beside this
     # file (small-sign-art): the plants, and two icons of the menus.
-    179: ["........", "..###...", ".#####..", "...#....", "...#....", "........", "........", "........"],  # glowing fungus
-    180: [".#..#...", ".##.##..", "..#..#..", ".##.##..", ".#..#...", ".##.##..", "..###...", "........"],  # gillwort
-    181: ["..###...", ".#####..", ".#####..", "..###...", "...#....", "..#.....", "...#....", "........"],  # floatcap
-    182: ["........", ".##.....", "####....", "####.##.", ".##.####", "....####", ".....##.", "........"],  # puffball
-    183: ["..###...", "...#....", "##.#.##.", ".#.#.#..", "..###...", "...#....", "..###...", "........"],  # hemlock
-    184: ["..###...", ".#.#.#..", "#..#..#.", "##.#.##.", "##.#.##.", "...#....", "..###...", "........"],  # shadewort
-    185: ["#..#..#.", "........", "..###...", ".#####..", "#######.", "...#....", "..###...", "........"],  # glowcap
-    186: ["...#....", ".#.#.#..", "..###...", "#..#..#.", ".#####..", "...#....", "..###...", "........"],  # nettle
-    187: [".####...", "#.####..", "#..####.", "..#####.", "....#...", "....#...", "...###..", "........"],  # sleepcap
-    188: ["###.###.", "#..#..#.", "##.#.##.", "...#....", "...#....", "...#....", "..###...", "........"],  # swiftroot
-    189: [".#.#.#..", "..###...", "...#....", ".#####..", "#######.", ".#####..", "..###...", "........"],  # leadroot
-    190: ["........", ".#####..", "#.###.#.", "##.#.##.", "#######.", "##...##.", "........", "........"],  # the controls: a controller
-    191: ["...#....", "..##.#..", "####..#.", "####..#.", "####..#.", "..##.#..", "...#....", "........"],  # the sound: a speaker
-    192: ["........", ".###....", "#####...", "........", "....###.", "...#####", "........", "........"],  # mud: a ground, so it fills the cell
-    193: ["##.###..", "##.##.#.", "...#.##.", "###..#..", "##.#.##.", "#.##.##.", "..##....", "........"],  # and dry: plates with cracks between them
-    194: ["########", "###..###", "##....##", "#......#", "#......#", "##....##", "###..###", "########"],  # a hole in the rock: a block of wall
+    225: ["........", "..###...", ".#####..", "...#....", "...#....", "........", "........", "........"],  # glowing fungus
+    226: [".#..#...", ".##.##..", "..#..#..", ".##.##..", ".#..#...", ".##.##..", "..###...", "........"],  # gillwort
+    230: ["..###...", ".#####..", ".#####..", "..###...", "...#....", "..#.....", "...#....", "........"],  # floatcap
+    254: ["........", ".##.....", "####....", "####.##.", ".##.####", "....####", ".....##.", "........"],  # puffball
+    141: ["..###...", "...#....", "##.#.##.", ".#.#.#..", "..###...", "...#....", "..###...", "........"],  # hemlock
+    142: ["..###...", ".#.#.#..", "#..#..#.", "##.#.##.", "##.#.##.", "...#....", "..###...", "........"],  # shadewort
+    143: ["#..#..#.", "........", "..###...", ".#####..", "#######.", "...#....", "..###...", "........"],  # glowcap
+    231: ["...#....", ".#.#.#..", "..###...", "#..#..#.", ".#####..", "...#....", "..###...", "........"],  # nettle
+    151: [".####...", "#.####..", "#..####.", "..#####.", "....#...", "....#...", "...###..", "........"],  # sleepcap
+    155: ["###.###.", "#..#..#.", "##.#.##.", "...#....", "...#....", "...#....", "..###...", "........"],  # swiftroot
+    156: [".#.#.#..", "..###...", "...#....", ".#####..", "#######.", ".#####..", "..###...", "........"],  # leadroot
+    157: ["........", ".#####..", "#.###.#.", "##.#.##.", "#######.", "##...##.", "........", "........"],  # the controls: a controller
+    239: ["...#....", "..##.#..", "####..#.", "####..#.", "####..#.", "..##.#..", "...#....", "........"],  # the sound: a speaker
+    241: ["........", ".###....", "#####...", "........", "....###.", "...#####", "........", "........"],  # mud: a ground, so it fills the cell
+    28: ["##.###..", "##.##.#.", "...#.##.", "###..#..", "##.#.##.", "#.##.##.", "..##....", "........"],  # and dry: plates with cracks between them
+    127: ["########", "###..###", "##....##", "#......#", "#......#", "##....##", "###..###", "########"],  # a hole in the rock: a block of wall
     # The signs of a big beast: what it clawed, and where it lies.
     158: ["....#...", "..#.#.#.", "..#.#.#.", ".#.#.#..", ".#.#.#..", "#.#.#...", "..#.....", "........"],  # claws
     159: ["........", "........", "#.....#.", "##...##.", ".#####..", "..###...", "........", "........"],  # bed
@@ -137,7 +138,7 @@ SIGNS = {
 # Signs of the font that stand in the cells of letters, and the empty cell
 # each moves to: a letter and a sign never share a character, so the game
 # names these by the character of the new cell (looks.nox).
-MOVED = {129: 236, 130: 231, 160: 229, 161: 232, 162: 233, 163: 234, 148: 235}
+MOVED = {129: 236, 160: 229, 161: 232, 162: 233, 163: 234, 148: 235}
 
 # The buttons of a controller, in the order of GLYPHS in widgets.nox: a letter
 # of 3 by 5 pixels on a disc or a plate of 7 by 7 (the signs of a
@@ -227,7 +228,7 @@ for cell, to in MOVED.items():
     font.paste(blank, box(cell)[:2])
 for cell, rows in SIGNS.items():
     left, top = cell % 16 * S, cell // 16 * S
-    if cell in LINES:
+    if cell in UNUSED:
         font.paste(blank, (left, top))
         image.paste(blank, (left, top))
     assert all(font.getpixel((left + x, top + y))[3] == 0 or max(font.getpixel((left + x, top + y))[:3]) == 0 for x in range(S) for y in range(S)), cell
