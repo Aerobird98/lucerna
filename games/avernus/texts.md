@@ -80,4 +80,6 @@ The kind follows from the rules above, not from a choice made line by line.
 - Good news the game tells with `Game.cheered` or `Game.recovered` is green.
   That is a wound healed, a harm gone, a good condition, a move learned, an item identified.
 - A deed done and the escape are gold.
+- A hint is blue (`hints.nox`).
+  It is one sentence, in two rows of a phone's log at most.
 - Everything else is plain.

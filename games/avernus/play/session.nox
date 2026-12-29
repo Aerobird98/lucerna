@@ -11,6 +11,7 @@ import core.play;
 import play.replay;
 import core.player;
 import core.percept;
+import outputs.hints;
 import outputs.saver;
 import core.numbers;
 import core.rules;
@@ -32,6 +33,7 @@ class Session {
   var backed = false;  // The game was gone back in (see back), and is not there yet.
   var waited;          // See above.
   var cleared;
+  var taught;                             // How many actions there were when a hint was last looked for (see teach).
   var warned;                             // The cell the player was last warned of, and the turn: [x, y, turn].
   var stood = [x = 0, y = 0, foes = []];  // Where the hero and its foes were when it was
   var calm = 0;                           // last told to do something (and whether another came in sight since, `news`),
@@ -404,7 +406,17 @@ class Session {
     var acts = self.game.loop.acts;
     if self.replay != nil { self.replay->advance(seconds); } else { self.game->step(seconds, true); }
     self.calm = if self.game.loop.acts == acts { self.calm + seconds } else { 0 };
+    self->teach();
     return false;
+  }
+  // A hint is given where one is due (hints.nox), once the game waits for the player, who
+  // can read it then. A game that is not the saver's teaches no one.
+  fun teach(self) {
+    var loop = self.game.loop;
+    if self.taught == loop.acts or not self.saved or not self->mine() or self.game.hero.pilot != nil or not loop->waiting() { return; }
+    self.taught = loop.acts;
+    var hint = hints.due(self->now());
+    if hint != nil { self.game->voice(hint, "hint"); }
   }
   // Plays the saved game again, a long frame an action, so that every
   // effect is over at once; then the player goes on.

@@ -1,0 +1,41 @@
+// The hints: what a new player is told once, when it is first of use. Each is a fun of
+// HINTS, data: whether it is of use now, by what the hero knows (the world: percept.nox).
+// Its sentence is a text of the group `hint`. Which were told is kept with the player's
+// choices (settings.nox), so no game tells them again. That there is time to read one is
+// for whoever plays the game to know (Session.teach).
+
+import core.rules;
+import core.texts;
+import outputs.settings;
+
+// The creatures in sight that are of such a mind (Monster.mind), and how many of them hunt the
+// hero; and whether it has no more than such a part of its life.
+fun minded(world, mind) { for one in world.things if one.kind == "monster" and one.seen and one.mind == mind { one } }
+fun hunters(world) { #minded(world, "hunting") }
+fun weak(world, part) { world.facts.self.hp <= world.facts.self.maxHp * part }
+
+// Only the first that is of use is told, the others wait their turn: so what the hero may die
+// of comes first. And what is of no use in a fight waits for its end.
+def HINTS = [
+  fire = fun(world) { world.facts.self.conditions->first(fun(one) { one.key == "burning" }) != nil },
+  flight = fun(world) { hunters(world) > 0 and weak(world, rules.pace.heard.heart) and world.facts.place.stairs },
+  crowd = fun(world) { hunters(world) > 1 },
+  surprise = fun(world) { #(for one in minded(world, "asleep") .. minded(world, "unaware") if not one.neutral { one }) > 0 },
+  // (One that does no harm runs.)
+  calm = fun(world) { #(for one in minded(world, "calm") if one.takes != nil { one }) > 0 },
+  rest = fun(world) { hunters(world) == 0 and weak(world, 1 / 2) },
+  potion = fun(world) { hunters(world) == 0 and world.facts.pack->first(fun(item) { item.category == "potion" and not item.known }) != nil },
+  move = fun(world) { hunters(world) == 0 and world.facts.moves.all->first(fun(one) { not one.known }) != nil }
+];
+
+// The one to tell now, a line, or nil; it counts as told from then on.
+fun due(world) {
+  var told = settings.get("hints") or [];
+  for key, needed in HINTS if key not in told and needed(world) {
+    settings.set("hints", told .. [key]);
+    return texts.line("hint.%(key)");
+  }
+  return nil;
+}
+
+return [= HINTS, due];

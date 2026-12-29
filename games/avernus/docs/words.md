@@ -54,7 +54,7 @@ The lines written are set apart:
 - how the hero is, in bold,
 - danger in red and good news in green, as on the screens,
 - what there is to say of the place, dimmed,
-- the free ways in cyan.
+- the free ways and the hints in cyan.
 
 None of it shows where a program reads the lines, or with `NO_COLOR` set.
 
