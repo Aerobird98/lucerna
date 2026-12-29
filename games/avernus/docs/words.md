@@ -79,7 +79,7 @@ A game that has ended is told as the ending screen tells it, and the view goes o
 | `known`, `deeds`, `numbers` | What those screens list; with a number, one of their lines opened. |
 | `log` | All that was said. |
 | `new`, `new 123` | Begins another game; the dungeon of that seed. |
-| `replay` | Plays the game again from its start, to be told as it went. |
+| `replay`, `replay 309` | Plays the game again from its start, or from that turn of its story, to be told as it went. |
 | `language` | Goes on to the next language, and keeps the choice as the menu of the screens does. |
 | `quit` | Keeps the game and leaves. |
 

@@ -81,14 +81,13 @@ def ASKED = [
     return nil;
   },
   // A game to watch again, as the screens offer it: in a game that
-  // game, at the title the one that was left and those gone by, each
-  // by its number.
+  // game, from a turn of its story if one is said; at the title the
+  // one that was left and those gone by, each by its number.
   replay = fun(told, current, rest, view) {
     if view.playing {
-      if not current->state().watching {
-        leave(current);
-        current->watchReplay();
-      }
+      var at = told->moment(rest);
+      if not current->state().watching { leave(current); }
+      current->watchReplay(at);
       return nil;
     }
     var gone = saver.past();
@@ -174,7 +173,8 @@ fun toned(lines, tone) { for line in lines { [line, tone] } }
 //   new      another game; `new 123` the dungeon of that seed
 //   title    the game is kept and left for the title
 //   replay   the game played again from its start, to be told as it
-//            went; at the title the games there are to watch, and
+//            went, or `replay 309` once it has ended, from that turn of
+//            its story; at the title the games there are to watch, and
 //            `replay 1` one of them
 //
 // A replay is told a few lines at a time: `on` (or an empty line) goes
@@ -278,7 +278,7 @@ class Telling {
     if lines != nil { return toned(lines, "answer"); }
     // (All that is in front: the title; a game; or how one ended.)
     if not self.playing { return toned(title(), "title"); }
-    if self.current->state().watching { return self->watch(if asked == "replay" { "start" } else { "here" }); }
+    if self.current->state().watching { return self->watch("here"); }
     var over = self->over();
     var said = self->settle();
     if over { return said .. toned(self.told->ending() .. [texts.get("prose.ended")], "answer"); }
@@ -334,7 +334,7 @@ class Telling {
 // when there is no more, and `say(line, tone)` writes one. The tone is
 // what the line is of, for whoever shows the lines to set them apart:
 // what happened by its kind in the log ("plain", "danger", "good",
-// "deed"), what is around ("here", "note", "thing", "ways": see
+// "deed", "part"), what is around ("here", "note", "thing", "ways": see
 // Prose.sight), what was asked for ("answer"), why a line was not taken
 // ("refused"), and the title ("title"). It begins at the title, as the
 // screens do.

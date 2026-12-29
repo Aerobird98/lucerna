@@ -1,0 +1,82 @@
+// The story of a game: what of all that was said is told again at its end (log.nox), and
+// how the game is watched again from a moment of it.
+import core.level;
+import core.log;
+import core.rules;
+import core.texts;
+import math;
+import outputs.wording;
+import play.session;
+import tests.scene;
+
+fun testTheStoryIsMadeOfTextsThereAre() {
+  for name in texts.LANGUAGES {
+    texts.use(name);
+    var lost = for key in log.STORY if not texts.has(key) { key };
+    texts.use("en");
+    assert(#lost == 0, "in %(name) there is no %(lost)");
+  }
+}
+
+// All that one action brought is one moment, after the turn that was; what befalls
+// others is no part of it, nor what is said of every day.
+fun testAMomentIsAllThatAnActionBrought() {
+  var game = scene.alone(4);
+  var hero = game.hero;
+  var goblin = scene.put(game, "goblin", hero.x - 2, hero.y);
+  game.log.story = [];
+  scene.rests(game, 3);
+  game->told(goblin, "message.fire");
+  game->say("message.hiss");
+  assert(#game.log.story == 0, "of the story are %(game.log.story)");
+  game->told(hero, "message.fire");
+  scene.rests(game, 1);
+  game.level->setTile(hero.x, hero.y, level.CHASM);
+  game->fall(hero);
+  var story = game.log.story;
+  assert(#story == 2 and #story[0].lines == 1 and #story[1].lines == 2, "the story is %(story)");
+  assert(story[0].turn == hero.turns - 1 and story[1].turn == hero.turns and story[1].at == game.next, "it was at other times: %(story)");
+  // At the end it is told in words, each moment as the most telling of its lines is.
+  game.over = true;
+  var told = wording.end(scene.seen(game)).story;
+  assert(told[0].said == "You catch fire!" and told[0].kind == "danger", "a fire is told so: %(told[0])");
+  assert(told[1].said == "You fall into the chasm! You go down to depth 2." and told[1].kind == "part", "a fall is told so: %(told[1])");
+}
+
+// A deed is told with what it is, in the log as in the story.
+fun testADeedIsToldWithWhatItIs() {
+  var game = scene.alone(3);
+  game.log.story = [];
+  for i in range(5) { game->happen("pod", game.hero, [herb = "bloodwort", pod = "pod"]); }
+  var says = "A deed done: Gardener. Burst 5 pods of herbs.";
+  assert(texts.say(game.log.lines[-1].line) == says, "the log says %(texts.say(game.log.lines[-1].line))");
+  game.over = true;
+  var story = wording.end(scene.seen(game)).story;
+  assert(#story == 1 and story[0].said == says and story[0].kind == "deed", "the story is %(story)");
+}
+
+// A game watched again from a moment goes on by itself from a little before it, or from
+// its start; a replay too, at its end as anywhere.
+fun testAGameIsWatchedAgainFromAMoment() {
+  var played = session.Session();
+  played->begin(7);
+  played.game.record = for i in range(60) { ["rest"] };
+  var lead = math.ceil(rules.pace.lead / rules.pace.watch[rules.pace.watchSpeed]);
+  var from = fun(at) {
+    played->watchReplay(at);
+    for i in range(100) {
+      if played->replaying().seek == nil { break; }
+      played->advance(0.016);
+    }
+    var there = played->replaying();
+    assert(not there.paused and played->state().watching, "from %(at) it stands still");
+    for i in range(20) { played->advance(0.1); }
+    assert(played->replaying().next > there.next, "from %(at) it does not go on");
+    return there.next;
+  };
+  assert(lead > 1 and from(50) == 50 - lead, "it is watched from another action");
+  assert(from(2) <= 1, "it is not watched from its start");
+  played->control("end");
+  for i in range(100) { played->advance(0.1); }
+  assert(played->replayDone() and from(40) == 40 - lead, "at its end a replay does not go back to a moment");
+}

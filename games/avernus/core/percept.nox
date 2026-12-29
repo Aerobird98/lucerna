@@ -523,8 +523,8 @@ class Percept {
     // The deeds there are: which are done in this game, and how far those
     // of some number are ([count, of]).
     w.facts.deeds = for key in deeds.ORDER { [= key, name = texts.name(deeds.DEEDS[key]), about = texts.word(deeds.DEEDS[key], "about"), now = key in game.deeds, progress = deeds.progress(game, key)] };
-    // How the game ended, once it has.
-    w.facts.end = if game->ended() { [won = game.won == true, by = game->killedBy(), sum = numbers.brief(game.tally), lowest = game.noted.lowest] };
+    // How the game ended, once it has, and its story (log.nox).
+    w.facts.end = if game->ended() { [won = game.won == true, by = game->killedBy(), sum = numbers.brief(game.tally), lowest = game.noted.lowest, story = clone(game.log.story)] };
   }
 
   // Where this is, and how it is with the hero there.

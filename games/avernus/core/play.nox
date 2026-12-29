@@ -63,7 +63,7 @@ fun known(modules) {
   }
   return found;
 }
-def KNOWN = known([= actions, architect, effects, elements, events, items, level, magic, monsters, moves, player, stats, terrain]);
+def KNOWN = known([= actions, architect, effects, elements, events, items, level, log, magic, monsters, moves, player, stats, terrain]);
 
 // Whether a potion holds what it lets out where it is opened (gas, fire,
 // a storm), not what it gives whoever drinks it (Game.release).
@@ -278,7 +278,7 @@ class Game {
     furnish.furnish(self);
     self->look();
     // (Where they are is told before what there is.)
-    if first { self->say("message.welcome", [times = DEPTHS - depth + 1]); } else { self->say("message.game.descend", [= depth]); }
+    if first { self->say("message.welcome", [times = DEPTHS - depth + 1]); } else { self->say("message.game.descend", [= depth], "part"); }
     if architect.MOODS[mood].says != nil { self->say("mood.%(mood).says"); }
     for hero in self.heroes { self->arrive(hero); }
   }
@@ -1435,7 +1435,7 @@ class Game {
       // Whoever killed the hero is itself again, for the record.
       self->dream();
       self->finish();
-      self->say("message.game.die", [depth = self.level.depth]);
+      self->say("message.game.die", [depth = self.level.depth], "part");
       self->happen("death", nil, [by = self->killedBy(), depth = self.level.depth]);
     }
   }
@@ -1523,6 +1523,7 @@ class Game {
   fun put(self, line, kind = nil, place = nil) {
     if kind == nil { kind = texts.tone(line); }
     self.log->note(line, kind, place);
+    if self.hero != nil and self.log->tells(line) { self.log->remember(line, kind, self.hero.turns, self.next); }
     self->happen("says", nil, [= line, kind, place]);
   }
 

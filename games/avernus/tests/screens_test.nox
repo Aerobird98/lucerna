@@ -14,7 +14,6 @@ import outputs.settings;
 import outputs.side;
 import outputs.ui;
 import core.stats;
-import core.deeds;
 import core.items;
 import core.moves;
 import inputs.bindings;
@@ -152,9 +151,9 @@ def SCENES = [
     played.game.loop.acts += 1;
     screens.settle();
   }],
-  // Of more deeds than a grid has rows for.
+  // Of a longer story than a grid has rows for.
   ["ending by pages", "ending", fun(played) {
-    played.game.deeds = deeds.ORDER[:];
+    scene.story(played.game, 40);
     played.game.loop.acts += 1;
     screens.draw(0, nil);
     // (But for the tallest.)
@@ -365,7 +364,7 @@ fun testTheEndOfAReplayIsPartOfIt() {
   played->control("end");
   for i in range(20) { played->advance(0.1); }
   assert(played->replayDone(), "the replay is not at its end: %(played->replaying())");
-  played.game.deeds = deeds.ORDER[:];
+  scene.story(played.game, 40);
   over(played);
   assert(screens.front().mode == "ending" and "t" not in (for one in widgets.targets() { one.key }), "its end is %(screens.front())");
   press(["right"]);
@@ -381,6 +380,47 @@ fun testTheEndOfAReplayIsPartOfIt() {
   played->advance(0.1);
   screens.settle();
   assert(screens.front() == nil and played->state().watching, "a step back is not out of it: %(screens.front())");
+}
+
+// A moment of the story chosen shows the game again from there, by a click and by the
+// keys, at the end of a game and of a replay of it.
+fun testAMomentOfTheStoryIsWatchedAgain() {
+  for input in ["keys", "finger"] {
+    grid = GRIDS[input][0];
+    arrange(input, true);
+    var click = fun() {
+      var at = (for one in widgets.targets() if one.key->starts(ui.MOMENT) { one })[-1];
+      screens.click(at.x, at.top, "left");
+      return num(at.key[#ui.MOMENT:]);
+    };
+    var keys = fun() {
+      press(["up"]);
+      var at = widgets.choice(screens.front().cursor);
+      assert(at != nil and at->starts(ui.MOMENT), "%(input): up from the first line is %(at)");
+      press(["enter"]);
+      return num(at[#ui.MOMENT:]);
+    };
+    for watched in [false, true] {
+      for chosen in [click, keys] {
+        var played = session.Session();
+        played->begin(7);
+        begun(played, false);
+        played.game.record = for i in range(60) { ["rest"] };
+        if watched {
+          played->watchReplay();
+          played->control("end");
+          for i in range(20) { played->advance(0.1); }
+        }
+        scene.story(played.game, 2);
+        over(played);
+        assert(screens.front().mode == "ending" and played->state().watching == watched, "%(input): the end is not in front");
+        var at = chosen();
+        assert(at == 20 and screens.front() == nil and played->state().watching, "%(input): the moment %(at) leads to %(screens.front())");
+        for i in range(20) { played->advance(0.016); }
+        assert(0 < played->replaying().next <= at and not played->replaying().paused, "%(input): it is watched from %(played->replaying())");
+      }
+    }
+  }
 }
 
 // A thief may be at the pack while a thing of it is looked at, aimed or worked

@@ -229,7 +229,7 @@ class Prose {
 
   // What was said since this was last asked, oldest first, each [line,
   // tone]: the tone is the kind the line has in the log ("plain",
-  // "danger", "good", "deed").
+  // "danger", "good", "deed", "part").
   fun voiced(self) {
     var lines = self.said;
     self.said = [];
@@ -637,13 +637,20 @@ class Prose {
     for line in wording.fact(self.world, "said") { wording.logLine(line, placed) }
   }
 
-  // How the game ended, with its numbers and the deeds done in it.
-  // (What the screen breaks into lines to fit is a sentence here, and a
-  // deed is a line with what it is.)
+  // How the game ended, with its numbers and its story. (What the screen
+  // breaks into lines to fit is a sentence here.)
   fun ending(self) {
     var end = wording.end(self.world);
-    var deeds = for [key, line] in end.deeds { texts.fill("prose.keyed", [= key, line]) };
-    return [end.head->join(" ")] .. end.sum .. (if #deeds == 0 { [] } else { [texts.get("ending.deeds")] .. deeds });
+    return [end.head->join(" ")] .. end.sum .. for one in end.story { texts.fill("prose.moment", [turn = one.turn, line = one.said]) };
+  }
+  // The moment of that story that the words of a line name by a turn: how many
+  // actions the game had come to by the last one until then. Nil if they name none.
+  fun moment(self, rest) {
+    var turn = if #rest == 1 { num(rest[0]) };
+    var end = self.world.facts.end;
+    if turn == nil or end == nil { return nil; }
+    var by = for one in end.story if one.turn <= turn { one.at };
+    return if #by > 0 { by[-1] };
   }
 
   // A command as a line names it, with what it takes.

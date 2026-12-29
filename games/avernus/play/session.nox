@@ -159,9 +159,12 @@ class Session {
     game->say("message.game.replay");
     return game;
   }
-  fun watchReplay(self) {
+  // The game so far; or from a moment of it, after so many actions.
+  fun watchReplay(self, at = nil) {
     var game = self.game;
-    return self->rewatch(game.seed, game.start, if self.replay != nil { game.replay } else { game.record });
+    self->rewatch(game.seed, game.start, if self.replay != nil { game.replay } else { game.record });
+    if at != nil { self->control("from", at); }
+    return self.game;
   }
   // A replay of a game gone by (see saver.archive): false if its file is
   // lost.

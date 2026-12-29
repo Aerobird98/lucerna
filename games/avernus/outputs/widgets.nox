@@ -61,7 +61,8 @@ fun does(command) { DO .. command }
 // A hint is what to press for a line or a button: [the key as the
 // keyboard shows it, the button of a controller, a sign for it (see
 // sign), which a finger sees instead]. That of a command of a context
-// is the layout's (bindings.nox).
+// is the layout's (bindings.nox). One that is a text, and no press, stands
+// there as it is, whatever the game is played with.
 def SHOWN = [escape = "esc", pageup = "pgup", pagedown = "pgdn", up = "↑", down = "↓", left = "←", right = "→"];
 fun hinted(context, command, icon = nil) {
   var key = bindings.shown("keys", context, command);
@@ -82,6 +83,8 @@ fun asCommands(entries, cursor) { for i, one in entries { [one.text, one.key, on
 // How many columns the hints of a list take, and one of them drawn.
 def BLANK = "            ";
 fun hintColumn(hints) {
+  var read = for hint in hints if hint is "string" { hint };
+  if #read > 0 { return texts.widest(read) + 2; }
   if layout.device() == "touch" {
     for hint in hints if hint[2] != nil { return 2; }
     return 0;
@@ -89,7 +92,12 @@ fun hintColumn(hints) {
   if layout.device() == "pad" { return 2; }
   return math.max(1, texts.widest(for hint in hints { hint[0] })) + 2;
 }
-fun drawHint(x, y, [key, button, icon], color) {
+fun drawHint(x, y, hint, color) {
+  if hint is "string" {
+    screen.print(x, y, hint, color);
+    return;
+  }
+  var [key, button, icon] = hint;
   if layout.device() == "keys" {
     screen.print(x, y, key, color);
   } else if layout.device() == "pad" and button != nil {

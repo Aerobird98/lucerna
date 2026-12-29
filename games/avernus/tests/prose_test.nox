@@ -751,7 +751,7 @@ fun testAGameEndedIsToldAndAnotherBegun() {
     return if at <= #lines { lines[at - 1] };
   }, fun(line, tone) { said->push(line); });
   var end = said[marks[2]:marks[3]];
-  assert(end[-2] == "You die on depth 1, killed by a fall after 1 turns." and end[-1] == texts.get("prose.ended"), "the end is not told: %(end)");
+  assert(same(end[-3:], ["You die on depth 1, killed by a fall after 1 turns.", "Turn 1: You die on depth 1.", texts.get("prose.ended")]), "the end is not told: %(end)");
   assert(#(for line in said if line == texts.get("prose.ended") { line }) == 1, "the end is told more than once");
   // What ended most games is the last of their numbers, with its own in its name.
   var worst = said[marks[4] - 1];
@@ -760,6 +760,30 @@ fun testAGameEndedIsToldAndAnotherBegun() {
   var second = said[marks[7]:];
   assert(#first > 1 and same(first, second[:#first]) and first[0]->starts("Depth 1 of 8."), "the same seed is not the same dungeon: %(first) / %(second)");
   assert(said[-1] == texts.get("prose.left"), "the view was not left");
+}
+
+// With the end the story is told, each moment by its turn; said with `replay`, that is
+// where the game is watched again from, and any other turn from the moment before it.
+fun testAGameIsWatchedAgainFromATurnOfItsStory() {
+  var played = session.Session();
+  var at = 0;
+  var lines = ["new"] .. (for i in range(30) { "wait" }) .. ["replay 25", "end", "replay 12", "replay 3", "replay soon"];
+  var said = [];
+  var steps = [=];
+  words.play(played, fun() {
+    // (The game ends under the last rest.)
+    if at == 30 {
+      scene.story(played.game, 2);
+      played.game.hero->hurt(played.game, 99, texts.line("killer.fall"));
+      played.game.loop.acts += 1;
+    }
+    if at > 31 and played->state().watching { steps[lines[at - 1]] = played->replaying().next; }
+    at += 1;
+    return if at <= #lines { lines[at - 1] };
+  }, fun(line, tone) { said->push(line); });
+  var moments = for line in said if line->starts("Turn ") { line };
+  assert(moments[0]->starts("Turn 10: A deed done: ") and moments[1]->starts("Turn 20: A deed done: "), "the story is told so: %(moments)");
+  assert(steps["replay 25"] == 3 and steps["replay 12"] <= 1 and steps["replay 3"] == 0 and steps["replay soon"] == 0, "it is watched again from %(steps)");
 }
 
 // On open water and over a chasm that is what is said, with how wide it is, and

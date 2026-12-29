@@ -82,7 +82,9 @@ F5 loads the game's scripts again.
 
 The game saves itself as it goes and when it is left, and goes on from there the next time.
 One left in an older version goes on too, and its replay begins where it was left.
-A game that has ended can be watched again from its start (`replay`), at any speed, forward and back.
+
+The end of a game tells its story turn by turn.
+A line of it chosen shows the game again from there, and `replay` from its start, at any speed, forward and back.
 A step is one action of the hero (step + and step -).
 A level goes to where the next depth began or this one did (level + and level -).
 

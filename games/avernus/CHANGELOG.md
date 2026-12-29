@@ -4,6 +4,12 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.273.0 (2026-12-29)
+
+- The end of a game tells its story turn by turn: each new depth, deed, move learned, thing put on and great danger, down to how it ended.
+- A line of the story chosen shows the game again from that moment; in the text mode, `replay` and the turn do.
+- What a deed was done for is said as it is done, too.
+
 ## 0.272.0 (2026-12-29)
 
 - Your sheet says what share of the blows your armour turns aside, how far off sleepers hear you, and what each condition on you does.

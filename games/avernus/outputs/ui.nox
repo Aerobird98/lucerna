@@ -338,18 +338,22 @@ fun sheet(world, menu, at) {
 
 // The end of a game, won or lost, as the world says it ended: as low as it can stand
 // down the middle of the map, on what is under that, with the place it ended at above it.
-// What to do next is no part of it, but stands in the place of the commands.
+// What to do next is no part of it, but stands in the place of the commands. Its story is
+// a line for each moment, after the turn that was: one chosen (MOMENT and the actions the
+// game had come to) shows the game again from there.
+def MOMENT = "moment:";
 fun ending(world, menu) {
   var frame = layout.FRAME;
   var [top, under] = widgets.gap();
   top += FREE;
   var end = wording.end(world);
   var lines = for line in end.sum { [line, palette.grey3] };
-  // The deeds done in this game, and what each was done by.
-  if #end.deeds > 0 {
-    lines ..= [["", nil], [texts.get("ending.deeds"), palette.gold3]] .. (for [key, line] in end.deeds { [texts.fill("prose.keyed", [= key, line]), palette.grey3] });
+  if #end.story > 0 { lines->push(["", nil]); }
+  for one in end.story {
+    var turn = texts.pad("%(one.turn)", #"%(end.story[-1].turn)");
+    lines->push([one.said, side.TONES[one.kind or "plain"][1], "%(MOMENT)%(one.at)", turn]);
   }
-  widgets.box([top = under, under = for line in end.head { [line, palette.white] }], lines, menu, false, [= top, left = frame.sidebar, width = frame.width, height = under - top]);
+  widgets.box([top = under, most = widgets.READ, under = for line in end.head { [line, palette.white] }], lines, menu, false, [= top, left = frame.sidebar, width = frame.width, height = under - top]);
 }
 
-return [= aimCommands, moves, pause, sound, title, replays, seed, CONTROL, controls, helpScreen, waiting, pack, aiming, messages, ending, sheet, deeds, numbers, known];
+return [= aimCommands, moves, pause, sound, title, replays, seed, CONTROL, MOMENT, controls, helpScreen, waiting, pack, aiming, messages, ending, sheet, deeds, numbers, known];
