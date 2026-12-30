@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.290.0 (2026-12-30)
+
+- A screen that closes rolls up as it opened, over the map or over the screen you came from, while the game already takes your next press.
+
 ## 0.289.2 (2026-12-30)
 
 - Any key, button or tap stops the pilot at once again, whoever has come in sight since it set out.

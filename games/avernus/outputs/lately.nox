@@ -1,19 +1,25 @@
 // What the interface draws under a name, since when, and what that was a moment ago: a life
 // that has fallen, say. Whoever draws it shows by it that something is new or has changed. It
 // is only to be seen: it goes by the seconds of the frames, and no turn waits for it.
+import math;
 
 def LONG = 1000;  // Seconds that no change shows for any more.
 
-var clock = 0;     // The seconds gone by as this frame is drawn.
+var clock = 0;     // The seconds gone by as this frame is drawn,
+var frame = 0;     // and those of them since the last one was.
 var before = [=];  // What the last frame had under each name: [what, what it was before, since when],
 var drawn = [=];   // or only since when it is there; and what this one has.
 
 // A frame is drawn, at its time in seconds. What the last one did not have is forgotten.
 fun begin(time) {
+  frame = math.max(0, time - clock);
   clock = time;
   before = drawn;
   drawn = [=];
 }
+
+// How many seconds after the last frame this one is.
+fun passed() { frame }
 
 // What there was under a name before it was this, and how many seconds ago that was. What
 // changes again `within` so many seconds has changed once. What is new has always been so.
@@ -33,4 +39,4 @@ fun there(name) {
   return clock - drawn[name];
 }
 
-return [= begin, changed, there];
+return [= begin, passed, changed, there];

@@ -79,29 +79,70 @@ fun testABoxKeepsToItsPartOfTheGrid() {
   assert(widgets.paged() == 3, "it goes by %(widgets.paged()) pages");
 }
 
+// A frame so many seconds after the last one, with a box in it if it has a `title`: how many
+// of the lines of the box called `whose` show, and how many lines can be clicked.
+var time = 0;
+fun boxed(seconds, title, whose = title, page = 0, bare = false) {
+  time += seconds;
+  lately.begin(time);
+  widgets.begin(nil);
+  screen.clear();
+  if title != nil { widgets.box([= top = 1, width = 24, title, bare], for i in range(60) { ["in %(title)", 7, "%(i)"] }, [= page], false); }
+  widgets.rollUp();
+  var all = [for row in scene.written()->split("\n") if "in %(whose)" in row { row }, for one in widgets.targets() if "following" not in one.key { one }];
+  return for some in all { #some };
+}
+
 // A box opens from the top down as it comes, and can be pressed as a whole from the first
 // frame on. Another page of it is no other box, and one with no frame is there at once.
 fun testABoxOpensAsItComes() {
   scene.desk();
-  var time = 0;
-  // How many of its rows show, and how many of its lines can be clicked, after so many seconds.
-  var after = fun(seconds, title, page = 0, bare = false) {
-    time += seconds;
+  var [closed, lines] = boxed(1, "one");
+  assert(closed == 0 and lines > 20, "as it comes %(closed) rows show, and %(lines) lines can be clicked");
+  var half = boxed(0.06, "one");
+  assert(0 < half[0] < lines and half[1] == lines, "a moment later it is %(half)");
+  assert(same(boxed(0.1, "one"), [lines, lines]), "it does not open");
+  assert(same(boxed(0.01, "one", "one", 1), [lines, lines]), "it opens again at each page");
+  assert(boxed(0.01, "two")[0] == 0, "another is there at once");
+  assert(same(boxed(1, "bare", "bare", 0, true), [lines, lines]), "one with no frame opens");
+}
+
+// It rolls up again as it goes, and nothing of it can be pressed any more. The one it was
+// opened over is there under it at once, whole.
+fun testABoxRollsUpAsItGoes() {
+  scene.desk();
+  for title in ["one", "two"] { for i in range(2) { boxed(1, title); } }
+  var [whole, lines] = boxed(0.01, "two");
+  var [going, under] = boxed(0.06, "one", "two");
+  assert(0 < going < whole and under == lines, "going back, %(going) of %(whole) rows show, and %(under) of %(lines) lines can be clicked");
+  // (The lower edge of the one that goes is over a row as well.)
+  assert(boxed(0, "one")[0] == whole - going - 1, "under it are %(boxed(0, "one")[0]) of %(whole) rows");
+  assert(same(boxed(0.1, "one"), [whole, lines]), "it does not go");
+  var last = boxed(0.06, nil, "one");
+  assert(0 < last[0] < whole and last[1] == 0, "as the last one goes it is %(last)");
+  assert(same(boxed(0.1, nil, "one"), [0, 0]), "the last one does not go");
+  // On a grid that has no room for it any more it is gone at once.
+  for i in range(2) { boxed(1, "one"); }
+  var frame = layout.lay("keys", 40, 43);
+  screen.open([cols = frame.cols, rows = frame.rows]);
+  assert(boxed(0.01, nil, "one")[0] == 0, "it goes on a grid with no room for it");
+}
+
+// The digits of a seed, which are no lines of its box, come with it as they do. Each can be
+// pressed at once.
+fun testTheDigitsOfASeedComeWithItsBox() {
+  scene.desk();
+  var shown = [];
+  for passed in [1, 0.02, 1] {
+    time += passed;
     lately.begin(time);
     widgets.begin(nil);
     screen.clear();
-    widgets.box([= top = 1, width = 24, title, bare], for i in range(60) { ["a line", 7, "%(i)"] }, [= page], false);
-    var all = [for row in scene.written()->split("\n") if "a line" in row { row }, for one in widgets.targets() if "following" not in one.key { one }];
-    return for some in all { #some };
-  };
-  var [closed, lines] = after(1, "a box");
-  assert(closed == 0 and lines > 20, "as it comes %(closed) rows show, and %(lines) lines can be clicked");
-  var half = after(0.06, "a box");
-  assert(0 < half[0] < lines and half[1] == lines, "a moment later it is %(half)");
-  assert(same(after(0.1, "a box"), [lines, lines]), "it does not open");
-  assert(same(after(0.01, "a box", 1), [lines, lines]), "it opens again at each page");
-  assert(after(0.01, "another")[0] == 0, "another is there at once");
-  assert(same(after(1, "bare", 0, true), [lines, lines]), "one with no frame opens");
+    ui.seed([text = ""], layout.room(true));
+    assert(#(for one in widgets.targets() if one.key in "1234567890" { one }) == 10, "not every digit can be pressed");
+    shown->push("1 2 3" in scene.written());
+  }
+  assert(same(shown, [false, false, true]), "the digits show %(shown)");
 }
 
 // A line of a list that is longer than its place is cut between two
