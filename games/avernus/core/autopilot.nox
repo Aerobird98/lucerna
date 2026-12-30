@@ -83,7 +83,7 @@ class Travel is Pilot {
 // The cells of a tile that the hero knows of.
 fun knownOf(map, tile) { for at in map.tiles->cells(tile) if map->known(..at) { at } }
 
-// As far as what is gone to when nothing else is left.
+// As far as what waits until nothing else is left.
 def LAST = 1000;
 
 // A step toward the nearest cell not seen yet; nil when there is none.
@@ -91,9 +91,9 @@ def LAST = 1000;
 // an item seen lying about that would not slow the hero down, and what is
 // shut that it can open (actions.does). What lies on an altar is the
 // player's to take, and so is all of a vault; but a curious hero that
-// gathers takes what lies on an altar by itself (a key, most often, and
-// a trap with it), last of all while the candle is to be lit (the floor may
-// fall in), and of a vault the thing it would have (choices.prize).
+// gathers takes what lies on an altar by itself last of all, and there a
+// key first, for under anything else the floor may fall in; and of a vault
+// it takes the thing it would have (choices.prize).
 // cost: what the walking costs (the level's knownCost, or wary's).
 // The pilot goes straight on where that is as short, and not to and fro.
 fun explore(pilot, game, gather, cost) {
@@ -109,7 +109,7 @@ fun explore(pilot, game, gather, cost) {
       } else if item.vault == nil and hero.curiosity > 0 and (item.kind.category != "key" or items.keyOf(hero) == nil) {
         // An altar that stands alone: the curious take what is on it,
         // whatever that sets off.
-        goals->set(item.x, item.y, if map->mourned() { 0 } else { LAST });
+        goals->set(item.x, item.y, if item.kind.category == "key" { LAST } else { 2 * LAST });
         prizes->push(item);
       }
     }
@@ -135,11 +135,13 @@ fun explore(pilot, game, gather, cost) {
   // (Straight on past the corner of what is shut is no way: that is opened first.)
   var [dx, dy] = pilot.way;
   var on = map->clear(hero.x, hero.y, hero.x + dx, hero.y + dy, hero->way());
-  var step = rl.downhill(rl.dijkstra(cost, goals), hero.x, hero.y, ..if on { pilot.way } else { [0, 0] });
+  var way = rl.dijkstra(cost, goals);
+  var step = rl.downhill(way, hero.x, hero.y, ..if on { pilot.way } else { [0, 0] });
   if step == nil { return nil; }
   pilot.way = [step[0] - hero.x, step[1] - hero.y];
-  // The step onto the thing chosen is the hero's own: it takes it.
-  for prize in prizes if same(step, [prize.x, prize.y]) { return actions.step(hero, ..step); }
+  // The step onto the thing chosen is the hero's own: it takes it. (One that is
+  // only on the way to another it leaves.)
+  for prize in prizes if same(step, [prize.x, prize.y]) and way->get(..step) == goals->get(..step) { return actions.step(hero, ..step); }
   return stepTo(hero, ..step);
 }
 
@@ -370,55 +372,80 @@ fun brink(game) {
   return if edge != nil { edge .. hole(..edge) };
 }
 
-// Whether something the hero knows of is out of its reach: a locked
-// door it has no key for, or the stairs it has not found.
+// Whether something the hero knows of is out of its reach: a lock it has
+// no key for, or the stairs it has not found.
 fun missing(game) {
   var map = game.level;
   if not map->known(..map.stairs) { return true; }
   if items.keyOf(game.hero) != nil { return false; }
   // A key it has seen and leaves, too loaded to take it up, is not out
-  // of its reach: the door stays shut by its own choice.
+  // of its reach: the lock stays shut by its own choice.
   for item in game.items if item.kind.category == "key" and item.seen and items.burdens(game.hero, item) { return false; }
-  return #knownOf(map, level.LOCKED) > 0;
+  return level.LOCKS->first(fun(tile) { #knownOf(map, tile) > 0 }) != nil;
 }
 
-// Looks for what is hidden: a search where it stands, then at places far
-// from those searched, `most` of them at the most. Gives the next action of
-// that, or nil when it has looked enough, or everywhere.
-fun seek(auto, game, cost, most) {
+// The walls a hidden door must be in: those beside what a map shows and no way leads
+// to at all, from where the hero stands.
+fun veils(map, here) {
+  var open = rl.field(map.width, map.height, 1);
+  for tile in level.ROCK { for at in knownOf(map, tile) { open->set(..at, 0); } }
+  var walls = [];
+  for at in level.reach(open, here)->cells(math.inf) if map->known(..at) { walls ..= for wall in level.sides(..at) if open->get(..wall) == 0 { wall }; }
+  return walls;
+}
+
+// Where to search next for what is hidden, or nil for nowhere: no place where a trap
+// or a pod waits. First beside a wall that a door must be in (veils), if no search
+// before saw it (at `spots`). Then `most` times at the most where the hero stands and
+// at the known cell farthest from every place searched, and not near one.
+fun hiding(game, cost, spots, most) {
   var hero = game.hero;
   var map = game.level;
+  var here = [hero.x, hero.y];
+  var safe = fun(x, y) { caution.awaits(game, hero, x, y) == nil };
+  var way = rl.dijkstra(cost, [here]);
+  var looked = for spot in spots { rl.fov(map.opaque, ..spot, rules.senses.search.radius) };
+  var beside = [];
+  for wall in veils(map, here) if looked->first(fun(sight) { sight->get(..wall) == 1 }) == nil {
+    beside ..= for at in level.sides(..wall) if way->get(..at) != math.inf and safe(..at) { at };
+  }
+  if #beside > 0 { return beside->least(fun(at) { way->get(..at) }); }
+  if #spots >= most { return nil; }
+  if #spots == 0 { return here; }
+  var from = rl.dijkstra(cost, spots);
+  var goal = nil;
+  var apart = rules.pilot.apart;
+  for y in range(map.height) {
+    for x in range(map.width) {
+      var far = from->get(x, y);
+      if far != math.inf and far > apart and safe(x, y) {
+        apart = far;
+        goal = [x, y];
+      }
+    }
+  }
+  return goal;
+}
+
+// Looks for what is hidden: a search of five turns at each place there is for it
+// (hiding). Gives the next action of that, or nil when it has looked enough, or
+// everywhere.
+fun seek(auto, game, cost, most) {
+  var hero = game.hero;
   var here = auto.here;
   if here.turns > 0 {
     here.turns -= 1;
     return searching(here.turns);
   }
   if here.goal == nil {
-    if #here.spots >= most { return nil; }
-    if #here.spots == 0 {
-      here.goal = [hero.x, hero.y];
-    } else {
-      // The known cell farthest from every place searched.
-      var from = rl.dijkstra(cost, here.spots);
-      var apart = rules.pilot.apart;
-      for y in range(map.height) {
-        for x in range(map.width) {
-          var far = from->get(x, y);
-          // Where a trap or a pod waits is no place to stand.
-          if far != math.inf and far > apart and caution.awaits(game, hero, x, y) == nil {
-            apart = far;
-            here.goal = [x, y];
-          }
-        }
-      }
-      if here.goal == nil { return nil; }
-    }
+    here.goal = hiding(game, cost, here.spots, most);
+    if here.goal == nil { return nil; }
   }
   var there = hero->at(here.goal);
   var next = if there { here.goal } else { ahead(cost, hero, ..here.goal) };
-  // Nor is one where such has come since the goal was picked (a trap found, a
-  // pod grown). It is as good as searched, as is one that it gets to by no way,
-  // or over such only.
+  // Where a trap was found or a pod has grown since the goal was picked, it does not
+  // stand. That is as good as searched, as is a place that it gets to by no way, or over
+  // such only.
   var waits = fun(cell) { caution.awaits(game, hero, ..cell) != nil };
   var lost = next == nil or waits(next) or waits(here.goal);
   if not there and not lost { return stepTo(hero, ..next); }
@@ -429,11 +456,13 @@ fun seek(auto, game, cost, most) {
   return searching(here.turns);
 }
 
-// The curious do so when something is missing, at as many places as their
-// curiosity says.
+// The curious do so beside what is shut off, and elsewhere when something is missing,
+// at as many places as their curiosity says. But where the candle burns the whole level
+// is known, and what is shut off is all there is.
 fun hunt(auto, game, cost) {
   var curiosity = game.hero.curiosity;
-  return if curiosity > 0 and missing(game) { seek(auto, game, cost, math.round(curiosity * rules.pilot.hunts)) };
+  if curiosity <= 0 { return nil; }
+  return seek(auto, game, cost, if missing(game) and not game.level->mourned() { math.round(curiosity * rules.pilot.hunts) } else { 0 });
 }
 
 // The awake monsters in view that are its business. Those that run from

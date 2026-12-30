@@ -205,7 +205,7 @@ fun met(actor, tile) {
 
 // Whether a step into a tile does something here and now: a door it knows
 // of opens, and a lock asks for its key first.
-fun does(actor, tile) { tile == level.DOOR or (met(actor, tile) != nil and (tile not in [level.LOCKED, level.LOCKED_CHEST] or items.keyOf(actor) != nil)) }
+fun does(actor, tile) { tile == level.DOOR or (met(actor, tile) != nil and (tile not in level.LOCKS or items.keyOf(actor) != nil)) }
 
 // The way the hero walks to a cell when sent there: [path, harm], as
 // caution.way has it. Where a step into the cell does something (a chest,

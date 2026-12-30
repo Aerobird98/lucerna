@@ -215,6 +215,61 @@ fun testItLeavesAPlaceItCannotSearch() {
   }
 }
 
+// What lies on an altar by itself it takes when nothing else is left, and there a key
+// first: under whoever takes another thing the floor may fall in.
+fun testAltarsComeLast() {
+  var game = scene.alone(6, true);
+  var hero = game.hero;
+  hero.curiosity = 1;
+  var lies = [healing = -2, key = -4, telepathy = 5];
+  for key, dx in lies {
+    if dx < 0 { game.level->setTile(hero.x + dx, hero.y, level.ALTAR); }
+    game->lay(items.Item(key), hero.x + dx, hero.y);
+  }
+  game->look();
+  var taken = [];
+  for i in range(60) {
+    game->playOn();
+    for key, _ in lies if key not in taken and game.items->first(fun(item) { item.key == key }) == nil { taken->push(key); }
+  }
+  assert(same(taken, ["telepathy", "key", "healing"]), "it takes them in this order: %(taken)");
+}
+
+// For what is locked it wants a key, which may lie behind a hidden door. Where the candle
+// has shown the whole level, it looks for one only beside what no way leads to.
+fun testAMapSaysWhereADoorIsHidden() {
+  for lock in level.LOCKS {
+    for hidden in [true, false] {
+      var game = passage(1);
+      var hero = game.hero;
+      var map = game.level;
+      // (It looks no room over: that may show the door as well.)
+      map.rooms = [];
+      hero.x = 60;
+      hero.y = 30;
+      scene.ground(game, 6, true);
+      map->setTile(65, 25, level.STAIRS);
+      map.stairs = [65, 25];
+      map->setTile(66, 32, lock);
+      if lock == level.LOCKED { map->setTile(67, 32, level.FLOOR); }
+      if hidden {
+        map->setTile(54, 28, level.SECRET_DOOR);
+        for x in [52, 53] { map->setTile(x, 28, level.FLOOR); }
+        game->lay(items.Item("key"), 52, 28);
+      }
+      game->kindle(hero, 60, 24);
+      game->look();
+      var searched = 0;
+      for i in range(200) if game.level == map and map->tile(66, 32) == lock {
+        game->playOn();
+        if hero.pilot.doing == "looking for what is hidden" { searched += 1; }
+      }
+      if hidden { assert(game.level == map and 0 < searched <= 20, "it does not find the door, but searches %(searched) turns"); }
+      else { assert(searched == 0 and game.level != map, "it searches %(searched) turns for what the map does not show"); }
+    }
+  }
+}
+
 // As if nothing of a level had been seen yet.
 fun forget(map) {
   var anew = level.Level(map.depth, map.width, map.height, map.mood);

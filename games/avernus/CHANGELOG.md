@@ -4,6 +4,11 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.289.0 (2026-12-30)
+
+- The pilot looks for the key of a locked chest, too, and once the candle burns it searches only beside places that no way leads to.
+- It takes what lies on an altar last of all, and there a key first, for the floor may fall in.
+
 ## 0.288.0 (2026-12-30)
 
 - Exploring stops at every chest and barrel that comes in sight, and at the first herb of each kind on a level.
