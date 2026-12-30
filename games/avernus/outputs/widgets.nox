@@ -93,8 +93,8 @@ fun hintColumn(hints) {
   if layout.device() == "pad" { return 2; }
   return math.max(1, texts.widest(for hint in hints { hint[0] })) + 2;
 }
-// What stands for a hint, by what the game is played with now: a text and its colour, which
-// is nil if it is that of the line; or nil if nothing does.
+// What stands for a hint, by what the game is played with now: a text or the picture of a
+// button, and its colour, which is nil if it is that of the line; or nil if nothing does.
 fun shown(hint) {
   if hint is "string" { return [hint, nil]; }
   var [key, button, icon] = hint;
@@ -104,9 +104,13 @@ fun shown(hint) {
     "touch" { if icon != nil { sign(icon) } }
   };
 }
+// Draws that, in `color` if it has none of its own.
+fun stand(x, y, look, color) {
+  (if look[0] is "string" { screen.print } else { screen.put })(x, y, look[0], look[1] or color);
+}
 fun drawHint(x, y, hint, color) {
   var look = shown(hint);
-  if look != nil { screen.print(x, y, look[0], look[1] or color); }
+  if look != nil { stand(x, y, look, color); }
 }
 
 // A list goes by pages (see box), its lines lettered from a on every
@@ -532,7 +536,7 @@ fun show(x, y, width, rows, menu, open) {
     }
     var lit = if menu != nil { which == menu.cursor } else { over(x, y + i, width) };
     line(x, y + i, width, text, color, key, lit);
-    if hint != nil { screen.print(x, y + i, hint[0], hint[1] or (if lit { palette.white } else { color })); }
+    if hint != nil { stand(x, y + i, hint, if lit { palette.white } else { color }); }
   }
 }
 

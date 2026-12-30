@@ -145,6 +145,20 @@ fun testTheDigitsOfASeedComeWithItsBox() {
   assert(same(shown, [false, false, true]), "the digits show %(shown)");
 }
 
+// Before a line stands what to press for it, by what the game is played with: a key, the
+// picture of a controller's button, or a sign for a finger.
+fun testALineShowsWhatToPressForIt() {
+  scene.desk();
+  screen.put(0, 0, screen.tile(2));
+  for device, what in [keys = "k", pad = screen.get(0, 0), touch = "!"] {
+    layout.setDevice(device);
+    scene.settled(fun() { widgets.box([= width = 24], [["a line", 7, "k", ["k", "pad_x", "!"]]]); });
+    var row = scene.written()->split("\n")->first(fun(row) { "a line" in row });
+    assert("%(what) " in row, "with %(device) it is %(row)");
+  }
+  layout.setDevice("keys");
+}
+
 // A line of a list that is longer than its place is cut between two
 // letters, wherever that falls: a letter with an accent is two bytes.
 fun testALineOfAListIsCutBetweenLetters() {
