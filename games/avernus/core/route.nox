@@ -1,0 +1,53 @@
+// The way down: the main way, and the side branches that leave it. A branch opens on a
+// level of the main way, is a few levels long, all of one style, and comes out a level
+// lower than it was entered from. So it is the longer way down, no one ever comes back to
+// a level, and nothing of one has to be kept.
+import core.chance;
+import core.rules;
+import core.texts;
+
+// The branches open in a game: the style of each, by the level of the main way that it
+// leaves from.
+fun drawn(dice) {
+  var open = [=];
+  for branch in rules.levels.branches { open[chance.within(dice, branch.from)] = dice->pick(branch.styles); }
+  return open;
+}
+
+// A level as a stop on the way down: the level of the main way it is, or that its branch
+// left from (`home`), and which of the branch it is (`step`, 0 on the main way). That says
+// how deep it is, which is how hard; whether it is the last; the one `style` all of it is
+// built in, if it is of a branch; and the style of the branch that `opens` there, if one does.
+fun stop(branches, home, step = 0) {
+  var branch = branches[home];
+  return [= home, step, depth = home + step, last = home == rules.levels.depths, style = if step > 0 { branch }, opens = if step == 0 { branch }];
+}
+
+// The stop after one, [home, step]: into the branch that opens there (`aside`), or on.
+fun after(stop, aside = false) {
+  if aside or 0 < stop.step < rules.levels.branch { return [stop.home, stop.step + 1]; }
+  return [stop.home + 1, 0];
+}
+
+// Whether a stop is the last one of its branch.
+fun ends(stop) { stop.step == rules.levels.branch }
+
+// The key of a stop, by which one level of a game is told from another: "4", or "4.1".
+fun key(stop) { if stop.step == 0 { "%(stop.home)" } else { "%(stop.home).%(stop.step)" } }
+
+// The name of a style, by which a branch is known, a line; nil for none.
+fun named(style) { if style != nil { texts.line("style.%(style).name") } }
+// What a stop is called, and where it is, as a sentence says it: lines.
+fun said(stop, what) {
+  var way = if stop.step == 0 { "main" } else { "branch" };
+  return texts.line("route.%(way).%(what)", [depth = stop.home, depths = rules.levels.depths, style = named(stop.style), step = stop.step, steps = rules.levels.branch]);
+}
+fun title(stop) { said(stop, "title") }
+fun where(stop) { said(stop, "where") }
+// What is said on coming to a stop, a line.
+fun reached(stop) {
+  if stop.step == 0 { return texts.line("message.game.descend", [depth = stop.home]); }
+  return texts.line(if stop.step == 1 { "message.game.aside" } else { "message.game.deeper" }, [style = named(stop.style)]);
+}
+
+return [= drawn, stop, after, ends, key, title, where, named, reached];

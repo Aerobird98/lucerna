@@ -26,7 +26,7 @@ What there is to go to has a number:
 - the creatures in sight (each with its life and what is on it),
 - those only sensed from afar, with telepathy,
 - the things known to lie about,
-- the stairs and the candle of the level, once known,
+- the stairs, the way into a side branch and the candle of the level, once known,
 - the doors, chests and altars in sight,
 - the nearest of every other kind of thing in sight that is not everywhere.
 
@@ -88,6 +88,6 @@ A game that has ended is told as the ending screen tells it, and the view goes o
 
 At the title `replay` lists the games there are to watch, and `replay 1` is one of them.
 There `on` or an empty line goes on with it a few lines at a time.
-`deeper` and `back` go by its depths, `start` and `end` to its ends, and `title` leaves it.
+`deeper` and `back` go by its levels, `start` and `end` to its ends, and `title` leaves it.
 The words are texts of the language (`prose` in `languages/english.nox`), so another language types its own.
 A program can play it as well as a person: `words.play` takes the lines from anywhere, and the tests do (`prose_test.nox`).

@@ -112,10 +112,11 @@ texts.dress(MOODS, "mood");
 // is what stands or lies about in its quarter, as STREWN has it for every
 // level, and `rocks` what a rock of it that stands free has become (see
 // weather): the first of these marks that is for such a tile (DECOR), and that
-// has the tile it wants `beside` it. A new style is a line here.
+// has the tile it wants `beside` it. `lit` is how far the way into a branch of it
+// (level.BRANCH) shines, where fires burn there. A new style is a line here.
 def STYLES = [
-  halls = [frequency = 3, roomSize = 6, winding = 0.15, caves = 0, planned = 0.35, breeds = [goblin = 2, archer = 2, mage = 2], strewn = [[tile = level.STATUE, count = [1, 3], corner = true]]],
-  crypt = [frequency = 2, roomSize = 2, winding = 0.85, caves = 0, planned = 0.25, breeds = [shade = 2, smokeshade = 2, thief = 2], strewn = [[mark = "bones", count = [4, 9], walls = 0], [tile = level.SHADEWORT, count = [0, 2]]]],
+  halls = [frequency = 3, roomSize = 6, winding = 0.15, caves = 0, planned = 0.35, breeds = [goblin = 2, archer = 2, mage = 2], strewn = [[tile = level.STATUE, count = [1, 3], corner = true]], lit = 5],
+  crypt = [frequency = 2, roomSize = 2, winding = 0.85, caves = 0, planned = 0.25, breeds = [shade = 2, smokeshade = 2, thief = 2], strewn = [[mark = "bones", count = [4, 9], walls = 0], [tile = level.SHADEWORT, count = [0, 2]]], lit = 3],
   cave = [frequency = 2, planned = 0.015, cavern = [open = 0.49, chamber = 8, least = 4], doors = [size = [4, 45], apart = 5, many = 600], packs = 0.6, breeds = [rat = 3, jackal = 2, bat = 2, troll = 2], strewn = [[tile = level.WEB, count = [2, 6], walls = 5], [tile = level.PUFFBALL, count = [0, 2]], [tile = level.GLOWCAP, count = [0, 2]]], rocks = [[mark = "boulder", beside = level.GRASS], [mark = "dripstone"], [mark = "torchstone"]]],
   ruin = [frequency = 2, roomSize = 4, winding = 0.5, caves = 0.45, planned = 0.5, breeds = [gnoll = 2, gnollquack = 2, spore = 2, bloat = 2], strewn = [[mark = "rubble", count = [6, 14], walls = 0], [tile = level.SHRUB, count = [1, 4], on = level.GRASS], [tile = level.SWIFTROOT, count = [0, 1]]]]
 ];
@@ -140,16 +141,23 @@ def STREWN = [
   [tile = level.LEADROOT, count = [0, 2], beside = level.WATER]
 ];
 
-// Whether a mood, a room drawn by hand, or a machine may be on a level of
-// a depth.
-fun suits(kind, depth, last) {
-  (kind.depth == nil or (kind.depth[0] <= depth <= kind.depth[1])) and not (last and kind.last == false)
+// Whether a mood, a room drawn by hand, or a machine may be on a level at a
+// stop of the way down (route.stop).
+fun suits(kind, stop) {
+  (kind.depth == nil or (kind.depth[0] <= stop.depth <= kind.depth[1])) and not (stop.last and kind.last == false)
 }
 
-// The mood of a level of a depth (its key in MOODS), after one of the
-// mood `before` (nil: none).
-fun moodFor(dice, depth, last, before) {
-  chance.pick(dice, MOODS, fun(key, mood) { if suits(mood, depth, last) and (key != before or key == "plain") { mood.frequency } }) or "plain"
+// And whether a mood fits what is to be there: one with a style for all of a level is for
+// none that is to have another.
+fun fits(mood, stop) {
+  var style = stop.style or stop.opens;
+  return suits(mood, stop) and (mood.style == nil or style == nil or mood.style == style);
+}
+
+// The mood of a level at a stop (its key in MOODS), after one of the mood
+// `before` (nil: none).
+fun moodFor(dice, stop, before) {
+  chance.pick(dice, MOODS, fun(key, mood) { if fits(mood, stop) and (key != before or key == "plain") { mood.frequency } }) or "plain"
 }
 
 // What the marks of a room drawn by hand (rooms.nox) are: the tile, what
@@ -178,11 +186,13 @@ def MARKS = [
   ("?") = [tile = level.FLOOR, cache = true]
 ];
 
-// The styles of a level's quarters, each another one.
-fun divide(dice, like) {
-  if like.style != nil { return [like.style]; }
-  var styles = [];
-  for i in range(chance.within(dice, rules.levels.quarters)) {
+// The styles of a level's quarters, each another one: of a branch only its own, and where
+// a branch opens that of it among them.
+fun divide(dice, like, stop) {
+  var whole = stop.style or like.style;
+  if whole != nil { return [whole]; }
+  var styles = if stop.opens != nil { [stop.opens] } else { [] };
+  for i in range(chance.within(dice, rules.levels.quarters) - #styles) {
     styles->push(chance.pick(dice, STYLES, fun(key, style) { if key not in styles { style.frequency * ((like.styles or [=])[key] or 1) } }));
   }
   return styles;
@@ -197,7 +207,7 @@ fun dig(map, dice, like, plans) {
   var height = map.height;
   var rock = "#";
   for mark, meaning in MARKS if level.blocked(meaning.tile) { rock ..= mark; }
-  map.quarters = divide(dice, like);
+  map.quarters = divide(dice, like, map.stop);
   var made = rl.dungeon(width, height, dice, [=
     roomTries = width * height \ rules.levels.roomTries, plans, solid = rock,
     loopLength = LOOP, quarters = for key in map.quarters { STYLES[key] }
@@ -253,13 +263,23 @@ fun draw(map, plans) {
 }
 
 // The hero starts in the middle of a room; the stairs are in the
-// middle of the room farthest from it.
+// middle of the room farthest from it. Where a side branch opens, the way
+// into it is in the middle of a room of its style (of any, should there be none
+// such), neither of those two.
 fun join(map, dice) {
-  var first = dice->pick(map.rooms);
-  map.start = level.middle(first);
+  var rooms = map.rooms;
+  if map.stop.opens != nil {
+    var fitting = for room in rooms if room.style == map.stop.opens { room };
+    var mouth = dice->pick(if #fitting > 0 { fitting } else { rooms });
+    map.branch = level.middle(mouth);
+    map->setTile(..map.branch, level.BRANCH);
+    map->shine(..map.branch, [key = "branch", light = STYLES[map.stop.opens].lit]);
+    rooms = for room in rooms if room != mouth { room };
+  }
+  map.start = level.middle(dice->pick(rooms));
   var away = rl.dijkstra(map.cost, [map.start]);
   var farthest = -1;
-  for room in map.rooms {
+  for room in rooms {
     var middle = level.middle(room);
     var distance = away->get(..middle);
     if distance != math.inf and distance > farthest {
@@ -270,13 +290,14 @@ fun join(map, dice) {
   map->setTile(..map.stairs, level.STAIRS);
 }
 
-// Some doors are secret, but never one the way to the stairs needs:
+// Some doors are secret, but never one that a way down needs:
 // searching finds more of the level, and the autopilot never has to.
 fun hide(map, dice) {
   var hidden = map.cost->copy();  // The cost for one who knows no secret.
   for [x, y] in map.tiles->cells(level.DOOR) if dice->chance(SECRET_CHANCE) {
     hidden->set(x, y, 0);
-    if rl.dijkstra(hidden, [map.start])->get(..map.stairs) == math.inf {
+    var reach = rl.dijkstra(hidden, [map.start]);
+    if map->downs()->first(fun(at) { reach->get(..at) == math.inf }) != nil {
       hidden->set(x, y, 1);
     } else {
       map->setTile(x, y, level.SECRET_DOOR);
@@ -404,12 +425,22 @@ fun pour(map, dice, pool) {
 }
 
 // The pools, as the mood of the level has them.
-fun flood(map, dice, like, last) {
+fun flood(map, dice, like) {
   for name, usual in POOLS {
     var pool = clone(usual);
     if like.pools != nil { for key, value in like.pools[name] or [=] { pool[key] = value; } }
-    for i in range(pool.tries) if not (last and pool.last == false) and dice->chance(pool.chance) { pour(map, dice, pool); }
+    for i in range(pool.tries) if not (map.stop.last and pool.last == false) and dice->chance(pool.chance) { pour(map, dice, pool); }
   }
+}
+
+// Whether there is a way round a cell: all about it that can be walked on hangs
+// together without it. `cost`, what it costs to go anywhere, has it closed then.
+fun spare(cost, x, y) {
+  cost->set(x, y, 0);
+  var sides = for at in rl.around(x, y, 1, false) if cost->get(..at) > 0 { at };
+  if #sides == 0 { return true; }
+  var far = rl.dijkstra(cost, [sides[0]]);
+  return sides->first(fun(at) { far->get(..at) == math.inf }) == nil;
 }
 
 // Whether a thing may stand on a cell as `what` (a line of STREWN)
@@ -437,19 +468,15 @@ fun nook(map, x, y, what) {
     if beside == 0 { return false; }
     open += beside;
   }
-  return open == 9;
+  // (That may be a brink, where no one goes.)
+  return open == 9 and (what.beside == nil or spare(map.cost->copy(), x, y));
 }
 
 // Takes away the cobwebs that hang in an only way: they hold whoever walks into
 // them (terrain.tear), so there has to be a way round.
 fun sweep(map) {
   var cost = map.cost->copy();
-  for [x, y] in map.tiles->cells(level.WEB) {
-    cost->set(x, y, 0);
-    var sides = for at in rl.around(x, y, 1, false) if cost->get(..at) > 0 { at };
-    if #sides == 0 { continue; }
-    var far = rl.dijkstra(cost, [sides[0]]);
-    if sides->first(fun(at) { far->get(..at) == math.inf }) == nil { continue; }
+  for [x, y] in map.tiles->cells(level.WEB) if not spare(cost, x, y) {
     cost->set(x, y, 1);
     map->setTile(x, y, level.FLOOR);
   }
@@ -519,19 +546,18 @@ fun weather(map) {
   }
 }
 
-// A level of a mood (a key of MOODS), stage by stage. last: there is none
-// below it.
+// The level at a stop, of a mood (a key of MOODS), stage by stage.
 // The Builder pattern: what is left is a level.Level, which knows nothing
 // of how it was made.
-fun build(depth, width, height, dice, last, mood) {
-  var map = level.Level(depth, width, height, mood);
+fun build(stop, width, height, dice, mood) {
+  var map = level.Level(stop, width, height, mood);
   var like = MOODS[mood];
-  var plans = for plan in rooms.PLANS if suits(plan, depth, last) { plan };
+  var plans = for plan in rooms.PLANS if suits(plan, stop) { plan };
   dig(map, dice, like, plans);
   hang(map, dice);
   draw(map, plans);
   join(map, dice);
-  flood(map, dice, like, last);
+  flood(map, dice, like);
   hide(map, dice);
   return map;
 }

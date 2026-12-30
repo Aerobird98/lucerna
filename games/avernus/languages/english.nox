@@ -25,9 +25,9 @@ def EN = [
       grave = "Smoke pours out from under the statues, and something in it moves!"
     ],
     archive = [
-      died = "died on depth {depth} to {by}",
+      died = "died {where} to {by}",
       escaped = "escaped the dungeon",
-      left = "left on depth {depth}",
+      left = "left {where}",
       unfinished = "left unfinished"
     ],
     heal = [it = "{Actor} looks healthier.", you = "Your wounds close."],
@@ -87,7 +87,9 @@ def EN = [
       cutShort = "The rest of the saved game does not fit this version. You go on from here.",
       replayCut = "The rest of this replay does not fit the game. It ends here.",
       descend = "You go down to depth {depth}.",
-      die = "You die on depth {depth}.",
+      aside = "You go down into {the style}.",
+      deeper = "You go deeper into {the style}.",
+      die = "You die {where}.",
       otherVersion = "The saved game is of another version of the game; a new one starts.",
       carried = "The game has changed since you left.",
       replay = "A replay of your game.",
@@ -858,6 +860,13 @@ def EN = [
     trapdoor = [name = "a trapdoor"]
   ],
 
+  // A level of the main way down and one of a side branch (route.nox): what each is called,
+  // and where it is, inside a sentence.
+  route = [
+    main = [title = "Depth {depth} of {depths}", where = "on depth {depth}"],
+    branch = [title = "{Style} {step} of {steps}", where = "in {the style} below depth {depth}"]
+  ],
+
   // What is said on coming to a level of a mood (architect.MOODS).
   mood = [
     flooded = [name = "flooded", says = "The air is damp down here, and water laps against stone."],
@@ -947,6 +956,7 @@ def EN = [
     door = "a closed door",
     openDoor = "an open door",
     stairs = "stairs going down",
+    branch = "a way down into {the style}",
     secretDoor = "a wall of rough stone",
     torch = "a torch on the wall",
     fungus = "glowing fungus",
@@ -1070,6 +1080,8 @@ def EN = [
     stairs = "You know where the stairs down are.",
     noStairs = "You have not found the stairs down yet.",
     last = "There is no level below this one.",
+    branch = "There is another way down, into {the style}. It is longer, but a treasure lies at its end.",
+    comes = "This side branch comes out on depth {depth}.",
     candle = [
       none = "You have not found the candle of this level yet.",
       out = "The candle of this level is not lit yet.",
@@ -1143,7 +1155,7 @@ def EN = [
     bar = "step {at} of {all}  depth {depth}  turn {turn}  {state}",
     barShort = "{at}/{all}  {state}",
     seeking = "to step {at}",
-    seekingDepth = "to depth {depth}",
+    seekingLevel = "to the next level",
     paused = "paused",
     speed = "x{speed}"
   ],
@@ -1191,14 +1203,13 @@ def EN = [
     unwatched = "Playing unwatched: game {game} of {games}",
     restoring = "Restoring your game: step {at} of {all}",
     seeking = "Going to step {at}",
-    seekingDepth = "Going to depth {depth}",
+    seekingLevel = "Going to the next level",
     next = "page {page} of {pages}, next",
     times = "{text} (x{count})"
   ],
 
   // The side of the map: the hero and the monsters in sight.
   side = [
-    depth = "Depth {depth} of {depths}",
     you = "You",
     health = "Health",
     bar = "{label} {value}/{most}",
@@ -1419,6 +1430,7 @@ def EN = [
     calm = "One that lets you be attacks only if you come near.",
     rest = "Rest after a fight until you heal, for there is no hunger.",
     candle = "A candle shows the level, but wakes sleepers near it.",
+    branch = "A side branch is longer, but it ends at a treasure.",
     potion = "Drink an unknown potion only when no one attacks you.",
     move = "See a move often enough and you learn it yourself."
   ],
@@ -1426,7 +1438,7 @@ def EN = [
   // The game in words (prose.nox): what a look says, and why a line was
   // not taken.
   prose = [
-    here = "Depth {depth} of {depths}. You have {hp} of {maxHp} life.",
+    here = "{title}. You have {hp} of {maxHp} life.",
     state = "On you: {state}.",
     throw = "a throw", clear = "{What} would get there.",
     room = "A room {wide} wide and {tall} deep.",
@@ -1436,6 +1448,7 @@ def EN = [
     over = [deep = "Open water, {wide} wide and {tall} long.", chasm = "Over a chasm, {wide} wide and {tall} long."],
     scenery = "In sight: {scenery}.",
     candles = "Candles burn on these levels: {levels}.",
+    candlesAside = "In the side branches you lit {count} of {of} candles.",
     exit = "a way out",
     heard = "{What} to the {way}.",
     burdened = "a burden",
@@ -1553,7 +1566,7 @@ def EN = [
     lowest = "Lowest health: {count}",
     won = "You escape the dungeon!",
     wonAfter = "After {turns} turns.",
-    died = "You die on depth {depth},",
+    died = "You die {where},",
     diedBy = "killed by {killer} after {turns} turns.",
     something = "something",
     ownHand = "your own hand",

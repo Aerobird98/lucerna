@@ -15,6 +15,7 @@ What a machine can check of them, `tools/texts.py` checks.
 - One thing has one word.
   You **wield** a weapon, **wear** armor, **put on** a ring, **ready** a bow or what it shoots.
   A **level** is the place, its **depth** the number.
+  A **side branch** leaves the **main way**, and a **way down** leads into it: the **stairs** are only those of the main way.
   Wounds **close**; another **looks healthier**.
 - American spelling: armor, color, paralyzed, clamor, burned.
   The names in the code (`armour`, `COLOURS`) are not texts and stay as they are.

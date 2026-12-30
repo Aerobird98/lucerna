@@ -9,6 +9,7 @@ import outputs.prose;
 import core.actions;
 import core.level;
 import core.rules;
+import core.route;
 import core.texts;
 import outputs.settings;
 import play.words;
@@ -475,7 +476,7 @@ fun testAGameIsToldAndLeftAndTakenUp() {
   // The view changes the language when asked, in the words of each, and
   // the choice is kept as the screens keep it.
   var spoken = tell(["continue", "language", "nyelv"]);
-  assert(#(for line in spoken if "szint" in line { line }) == 1 and spoken[-1] == texts.get("prose.left"), "the language was not changed and changed back: %(spoken)");
+  assert(#(for line in spoken if "Mélység 1/" in line { line }) == 1 and spoken[-1] == texts.get("prose.left"), "the language was not changed and changed back: %(spoken)");
   assert(texts.language() == "en" and settings.get("language") == "en", "the language chosen is not kept");
   // No line told has the numbers of a cell in it, and what the view is
   // asked of a cell is answered.
@@ -1189,7 +1190,7 @@ fun testWhoIsOutOfSightIsSaid() {
   rats[1]->hurt(made, 9, hero);
   var lines = heard();
   assert(#lines == 0, "one that died is said to be out of sight: %(lines)");
-  made.level.depth += 1;
+  made.level.stop = route.stop([=], 2);
   rats[0].x += 9;
   assert(#heard() == 0, "one on another level is said to be out of sight");
 }

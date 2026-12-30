@@ -122,6 +122,8 @@ Age is a form placed by a rule, never a voxel by chance:
 1. Name it in `STYLES` of `core/architect.nox`, with what lies about in it.
 2. Give it two families of colour for its floor in `FLOORS` of `kit.py`, and one for its walls in `WALLS` of `stone.py`.
 3. Write how its ground is worked (as `trodden` is) and its walls (as `beds` are).
-4. Make it: `python3 games/avernus/art/voxels/make.py cave`.
+4. Write the way into a side branch of it (`mouths.py`): a dark hole with one rich mass about it, as big as the hero.
+   A small door or house looks like a toy there.
+5. Make it: `python3 games/avernus/art/voxels/make.py cave`.
    `voxels_test.nox` says which models it lacks.
-5. Look at it lit, in a room of the game, with creatures and items on its floor.
+6. Look at it lit, in a room of the game, with creatures and items on its floor.

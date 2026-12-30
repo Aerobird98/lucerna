@@ -1,6 +1,7 @@
 // What is kept of the games between two runs of the program (saver.nox).
 import core.level;
 import core.play;
+import core.route;
 import core.rules;
 import core.texts;
 import outputs.saver;
@@ -49,15 +50,16 @@ fun testAGameOfAnOlderVersionGoesOn() {
   var game = played(3, 60);
   var hung = game.items[0];
   game.level->setTile(hung.x, hung.y, level.CHASM);
-  leftIn(saver.SINCE, game, [seeps = "vents", den = "lair", lamps = "candles"]);
+  leftIn(saver.SINCE, game, [seeps = "vents", den = "lair", lamps = "candles", branches = "roads"]);
   var saved = saver.saved();
   assert(saved and saved.version == play.VERSION and #saved.actions == 0, "it is of no use: %(saved)");
   assert(same(saved.tally, game.tally) and saved.depth == game.level.depth, "it does not count as it did");
   var on = play.begun(saved.seed, saved.start, []);
   assert(on.hero.turns == game.hero.turns and on.hero.x == game.hero.x and on.hero.y == game.hero.y and on.hero.hp == game.hero.hp, "the hero is not as it was left");
-  assert(on.next == 0 and on.arrived["1"].next == 0, "it has actions of the older version: %(on.next), %(on.arrived)");
+  assert(on.next == 0 and on.entered[-1].next == 0, "it has actions of the older version: %(on.next), %(on.entered)");
   assert(#scene.said(on) == 0, "what was said in the older version's words is there: %(scene.said(on))");
   assert(on.light.lamps != nil, "the light is not of this version");
+  assert(#on.branches == 2 and #on.entered == 1 and same(on.level.stop, route.stop([=], 1)), "no side branches are to come: %(on.branches), %(on.entered)");
   for one in on.monsters { assert(one.den != nil, "a monster has no den"); }
   for item in on.items { assert(on.level->tile(item.x, item.y) != level.CHASM, "%(item.key) hangs over a chasm"); }
   // The next version takes it over too, and keeps no copy in the copy.

@@ -13,7 +13,7 @@ What the name of a tile does not tell is a word in its table `TILES`.
 
 A level is cut into parts, each in [a style](dungeon.md) of its own: halls, a crypt, a cave or a ruin.
 The layer `style` of the world tells that of every cell.
-What is `built` in the table `TILES` has models for every style, in a folder of its name: floors, walls, doors and lights.
+What is `built` in the table `TILES` has models for every style, in a folder of its name: floors, walls, doors, lights, side branches.
 A door that is locked is the same everywhere, for that is to be known at a glance.
 A new style brings a folder of models, and `voxels_test.nox` says which are missing.
 

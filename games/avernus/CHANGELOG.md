@@ -4,6 +4,16 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.291.0 (2026-12-30)
+
+- Two levels of every game have a second way down, into a side branch: a ruin or a cave at first, halls or a crypt deeper down.
+- A side branch is two levels long and comes out one level below where you went in, so it is the longer way and never a way back.
+- At its end a candle stands among three things, of which you can take one: arms in halls, potions in a ruin, scrolls in a crypt.
+- Each level of a side branch has a candle, and the end of a game shows them after those of the main way.
+- Exploring stops at the way into a side branch, and the button for the stairs always takes the main way.
+- The pilot goes down every side branch it finds.
+- A mushroom at the edge of a chasm no longer grows in the only way out of a place.
+
 ## 0.290.0 (2026-12-30)
 
 - A screen that closes rolls up as it opened, over the map or over the screen you came from, while the game already takes your next press.

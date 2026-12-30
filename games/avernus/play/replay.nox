@@ -48,7 +48,7 @@ class Course {
 }
 
 // A game of a course watched again. It goes at its pace, stands still, or
-// runs to an action or a depth at once.
+// runs to an action or the next level at once.
 class Replay {
   var course;
   var game;                 // The game as it is watched: another after going back.
@@ -56,7 +56,7 @@ class Replay {
   var paused = false;       // Whether it stands still.
   var clock = 0;            // The seconds since its last action.
   var seek;                 // The action it runs to at once, or nil,
-  var seekDepth;            // or the depth (see deeper),
+  var seekLevel = false;    // whether only to the next level (see deeper),
   var seekFrom;             // and the action that run began at.
 
   fun init(self, course, game) {
@@ -69,11 +69,11 @@ class Replay {
     game.hero.ready = false;  // Not even the first action before its time.
   }
 
-  // It plays the game again, as fast as it can, to the action, or to the
-  // depth if that comes first, and stands still there.
-  fun run(self, action, depth = nil) {
+  // It plays the game again, as fast as it can, to the action, or only to the next
+  // level if that comes first, and stands still there.
+  fun run(self, action, level = false) {
     self.seek = action;
-    self.seekDepth = depth;
+    self.seekLevel = level;
     self.seekFrom = self.game.next;
     self.paused = true;
     self.game.hero.ready = false;
@@ -98,14 +98,12 @@ class Replay {
   // Faster (1) or slower (-1).
   fun pace(self, by) { self.speed = math.clamp(self.speed + by, 0, #WATCH_STEPS - 1); }
   // On to the next level.
-  fun deeper(self) { self->run(#self.game.replay, self.game.level.depth + 1); }
+  fun deeper(self) { self->run(#self.game.replay, true); }
   // To the start of this level, or of the one before when already there.
   fun levelStart(self) {
     var game = self.game;
-    var depth = game.level.depth;
-    var here = game.arrived["%(depth)"].next;
-    var above = game.arrived["%(depth - 1)"];
-    self->seekTo(if game.next - here <= 1 and above != nil { above.next } else { here });
+    var [above, here] = ([nil] .. game.entered)[-2:];
+    self->seekTo(if game.next - here.next <= 1 and above != nil { above.next } else { here.next });
   }
 
   // What its bar shows: how far it is, and how fast against the pace it
@@ -113,7 +111,7 @@ class Replay {
   fun shows(self) {
     var game = self.game;
     return [
-      all = #game.replay, next = game.next, seek = self.seek, seekDepth = self.seekDepth, seekFrom = self.seekFrom, paused = self.paused, depth = game.level.depth,
+      all = #game.replay, next = game.next, seek = self.seek, seekLevel = self.seekLevel, seekFrom = self.seekFrom, paused = self.paused, depth = game.level.stop.home,
       turns = game.hero.turns, pace = WATCH_STEPS[WATCH_SPEED] / WATCH_STEPS[self.speed]
     ];
   }
@@ -127,25 +125,26 @@ class Replay {
     self.game->step(seconds, ready);
   }
 
-  // Seeking: until the action, or the depth. A step or so is done in one
+  // Seeking: until the action, or the next level. A step or so is done in one
   // frame (from a snapshot it is never more than SNAPSHOT_EVERY), so the
   // map does not blink.
   fun catchUp(self) {
     var game = self.game;
-    var deep = fun() { self.seekDepth != nil and game.level.depth >= self.seekDepth };
-    var near = self.seekDepth == nil and self.seek - game.next <= SNAPSHOT_EVERY;
+    var from = game.level;
+    var deep = fun() { self.seekLevel and game.level != from };
+    var near = not self.seekLevel and self.seek - game.next <= SNAPSHOT_EVERY;
     for i in range(if near { SNAPSHOT_EVERY + 1 } else { SEEK_STEPS }) {
       if game.next >= self.seek or game->caughtUp() or deep() { break; }
       game->step(10, true);
     }
     // There, the effects of the last action end, in the same frame.
     for i in range(if near { 100 } else { 1 }) {
-      if self.seekDepth != nil or game.next < self.seek or game.loop->waiting() or game->ended() { break; }
+      if self.seekLevel or game.next < self.seek or game.loop->waiting() or game->ended() { break; }
       game->step(10, false);
     }
     if deep() or (game.next >= self.seek and game.loop->waiting()) or game->caughtUp() {
       self.seek = nil;
-      self.seekDepth = nil;
+      self.seekLevel = false;
     }
   }
 }

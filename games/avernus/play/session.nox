@@ -14,6 +14,7 @@ import core.percept;
 import outputs.hints;
 import outputs.saver;
 import core.numbers;
+import core.route;
 import core.rules;
 import core.texts;
 
@@ -64,7 +65,7 @@ class Session {
       }
       if self.saved and self->own() {
         saver.heard(told, what, actor, about);
-        if what == "kindles" { self->mourn(told, about.depth); }
+        if what == "kindles" { self->mourn(told); }
       }
       if self.restoring or (self.replay != nil and self.replay.seek != nil) { return; }
       self.known->tell(told, what, actor, about);
@@ -111,9 +112,11 @@ class Session {
     return self->take(play.unwatched(seed, start));
   }
 
-  // The candle lit on a level is for one of the player's own that fell there, if any did.
-  fun mourn(self, game, depth) {
-    var by = saver.mourned(depth);
+  // The candle lit on a level of the main way is for one of the player's own that fell
+  // there, or in the branch that leaves it there, if any did.
+  fun mourn(self, game) {
+    var stop = game.level.stop;
+    var by = if stop.step == 0 { saver.mourned(stop.home) };
     if by != nil { game->say("message.candle.whose", [= by], "good"); }
   }
 
@@ -195,7 +198,7 @@ class Session {
     // (What was done in another version, before it came over, counts.)
     if kept == nil or kept == false or (#kept.actions == 0 and not play.cameOver(kept.start)) { return; }
     var known = old != nil and self->own();
-    saver.archive(kept.seed, kept.start, kept.actions, if known { texts.line("message.archive.left", [depth = old.level.depth]) } else { texts.line("message.archive.unfinished") }, if known { old.hero.turns });
+    saver.archive(kept.seed, kept.start, kept.actions, if known { texts.line("message.archive.left", [where = route.where(old.level.stop)]) } else { texts.line("message.archive.unfinished") }, if known { old.hero.turns });
     saver.left(kept);
     saver.forget();
   }
@@ -257,7 +260,7 @@ class Session {
   // (the hero goes by itself), `acting` (what the hero let fly is not there
   // yet), and `catching`, while it is caught up
   // with (restoring, or a replay going to a step): how far, [done, all],
-  // and for a replay where to, the `depth` or the action `at`.
+  // and for a replay where to, the next `level` or the action `at`.
   fun state(self) {
     var game = self.game;
     var hero = game.hero;
@@ -266,7 +269,7 @@ class Session {
       catching = [restoring = true, done = game.next, all = #game.replay];
     } else if self.replay != nil and self.replay.seek != nil {
       var at = self.replay->shows();
-      catching = [restoring = false, depth = at.seekDepth, at = at.seek, done = math.max(0, at.next - at.seekFrom), all = math.max(1, (if at.seekDepth != nil { at.all } else { at.seek }) - at.seekFrom)];
+      catching = [restoring = false, level = at.seekLevel, at = at.seek, done = math.max(0, at.next - at.seekFrom), all = math.max(1, at.seek - at.seekFrom)];
     }
     return [=
       restoring = self.restoring, watching = self.replay != nil, ended = game->ended(), won = game.won == true,

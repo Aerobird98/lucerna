@@ -98,9 +98,10 @@ fun struggle(game, actor) {
 class Descend {
   fun command(self, actor) { ["descend"] }
   fun perform(self, game, actor) {
-    if game.level->tile(actor.x, actor.y) != level.STAIRS { return turn.fail(texts.line("message.walk.noStairs")); }
+    var tile = game.level->tile(actor.x, actor.y);
+    if not level.down(tile) { return turn.fail(texts.line("message.walk.noStairs")); }
     if actor->rooted() { return struggle(game, actor); }
-    game->descend(game->chase());
+    game->descend(tile == level.BRANCH, game->chase());
     return turn.succeed();
   }
 }

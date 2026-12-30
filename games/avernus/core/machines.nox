@@ -13,11 +13,12 @@ import core.items;
 import core.elements;
 import core.terrain;
 import core.rules;
+import core.route;
 
 // - A site is a "room", the "corridor"s (all of them, as one site), or a
 //   "nook": what lies behind a door that is the only way in (a chokepoint,
 //   see rl.chokes). It has a `size` the blueprint gives, [fewest, most]
-//   cells. The hero's start and the stairs are never in a nook.
+//   cells. The hero's start and the ways down are never in a nook.
 // - A feature is a tile, a pack of monsters or an item, and where in the
 //   site it goes (PLACES): "any" free cell, the one "far"thest from the
 //   hero's start, a "patch" or a "trail" of cells, a "wall" that faces the
@@ -34,13 +35,14 @@ import core.rules;
 //   that claims is built over it. What a level has is in its machines
 //   list, and the cells claimed are in its claimed field. One that is `away`
 //   is not in the room where the hero starts, and one `aside` neither there
-//   nor in one on the way from there to the stairs. One in the `open` is where one
+//   nor in one on the way from there down. One in the `open` is where one
 //   gets by no secret door, and has floor on all its sides.
 // - A blueprint may put another tile in place of a nook's door (gate): a
 //   locked door makes it a vault, a secret door a hiding place.
 // - A vault holds a few things on altars, known at sight and never
 //   cursed, to choose one of (see Game.pickUp); what they are is one of
-//   the blueprint's variants.
+//   the blueprint's variants (HOARDS): by chance, or by the style of its
+//   site where they are `styled`.
 // - What opens a gate (key: a kind of item) is somewhere else on the
 //   level, in one of the HOLDERS that hold that kind, built with it: a
 //   key behind a secret door, under a sleeping pack, carried by a
@@ -52,25 +54,39 @@ import core.rules;
 //
 // The list is built in order, so what needs a rare site comes first.
 
+// What the things of a vault may be, any where it does not say: each is the treasure of a style.
+def HOARDS = [
+  cave = [name = "vault"],
+  halls = [name = "armoury", only = ["weapon", "armour"]],
+  crypt = [name = "library", only = ["scroll"]],
+  ruin = [name = "apothecary", only = ["potion"]]
+];
+
 // The Type Object pattern: a machine is data, build works for every one.
 def BLUEPRINTS = [
   // The candle of the level, with a pack asleep about it (Game.kindle): every level
   // has one, and no luck is needed to find it.
   [
     name = "candle", site = "room", away = true, open = true, claims = true,
-    count = fun(map, sites) { 1 },
+    count = fun(map, sites) { if route.ends(map.stop) { 0 } else { 1 } },
     features = [[tile = level.CANDLE, where = "open"], [pack = true, asleep = true, where = "about", reach = 3]]
+  ],
+  // At the end of a side branch it stands among its treasure: three things, one to take.
+  [
+    name = "treasure", site = "room", away = true, open = true, claims = true, vault = true,
+    count = fun(map, sites) { if route.ends(map.stop) { 1 } else { 0 } },
+    variants = HOARDS, styled = true,
+    features = [
+      [tile = level.CANDLE, where = "open"],
+      [item = true, tile = level.ALTAR, where = "about", reach = 2, count = 3],
+      [pack = true, asleep = true, where = "about", reach = 3]
+    ]
   ],
   // Three things behind a locked door, one to take.
   [
     name = "vault", site = "nook", size = [9, 30], claims = true, gate = level.LOCKED, vault = true, key = "key",
     count = fun(map, sites) { 1.5 },
-    variants = [
-      [name = "vault", only = nil],
-      [name = "armoury", only = ["weapon", "armour"]],
-      [name = "library", only = ["scroll"]],
-      [name = "apothecary", only = ["potion"]]
-    ],
+    variants = HOARDS,
     features = [[item = true, tile = level.ALTAR, where = "spread", count = 3]]
   ],
   // Loot behind a barricade of dry wood, some of it in a chest, and fire
@@ -267,7 +283,10 @@ def PLACES = [
   // Two walls behind, floor before.
   corner = nooks([corner = true, claimed = true]),
   open = nooks(OPEN),
-  about = fun(plan, site, feature) { for cell in bare(plan, site) if rl.steps(..site.last, ..cell) <= feature.reach { cell } },
+  about = fun(plan, site, feature) {
+    var near = for cell in bare(plan, site) if rl.steps(..site.last, ..cell) <= feature.reach { cell };
+    return if feature.count == nil { near } else { plan.dice->shuffle(near)[:feature.count] };
+  },
   // A few cells apart from the way in, in the open where there is some.
   spread = fun(plan, site, feature) {
     var free = for cell in bare(plan, site) if plan.game->itemAt(..cell) == nil and (site.gate == nil or rl.steps(..site.gate, ..cell) > 1) { cell };
@@ -320,7 +339,7 @@ fun corridors(plan) {
 // What lies behind every door that is the only way in, [cells, style,
 // gate]: what the hero's start does not reach on the bare level with the
 // door shut, of the style there is in its middle.
-// Neither the start nor the stairs are there.
+// Neither the start nor a way down is there.
 fun deadEnds(map) {
   var chokes = rl.chokes(map.cost);
   var found = [];
@@ -328,7 +347,7 @@ fun deadEnds(map) {
     var reach = level.reach(level.priced(map.cost, [gate], 0), map.start);
     var cells = reach->cells(math.inf);
     // More cells than the door cuts off: the start is on the small side.
-    if #cells == chokes->get(..gate) and reach->get(..map.stairs) != math.inf {
+    if #cells == chokes->get(..gate) and map->downs()->first(fun(at) { reach->get(..at) == math.inf }) == nil {
       var middle = cells[#cells \ 2];
       found->push([= cells, style = map->styleAt(..middle), gate]);
     }
@@ -351,9 +370,9 @@ fun sitesOf(plan, blueprint) {
     "nook" { for site in plan.deadEnds if level.shut(map->tile(..site.gate)) { site } }
   } else { [] };
   if blueprint.size != nil { sites = for site in sites if blueprint.size[0] <= #site.cells <= blueprint.size[1] { site }; }
-  // Where it keeps off: the room the hero starts in, or all on the way down.
+  // Where it keeps off: the room the hero starts in, or all on the ways down.
   var off = if blueprint.away or blueprint.aside { [map.start] } else { [] };
-  if blueprint.aside { off ..= rl.path(map.cost, ..map.start, ..map.stairs); }
+  if blueprint.aside { for way in map->downs() { off ..= rl.path(map.cost, ..map.start, ..way); } }
   for at in off { sites = for site in sites if not level.inside(site.room, ..at) { site }; }
   if blueprint.open {
     var reach = rl.dijkstra(level.priced(map.cost, map.tiles->cells(level.SECRET_DOOR), 0), [map.start]);
@@ -364,7 +383,7 @@ fun sitesOf(plan, blueprint) {
 }
 
 // Whether a blueprint may be on the level.
-fun suits(map, blueprint) { architect.suits(blueprint, map.depth, map.depth == rules.levels.depths) }
+fun suits(map, blueprint) { architect.suits(blueprint, map.stop) }
 
 // What a holder is built for: an item of the kind that opens a gate, known for
 // what it is.
@@ -428,7 +447,11 @@ fun place(plan, site, feature, machine) {
 // place.
 fun construct(plan, blueprint, site) {
   var map = plan.map;
-  var variant = if blueprint.variants != nil { plan.dice->pick(blueprint.variants) } else { blueprint };
+  var variant = if blueprint.variants == nil {
+    blueprint
+  } else {
+    blueprint.variants[if blueprint.styled { site.style } else { plan.dice->pick(blueprint.variants->keys()) }]
+  };
   var machine = [name = variant.name, gate = site.gate, size = #site.cells, only = variant.only];
   map.machines->push(machine);
   if blueprint.claims {

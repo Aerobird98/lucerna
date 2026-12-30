@@ -4,6 +4,7 @@ import core.lights;
 import rl;
 import math;
 import core.rules;
+import core.route;
 import core.texts;
 
 def WALL = 0;
@@ -69,6 +70,7 @@ def MUD = 52;           // It slows whoever stands in it, and sticks (elements.m
 def CANDLE = 53;        // The great candle of a level, out: a hero who walks into it
                         // lights it (Game.kindle).
 def LIT_CANDLE = 54;    // The same, burning.
+def BRANCH = 55;        // The way down into a side branch (route.nox).
 // What a step costs a path onto what no one treads on without need: all go
 // round it where there is a way round.
 def SHUNNED = rules.levels.shunned;
@@ -95,6 +97,7 @@ def SHUNNED = rules.levels.shunned;
 //   stalk, pod: the herb it is that of.
 //   find: worth a stop of one who explores (autopilot.finds): "each" of it, or
 //     only the "first" on a level.
+//   down: a way down for whoever takes it (actions.Descend): nothing lies on it.
 // The Type Object pattern and the Flyweight pattern: the grid holds a tile's number,
 // this table everything it is.
 def TILES = [
@@ -102,7 +105,8 @@ def TILES = [
   (FLOOR) = [key = "floor", run = true],
   (DOOR) = [key = "door", opens = OPEN_DOOR],
   (OPEN_DOOR) = [key = "openDoor", run = true],
-  (STAIRS) = [key = "stairs", run = true, find = "each"],
+  (STAIRS) = [key = "stairs", run = true, find = "each", down = true],
+  (BRANCH) = [key = "branch", run = true, find = "each", down = true],
   (SECRET_DOOR) = [key = "secretDoor", solid = true, opens = OPEN_DOOR],
   (TORCH) = [key = "torch", solid = true, blocked = true, light = 7],
   (FUNGUS) = [key = "fungus", run = true, light = 2.5],
@@ -283,6 +287,8 @@ fun solid(tile) { tile != nil and TILES[tile].solid == true }
 fun shut(tile) { tile != nil and TILES[tile].opens != nil }
 // Tiles that stop a look, and what flies.
 fun opaque(tile) { solid(tile) or tile == DOOR }
+// Whether a tile is a way down for whoever takes it.
+fun down(tile) { tile != nil and TILES[tile].down == true }
 // Tiles no one walks on.
 fun blocked(tile) { tile != nil and TILES[tile].blocked == true }
 // Whether a tile takes one that goes this way (Actor.way).
@@ -313,7 +319,8 @@ def FLOWN = byTile(fun(tile) { if hollow(tile) { 1 } else { math.min(WALKED[tile
 def OPAQUE = byTile(fun(tile) { if opaque(tile) { 1 } else { 0 } });
 
 class Level {
-  var depth, width, height;
+  var stop;                  // Where on the way down it is (route.stop), and
+  var depth, width, height;  // how deep that is.
   var tiles, cost, opaque, remembered;
   var knownCost;  // The cost of walking as far as the hero knows.
   var swum;       // The cost for one that swims: deep water is a way too.
@@ -323,6 +330,7 @@ class Level {
                   // seen itself (a map told it), math.inf elsewhere.
   var scent;      // The hero's trail: the fresher, the lower (see senses.smell).
   var rooms, start, stairs;
+  var branch;         // The way into the side branch that opens here, [x, y], or nil.
   var inRoom;         // 1 in the rectangle of a room, 0 elsewhere.
   var dark;           // 1 where a darkness lies that swallows most of the
                       // light of whoever stands in it (machines.nox).
@@ -354,8 +362,9 @@ class Level {
   var gloomy = false;
 
   // Rock from side to side, until it is dug (architect.nox).
-  fun init(self, depth, width, height, mood) {
-    self.depth = depth;
+  fun init(self, stop, width, height, mood) {
+    self.stop = stop;
+    self.depth = stop.depth;
     self.width = width;
     self.height = height;
     self.mood = mood;
@@ -380,6 +389,12 @@ class Level {
     self.flown->fill(FLOWN, tiles);
     self.opaque->fill(OPAQUE, tiles);
   }
+
+  // The ways down there are, each [x, y].
+  fun downs(self) { if self.branch == nil { [self.stairs] } else { [self.stairs, self.branch] } }
+
+  // What a tile is called here, a line: the way into a side branch by the `style` that is of.
+  fun called(self, tile) { texts.line("tile.%(TILES[tile].key)", [style = route.named(self.stop.opens)]) }
 
   // The style a cell is built in (a key of architect.STYLES).
   fun styleAt(self, x, y) { self.quarters[self.quarter->get(x, y)] }
@@ -597,8 +612,8 @@ class Level {
 
 return [=
   SIDES, STEPS, sides, inside, middle, priced, hollow, reach, nearest, closest,
-  WALL, FLOOR, DOOR, OPEN_DOOR, STAIRS, SECRET_DOOR,
+  WALL, FLOOR, DOOR, OPEN_DOOR, STAIRS, BRANCH, SECRET_DOOR,
   BRIDGE, STONES, WEB, CHAIR, BLOODWORT, GILLWORT, FLOATCAP, PUFFBALL, PUFFPODS, HEMLOCK, SHADEWORT, GLOWCAP, NETTLE, SLEEPCAP, SWIFTROOT, LEADROOT,
   TORCH, FUNGUS, GRASS, VENT, LOCKED, ALTAR, CAGE, BARRICADE, WATER, DEEP, CHASM, MUD, SHRUB, TRAP, BARREL, BROKEN, CHEST, LOCKED_CHEST, OPEN_CHEST, STATUE, TABLE, CANDLE, LIT_CANDLE,
-  solid, opaque, blocked, shut, takes, keeps, DECOR, TILES, LOCKS, ROCK, SHUNNED, HERBS, stalkOf, podOf, Level
+  solid, opaque, down, blocked, shut, takes, keeps, DECOR, TILES, LOCKS, ROCK, SHUNNED, HERBS, stalkOf, podOf, Level
 ];

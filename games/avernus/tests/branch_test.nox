@@ -1,0 +1,185 @@
+// The side branches: where they open, what the way through one is, what is at its end,
+// and how all of it is told.
+import core.level;
+import core.play;
+import core.route;
+import core.rules;
+import core.texts;
+import outputs.prose;
+import outputs.ui;
+import outputs.wording;
+import math;
+import rl;
+import tests.scene;
+
+def BRANCHES = rules.levels.branches;
+def STYLES = BRANCHES[0].styles .. BRANCHES[1].styles;
+
+// A game on the first level a branch of a style may open on, or so many levels into it.
+fun at(style, step = 0) {
+  var branch = BRANCHES->first(fun(one) { style in one.styles });
+  return play.unwatched(3, [depth = branch.from[0], branch = style, step = step]);
+}
+// The hero takes the stairs, or the way into the branch (`aside`).
+fun descends(game, aside = false) {
+  [game.hero.x, game.hero.y] = if aside { game.level.branch } else { game.level.stairs };
+  assert(game->obey("descend", []), "there is no way down");
+  game->step(10, true);
+}
+// The levels it was on, by their keys.
+fun been(game) { (for one in game.entered { route.key(one.stop) })->join(" ") }
+
+// Each game has one of the first two styles and one of the others, each on a level it may
+// leave from, and every one of them comes up.
+fun testTwoOpenInAGame() {
+  var seen = [=];
+  for seed in range(80) {
+    var open = route.drawn(rl.rng(seed));
+    assert(#open == #BRANCHES, "seed %(seed): %(open)");
+    for i, home in open->keys()->sort() {
+      assert(BRANCHES[i].from[0] <= home <= BRANCHES[i].from[1] and open[home] in BRANCHES[i].styles, "seed %(seed): %(open)");
+      seen["%(home) %(open[home])"] = true;
+    }
+  }
+  assert(#seen == 12, "not every one: %(seen->keys()->sort())");
+}
+
+// The way into one is in a room of its style, and no secret door is before it. Its own
+// levels are of that style all over, and nothing opens there.
+fun testItIsOneDistrict() {
+  for style in STYLES {
+    for step in range(rules.levels.branch + 1) {
+      var map = at(style, step).level;
+      var ways = map.tiles->cells(level.BRANCH);
+      if step > 0 {
+        assert(#ways == 0 and map.branch == nil and same(map.quarters, [style]), "%(style) %(step): %(ways) in %(map.quarters)");
+        continue;
+      }
+      assert(same(ways, [map.branch]) and map->styleAt(..map.branch) == style, "%(style): %(ways) in the %(map->styleAt(..map.branch))");
+      var known = rl.dijkstra(level.priced(map.cost, map.tiles->cells(level.SECRET_DOOR), 0), [map.start]);
+      assert(known->get(..map.branch) != math.inf, "%(style): the way in is hidden");
+    }
+  }
+}
+
+// Whoever goes in comes out a level lower, and what hunts the hero goes after it there too.
+fun testItComesOutALevelLower() {
+  var game = at("cave");
+  var hero = game.hero;
+  scene.clear(game);
+  [hero.x, hero.y] = game.level.branch;
+  scene.ground(game, 3);
+  game.level->setTile(..game.level.branch, level.BRANCH);
+  var goblin = scene.put(game, "goblin", hero.x + 2, hero.y);
+  goblin->spot(game, hero);
+  descends(game, true);
+  assert(been(game) == "2 2.1" and game.level.depth == 3, "it leads to %(been(game)), as deep as %(game.level.depth)");
+  assert(#(for [one, _] in game.behind if one == goblin { one }) == 1, "the goblin stays behind");
+  assert("message.game.aside" in scene.said(game), "it is not said: %(scene.said(game))");
+  descends(game);
+  assert(been(game) == "2 2.1 2.2" and game.level.depth == 4 and "message.game.deeper" in scene.said(game), "it goes on to %(been(game))");
+  // One that sinks from there lands where the hero comes to next.
+  var rat = scene.put(game, "rat", game.level.start[0] + 1, game.level.start[1]);
+  game->sink(rat);
+  descends(game);
+  assert(been(game) == "2 2.1 2.2 3" and game.level.depth == 3, "it comes out on %(been(game))");
+  assert(rat in game.monsters and #game.exiles == 0, "who sank is not there");
+}
+
+// Each level has one candle. At the end of a branch it stands among three things on altars,
+// of which the hero may have one.
+fun testATreasureIsAtItsEnd() {
+  for style in STYLES {
+    for step in range(rules.levels.branch + 1) {
+      var game = at(style, step);
+      var map = game.level;
+      var candles = map.tiles->cells(level.CANDLE);
+      assert(#candles == 1, "%(style) %(step): %(#candles) candles");
+      var things = for item in game.items if item.vault != nil and map.machines[item.vault - 1].gate == nil { item };
+      if step < rules.levels.branch {
+        assert(#things == 0, "%(style) %(step): %(#things) things before its end");
+        continue;
+      }
+      assert(#things == 3, "%(style): %(#things) things");
+      for item in things { assert(map->tile(item.x, item.y) == level.ALTAR and rl.steps(item.x, item.y, ..candles[0]) <= 2, "%(style): %(item.key) at %(item.x) %(item.y)"); }
+      var kinds = [halls = ["weapon", "armour"], crypt = ["scroll"], ruin = ["potion"]][style];
+      if kinds != nil { for item in things { assert(item.kind.category in kinds, "%(item.key) in the %(style)"); } }
+      [game.hero.x, game.hero.y] = [things[0].x, things[0].y];
+      game->pickUp(game.hero, false);
+      assert(#map.tiles->cells(level.CAGE) >= 2 and things[1] not in game.items and things[2] not in game.items, "%(style): the others are to be had yet");
+    }
+  }
+}
+
+// Nothing but a passage from x 5 to 45 is on a level where a crypt opens, with the way into
+// that in it and the stairs behind it.
+fun passage() {
+  var game = at("crypt");
+  var map = game.level;
+  scene.clear(game);
+  for y in range(map.height) { for x in range(map.width) { map->setTile(x, y, if y == 5 and 5 <= x <= 45 { level.FLOOR } else { level.WALL }); } }
+  map.branch = [25, 5];
+  map.stairs = [40, 5];
+  map->setTile(..map.branch, level.BRANCH);
+  map->setTile(..map.stairs, level.STAIRS);
+  [game.hero.x, game.hero.y] = [5, 5];
+  return game;
+}
+fun lasts(game, turns) { for i in range(turns) if game.hero.pilot != nil { game->step(rules.pace.step, true); } }
+
+// Exploring stops where the way in comes in sight. The command that takes the stairs goes by it.
+fun testOnlyTheHeroGoesIn() {
+  var game = passage();
+  var hero = game.hero;
+  game->look();
+  game->obey("explore", []);
+  lasts(game, 40);
+  assert(texts.say(game.log.lines[-1].line) == "You find a way down into the crypt." and hero.x < 25, "it is at %(hero.x), and is told: %(texts.say(game.log.lines[-1].line))");
+  game.level->reveal();
+  game->look();
+  game->obey("stairs", []);
+  lasts(game, 60);
+  assert(hero->at(game.level.stairs), "it goes to %(hero.x)");
+  game->obey("stairs", []);
+  game->step(10, true);
+  assert(been(game) == "5 6", "the stairs lead to %(been(game))");
+}
+
+// The pilot goes in as well, unless it wants nothing but down.
+fun testThePilotGoesIn() {
+  for curiosity, way in [(1) = "5 5.1", (0) = "5 6"] {
+    var game = passage();
+    game.level->reveal();
+    game.hero.curiosity = curiosity;
+    game->look();
+    for i in range(400) if #game.entered == 1 { game->playOn(); }
+    assert(been(game) == way, "one as curious as %(curiosity) goes %(been(game))");
+  }
+}
+
+// The level says what it is and what opens there, once that is known; and where it comes out.
+fun testItIsToldOf() {
+  var game = passage();
+  var known = fun(game) { wording.place(scene.seen(game)).known };
+  var there = "There is another way down, into the crypt. It is longer, but a treasure lies at its end.";
+  assert(there not in known(game), "it is told of before it is seen");
+  game.level->reveal();
+  game->look();
+  assert(there in known(game), "it is not told of: %(known(game))");
+  assert("way down into the crypt, 20 east" in prose.Prose(scene.seen(game))->look()->join(" "), "a look does not say it");
+  var inside = at("crypt", 1);
+  inside->look();
+  var where = wording.place(scene.seen(inside));
+  assert(where.title == "Crypt 1 of 2" and "This side branch comes out on depth 6." in where.known, "%(where)");
+  // At the end its candles stand after those of the main way.
+  inside->count("kindles/hero/5.1");
+  inside->count("kindles/hero/2");
+  inside->enter(5, 2);
+  inside.over = true;
+  var world = scene.seen(inside);
+  scene.desk();
+  scene.settled(fun() { ui.ending(world, [=]); });
+  assert("Candles lit: ↔≥↔↔↔↔↔↔ ≥↔" in scene.written(), "the end shows %(scene.written())");
+  var told = prose.Prose(world)->ending();
+  assert("In the side branches you lit 1 of 2 candles." in told, "%(told)");
+}

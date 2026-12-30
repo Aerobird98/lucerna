@@ -14,6 +14,7 @@ import outputs.files;
 import core.deeds as feats;
 import core.log;
 import core.numbers;
+import core.route;
 import core.percept;
 import core.rules;
 
@@ -51,7 +52,8 @@ fun playable(kept) {
 //   {"seed": 7, "depth": 3, "items": ["healing", "sword", "firebolt"]}
 // with any of the three: the same dungeon every time, a deeper level to
 // start on, and things in the pack (keys of items.KINDS); and "mood", what
-// the first level is like (a key of architect.MOODS).
+// the first level is like (a key of architect.MOODS), "branch", the style of the side
+// branch that opens there, and "step", which of its levels to start on instead.
 fun start() {
   var how = files.read(START);
   return if how is "map" { how };
@@ -73,7 +75,7 @@ fun snapshot(saved) {
 // and how deep: so it counts among all games while it waits, and when it
 // is given up unplayed.
 fun save(game) {
-  files.write(SAVE, [version = VERSION, seed = game.seed, start = game.start, actions = game.record, tally = game.tally, depth = game.level.depth]);
+  files.write(SAVE, [version = VERSION, seed = game.seed, start = game.start, actions = game.record, tally = game.tally, depth = game.level.stop.home]);
 }
 
 // A version as a number, to tell the older of two.
@@ -81,6 +83,16 @@ fun number(version) {
   var all = 0;
   for part in version->split(".") { all = all * 1000 + num(part); }
   return all;
+}
+
+// Gives a game from before there were any the side branches of the levels yet to come.
+fun branch(game) {
+  var map = game.level;
+  var on = fun(at) { at == map.depth };
+  map.stop = route.stop([=], map.depth);
+  game.branches = route.drawn(game.dice);
+  game.entered = [[turn = game.hero.turns, stop = map.stop, hurt = on(game.noted.hurtAt), noticed = on(game.noted.noticedAt)]];
+  for one in game.exiles { one.below = route.after(map.stop); }
 }
 
 // Whether a game left in another version goes on in this one, from its last
@@ -92,10 +104,11 @@ fun carried(kept) {
     var game = snapshot(kept).game;
     game.start = nil;
     game.next = 0;
-    for _, at in game.arrived { at.next = 0; }
-    // What is made otherwise in this version: the words of what was said, the
-    // light, where a thing lies whose bridge has burnt, and what a monster has
-    // from the start.
+    // What is made otherwise in this version: the way down, the words of what was
+    // said, the light, where a thing lies whose bridge has burnt, and what a monster
+    // has from the start.
+    if game.branches == nil { branch(game); }
+    for one in game.entered { one.next = 0; }
     game.log = log.Log();
     game->look();
     game->collapse();
@@ -186,7 +199,7 @@ fun record() {
   return all;
 }
 
-// One more game has ended, on a level so deep and with such a tally: `how` is
+// One more game has ended, so deep on the main way and with such a tally: `how` is
 // the number it goes into besides (won, left; or nil), `by` what killed the
 // hero, a line.
 fun ended(depth, tally, how, by = nil) {
@@ -205,8 +218,9 @@ fun ended(depth, tally, how, by = nil) {
   files.write(RECORD, all);
 }
 
-// Whom the candle of a level is for: the last of the player's heroes that fell there
-// and has none yet, who has this one now. Gives what killed it, or nil for no one.
+// Whom the candle of a level is for: the last of the player's heroes that fell so deep on
+// the main way, or in a branch that leaves it there, and has none yet, who has this one now.
+// Gives what killed it, or nil for no one.
 fun mourned(depth) {
   var all = record();
   var there = for i, one in all.fallen if one.depth == depth { i };
@@ -249,8 +263,8 @@ def KEEPS = [
     list->push(about.deed);
     files.write(DEEDS, list);
   },
-  death = fun(game, about) { ended(game.level.depth, game.tally, nil, about.by); },
-  win = fun(game, about) { ended(game.level.depth, game.tally, "won"); }
+  death = fun(game, about) { ended(game.level.stop.home, game.tally, nil, about.by); },
+  win = fun(game, about) { ended(game.level.stop.home, game.tally, "won"); }
 ];
 
 // What the saver does with what happens in a game: whoever plays a game

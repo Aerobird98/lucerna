@@ -21,6 +21,7 @@ A folder is a layer (see below the table).
 | `core/texts.nox` | The texts the player reads, named by a path and found in the language in use. |
 | `languages/english.nox`, `languages/hungarian.nox` | A language each: every text in it, and its grammar. |
 | `outputs/palette.nox` | Every colour of the game. |
+| `core/route.nox` | The way down: the levels of the main way, the side branches that leave it, and what each is called. |
 | `core/level.nox`, `core/architect.nox`, `core/rooms.nox` | A level: its tiles, its fields and what is known of it; how one is built; rooms drawn by hand. |
 | `core/machines.nox`, `core/furnish.nox` | What a level has besides rooms; what a new one is given. |
 | `core/monsters.nox`, `core/tactics.nox` | The breeds and how a monster thinks; how to fight, the same for everyone. |
@@ -84,7 +85,7 @@ What there is in the dungeon is data of its module: a new monster, item or room 
 | `KINDS` | `core/items.nox` | A kind of item. |
 | `MOVES`, `CONDITIONS` | `core/moves.nox`, `core/stats.nox` | A move; a condition. |
 | `BOLTS`, `GASES`, `TRAPS`, `CASKS` | `core/items.nox`, `core/elements.nox`, `core/terrain.nox` | What a staff or wand shoots; a gas; a trap; what a barrel keeps. |
-| `BLUEPRINTS`, `HOLDERS`, `SPRINGS` | `core/machines.nox` | A machine: a vault, an altar, a cage, a chest; where its key is; what a trap of one does. |
+| `BLUEPRINTS`, `HOLDERS`, `SPRINGS`, `HOARDS` | `core/machines.nox` | A machine, such as a vault or a chest; where its key is; what a trap of one does; the treasure of a style. |
 | `PLANS` | `core/rooms.nox` | A room drawn by hand. |
 | `STYLES`, `MOODS`, `STREWN`; `DECOR` | `core/architect.nox`; `core/level.nox` | How a quarter is built, what a level's mood changes, what stands about and what is only to be seen. |
 | `COMMANDS`, `INPUTS` | `outputs/layout.nox` | A command of the map; how the screen is laid out for keys, touch or a controller. |

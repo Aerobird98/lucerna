@@ -14,6 +14,7 @@ import core.items;
 import world;
 import core.texts;
 import core.moves;
+import core.route;
 import core.deeds;
 import core.numbers;
 import core.caution;
@@ -171,6 +172,16 @@ fun candle(map) {
   return if map.tiles->cells(level.CANDLE)->first(fun(at) { map->known(..at) }) != nil { "out" } else { "none" };
 }
 
+// The candles of the way, each whether the hero lit it: of the levels of the `main` way, and
+// of those of the side branches (`aside`) that it was on.
+fun candles(game) {
+  var lit = fun(at) { events.counted(game.tally, "kindles", [= at]) > 0 };
+  return [
+    main = for depth in range(1, game.depths + 1) { lit("%(depth)") },
+    aside = for one in game.entered if one.stop.step > 0 { lit(route.key(one.stop)) }
+  ];
+}
+
 // The room of the level an actor stands in, as far as it is known:
 // [wide, tall, exits], the exits the cells around the room that are
 // known to take a step, or to be a door locked: each [x, y]. Nil in a
@@ -325,7 +336,7 @@ class Percept {
     var tile = shown(game, x, y);
     if tile == level.TRAP { return texts.name(terrain.TRAPS[map->trap(x, y)]); }
     var mark = map->mark(x, y);
-    return if mark != nil { texts.name(mark) } else { texts.line("tile.%(level.TILES[tile].key)") };
+    return if mark != nil { texts.name(mark) } else { map->called(tile) };
   }
 
   // What the hero knows of a cell, a line: a creature in sight or felt from
@@ -584,12 +595,12 @@ class Percept {
     // The deeds there are: which are done in this game, and how far those
     // of some number are ([count, of]).
     w.facts.deeds = for key in deeds.ORDER { [= key, name = texts.name(deeds.DEEDS[key]), about = texts.word(deeds.DEEDS[key], "about"), now = key in game.deeds, progress = deeds.progress(game, key)] };
-    // How the game ended, once it has, on which levels the hero lit the candle, and the
-    // story of it (log.nox).
+    // How the game ended, once it has, the candles of the levels on the way, and the story
+    // of it (log.nox).
     w.facts.end = if game->ended() {
       [
         won = game.won == true, by = game->killedBy(), sum = numbers.brief(game.tally), lowest = game.noted.lowest, story = clone(game.log.story),
-        candles = for depth in range(1, game.depths + 1) { events.counted(game.tally, "kindles", [depth = "%(depth)"]) > 0 }
+        candles = candles(game)
       ]
     };
   }
@@ -600,11 +611,16 @@ class Percept {
     var map = game.level;
     var hero = game.hero;
     var living = hero != nil and hero->alive();
-    // Where this is: how deep of how many, and what the place is like.
+    // Where this is: which level (`at`) and what that is called, how deep on the main way of
+    // how many, or where it `comes` out if it is of a side branch, and what the place is like.
     w.facts.place = [
       room = if living { enclosing(map, hero) },
-      depth = map.depth, depths = game.depths, mood = map.mood, style = if hero != nil { map->styleAt(hero.x, hero.y) },
+      at = route.key(map.stop), title = route.title(map.stop), where = route.where(map.stop),
+      depth = map.stop.home, depths = game.depths, comes = if map.stop.step > 0 { map.stop.home + 1 },
+      mood = map.mood, style = if hero != nil { map->styleAt(hero.x, hero.y) },
       stairs = map.stairs != nil and map->known(..map.stairs), traps = #map.tiles->cells(level.TRAP),
+      // (The side branch that opens here, a name, and whether its way in is known.)
+      opens = route.named(map.stop.opens), branch = map.branch != nil and map->known(..map.branch),
       candle = candle(map)
     ];
     w.facts.near = if hero != nil { near(map, hero) };

@@ -176,11 +176,11 @@ fun place(world) {
   return texts.sentences([if where.mood != "plain" { texts.get("mood.%(where.mood).name") }, if where.style != nil { texts.get("style.%(where.style).name") }]);
 }
 
-// Where the hero is: the depth, and what the place is like. A click on
+// Where the hero is: which level, and what the place is like. A click on
 // it opens the sheet of the level.
 fun status(world, pen) {
   var top = pen.y;
-  say(pen, texts.fill("side.depth", [depth = wording.fact(world, "place").depth, depths = wording.fact(world, "place").depths]), palette.grey3);
+  say(pen, wording.fact(world, "place").title, palette.grey3);
   var where = place(world);
   if where != "" { say(pen, texts.capital(where), palette.grey2); }
   for row in range(top, pen.y) { widgets.area(pen.x, row, pen.inner, widgets.does("sheet:level")); }
@@ -206,11 +206,11 @@ fun heroPart(world, pen) {
 // fit above the row `under`, each with how it is in the row under its health: how it
 // stands to the hero, unless it hunts it, as most do, and its conditions.
 fun sighted(world, pen, under) {
-  var depth = wording.fact(world, "place").depth;
+  var level = wording.fact(world, "place").at;
   for i, monster in wording.foes(world)[:layout.LISTED] {
     var lines = under - pen.y - 2;
     if lines < 1 { break; }
-    entry(pen, looks.BREEDS[monster.breed], texts.capital(monster.name), lines, monster.hp, monster.maxHp, palette.orange1, palette.orange0, widgets.does("sheet:%(i)"), "%(depth) %(monster.id)");
+    entry(pen, looks.BREEDS[monster.breed], texts.capital(monster.name), lines, monster.hp, monster.maxHp, palette.orange1, palette.orange0, widgets.does("sheet:%(i)"), "%(level) %(monster.id)");
     var how = if monster.mind == "hunting" { [] } else { [[texts.get("common.mind.%(monster.mind)"), palette.grey2]] };
     for condition in monster.conditions { how->push([condition.name, looks.CONDITIONS[condition.key]]); }
     if #how > 0 { ground(pen, 1); }
@@ -369,7 +369,7 @@ fun heads(pens) {
 // actions, and how; a click on the bar goes to that point.
 fun replayBar(replay, x, y, width) {
   var all = replay.all;
-  var state = if replay.seekDepth != nil { texts.fill("replay.seekingDepth", [depth = replay.seekDepth]) } else if replay.seek != nil { texts.fill("replay.seeking", [at = replay.seek]) } else if replay.paused { texts.get("replay.paused") } else { texts.fill("replay.speed", [speed = replay.pace]) };
+  var state = if replay.seekLevel { texts.get("replay.seekingLevel") } else if replay.seek != nil { texts.fill("replay.seeking", [at = replay.seek]) } else if replay.paused { texts.get("replay.paused") } else { texts.fill("replay.speed", [speed = replay.pace]) };
   var text = texts.fill("replay.bar", [= at = replay.next, all, depth = replay.depth, turn = replay.turns, state]);
   // (Fewer words, where all of them leave no bar to click on.)
   if texts.wide(text) > width - 12 { text = texts.fill("replay.barShort", [= at = replay.next, all, state]); }

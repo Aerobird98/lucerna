@@ -47,7 +47,7 @@ fun lay(game) {
   var [least, most] = rules.levels.traps;
   var count = least + (most - least) * (map.depth - 1) \ math.max(1, rules.levels.depths - 1);
   var kinds = [=];
-  for key, trap in TRAPS if map.depth >= (trap.depth or 1) and (trap.last != false or map.depth < rules.levels.depths) {
+  for key, trap in TRAPS if map.depth >= (trap.depth or 1) and not (map.stop.last and trap.last == false) {
     kinds[key] = trap;
   }
   for n in range(count) {
