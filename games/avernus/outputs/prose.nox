@@ -476,7 +476,8 @@ class Prose {
     // (Its scenery is news with the place, not as each piece comes in sight.)
     var scenery = self->scenery();
     if #scenery > 0 { notes->push([key = "in %(place.key)", line = texts.fill("prose.scenery", [scenery = scenery->join("; ")])]); }
-    return notes .. (for what, at in facts.near if at != nil { [key = "near %(what)", line = self->sounding(texts.get("heard.near.%(what)"), at)] });
+    // (What the hero stands in is no way from it, and is said to be on it.)
+    return notes .. (for what, at in facts.near if at != nil and at.steps > 0 { [key = "near %(what)", line = self->sounding(texts.get("heard.near.%(what)"), at)] });
   }
 
   // Where the hero is and what it knows of around it, as it is to be

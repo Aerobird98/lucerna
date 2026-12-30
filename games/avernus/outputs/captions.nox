@@ -56,8 +56,9 @@ fun draw(world, view) {
     var y = under - 1 - #rows + i;
     screen.fill(x, y, width, 1, " ", nil, palette.black);
     screen.print(x + 1, y, row.text, tone);
-    if row.from != nil and hero != nil {
-      var [sign, _, _] = looks.arrow(..view.back(row.from.x - hero.x, row.from.y - hero.y));
+    var [dx, dy] = if row.from != nil and hero != nil { [row.from.x - hero.x, row.from.y - hero.y] } else { [0, 0] };
+    if dx != 0 or dy != 0 {
+      var [sign, _, _] = looks.arrow(..view.back(dx, dy));
       screen.put(x + width - 2, y, sign, tone, palette.black);
     }
     drawn->push([x, y, width]);

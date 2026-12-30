@@ -62,8 +62,12 @@ fun testTheArrowIsAsTheViewHasIt() {
       var world = begun();
       sounds.hear("howl", [heard = from(world, dx, dy)]);
       assert(same(rows(world, 0), ["a howl %(arrow)"]), "%(view): %([dx, dy]) from the hero is %(rows(world, 0))");
-      [world.facts.hero.x, world.facts.hero.y] = [world.facts.hero.x + 2 * dx, world.facts.hero.y + 2 * dy];
-      assert("a howl %(arrow)" not in rows(world, 0), "%(view): past it the arrow is still %(arrow)");
+      // Where it was there is none, and past it the one that points back.
+      var back = ways->keys()[(ways->keys()->find(arrow) + 2) % 4];
+      for wanted in ["a howl", "a howl %(back)"] {
+        [world.facts.hero.x, world.facts.hero.y] = [world.facts.hero.x + dx, world.facts.hero.y + dy];
+        assert(same(rows(world, 0), [wanted]), "%(view): going %([dx, dy]) the row is %(rows(world, 0)), not '%(wanted)'");
+      }
     }
   }
   settings.set("view", nil);
