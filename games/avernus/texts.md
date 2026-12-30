@@ -39,6 +39,7 @@ What a machine can check of them, `tools/texts.py` checks.
 - A title begins with a capital and has no full stop: "Your pack".
   What to do stands on a line of its own under it.
 - A label or a button is in small letters with no full stop: "save and leave".
+  So is what is heard, which says what it sounds like: "a door opens".
 - A line of the help is a name, a colon and what it does.
   It is in small letters, with a full stop: "rest: rests until healed or disturbed."
 - A question asks what the choice is for: "Throw what?"

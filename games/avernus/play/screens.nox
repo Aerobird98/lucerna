@@ -8,6 +8,7 @@
 import outputs.palette;
 import screen;
 import math;
+import outputs.captions;
 import outputs.edge;
 import outputs.eye;
 import outputs.lately;
@@ -885,7 +886,10 @@ fun drawGame(time, state, pointer) {
   var own = if menu != nil { SCREENS[menu.mode].commands };
   var commands = if state.watching { side.replayCommands() } else if own != nil { [own()] } else if state.ended { [] } else { side.sideCommands(now()) };
   side.parts(now(), told, aims(), commands, if state.watching { current->replaying() });
-  edge.draw(now(), view, if state.catching == nil and (menu == nil or aims()) { wording.foes(now()) } else { [] });
+  // What is heard, and who is out of the picture, where no screen is over the map.
+  var open = state.catching == nil and (menu == nil or aims());
+  if open { captions.draw(now(), view); }
+  edge.draw(now(), view, if open { wording.foes(now()) } else { [] });
 }
 
 // A frame of the game: the hero may act once.

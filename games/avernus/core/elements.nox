@@ -168,8 +168,8 @@ fun explode(game, i) {
   // Whom it lives through it hurls a step away from where it began:
   // into a chasm, water or fire as well.
   for actor in hurled { game->drag(actor, [= x, y], false, rules.terrain.blastPush); }
-  game->say(if #lit > 0 { "message.explosion.seen" } else { "message.explosion.heard" });
-  game->happen("explode", nil, [cells = lit]);
+  if #lit > 0 { game->say("message.explosion.seen"); } else { game->alert(x, y); }
+  game->happen("explode", nil, [= x, y, cells = lit]);
 }
 
 // An actor catches fire, unless its armour keeps fire off. One that is wet or

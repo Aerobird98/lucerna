@@ -4,6 +4,13 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.285.0 (2026-12-30)
+
+- You hear doors, splashes, shots, traps and other noises from 14 steps off, the fainter the farther, even where you do not see them.
+- Every sound is written in the lower right corner of the map, with an arrow to where it is if you do not see that.
+- In the text view what you only hear is said with its way: "A door opens to the east."
+- What you hear no longer fills the messages: howls, bells and explosions you do not see are written in the corner, too.
+
 ## 0.284.0 (2026-12-30)
 
 - A light runs over each new message from its first letter to its last, so the eye finds it among the older ones.

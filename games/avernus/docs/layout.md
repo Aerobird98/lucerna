@@ -35,6 +35,16 @@ Whom it is about comes out from under it: the creature of a sheet, or the hero a
 It leaves a few rows of the map for that one (`FREE`).
 Under the title and what it leads to, the game is not drawn at all (`apart`).
 
+## What is heard
+
+Nothing is told by a sound alone: each one that plays is written in the lower right corner of the map (`outputs/captions.nox`).
+Its text is one of `heard` in the languages, under the name it has in `SOUNDS`.
+What the hero hears and does not see has an arrow to where it is, as the view in use has it.
+
+Three rows stand there at most, and the last sound heard is the brightest.
+One heard again keeps its row, and what goes on, as a fire near does, is written once, as it comes to be heard.
+A row stands for three seconds at least, and then until the hero does something.
+
 ## What shows for a moment
 
 The interface shows where something has changed, by what the last frame had there (`outputs/lately.nox`).

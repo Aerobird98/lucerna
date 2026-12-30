@@ -4,6 +4,7 @@
 // it is.
 
 import math;
+import outputs.captions;
 import outputs.layout;
 import outputs.looks;
 import outputs.palette;
@@ -20,7 +21,7 @@ fun at(x, y) {
 }
 
 // Whether the level shows in a cell of the grid.
-fun open(x, y) { screen.get(x, y) != nil and widgets.areaAt(x, y) == nil and at(x, y) == nil }
+fun open(x, y) { screen.get(x, y) != nil and widgets.areaAt(x, y) == nil and at(x, y) == nil and not captions.over(x, y) }
 
 // Draws the signs of those of `all` that are not in the picture, once all else is there.
 fun draw(world, view, all) {
@@ -32,19 +33,18 @@ fun draw(world, view, all) {
     var shown = view.shown(world, one.x, one.y);
     if shown != nil and open(..shown) { continue; }
     var [dx, dy] = view.back(one.x - eye.x, one.y - eye.y);
-    // (The arrow, and to which side of it the sign is.)
-    var [arrow, inX, inY] = if math.abs(dx) > math.abs(dy) { if dx > 0 { ["→", -1, 0] } else { ["←", 1, 0] } } else if dy > 0 { ["↓", 0, -1] } else { ["↑", 0, 1] };
+    var [arrow, goesX, goesY] = looks.arrow(dx, dy);
     var cells = [];
     for cell in rl.line(..middle, middle[0] + math.round(dx), middle[1] + math.round(dy)) {
       if not open(..cell) { break; }
       cells->push(cell);
     }
-    // As far out as there is room for both.
-    for [x, y] in cells->reverse() if open(x + inX, y + inY) {
+    // As far out as there is room for both, the sign behind the arrow.
+    for [x, y] in cells->reverse() if open(x - goesX, y - goesY) {
       var [sign, color] = looks.BREEDS[one.breed];
       screen.put(x, y, arrow, palette.white, palette.black);
-      screen.put(x + inX, y + inY, sign, color, palette.black);
-      marks ..= [[x, y, one], [x + inX, y + inY, one]];
+      screen.put(x - goesX, y - goesY, sign, color, palette.black);
+      marks ..= [[x, y, one], [x - goesX, y - goesY, one]];
       break;
     }
   }

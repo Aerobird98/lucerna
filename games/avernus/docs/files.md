@@ -28,7 +28,7 @@ A folder is a layer (see below the table).
 | `core/stats.nox`, `core/moves.nox` | What the hero and a monster have in common (`Actor`), what an actor is made of and the conditions; the moves. |
 | `core/actions.nox`, `core/bolts.nox` | What actors do; how a bolt flies. |
 | `core/elements.nox`, `core/terrain.nox`, `core/caution.nox` | Fire, gas, acid, water and lightning; traps, herbs, webs and blood; how one keeps out of harm. |
-| `core/senses.nox` | What is lit, who sees what, how far the hero is heard and where its scent lies. |
+| `core/senses.nox` | What is lit, who sees what, how far the hero is heard and hears, and where its scent lies. |
 | `core/invariants.nox` | What must hold of a game between two steps; every step checks it (`Game.step`). |
 | `core/autopilot.nox`, `play/sim.nox` | The pilots that play for the hero; many games played unwatched, to measure. |
 | `outputs/looks.nox` | How each thing looks in the tile view: its sign and its colour, by its name. |
@@ -36,6 +36,7 @@ A folder is a layer (see below the table).
 | `outputs/tiles.nox` | The tile view: how a level shows in signs of the font. |
 | `outputs/views.nox`, `outputs/eye.nox` | The views a level can be shown in, and which one the player chose; where on the level it looks. |
 | `outputs/edge.nox` | The signs of those in sight but out of the picture, at its edge. |
+| `outputs/captions.nox` | What is heard, written in the corner of the map. |
 | `outputs/voxels.nox`, `outputs/forms.nox`, `voxels/` | The voxel view of a level: how it shows, which model stands for a thing, the models. |
 | `outputs/beside.nox`, `outputs/figures.nox` | Which models lie on a cell, by what lies beside it; how whoever and whatever is on it shows. |
 | `outputs/poses.nox`, `outputs/wounds.nox`, `outputs/moments.nox` | The steps and blows of its figures, what a blow leaves, and the clock these go by. |

@@ -6,12 +6,13 @@
 import sound;
 import math;
 import core.rules;
+import core.texts;
+import outputs.captions;
 
 // The Observer pattern: one sound for each event that is heard, by its
-// name (see `hear`), and for a move that is made (`makes`), by the move's.
-// So another sound for a thing is another line, and a thing with no line
-// is silent. What is of someone the hero does not know of (percept.nox)
-// is not heard, but for a cry, as the log has it ("You hear a howl.").
+// name (see `hear`). So another sound for a thing is another line, and a
+// thing with no line is silent. Whatever is heard is written as well, by the
+// same name (captions.nox).
 def SOUNDS = [
   explode = ["explode", 0.9], death = ["death", 0.8], win = ["win", 0.8],
   zap = ["zap", 0.7], learns = ["learn", 0.7], deed = ["deed", 0.7], life = ["life", 0.7],
@@ -23,7 +24,7 @@ def SOUNDS = [
   pod = ["pod", 0.5], notices = ["notice", 0.5], howl = ["howl", 0.5], roar = ["roar", 0.65], caws = ["caw", 0.4],
   throw = ["throw", 0.45], fire = ["fire", 0.45], drink = ["drink", 0.45], follows = ["stairs", 0.45],
   beats = ["heart", 0.5], miss = ["miss", 0.4], eat = ["eat", 0.4], splashes = ["splash", 0.35], squelches = ["squelch", 0.3], rustles = ["rustle", 0.3], scratches = ["scratch", 0.35], hisses = ["hiss", 0.45],
-  door = ["door", 0.3]  // Heard most of all.
+  opens = ["door", 0.3], door = ["door", 0.3]  // Heard most of all.
 ];
 
 // What is heard again and again, by the group of LOUD it is as loud as:
@@ -97,8 +98,8 @@ fun around(world) {
   var near = world.facts.near;
   var heard = rules.pace.heard;
   var mix = clone(PLACES[place.mood]);
-  if near.fire != nil { mix.fire = 1 - near.fire / heard.fire; }
-  if near.water != nil { mix.water = math.max(mix.water or 0, 1 - near.water / heard.water); }
+  if near.fire != nil { mix.fire = 1 - near.fire.steps / heard.fire; }
+  if near.water != nil { mix.water = math.max(mix.water or 0, 1 - near.water.steps / heard.water); }
   mix[within(UNDER, place.depth)] = 1;
   return mix;
 }
@@ -116,25 +117,39 @@ fun beat(world, time) {
 
 var pitch = 1;      // How high all sounds now,
 var playing = [=];  // how loud each loop was last asked to be,
-var struck = [=];   // what was heard since the last frame,
-var beaten = nil;   // and how far the heart was into its beat in that.
+var struck = [=];   // how loud each sound was heard since the last frame,
+var close = [=];    // what was near the hero in that,
+var beaten = nil;   // and how far its heart was into a beat.
 
-// What is heard of an event: the file, how loud and how high it plays;
-// nil if nothing is.
+// What is heard of an event: the file, how loud and how high it plays; nil if
+// nothing is. What the hero hears and does not see (percept.nox) is the fainter
+// the farther off it is.
 fun heard(name, about) {
-  var what = if name == "makes" { about.move } else { name };
-  var one = SOUNDS[what];
-  if one == nil or (about.unknown and not about.cry) { return nil; }
+  var one = SOUNDS[name];
+  if one == nil or about.unknown { return nil; }
   var size = if about.who == nil or about.who.kind == "hero" { 1 } else { within(SIZES, about.who.maxHp) };
-  return [one[0], one[1] * loud.sounds / 100, pitch * size];
+  var faint = if about.heard != nil { about.heard.steps / (rules.senses.carries + 1) } else { 0 };
+  return [one[0], one[1] * (1 - faint) * loud.sounds / 100, pitch * size];
 }
-// A listener of the game's world (lib/world.nox). What several do at one
-// time is heard once.
+// Plays that. What several do at one time is heard once, but for one that is louder.
+fun strike(one) {
+  var [file, volume, high] = one;
+  if (struck[file] or -1) >= volume { return; }
+  struck[file] = volume;
+  sound.play("sounds/%(file).wav", volume, high);
+}
+// A listener of the game's world (lib/world.nox): plays what is heard of an event,
+// and writes it.
 fun hear(name, about) {
+  // (On another level all that is heard is new.)
+  if name == "level" {
+    captions.clear();
+    [close, beaten] = [[=], nil];
+  }
   var one = heard(name, about);
-  if one == nil or struck[one[0]] { return; }
-  struck[one[0]] = true;
-  sound.play("sounds/%(one[0]).wav", one[1], one[2]);
+  if one == nil { return; }
+  captions.write(texts.get("heard.%(name)"), about.heard);
+  strike(one);
 }
 
 // What is heard from this frame on, again and again: what is around the
@@ -153,8 +168,13 @@ fun surround(world, tune, time) {
     }
   }
   pitch = high;
+  // What goes on, what is near the hero and its heart, is written as it comes to be heard.
+  var near = (if world != nil { world.facts.near }) or [=];
+  for what, at in near if at != nil and close[what] == nil { captions.write(texts.get("heard.near.%(what)"), at); }
+  close = near;
   var at = if world != nil { beat(world, time) };
-  if at != nil and beaten != nil and at < beaten { hear("beats", [=]); }
+  if at != nil and beaten == nil { captions.write(texts.get("heard.beats")); }
+  if at != nil and beaten != nil and at < beaten { strike(heard("beats", [=])); }
   beaten = at;
 }
 

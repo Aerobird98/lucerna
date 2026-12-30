@@ -52,7 +52,11 @@ What happens is heard: blows, doors, bolts, traps, a secret found, the end.
 `SOUNDS` of `outputs/sounds.nox` names each (`hit`, `door`, `alarm`...) with its file in `sounds/` and how loud it plays.
 An event of that name plays it (`game->happen("door", actor, nil)`, see `core/events.nox`).
 So a silent event gets a sound by a line in `SOUNDS` under its name.
+
 It plays if it is the hero's doing or in sight.
+What makes a noise (`events.NOISES`) the hero hears from farther off as well, as far as a noise carries (`rules.senses.carries`).
+Such a sound is the fainter the farther off it is.
+Whatever plays is written too, in the corner of the map ([what is heard](layout.md#what-is-heard)).
 
 Under them the place is heard: `PLACES` mixes the loops of a mood, and fire and deep water join them when near.
 With little life left the hero's heart beats, and each beat runs along the frames as a light (`sounds.beat`, `widgets.edge`).

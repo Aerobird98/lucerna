@@ -12,6 +12,7 @@ import core.stats;
 import core.tactics;
 import core.caution;
 import core.elements;
+import core.moves;
 import core.terrain;
 import tests.scene;
 import rl;
@@ -321,6 +322,33 @@ fun testNoOrderIsKeptWhileTheHeroIsHeld() {
   stats.afflict(hero, "paralysed", 2);
   for i in range(2) { game->step(10, true); }
   assert(hero.pilot is autopilot.Auto, "the pilot that plays is over");
+}
+
+// A loud noise stops the hero that goes by itself, though it sees nothing of it:
+// a howl, a barrel that breaks or an explosion, as far as they are heard. A door
+// that opens somewhere does not.
+fun testALoudNoiseStopsIt() {
+  var carries = rules.senses.carries;
+  var noises = [
+    howl = fun(game, x, y) { moves.Make("howl", game.hero.x, game.hero.y)->perform(game, scene.put(game, "jackal", x, y)); },
+    barrel = fun(game, x, y) { game->smash(scene.put(game, "goblin", x, y), x, y); },
+    explosion = fun(game, x, y) {
+      elements.release(game, "methane", x, y, 1);
+      elements.explode(game, game.level->index(x, y));
+    },
+    door = fun(game, x, y) { game->happen("door", scene.put(game, "goblin", x, y)); }
+  ];
+  for name, noise in noises {
+    for steps in [carries, carries + 1] {
+      var game = scene.alone(carries + 3);
+      var hero = game.hero;
+      [hero.sight, hero.darkvision] = [1, 1];
+      game->look();
+      assert(game->obey("travel", [hero.x - 5, hero.y]) and hero.pilot != nil, "it does not go");
+      noise(game, hero.x + steps, hero.y);
+      assert((hero.pilot == nil) == (steps <= carries and name != "door"), "%(name) from %(steps) steps off: it goes on %(hero.pilot != nil), and is told %(scene.said(game))");
+    }
+  }
 }
 
 // A fight goes at its enemy as any walk goes: not through a fire, and where

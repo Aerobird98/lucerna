@@ -189,7 +189,7 @@ def main():
         # A text is asked for by its path: of texts.nox itself, or of the
         # game, which says a line by its path and its values (Game.say and
         # the like; a blow's after who strikes and who is struck).
-        for match in re.finditer(r"texts\.(get|fill|has|either|line)\(|->(say|mention|cheer|note)\(", source):
+        for match in re.finditer(r"texts\.(get|fill|either|line)\(|->(say|mention|cheer|note)\(", source):
             # (Not the log's own note, nor a line said to the game in words.)
             if match.group(2) and re.search(r"\b(log|table|spoken)$", source[:match.start()]):
                 continue
@@ -211,14 +211,14 @@ def main():
                     continue
                 path = parts[0] if parts else ""
                 if path not in english:
-                    if match.group(1) not in ("has", "either"):
+                    if match.group(1) != "either":
                         problems.append(f"{where}:{line}: no text at {path}")
                     continue
                 used.add(path)
                 if isinstance(english[path], list):
                     continue
                 wanted = set(re.findall(r"\{(?:\w+ )*(\w+)\}", english[path]))
-                given = set(names(source, source.index("[", end))) if source[end] == "," and match.group(1) not in ("get", "has", "either") else set()
+                given = set(names(source, source.index("[", end))) if source[end] == "," and match.group(1) not in ("get", "either") else set()
                 # (A {Name} with a capital is the value `name`: texts.fill.)
                 given |= {name[:1].upper() + name[1:] for name in given}
                 if wanted - given:
@@ -236,8 +236,6 @@ def main():
             given |= {name[:1].upper() + name[1:] for name in given}
             for parts in keys:
                 shape = "".join(re.escape(p) if isinstance(p, str) else r"\w+" for p in parts)
-                # (A `heard` is said of one out of sight, where there is one.)
-                used.update(path for path in english if re.fullmatch(shape + r"\.heard", path))
                 for form, more in ((".you", set()), (".it", {"Actor", "actor"} | ({"verbs"} if "verb" in given else set()))):
                     hits = [path for path in english if re.fullmatch(shape + re.escape(form), path)]
                     if not hits:

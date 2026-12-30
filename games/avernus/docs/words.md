@@ -67,7 +67,8 @@ So only what is new and the creatures that are elsewhere now are said again.
 So is what is on the hero when it is another thing.
 Where one only sensed is by now, a look says.
 
-What the place is like and what is heard near (fire, water) are said with it.
+What the hero hears and does not see is said with the way it is, as in "a door opens to the east".
+What the place is like and what goes on near (fire, water) are said as well.
 A game that has ended is told as the ending screen tells it, and the view goes on answering.
 
 | Word | What it does |

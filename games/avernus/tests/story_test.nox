@@ -12,7 +12,7 @@ import tests.scene;
 fun testTheStoryIsMadeOfTextsThereAre() {
   for name in texts.LANGUAGES {
     texts.use(name);
-    var lost = for key in log.STORY if not texts.has(key) { key };
+    var lost = for key in log.STORY if texts.either(key, nil) == nil { key };
     texts.use("en");
     assert(#lost == 0, "in %(name) there is no %(lost)");
   }

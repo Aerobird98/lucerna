@@ -1,0 +1,67 @@
+// What is heard, in writing, for whoever plays with no sound: a row for each sound in the
+// lower right corner of the map, as Minecraft has them. What the hero hears and does not see
+// has an arrow to where it is, in either view. sounds.nox writes here all that it plays, so
+// nothing sounds that is not written.
+
+import core.texts;
+import outputs.lately;
+import outputs.layout;
+import outputs.looks;
+import outputs.palette;
+import outputs.widgets;
+import screen;
+
+def MOST = 3;                                               // Rows at a time, the last heard for the longest ago gives way.
+def STANDS = 3;                                             // Seconds a row stands at least, and then until the hero does something.
+def TONES = [palette.white, palette.grey3, palette.grey2];  // The last heard is the brightest.
+
+// The rows, each [text, from, times, turn]: the cell it is heard from if that is not seen, how
+// many sounds there were by then, and in which turn it was first shown.
+var rows = [];
+var times = 0;
+var drawn = [];  // Where they were drawn last: each [x, y, width].
+
+// A sound is heard, from a cell that is not seen if one is named. One heard again keeps its row.
+fun write(text, from = nil) {
+  times += 1;
+  var row = rows->first(fun(row) { row.text == text and (row.from == nil) == (from == nil) });
+  if row == nil {
+    if #rows == MOST { rows->remove(rows->find(rows->least(fun(row) { row.times }))); }
+    row = [= text];
+    rows->push(row);
+  }
+  [row.from, row.times, row.turn] = [from, times, nil];
+}
+// The hero is elsewhere: what it heard there is nowhere here.
+fun clear() { rows = []; }
+
+// Whether a row stands over a cell of the grid.
+fun over(x, y) { drawn->first(fun(at) { y == at[1] and at[0] <= x < at[0] + at[2] }) != nil }
+
+// Draws them over the map, above what stands at its lower end.
+fun draw(world, view) {
+  var frame = layout.FRAME;
+  var hero = world.facts.hero;
+  var turn = world.facts.sheet.turns;
+  rows = for row in rows if lately.there("caption %(row.times)") < STANDS or row.turn == nil or row.turn == turn { row };
+  drawn = [];
+  var [_, under] = widgets.gap();
+  for i, row in rows {
+    if row.turn == nil { row.turn = turn; }
+    var newer = for other in rows if other.times > row.times { other };
+    var tone = TONES[#newer];
+    // (A cell of air on each side of both, and the arrows one under the other.)
+    var width = texts.wide(row.text) + 4;
+    var x = frame.sidebar + frame.width - width;
+    var y = under - 1 - #rows + i;
+    screen.fill(x, y, width, 1, " ", nil, palette.black);
+    screen.print(x + 1, y, row.text, tone);
+    if row.from != nil and hero != nil {
+      var [sign, _, _] = looks.arrow(..view.back(row.from.x - hero.x, row.from.y - hero.y));
+      screen.put(x + width - 2, y, sign, tone, palette.black);
+    }
+    drawn->push([x, y, width]);
+  }
+}
+
+return [= write, clear, draw, over];

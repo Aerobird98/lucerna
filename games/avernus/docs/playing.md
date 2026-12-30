@@ -73,6 +73,10 @@ The line "keys and buttons" in the menu lists every command by where it is press
 A line chosen takes the next press, and its last line brings them all back as they came.
 A command has one press on a device; a press that was another command's changes places with it.
 
+You hear more than you see: doors, splashes, howls, traps and explosions from 14 steps off.
+Each sound is written in the lower right corner of the map too, and an arrow points to what you do not see.
+A loud one, such as a howl or an explosion, stops you when you go by yourself.
+
 The sounds are short effects and, under them, what the level sounds like by its mood.
 Fire and deep water sound over it when they are near.
 With a quarter of your life or less left you hear your heart, and each beat runs along the frames, which are red then.

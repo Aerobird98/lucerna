@@ -16,6 +16,14 @@ import outputs.views;
 
 def PACE = rules.pace.sight;
 
+// A cry: "!" above where it comes from, ">" and "<" beside.
+fun cries(sights, about) {
+  var who = about.who;
+  if who == nil { return; }
+  sights->above(who, "!", palette.sky3);
+  sights->rings(who.x, who.y, palette.sky3);
+}
+
 // One sight for each event that shows itself.
 def SIGHTS = [
   // A new level: what played on the old one is gone.
@@ -109,13 +117,7 @@ def SIGHTS = [
     var cells = for [x, y] in about.cells if sights->shown(x, y) { [x, y, math.min(PACE.map, rl.steps(x, y, at.x, at.y) * PACE.mapStep)] };
     if #cells > 0 { sights->show(stage.Curtain(cells)); }
   },
-  // A cry: "!" above where it comes from, ">" and "<" beside.
-  makes = fun(sights, about) {
-    var who = about.who;
-    if not about.cry or who == nil { return; }
-    sights->above(who, "!", palette.sky3);
-    sights->rings(who.x, who.y, palette.sky3);
-  },
+  howl = cries, roar = cries,
   // A bell rings: the same in gold, where it was set off.
   alarm = fun(sights, about) {
     if about.x != nil and sights->seen(about.x, about.y) { sights->rings(about.x, about.y, palette.gold3); }
