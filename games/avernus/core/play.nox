@@ -1130,6 +1130,7 @@ class Game {
     if senses.sees(self, monster) { self->say("message.turnsInto", [monster = monster->named(), breed = texts.a(texts.name(breed))]); }
     monster.away = true;
     self->add(other);
+    self->ground(other);
   }
 
   // Down to the next level, by whatever way (a bolt of banishment, a
@@ -1541,8 +1542,8 @@ class Game {
     self.behind = late;
   }
 
-  // One whose floating has ended (worn off, put out by its `against`, or
-  // negated) comes down where it is: over a chasm, down it.
+  // One whose floating has ended (worn off, put out by its `against`, negated, or
+  // changed with its shape) comes down where it is: over a chasm, down it.
   fun ground(self, actor) {
     if actor->alive() and self.level->tile(actor.x, actor.y) == level.CHASM { self->fall(actor); }
   }

@@ -265,6 +265,21 @@ fun testWhatABreedIsBornWithLastsTillPutOut() {
   assert(flier.away or not flier->alive(), "the bat did not fall");
 }
 
+// One changed over a chasm into what does not float goes down it.
+fun testWhoIsChangedInTheAirFalls() {
+  var fell = 0;
+  for skipped in range(12) {
+    var game = scene.alone(2);
+    var flier = bat(game);
+    for i in range(skipped) { game.dice->int(0, 1); }
+    game->change(flier);
+    var other = flier.pack[-1];
+    assert(flier.away and (other->floats() or other.away or not other->alive()), "the %(other.breed.key) hangs in the air");
+    if other.away { fell += 1; }
+  }
+  assert(fell > 4, "%(fell) of 12 fell");
+}
+
 fun testTheWeightedAreNotHurled() {
   var game = scene.alone(3);
   var hero = game.hero;
