@@ -38,6 +38,7 @@ They do not praise the game, explain its rules or play a part.
    What you miss after a while, put back.
 6. Read it aloud together with all that stands on the same card or in the same log.
 7. Run `python3 games/avernus/tools/texts.py`, and look at it on the narrowest screen.
+8. Read it once more with rested eyes, as one who has never played.
 
 ## Sentences
 
@@ -49,6 +50,7 @@ They do not praise the game, explain its rules or play a part.
 - Speak as people do.
   "Be it friend or foe", "for the duration" and "an affected creature" are the words of a contract.
 - A number stands only where it helps to decide.
+- A word with two meanings will be read in the wrong one, so choose another.
 - A joke comes out of the facts, told with a straight face, and stands where it is read once.
   "Most heroes drink it one turn too late."
 
@@ -57,7 +59,7 @@ They do not praise the game, explain its rules or play a part.
 A text holds together when each sentence takes up what the last one left.
 
 - What is known comes first, and what is new comes last.
-  "It is slow, and it sleeps a lot.
+  "It is slow, and it sleeps half its life away.
   That is your luck, for one blow of its fist is worth two of a goblin's."
 - Between two sentences stands a "so", a "but", a "for" or an "until", said or not.
   If only "and also" fits, one of the two belongs elsewhere.
