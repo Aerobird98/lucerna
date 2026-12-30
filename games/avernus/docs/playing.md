@@ -74,7 +74,8 @@ A line chosen takes the next press, and its last line brings them all back as th
 A command has one press on a device; a press that was another command's changes places with it.
 
 The sounds are short effects and, under them, what the level sounds like by its mood.
-Fire, deep water and the hero's own heart sound over it when they are near.
+Fire and deep water sound over it when they are near.
+With a quarter of your life or less left you hear your heart, and all the frames flare up red at each beat.
 The deeper the level, the lower all of it sounds, and the bigger a creature, the lower what it does.
 Music plays all the time: quietly under the dungeon, in three tunes, each darker than the one above it.
 

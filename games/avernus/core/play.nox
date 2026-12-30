@@ -42,7 +42,7 @@ def DEPTHS = rules.levels.depths;
 def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or armour is known.
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.266.0";                    // A game saved by another version is not
+def VERSION = "0.278.0";                    // A game saved by another version is not
 // played again, as the same actions may not do
 // the same there: it goes on from its last copy
 // (saver.carried).
@@ -91,7 +91,8 @@ class Game {
   var listeners = [];  // Who hears what happens in this game: each a
                        // fun(game, what, actor, about) (see happen).
   var monsters = [];
-  var exiles = [];  // Monsters gone down ahead of the hero, to the next level.
+  var exiles = [];  // Monsters gone down ahead of the hero, to the next level,
+  var behind = [];  // and those on the stairs after it, each [monster, the round it comes in].
   var won = false;
   var over = false;
   var fought = -9;    // The round of the hero's last blow.
@@ -1110,10 +1111,6 @@ class Game {
     }
     self->happen("sinks", actor);
     actor.away = true;
-    actor.pack = [actor];
-    actor->forget();
-    actor.goal = nil;
-    actor.errand = nil;
     if self.level.depth < DEPTHS { self.exiles->push(actor); }
   }
 
@@ -1455,7 +1452,8 @@ class Game {
     return nil;
   }
 
-  fun descend(self) {
+  // Down to the next level. Those `behind` come after the hero (chase).
+  fun descend(self, behind = []) {
     if self.level.depth == DEPTHS {
       self.won = true;
       self->finish();
@@ -1466,9 +1464,43 @@ class Game {
     }
     // A key stays on its level.
     for item in self.hero.backpack if item.kind.category == "key" { self->take(self.hero, item); }
+    // (Whoever stays up here is of no pack any more.)
+    var going = for [one, _] in behind { one };
+    for one in self.monsters if one->alive() and one not in going { one.pack->remove(one.pack->find(one)); }
     self->enter(self.level.depth + 1);
+    self.behind = behind;
     self->happen("stairs", nil, [depth = self.level.depth]);
     self->watch();
+  }
+
+  // Who comes down the stairs after the hero: whoever hunts it and gets there, as much
+  // later as it is behind.
+  fun chase(self) {
+    var hero = self.hero;
+    var out = [];
+    for one in self.monsters if one->chases() and self.level->enters(one, hero.x, hero.y) {
+      var way = self->toward(one, hero)->get(one.x, one.y);
+      if way < math.inf { out->push([one, self.rounds + math.round(way * turn.COST / one.speed)]); }
+    }
+    return out;
+  }
+
+  // Whoever is due comes down the stairs, and goes after the hero from there.
+  fun follow(self) {
+    var late = [];
+    for [one, due] in self.behind {
+      var at = if due <= self.rounds { self->out(..self.level.start, fun(x, y) { self->vacant(x, y, one->way()) and self.level->trap(x, y) == nil }) };
+      if at == nil {
+        late->push([one, due]);
+        continue;
+      }
+      one->come(..at);
+      self->add(one);
+      self->happen("follows", one, [cry = true]);
+      self->say("message.follows");
+      one->spot(self, self.hero, self.level.start);
+    }
+    self.behind = late;
   }
 
   // One whose floating has ended (worn off, put out by its `against`, or
@@ -1614,6 +1646,7 @@ class Game {
     for actor in self.heroes .. self.monsters {
       for item in actor.backpack { items.recharge(item); }
     }
+    self->follow();
     self->look();
   }
 

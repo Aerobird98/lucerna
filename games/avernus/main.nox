@@ -166,13 +166,13 @@ fun update(seconds) {
   if live { current->obey(); }
   var state = current->state();
   // What is heard under it all: the tune of a screen that has one, or the
-  // place the hero is in. (Whoever has won is out of there.)
+  // place the hero is in.
   var tune = if screens.ended() {
     if state.won { "win" } else { "death" }
   } else if apart {
     "title"
   };
-  sounds.surround(if not state.restoring and not apart and not state.won { current->now() }, tune);
+  sounds.surround(screens.heard(), tune, shimmer);
   // Where Step Back went: before the hero's last action.
   if live and current->advance(seconds) { debug.break(); }
   screens.settle();

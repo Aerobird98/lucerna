@@ -6,6 +6,7 @@ import core.level;
 import core.monsters;
 import core.play;
 import core.rules;
+import core.stats;
 import core.texts;
 import math;
 import rl;
@@ -313,6 +314,68 @@ fun testOneThatStaysGoesBackToItsDen() {
     for i in range(100) if not bear.asleep { scene.rests(game, 1); }
     assert(bear.asleep and bear->there(bear.den) == open, "the way home open %(open): it is at %([bear.x, bear.y]), its den at %(bear.den), %(bear->state())");
   }
+}
+
+// The hero stands on the stairs, in the middle of a square of floor with a wall
+// around it. Gives the game and a fun that puts one there, so far from the hero, that
+// hunts it.
+fun stairway() {
+  var game = scene.alone(7, true);
+  var hero = game.hero;
+  game.level->setTile(hero.x, hero.y, level.STAIRS);
+  return [game, fun(breed, dx, dy) {
+    var one = scene.put(game, breed, hero.x + dx, hero.y + dy);
+    one.prey = hero;
+    one.target = [hero.x, hero.y];
+    return one;
+  }];
+}
+
+// Whoever hunts the hero comes down the stairs after it, each as much later as it was
+// behind, and hunts on. Their pack is then those of it who came.
+fun testWhoHuntsComesDownTheStairs() {
+  var [game, hunter] = stairway();
+  var [near, far, quick, sleeps] = [hunter("goblin", 1, 0), hunter("goblin", 6, 0), hunter("jackal", 0, 6), hunter("goblin", -1, 0)];
+  sleeps.asleep = true;
+  var pack = [near, far, sleeps];
+  for one in pack { one.pack = pack; }
+  assert(game->obey("descend", []), "the hero may not go down");
+  game->step(10, true);
+  scene.clear(game);
+  assert(game.level.depth == 2 and #game.monsters == 0, "%(#game.monsters) come down with the hero");
+  for [turns, down] in [[1, [near]], [2, [near, quick]], [3, [near, quick, far]]] {
+    scene.rests(game, turns);
+    var there = for one in game.monsters if one->alive() { one };
+    assert(same(there, down), "after %(turns) turns more there are %(for one in there { one.breed.key })");
+  }
+  assert(#game.behind == 0 and #(for key in scene.said(game) if key == "message.follows" { key }) > 0, "nothing is said of them");
+  assert(same(pack, [near, far]), "their pack is %(for one in pack { one.breed.key })");
+  assert(near->mind() == "hunting" and far->mind() == "hunting", "the one is %(near->mind()), the other %(far->mind())");
+}
+
+// No one else does: who is asleep, unaware, runs or is held, who stays on its own
+// ground, and who gets to no stairs. And no one at all goes down a chasm after it.
+fun testWhoDoesNotHuntStaysOnItsLevel() {
+  def OTHERS = [
+    "asleep" = fun(game, one) { one.asleep = true; },
+    "unaware" = fun(game, one) { one->forget(); },
+    "fleeing" = fun(game, one) { one.fleeing = true; },
+    "with one that flees" = fun(game, one) { one.pack->push(scene.put(game, "goblin", one.x, one.y + 1)); one.pack[-1].fleeing = true; },
+    "held" = fun(game, one) { stats.afflict(one, "paralysed", 20); },
+    "shut in" = fun(game, one) { for at in rl.around(one.x, one.y, 1, false) { game.level->setTile(..at, level.WALL); } }
+  ];
+  for what, change in OTHERS {
+    var [game, hunter] = stairway();
+    change(game, hunter("goblin", 4, 0));
+    assert(#game->chase() == 0, "one that is %(what) comes down");
+  }
+  var [game, hunter] = stairway();
+  hunter("bear", 4, 0);
+  assert(#game->chase() == 0, "a bear leaves its cave");
+  hunter("goblin", 1, 0);
+  assert(#game->chase() == 1, "a goblin does not come down");
+  game->sink(game.hero);
+  assert(game.level.depth == 2 and #game.behind == 0, "%(#game.behind) come down a chasm");
 }
 
 // A cook throws its knives, calls everyone near, and runs once it is hurt; what

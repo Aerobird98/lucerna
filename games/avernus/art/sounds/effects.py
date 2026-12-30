@@ -17,6 +17,8 @@ EFFECTS = {
     "splash": [voice(noise, "A9*2@10 E9*2@12 A8*5@9>0"), voice(HOLLOW, "-*5 E5~A5*4@10>3 -*1 A5~D6*3@7>0")],
     # A foot goes into the mud, and the mud lets go of it.
     "squelch": [voice(noise, "E9*2@11 A8*3@11>4 -*2 A8*2@7 A9*3@9>0"), voice(HOLLOW, "D5~A4*4@7>3 -*3 A4~G5*4@7>0")],
+    # The hero's own, when little life is left: one beat.
+    "heart": [voice(HOLLOW, "A3~A2*6@15>5 -*6 A3~A2*7@11>2"), voice(noise, "A7*3@12>4 -*9 A7*3@9>2")],
     # Something moves in the grass, many legs scrape in the rock, and a snake warns.
     "rustle": [voice(noise, "A8*2@7>3 -*2 C9*3@11>3 -*1 A8*2@8>3 -*2 C9*5@10>0")],
     "scratch": [voice(noise, "E9*2@12>5 A8*1@6 -*1 D9*2@11>5 A8*1@6 -*1 E9*2@10>4 G8*2@6 -*1 A8*4@8>0")],

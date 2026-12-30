@@ -21,15 +21,6 @@ fun clear() {
 // like it, but makes none of use.
 def SCENES = [
   fire = [fun(game, hero) { stats.afflict(hero, "burning", 5); }, fun(game, hero) { stats.afflict(hero, "poisoned", 5); }],
-  flight = [fun(game, hero) {
-    hunted(game, hero);
-    hero.hp = 5;
-    game.level->reveal();
-  }, fun(game, hero) {
-    // (Where the stairs are is not known.)
-    hunted(game, hero);
-    hero.hp = 5;
-  }],
   crowd = [fun(game, hero) { for dx in [3, -3] { hunted(game, hero, dx); } }, fun(game, hero) { hunted(game, hero); }],
   surprise = [fun(game, hero) { scene.put(game, "goblin", hero.x + 3, hero.y); }, fun(game, hero) { scene.put(game, "bear", hero.x + 3, hero.y, true); }],
   calm = [fun(game, hero) { scene.put(game, "boar", hero.x + 5, hero.y); }, fun(game, hero) { scene.put(game, "crows", hero.x + 5, hero.y); }],

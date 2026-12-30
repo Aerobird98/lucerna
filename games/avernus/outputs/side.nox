@@ -83,7 +83,7 @@ fun latest(world, x, width) {
     rows = (for part in lines { [part, bright] }) .. rows;
   }
   widgets.ground(x - 1, 0, width + 2, layout.LOG + 2);
-  widgets.frame(x - 1, 0, width + 2, layout.LOG + 2, widgets.EDGE.part);
+  widgets.frame(x - 1, 0, width + 2, layout.LOG + 2, widgets.edge("part"));
   for i, [text, tone] in rows {
     screen.print(x, 1 + i, text, tone);
     widgets.area(x, 1 + i, texts.wide(text), widgets.does("messages"));
@@ -245,7 +245,7 @@ fun offered(pen, under, per, alone, blocks) {
     if laid.touch { widgets.buttons(pen.x - 1, y, (pen.inner + 2) \ per, laid.press, per, block); } else { listed(pen.x, y, pen.inner, per, column, block); }
     if alone { y += deep[i]; }
   }
-  widgets.frame(pen.x - 1, top - air, pen.inner + 2, rows + 2 * air, widgets.EDGE.part);
+  widgets.frame(pen.x - 1, top - air, pen.inner + 2, rows + 2 * air, widgets.edge("part"));
   return top - air;
 }
 
@@ -297,9 +297,9 @@ fun column(world, names, pen, under, per, describe, whole, commands) {
   // What is looked at is the lowest, and can be wider than the others.
   var top = if not whole or "told" not in names { pen.last } else if #pen.gaps > 0 { pen.gaps[-1] } else { pen.first };
   var shared = ends and pen.last == under;
-  if top > pen.first { widgets.frame(pen.x - 1, pen.first, inner + 2, top - pen.first + 1, widgets.EDGE.part, "", shared); }
-  for y in pen.gaps if y < top { widgets.parting(pen.x - 1, y, inner + 2, widgets.EDGE.part); }
-  if top < pen.last { widgets.frame(pen.x - 1, top, pen.inner + 2, pen.last - top + 1, widgets.EDGE.front, "", shared and pen.inner == inner); }
+  if top > pen.first { widgets.frame(pen.x - 1, pen.first, inner + 2, top - pen.first + 1, widgets.edge("part"), "", shared); }
+  for y in pen.gaps if y < top { widgets.parting(pen.x - 1, y, inner + 2, widgets.edge("part")); }
+  if top < pen.last { widgets.frame(pen.x - 1, top, pen.inner + 2, pen.last - top + 1, widgets.edge("front"), "", shared and pen.inner == inner); }
 }
 
 // The columns of the head, in one frame that the log over them shares a line with,
@@ -308,18 +308,18 @@ fun heads(pens) {
   var top = layout.LOG + 1;
   var low = math.max(..for pen in pens { pen.last });
   for pen in pens { widgets.ground(pen.x - 1, pen.last, pen.inner + 2, low + 1 - pen.last); }
-  widgets.frame(0, top, layout.FRAME.cols, low + 1 - top, widgets.EDGE.part);
-  widgets.parting(0, top, layout.FRAME.cols, widgets.EDGE.part);
+  widgets.frame(0, top, layout.FRAME.cols, low + 1 - top, widgets.edge("part"));
+  widgets.parting(0, top, layout.FRAME.cols, widgets.edge("part"));
   pens = for pen in pens if pen.drawn { pen };
   // (The columns of the lines between two of them, and of the edges.)
   var downs = [0] .. (for pen in pens[1:] { pen.x - 2 }) .. [layout.FRAME.cols - 1];
   for x in downs[1:-1] {
-    screen.fill(x, top, 1, low - top, "│", widgets.EDGE.part);
-    screen.put(x, top, "┬", widgets.EDGE.part);
-    screen.put(x, low, "┴", widgets.EDGE.part);
+    screen.fill(x, top, 1, low - top, "│", widgets.edge("part"));
+    screen.put(x, top, "┬", widgets.edge("part"));
+    screen.put(x, low, "┴", widgets.edge("part"));
   }
   for i, pen in pens {
-    for y in pen.gaps { widgets.parting(downs[i], y, downs[i + 1] - downs[i] + 1, widgets.EDGE.part); }
+    for y in pen.gaps { widgets.parting(downs[i], y, downs[i + 1] - downs[i] + 1, widgets.edge("part")); }
   }
 }
 

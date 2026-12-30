@@ -385,6 +385,22 @@ class Monster is stats.Actor {
     stats.refresh(self);
   }
 
+  // It has come to a new level, at a cell: awake, on dry land, and with nothing in mind
+  // of where it was.
+  fun come(self, x, y) {
+    self.x = x;
+    self.y = y;
+    self.den = [x, y];
+    self.away = false;
+    self.asleep = false;
+    self.submerged = false;
+    self.noticed = false;
+    self.seenAt = nil;
+    self.goal = nil;
+    self.errand = nil;
+    self->forget();
+  }
+
   // Whether it is running from the fight for now: hurt and fleeing, or
   // gone to one of its pack that is (who looks at it sees as much).
   fun retreating(self) {
@@ -448,6 +464,10 @@ class Monster is stats.Actor {
 
   // Whether it hunts a hero.
   fun stalks(self) { self.target != nil and (self.prey == nil or self.prey->heroic()) }
+
+  // Whether it goes after a hero into another level: none does that cannot move, is with
+  // one of its pack that runs, or stays on its own ground.
+  fun chases(self) { self->alive() and self->mind() == "hunting" and not self->retreating() and not stats.held(self) and not self.breed.stays }
 
   // Whether it is in what hides it. (Water hides only one that breathes there,
   // and nothing one that burns.)

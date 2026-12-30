@@ -133,11 +133,13 @@ fun label(i) {
 // calls begin() before drawing and areaAt() on a click; the last drawn is on
 // top.
 var clicks = [areas = [], mouse = nil, choices = [], scrolled = false, pages = 1, picks = [=]];
+var heart = nil;  // How far the hero's heart is into its beat, if it is heard (sounds.beat).
 
-fun begin(mouse) {
+fun begin(mouse, beat = nil) {
   clicks.areas = [];
   clicks.choices = [];
   clicks.mouse = mouse;
+  heart = beat;
 }
 
 fun over(x, y, width, rows = 1) {
@@ -265,11 +267,18 @@ fun parting(x, y, width, color) {
   screen.put(x + width - 1, y, "┤", color);
 }
 
-// The lines around what stands over the map, after Hauberk's: the upper one is
-// double, with the `title` in it. Those of what the player is at (`front`) are
-// brighter than those of the parts that are always there. The lowest line can be the
-// upper one of a frame under it as well (`shared`).
-def EDGE = [part = palette.slate1, front = palette.slate3];
+// The colour of the lines around what stands over the map: those of what the player
+// is at (`front`) are brighter than those of the parts that are always there (`part`).
+// While the hero's heart is heard they are red, and flare up at each beat.
+def EDGES = [part = [palette.slate1, palette.red2, palette.red1], front = [palette.slate3, palette.red3, palette.red2]];
+def FLARE = 1 / 3;  // How much of a beat they do.
+fun edge(kind) {
+  var [calm, flare, red] = EDGES[kind];
+  return if heart == nil { calm } else if heart < FLARE { flare } else { red };
+}
+
+// These lines, after Hauberk's: the upper one is double, with the `title` in it. The
+// lowest can be the upper one of a frame under it as well (`shared`).
 fun frame(x, y, width, rows, color, title = "", shared = false) {
   var [right, low] = [x + width - 1, y + rows - 1];
   screen.fill(x, y, width, 1, "═", color);
@@ -537,7 +546,7 @@ fun box(at, lines, menu = nil, back = true, within = nil) {
   var x = placed((at.middle or within.left + within.width \ 2) - width \ 2, width, within.left, within.width);
   var y = placed(at.top or within.top + over, #rows, within.top, within.height);
   ground(x - 1, y - 1, width + 2, #rows + 2);
-  if not at.bare { frame(x - 1, y - 1, width + 2, #rows + 2, EDGE.front, title); }
+  if not at.bare { frame(x - 1, y - 1, width + 2, #rows + 2, edge("front"), title); }
   show(x, y, width, rows, menu);
   return [x, y];
 }
@@ -579,4 +588,4 @@ fun card(menu, at, title, parts, actions) {
   box(at .. [= title], lines, menu);
 }
 
-return [= focused, focusOn, focusOff, focusKey, focusMove, focusDraw, ground, frame, parting, EDGE, BEHIND, behind, READ, kind, DO, choice, choices, choiceAt, lights, asCommands, line, scrolled, paged, picked, targets, begin, areaAt, gap, BLANK, LETTER, area, bar, box, buttons, card, does, drawHint, hintColumn, hinted, label, list, offered, over, progress, wrap, fitted];
+return [= focused, focusOn, focusOff, focusKey, focusMove, focusDraw, ground, frame, parting, edge, BEHIND, behind, READ, kind, DO, choice, choices, choiceAt, lights, asCommands, line, scrolled, paged, picked, targets, begin, areaAt, gap, BLANK, LETTER, area, bar, box, buttons, card, does, drawHint, hintColumn, hinted, label, list, offered, over, progress, wrap, fitted];

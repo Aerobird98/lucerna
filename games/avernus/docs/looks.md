@@ -47,17 +47,18 @@ The level behind the title always shows in the tile view, in signs of the font a
 
 ## Sounds
 
-What happens is heard: blows, doors, potions, bolts, traps, the stairs, a secret found, a deed done, the end.
+What happens is heard: blows, doors, bolts, traps, a secret found, the end.
 `SOUNDS` of `outputs/sounds.nox` names each (`hit`, `door`, `alarm`...) with its file in `sounds/` and how loud it plays.
 An event of that name plays it (`game->happen("door", actor, nil)`, see `core/events.nox`).
 So a silent event gets a sound by a line in `SOUNDS` under its name.
 It plays if it is the hero's doing or in sight.
 
-Under them the place is heard: `PLACES` mixes the loops of a mood, and fire, deep water and the hero's heart join them when near.
+Under them the place is heard: `PLACES` mixes the loops of a mood, and fire and deep water join them when near.
+With little life left the hero's heart beats, and the frames flare up with it (`sounds.beat`, `widgets.edge`).
 All of it is in one scale and sinks with the depth, a semitone a level: the last is a pure fifth under the first.
 What a small creature does sounds a fourth higher, and what a big one does a fifth lower.
 
-How loud they are is the player's choice (`sounds.LOUD`: all, the sounds, the music, in percent), kept with the others.
+How loud they are is the player's choice (`sounds.LOUD`, in percent), kept with the others.
 
 The files are made by a script, not recorded, on a sound chip like that of the consoles of 1985.
 Effects, places and tunes are notes in `art/sounds/`, and all the music is one theme.
