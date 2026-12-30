@@ -161,7 +161,7 @@ fun testWhateverIsOverTheMapIsInAFrame() {
   everywhere(fun(played, name) {
     for mode in [nil, "look", "pack"] {
       screens.show(if mode == "look" { pointing.look(played, played.game.monsters[-1].x, played.game.monsters[-1].y) } else if mode != nil { [= mode] });
-      screens.draw(0, nil);
+      for time in [0, 1] { screens.draw(time, nil); }
       for y in range(layout.FRAME.rows) {
         for x in range(layout.FRAME.cols) if widgets.areaAt(x, y) != nil {
           for step in [-1, 1] {

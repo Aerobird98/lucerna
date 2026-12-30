@@ -42,6 +42,7 @@ That is only to be seen: no turn waits for it, and nothing is told by it alone.
 
 What a life has lost stays on its bar for a quarter of a second, and then runs out of it (`filled` in `outputs/widgets.nox`).
 The name of a thing just found out takes shape in its message, letter by letter out of runes (`shaped` in `outputs/side.nox`).
+A screen that has just come opens from the top down, as a scroll does, and takes every press meanwhile (`box` in `outputs/widgets.nox`).
 
 ## Sizes
 

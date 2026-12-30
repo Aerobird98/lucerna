@@ -257,10 +257,10 @@ fun focusDraw() {
   }
 }
 
-// The ground of what stands over the map: black, and it takes the clicks on
-// it, so they do not reach the map.
-fun ground(x, y, width, rows) {
-  screen.fill(x, y, width, rows, " ", nil, palette.black);
+// The ground of what stands over the map: black, as many of its rows as are `open`, and it
+// takes the clicks on it, so they do not reach the map.
+fun ground(x, y, width, rows, open = rows) {
+  screen.fill(x, y, width, open, " ", nil, palette.black);
   for row in range(rows) { area(x, y + row, width, "none"); }
 }
 
@@ -510,9 +510,13 @@ fun around(rows, room, menu) {
 // within it too: at `at`, or as near to that as they leave it.
 fun placed(at, cells, from, all) { math.clamp(at, from + 1, from + all - 1 - cells) }
 
-// Draws the rows of a box.
-fun show(x, y, width, rows, menu) {
+// Draws the rows of a box, as many as are `open`: the others take their clicks already.
+fun show(x, y, width, rows, menu, open) {
   for i, [text, color, key, which, hint] in rows {
+    if i >= open {
+      if key != nil { area(x, y + i, width, key); }
+      continue;
+    }
     if key == nil {
       screen.print(x, y + i, text, color);
       continue;
@@ -544,6 +548,10 @@ fun show(x, y, width, rows, menu) {
 // is: what the grid is too low for goes on by pages (menu.page), every screen the same
 // way. A line above the foot says which page it is and turns to the next, the last to
 // the first (right, or left back, page up and down). Gives the cell its rows begin at.
+//
+// One that has just come opens from the top down, as a scroll does: that is only to be
+// seen (lately.nox), for all of it can be pressed and clicked at once.
+def OPENS = 0.13;  // Seconds until it is open.
 fun box(at, lines, menu = nil, back = true, within = nil) {
   if within == nil { within = [left = 0, top = 0, width = layout.FRAME.cols, height = layout.FRAME.rows]; }
   var room = within.height - 2;
@@ -578,9 +586,10 @@ fun box(at, lines, menu = nil, back = true, within = nil) {
   var over = 1 + (room - (if clicks.pages > 1 { room } else { #rows })) \ 4;
   var x = placed((at.middle or within.left + within.width \ 2) - width \ 2, width, within.left, within.width);
   var y = placed(at.top or within.top + over, #rows, within.top, within.height);
-  ground(x - 1, y - 1, width + 2, #rows + 2);
-  if not at.bare { frame(x - 1, y - 1, width + 2, #rows + 2, "front", title); }
-  show(x, y, width, rows, menu);
+  var open = if at.bare { #rows } else { math.floor(#rows * math.min(1, lately.there("box %(at.title)") / OPENS)) };
+  ground(x - 1, y - 1, width + 2, #rows + 2, open + 2);
+  if not at.bare { frame(x - 1, y - 1, width + 2, open + 2, "front", title); }
+  show(x, y, width, rows, menu, open);
   return [x, y];
 }
 
