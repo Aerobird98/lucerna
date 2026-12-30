@@ -23,8 +23,10 @@ def FORMS = [
   ["angolna", "az angolna", "angolnát", "angolnával", "angolnán"],
   ["savhalom", "a savhalom", "savhalmot", "savhalommal", "savhalmon"],
   ["füstárny", "a füstárny", "füstárnyat", "füstárnnyal", "füstárnyon"],
-  ["egy gyógyítás itala", "az egy gyógyítás itala", "egy gyógyítás italát", "egy gyógyítás italával", "egy gyógyítás italán"],
-  ["villám botja [3/5]", "a villám botja [3/5]", "villám botját [3/5]", "villám botjával [3/5]", "villám botján [3/5]"],
+  ["egy gyógyital", "az egy gyógyital", "egy gyógyitalt", "egy gyógyitallal", "egy gyógyitalon"],
+  ["villámbot [3/5]", "a villámbot [3/5]", "villámbotot [3/5]", "villámbottal [3/5]", "villámboton [3/5]"],
+  ["cseppkő", "a cseppkő", "cseppkövet", "cseppkővel", "cseppkövön"],
+  ["vérfű", "a vérfű", "vérfüvet", "vérfűvel", "vérfüvön"],
   ["tőr", "a tőr", "tőrt", "tőrrel", "tőrön"],
   ["kard", "a kard", "kardot", "karddal", "kardon"],
   ["harci fejsze", "a harci fejsze", "harci fejszét", "harci fejszével", "harci fejszén"],
@@ -90,10 +92,10 @@ fun testWhereAThingLies() {
   assert(#other == 0, "a thing lies %(other)");
 }
 
-// A ground with an article in English has one in Hungarian. (Stairs and the marks of
-// claws are one thing there, and a pool with a rim is the one on its step.)
+// A ground with an article in English has one in Hungarian. (Stairs are one thing
+// there, and a pool with a rim is the one on its step.)
 fun testAGroundHasItsArticle() {
-  var apart = ["tile.stairs", "decor.claws", "decor.basin", "decor.midbasin", "decor.topbasin"];
+  var apart = ["tile.stairs", "decor.basin", "decor.midbasin", "decor.topbasin"];
   var article = fun(entry) { (if entry is "string" { entry } else { entry.name })->split(" ")[0] };
   for layer in ["tile", "decor", "trap"] {
     for key, entry in english.texts[layer] {
@@ -144,6 +146,20 @@ fun testNoArticleIsWrittenBeforeAValue() {
   assert(#written == 0, "an article is written before a value: %(written)");
 }
 
+// What is yours, and what is another's.
+fun testANameSaysWhoseItIs() {
+  var forms = hungarian.grammar;
+  var things = [
+    ["tőr", "tőröd", "tőre"], ["kard", "kardod", "kardja"], ["harci fejsze", "harci fejszéd", "harci fejszéje"], ["buzogány", "buzogányod", "buzogánya"],
+    ["dobókés", "dobókésed", "dobókése"], ["gerely", "gerelyed", "gerelye"], ["számszeríj", "számszeríjad", "számszeríja"], ["köntös", "köntösöd", "köntöse"],
+    ["bőrpáncél", "bőrpáncélod", "bőrpáncélja"], ["pikkelyvért", "pikkelyvérted", "pikkelyvértje"]
+  ];
+  for row in things {
+    var said = [row[0], forms.own(row[0]), forms.its(row[0])];
+    assert(same(said, row), "of %(row[0]) it says %(said)");
+  }
+}
+
 // What another does to something known, and what you do to something.
 fun testAVerbTakesItsEndings() {
   var forms = hungarian.grammar;
@@ -154,21 +170,17 @@ fun testAVerbTakesItsEndings() {
   }
 }
 
-// That a condition is over, of the hero and of another: the names of some are
-// verbs.
+// That a condition of another is over: the names of some are verbs, and some tell
+// what one has become.
 fun testWhatIsOverIsSaid() {
   texts.use("hu");
   var rat = texts.the(texts.line("monster.rat.name"));
   for key, said in [
-    wet = ["Már nem vagy vizes.", "A patkány már nem vizes."], burning = ["Már nem lángolsz.", "A patkány már nem lángol."],
-    radiant = ["Már nem ragyogsz.", "A patkány már nem ragyog."], mending = ["Már nem gyógyulsz.", "A patkány már nem gyógyul."],
-    floating = ["Már nem lebegsz.", "A patkány már nem lebeg."], caught = ["Már nem fog semmi.", "A patkány már nincs megfogva."],
-    slowed = ["Már nem vagy lelassulva.", "A patkány már nincs lelassulva."],
-    hallucinating = ["Már nem káprázik a szemed.", "A patkány már nem káprázik."]
+    muddy = "A patkány már nem sáros.", burning = "A patkány már nem lángol.", confused = "A patkány már nem szédül.", caught = "A patkány már nincs fogva.",
+    slowed = "A patkány már nincs lelassulva."
   ] {
-    var name = texts.name(stats.CONDITIONS[key]);
-    var over = [texts.say(texts.line("message.recovered.you", [= name])), texts.say(texts.line("message.recovered.it", [= name, actor = rat]))];
-    assert(same(over, said), "%(key) is over: %(over)");
+    var over = texts.say(texts.line("message.recovered", [actor = rat, name = texts.name(stats.CONDITIONS[key])]));
+    assert(over == said, "%(key) is over: %(over)");
   }
   texts.use("en");
 }
@@ -257,7 +269,7 @@ fun testWordsAreTypedWithoutAccents() {
     current->now();
     current->offer();
     var told = prose.Prose(current->world());
-    for typed in ["fogas kitores k", "fogás 0 k"] {
+    for typed in ["fogas roham k", "fogás 0 k"] {
       assert(told->ask(typed) == nil and current->world()->take()[0].values[0] == "lunge", "the lunge is not called by: %(typed)");
     }
     assert(told->ask("fogás lunge k") == texts.get("message.move.unknown"), "a move is called by its English name");

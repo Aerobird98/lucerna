@@ -4,6 +4,16 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.292.0 (2026-12-30)
+
+- Every text of the game has been gone over, and most descriptions and messages are written anew, in English and in Hungarian.
+- The card of a monster or a thing says first what sets it apart, and then what you can do about it.
+- A condition ends in words of its own, such as "Your head clears.", and acid that burns your skin is told as it begins.
+- That you are dry again is no longer told.
+- In Hungarian potions, scrolls, staffs, wands and rings have shorter names, such as "gyógyital" and "lassító pálca".
+- Picking up more of what you carry says how many you have now, and what you wielded is put away and not taken off.
+- Enchanting a ring, staff or wand you do not know yet no longer gives away what it is.
+
 ## 0.291.0 (2026-12-30)
 
 - Two levels of every game have a second way down, into a side branch: a ruin or a cave at first, halls or a crypt deeper down.

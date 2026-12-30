@@ -279,7 +279,7 @@ fun testABoarSleepsInTheMud() {
     scene.rests(game, 1);
     assert(not boar->under("slowed"), "the mud slows it");
   }
-  for wanted in ["message.move.lunge.it", "message.magic.push.you"] { assert(wanted in scene.said(game), "%(wanted): %(scene.said(game))"); }
+  for wanted in ["message.move.lunge.yours", "message.magic.push.you"] { assert(wanted in scene.said(game), "%(wanted): %(scene.said(game))"); }
 }
 
 // It does not leave its cave, not even struck from out there: then it runs.
@@ -393,11 +393,11 @@ fun testACookCallsAndThrowsAndRuns() {
   game.hero.maxHp = 1000;
   game.hero.hp = 1000;
   for i in range(60) {
-    if #cook.backpack == 1 and goblin.target != nil and "message.move.howl.it" in scene.said(game) { break; }
+    if #cook.backpack == 1 and goblin.target != nil and "move.howl.made.it" in scene.said(game) { break; }
     assert(not cook.fleeing, "it is %(cook->state())");
     scene.rests(game, 1);
   }
-  for wanted in ["message.item.throw.it", "message.move.howl.it"] { assert(wanted in scene.said(game), "%(wanted): %(scene.said(game))"); }
+  for wanted in ["message.item.throw.it", "move.howl.made.it"] { assert(wanted in scene.said(game), "%(wanted): %(scene.said(game))"); }
   assert(goblin.target != nil, "no help: the cook is %(cook->state()), the goblin %(goblin->state())");
   cook.hp = 1;
   for i in range(5) if not cook.fleeing { scene.rests(game, 1); }

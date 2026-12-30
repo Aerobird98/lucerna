@@ -577,9 +577,9 @@ fun testWhatIsFoundOutTakesShape() {
   assert(log(3) == "It is a potion of healing.", "in the end it is %(log(3))");
   // Known, it stays so; another one takes shape in its turn.
   played.game->say("message.hiss");
-  assert(log(3.1) == "It is a potion of healing. You hear a hiss.", "after another message it is %(log(3.1))");
+  assert(log(3.1) == "It is a potion of healing. Something hisses.", "after another message it is %(log(3.1))");
   tells("haste");
-  assert(log(3.2) == "It is a potion of healing. You hear a hiss. It is * ****** ** *****.", "the next is %(log(3.2))");
+  assert(log(3.2) == "It is a potion of healing. Something hisses. It is * ****** ** *****.", "the next is %(log(3.2))");
 }
 
 // A message that comes lights up from its first letter to its last, row after row, and those
@@ -597,10 +597,10 @@ fun testANewMessageLightsUp() {
     return for [_, _, light] in side.newest(played->now(), 14) { math.round(light) };
   };
   assert(#lights(0) == 0, "an empty log has rows");
-  played.game->say("message.hiss");  // (In two rows, "You hear a" and "hiss.".)
-  assert(same([lights(0), lights(0.1), lights(0.2)], [[0, -10], [11, 1], [22, 12]]), "as it comes the light is at %(lights(0.2))");
+  played.game->say("message.hiss");  // (In two rows, "Something" and "hisses.".)
+  assert(same([lights(0), lights(0.1), lights(0.2)], [[0, -9], [11, 2], [22, 13]]), "as it comes the light is at %(lights(0.2))");
   scene.rests(played.game, 1);
-  assert(same(lights(1), [110, 100]), "a turn later it comes again, at %(lights(1))");
+  assert(same(lights(1), [110, 101]), "a turn later it comes again, at %(lights(1))");
   played.game->say("message.hiss");
   assert(lights(1.5)[0] == 0, "the same again does not light up: %(lights(1.5))");
 }

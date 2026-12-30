@@ -642,8 +642,7 @@ class Item {
     if self.suffix != nil and self.revealed {
       // (What one of slaying or of immunity is about is one breed.)
       var breed = if self.slays != nil { texts.a(texts.line("monster.%(self.slays).name")) } else { texts.line("describe.oneKind") };
-      var does = texts.line("%(magic.SUFFIXES[self.suffix].words).about", [kind = breed]);
-      said->push(texts.line("describe.suffix", [suffix = magic.suffixNamed(self), about = does]));
+      said->push(texts.line("%(magic.SUFFIXES[self.suffix].words).about", [kind = breed]));
     }
     if not self.revealed { said->push(texts.line("describe.hidden")); }
     said->push(if strength < self.strength {

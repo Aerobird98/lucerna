@@ -12,6 +12,7 @@ import core.monsters;
 import core.actions;
 import core.moves;
 import core.bolts;
+import core.effects;
 import core.rules;
 import core.texts;
 import tests.scene;
@@ -604,8 +605,8 @@ fun testMoreThanOneIsSpokenOfSo() {
     var name = arrow->named(game.lore);
     return "%(texts.say(texts.line("message.pickUp.slow", [= name]))) %(texts.say(texts.line("message.identified", [before = name, item = name])))" ;
   };
-  assert(said(1) == "You leave an arrow. It would slow you down. An arrow is an arrow.", said(1));
-  assert(said(12) == "You leave 12 arrows. They would slow you down. 12 arrows are 12 arrows.", said(12));
+  assert(said(1) == "You leave an arrow. It would slow you down. What you took for an arrow turns out to be an arrow.", said(1));
+  assert(said(12) == "You leave 12 arrows. They would slow you down. What you took for 12 arrows turns out to be 12 arrows.", said(12));
 }
 
 // Word of a dark place comes once on a level.
@@ -688,6 +689,43 @@ fun testWhatIsInUseMakesWay() {
   assert(not none.ok and none.why.key == "message.item.twoRings", "a ring went on with no finger free");
   assert(game->use(hero, last, rings[0]).ok, "a ring did not go on in the place of another");
   assert(last in hero.rings and rings[0] not in hero.rings and #hero.rings == rules.load.rings and rings[0] in hero.backpack, "the rings did not change places");
+}
+
+// The log says what became of a thing in words that fit it: more of what the
+// hero has is more, clothes come off and weapons go away, and what gets better
+// is not named, for the hero may not know yet what it is.
+fun testWhatBecomesOfAThingIsSaidByWhatItIs() {
+  var game = scene.alone(3);
+  var hero = game.hero;
+  var last = fun() { scene.said(game)[-1] };
+  var ring = items.Item("regeneration");
+  for [thing, key] in [[items.Item("healing"), "message.pickUp.you"], [items.Item("healing"), "message.pickUp.more"], [ring, "message.pickUp.you"]] {
+    game->lay(thing, hero.x, hero.y);
+    game->pickUp(hero, false);
+    assert(last() == key, "what is taken is told by %(last()), not %(key)");
+  }
+  for [thing, key] in [[hero.weapon, "message.item.putAway.you"], [hero.armour, "message.item.takeOff.you"]] {
+    assert(game->use(hero, thing, nil).ok and last() == key, "what is used no more is told by %(last()), not %(key)");
+  }
+  effects.EFFECTS.enchanting(game, hero, nil, ring);
+  var said = texts.say(game.log.lines[-1].line);
+  assert(ring.enchant == 1 and "regeneration" not in said and ring->name(game.lore) not in said, "the scroll gives the ring away: %(said)");
+}
+
+// What comes over someone is told as it begins and as it ends, but for what
+// tells of itself: one wet is seen to step out of the water.
+fun testAConditionIsToldFromItsBeginningToItsEnd() {
+  var game = scene.alone(3);
+  var hero = game.hero;
+  var chance = rules.items.acid;
+  rules.items.acid = 1;
+  elements.touched(game, hero, nil, monsters.born(game, monsters.BREEDS.acidmound, hero.x, hero.y));
+  rules.items.acid = chance;
+  assert(scene.said(game)[-1] == "condition.corroded.felt", "acid on the skin is not told of: %(scene.said(game)[-1])");
+  stats.afflict(hero, "wet", 1);
+  scene.rests(game, rules.turns.corroded + 1);
+  assert(#hero.conditions == 0 and "condition.wet.ended" not in scene.said(game), "the acid or the water lasts on, or one is told that one is dry");
+  assert(scene.said(game)[-1] == "condition.corroded.ended", "its end is told by %(scene.said(game)[-1])");
 }
 
 // Neither the water nor a thief takes what is in use, a bow and the quiver

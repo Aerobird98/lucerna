@@ -53,7 +53,7 @@ fun testMudSlows() {
     stats.refresh(hero);
     var turns = for i in range(5) { steps(game, 1) };
     assert("%(turns)" == "[1, 2, 2, 2, 1]", "%(turns)");
-    assert(times(game, "message.recovered.you") == 1, "%(scene.said(game))");
+    assert(times(game, "condition.slowed.ended") == 1, "%(scene.said(game))");
     steps(game, -1);
     assert(map->costOf(hero)->get(hero.x - 1, hero.y) == 2 and map->knownWay(hero)->get(hero.x - 1, hero.y) == 2, "a way through it counts as one round it");
     game->afflict(hero, "floating", 20);
@@ -69,7 +69,7 @@ fun testMudTakesHaste() {
   game->bestow(hero, "hasted", 20);
   hero.x += 1;
   scene.rests(game, 1);
-  assert(not hero->under("hasted") and times(game, "message.recovered.you") == 1, "%(scene.said(game))");
+  assert(not hero->under("hasted") and times(game, "condition.hasted.ended") == 1, "%(scene.said(game))");
   scene.rests(game, 2);
   assert(hero->under("slowed"));
 }
@@ -135,7 +135,7 @@ fun testNothingBurnsInTheMud() {
     assert(not hero->under("burning") and hero->left("muddy") == math.max(1, left - i * rules.turns.dries), "%(hero->left("muddy")) of %(left) turns, touched %(i) times");
     if hero->left("muddy") == 1 { hero.x -= 2; scene.rests(game, 2); }
   }
-  assert(times(game, "message.recovered.you") > 0, "%(scene.said(game))");
+  assert(times(game, "condition.muddy.ended") > 0, "%(scene.said(game))");
   elements.catch(game, hero);
   assert(hero->under("burning"), "the dry mud still keeps the fire off");
   stats.cure(troll, "muddy");

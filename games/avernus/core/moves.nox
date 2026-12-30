@@ -39,7 +39,7 @@ fun lungeThrough(game, actor, x, y) {
 // Everyone that hears a howl wakes up and comes: to the enemy, for a
 // monster's; to the howler itself, for the hero's challenge.
 fun howl(game, actor, move, x, y) {
-  game->told(actor, "message.move.howl");
+  game->told(actor, "move.%(move.key).made");
   game->rouse(actor, actor.x, actor.y, rules.senses.carries, if actor->heroic() { actor } else { game->actorAt(x, y) });
   return turn.succeed();
 }
@@ -47,7 +47,7 @@ fun howl(game, actor, move, x, y) {
 // A roar wakes who hears it as a howl does, but calls no one: everyone near of
 // another side that sees where it comes from gets what it gives.
 fun roar(game, actor, move, x, y) {
-  game->told(actor, "message.move.roar");
+  game->told(actor, "move.%(move.key).made");
   game->rouse(actor, actor.x, actor.y, rules.senses.carries, nil);
   game->near(actor.x, actor.y, move.reach, fun(other) {
     if not game->fellows(actor, other) and senses.beholds(game, actor, other) { game->befall(other, move, actor); }
@@ -59,7 +59,7 @@ fun roar(game, actor, move, x, y) {
 fun lunge(game, actor, move, x, y) {
   var target = game->actorAt(x, y);
   var through = lungeThrough(game, actor, x, y);
-  game->told(actor, "message.move.lunge");
+  game->tell(actor, target, "message.move.lunge", [actor = actor->named(), target = target->named()]);
   game->shift(actor, ..through);
   var attack = actions.Attack(target);
   attack.sure = true;
@@ -90,7 +90,7 @@ fun shoot(game, actor, move, x, y) { game->shoot(actor, x, y) }
 
 // A cloud of the move's gas.
 fun breathe(game, actor, move, x, y) {
-  game->told(actor, "message.move.done", [verb = texts.word(move, "verb")]);
+  game->told(actor, "move.%(move.key).made");
   elements.release(game, move.gas, x, y, move.volume);
   elements.engulf(game);
   return turn.succeed();
@@ -100,7 +100,7 @@ fun breathe(game, actor, move, x, y) {
 // falls on the hero itself.
 fun afflict(game, actor, move, x, y) {
   var target = if actor->heroic() { actor } else { game->actorAt(x, y) };
-  game->told(actor, "message.move.done", [verb = texts.word(move, "verb")]);
+  game->told(actor, "move.%(move.key).made");
   if target != nil { game->befall(target, move, actor); }
   return turn.succeed();
 }
@@ -197,8 +197,9 @@ def MOVES = [
     worth = 0, when = "sees", does = afflict, gives = "darkened", turns = 25, chance = 0.5, wait = 40, learn = 3
   ]
 ];
-// The words of these are texts ("move" of texts.nox), put on them here
-// and again whenever the language changes.
+// A move knows its key, and its words are texts ("move" of texts.nox), put on
+// it here and again whenever the language changes.
+for key, move in MOVES { move.key = key; }
 texts.dress(MOVES, "move");
 
 def SLOTS = rules.moves.slots;
