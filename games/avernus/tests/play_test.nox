@@ -370,7 +370,7 @@ fun testAHeroThatStandsStillSeesTheWorldChange() {
     var far = [hero.x + dx * 2, hero.y + dy * 2];
     if not game.level->passable(x, y) or game.seen->get(..far) != 1 or game->actorAt(x, y) != nil { continue; }
     tried = true;
-    game.level->setTile(x, y, level.WALL);
+    for side in [-1, 0, 1] { game.level->setTile(x + side * dy, y + side * dx, level.WALL); }
     assert(game->obey("rest", []));
     game->step(10, true);
     assert(hero.x == x - dx and hero.y == y - dy, "the hero did not stand still");

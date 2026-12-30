@@ -43,7 +43,7 @@ def DEPTHS = rules.levels.depths;
 def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or armour is known.
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.291.0";                    // A game saved by another version is not
+def VERSION = "0.294.0";                    // A game saved by another version is not
 // played again, as the same actions may not do
 // the same there: it goes on from its last copy
 // (saver.carried).
@@ -64,7 +64,7 @@ fun known(modules) {
   }
   return found;
 }
-def KNOWN = known([= actions, architect, effects, elements, events, items, level, log, magic, monsters, moves, player, stats, terrain]);
+def KNOWN = known([= actions, architect, effects, elements, events, items, level, log, machines, magic, monsters, moves, player, stats, terrain]);
 
 // Whether a potion holds what it lets out where it is opened (gas, fire,
 // a storm), not what it gives whoever drinks it (Game.release).
@@ -72,7 +72,10 @@ fun holds(item) { item.kind.category == "potion" and (item.kind.gas != nil or it
 
 // How an actor goes, a name that all share for whom a step costs the same
 // (Level.costOf): one way worked out serves them all.
-fun gait(map, actor) { "%(actor->way()) %(actor.breed.barred) %(actor.breed.lives) %(if map->stays(actor) { actor.breed.key })" }
+fun gait(map, actor) {
+  var stays = if map->stays(actor) { if actor.breed.stays == "lair" { map.claimed->get(..actor.den) } else { actor.breed.key } };
+  return "%(actor->way()) %(actor.breed.barred) %(actor.breed.lives) %(stays)";
+}
 
 // What every game does itself with what happens in it, in this order:
 // the count of it is kept, a wound leaves its blood, and the deeds look
@@ -97,7 +100,6 @@ class Game {
   var behind = [];  // and those on the stairs after it, each [monster, the round it comes in].
   var won = false;
   var over = false;
-  var fought = -9;    // The round of the hero's last blow.
   var lore;           // Which potions and scrolls are known, and their looks.
   var items = [];     // The items on the floor of the level.
   var quiet = false;  // Whether the hero's last turn was a rest or a search.
@@ -217,6 +219,8 @@ class Game {
   //   heal: hit points it gives back ("all" for every one), told in
   //     the words `felt` (the key of a text; "message.heal" if none);
   //   gives: a condition, for `turns`, or while `by` has hold of it (`holds`);
+  //   worse: what it does in place of that to one who is under it already, and
+  //     that ends;
   //   fire: it sets whom it touches on fire;
   //   negates: it ends every condition;
   //   steals: something of the pack goes to whoever did this (`by`);
@@ -225,6 +229,10 @@ class Game {
   //   banishes: down to the next level.
   // Gives whether it came to anything (a thief may find nothing).
   fun befall(self, target, what, by = nil) {
+    if what.worse != nil and target->under(what.gives) {
+      stats.cure(target, what.gives);
+      return self->befall(target, what.worse, by);
+    }
     if what.heal != nil and not target->whole() {
       target->heal(if what.heal == "all" { target.maxHp } else { what.heal });
       self->happen("heals", target);
@@ -234,7 +242,7 @@ class Game {
     if what.gives != nil { self->bestow(target, what.gives, what.turns, if what.holds { by }); }
     if what.fire {
       elements.catch(self, target);
-      if self.level->tile(target.x, target.y) == level.GRASS { elements.ignite(self, target.x, target.y); }
+      if self.level->tile(target.x, target.y) in level.MEADOW { elements.ignite(self, target.x, target.y); }
     }
     if what.negates { self->negate(target); }
     if what.steals and not moves.steal(self, by, target) { return false; }
@@ -943,12 +951,13 @@ class Game {
   }
 
   // Whether a creature gets past another in its way, and changes places with
-  // it: one that sleeps, or that wanders and came to the level later (so that no
-  // two do it to each other for ever). Never the hero, an enemy or one in a fight,
-  // nor one that is held or could not stand where the first one is.
+  // it: one that sleeps, one that runs from all (Monster.shies), or one that wanders
+  // and came to the level later (so that no two do it to each other for ever). Never
+  // the hero, an enemy or one in a fight, nor one that is held or could not stand
+  // where the first one is.
   fun passes(self, actor, other) {
     if actor->heroic() or other->heroic() or self->opposed(actor, other) or stats.held(other) or not self.level->enters(other, actor.x, actor.y) { return false; }
-    return other.asleep or (other->state() == "wandering" and self.monsters->find(actor) < self.monsters->find(other));
+    return other.asleep or (other->shies() and not actor->shies()) or (other->state() == "wandering" and self.monsters->find(actor) < self.monsters->find(other));
   }
 
   // An actor gets to another cell, however it does: by a step, a lunge or a
@@ -971,6 +980,7 @@ class Game {
     // (Into deep water it splashes as well: swim.)
     if from == level.DEEP and tile != level.DEEP and not floats { self->happen("splashes", actor); }
     if tile == level.MUD and not floats { self->happen("squelches", actor); }
+    if level.TILES[tile].covers and not floats { self->happen("rustles", actor); }
     if tile == level.DEEP { self->swim(actor, from != level.DEEP); } else { self->arrive(actor, careful); }
   }
 
@@ -985,6 +995,8 @@ class Game {
       self->happen("door", actor);
     }
     if tile == level.CHASM { return self->fall(actor); }
+    var keeper = if tile == level.BRANCH and actor == self.hero { machines.KEEPERS[self.level.stop.opens] };
+    if keeper != nil { self->say("monster.%(keeper).sign"); }
     if actor.breed.carries { self->pickUp(actor, careful or not actor->heroic()); }
     terrain.spring(self, actor);
   }
@@ -1003,7 +1015,7 @@ class Game {
       elements.spark(self, victim.x, victim.y, true);
       elements.conduct(self, caster, victim.x, victim.y, bolt, [victim]);
     }
-    self->happen("flashes", victim, [cells = [[victim.x, victim.y]], bolt = bolt.key, by = caster]);
+    self->happen("flashes", victim, [cells = [[victim.x, victim.y]], bolt = bolt.key, by = caster, harms = bolt.damage != nil]);
     if victim->alive() { self->befall(victim, bolt, caster); }
   }
 
@@ -1342,10 +1354,10 @@ class Game {
     }
   }
 
-  // Brogue's safety map: the way to someone times -1.2, scanned again.
+  // The way off from someone (tactics.safety).
   fun safety(self, actor, other) {
     var ways = self->toward(actor, other);
-    return self.ways->get("from %(gait(self.level, actor))", ways, fun() { tactics.safety(self.level->costOf(actor), ways) });
+    return self.ways->get("from %(gait(self.level, actor))", ways, fun() { tactics.safety(self.level->costOf(actor), ways, self.level->shelters()) });
   }
 
   // The way to the goal of a pack from everywhere, for one of it, made
@@ -1362,8 +1374,8 @@ class Game {
   // hero strikes, `yours` when it is struck, `it` when it looks on (a
   // language may say each in a way of its own).
   fun tell(self, attacker, target, key, values = [=]) {
+    for one in [attacker, target] if one != nil { one.fought = self.rounds; }
     if attacker == self.hero or target == self.hero {
-      self.fought = self.rounds;
       self->say("%(key).%(if attacker == self.hero { "you" } else { "yours" })", values);
     } else if (attacker != nil and senses.sees(self, attacker)) or senses.sees(self, target) {
       self->say("%(key).it", values);

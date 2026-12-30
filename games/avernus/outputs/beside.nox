@@ -10,7 +10,8 @@ import outputs.poses;
 import rl;
 import voxel;
 
-def DAMP = 4;   // How many steps from deep water or from grass it is damp.
+def DAMP = 4;  // How many steps from deep water or from grass it is damp (WET).
+def WET = ["deep", "grass", "tallGrass"];
 def CLEAR = 4;  // How many voxels someone broad keeps from the rim of a pool.
 // What is on a cell besides, as forms.low is told it: the more it counts the
 // later.
@@ -44,9 +45,11 @@ fun keysOf(world, tile, decor) {
   }
   return keys;
 }
-// Where it is damp: 1 for each cell that is near enough to deep water or grass.
+// Where it is damp: 1 for each cell that is near enough to what is WET.
 fun dampOf(world, tile) {
-  var steps = rl.dijkstra(rl.field(world.width, world.height, 1), tile->cells(world->number("deep")) .. tile->cells(world->number("grass")));
+  var wet = [];
+  for key in WET { wet ..= tile->cells(world->number(key)); }
+  var steps = rl.dijkstra(rl.field(world.width, world.height, 1), wet);
   var damp = rl.field(world.width, world.height);
   for i in range(DAMP + 1) { damp->fill(1, steps, i); }
   return damp;

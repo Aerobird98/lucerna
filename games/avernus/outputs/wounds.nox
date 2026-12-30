@@ -28,8 +28,13 @@ fun flies(what, x, y, turn, look, wait) {
 }
 fun made(one) { if one.kind == "hero" or one.flesh { "blood" } else { one.breed } }
 
-// Someone is hit from the cell of another, `wait` seconds from now.
-fun hurts(one, by, wait) {
+// Someone is hit from the cell of another, `wait` seconds from now. What does no harm
+// (`harms`) throws no one back and draws no blood.
+fun hurts(one, by, wait, harms = true) {
+  if not harms {
+    struck[poses.named(one)] = [moments.now() + wait, 0, 0];
+    return;
+  }
   struck[poses.named(one)] = [moments.now() + wait, math.sign(one.x - by.x), math.sign(one.y - by.y)];
   for each in fallen if poses.named(each.who) == poses.named(one) {
     // It died of this: all of it waits for what hits it.

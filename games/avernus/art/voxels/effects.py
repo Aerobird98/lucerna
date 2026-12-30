@@ -178,6 +178,13 @@ def bolt(kind, dx=1, dy=0, back=0):
             r = 7.6 - i * 1.4 + (0.6 if (f + i) % 4 == 0 else 0)
             c.paint((abs(R - r) < 0.95) & (abs(s - s0) < (1.3 if i == 0 else 0.8)), "dusk", 3.6 - i * 0.4)
         c.paint(ball(c, 5, 0, 0, 2.6), "dusk", 1.6)
+    elif kind == "gaze":  # two rays side by side, from two eyes, and the slit of a pupil where they strike
+        apart = np.clip(3.6 - s * 0.05, 1.6, 4)
+        thin = np.clip(1.5 - s * 0.018, 0.55, 2)
+        c.paint((s >= 4) & (s < 50) & (np.hypot(abs(lat) - apart, dep) < thin), "acid", 3.8 - s * 0.04)
+        eye = np.hypot((s - 3) / 3.2, lat / 6.4)
+        c.paint((eye < 1) & (abs(dep) < 1.6), "acid", 4.0)
+        c.paint((np.hypot((s - 3) / 3.0, lat / 1.5) < 1) & (abs(dep) < 2.0), "moss", 0.0, False)
     elif kind == "negation":  # a white lance with straight edges and four blunt fins: nothing in it flickers
         w = np.where(s < 9, 0.6 + s * 0.45, 4.6 * np.clip(1 - (s - 9) / 40, 0, 1))
         near = np.minimum(abs(lat), abs(dep))
@@ -271,6 +278,7 @@ BOLTS = (
     "venom",
     "smoke",
     "slowness",
+    "gaze",
     "negation",
     "confusion",
     "blink",

@@ -276,7 +276,13 @@ def ground(add):
                 ROUND,
                 lambda t, s=seed, n=name: built(tiles.TILES[n], s, all_round("water"), 0.5),
             )
-    for name, all_, many in (("grass", tiles.MEADOW, 5), ("lowgrass", tiles.MEADOW, 5), ("flowers", tiles.FLOWERS, 3)):
+    for name, all_, many in (
+        ("grass", tiles.MEADOW, 5),
+        ("lowgrass", tiles.MEADOW, 5),
+        ("tallGrass", tiles.STANDS, 5),
+        ("trodden", tiles.STANDS, 5),
+        ("flowers", tiles.FLOWERS, 3),
+    ):
         for i in range(len(all_)):  # so many of each kind
             named = "tiles/%s%d-%d" % (name, i // many + 1, i % many + 1)
             add(named, ROUND, lambda t, s=i, n=name: built(tiles.TILES[n], s))
@@ -329,7 +335,8 @@ def ground(add):
         add("tiles/glowworms%d" % (i + 1), ROUND, lambda t, s=i: built(grotto.glowworms, s))
     for name, burns in (("candle", False), ("litCandle", True)):
         add("tiles/" + name, ROUND if burns else 1, lambda t, b=burns: built(lamps.great(b)))
-    above = ("floor", "chip", "clod", "niche", *IN_WALLS, "water", "deep", "sward", "grass", "lowgrass", "flowers", "bridge", "stones")
+    above = ("floor", "chip", "clod", "niche", *IN_WALLS, "water", "deep", "sward", "bridge", "stones")
+    above += ("grass", "lowgrass", "tallGrass", "trodden", "flowers")
     for name, build in tiles.TILES.items():
         if name in above:
             continue

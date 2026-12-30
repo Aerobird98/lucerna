@@ -72,7 +72,7 @@ fun harms(map, actor, turns = 0) {
   }
   if turns == 0 or unburnt(actor) { return found; }
   var alight = for i, there in map.fire { map->cell(i) };
-  if actor->under("burning") { for [x, y] in map.tiles->cells(level.GRASS) { alight->push([x, y, 1]); } }
+  if actor->under("burning") { for tile in level.MEADOW { for [x, y] in map.tiles->cells(tile) { alight->push([x, y, 1]); } } }
   if #alight == 0 { return found; }
   var when = rl.field(map.width, map.height, NEVER);
   when->fill(TINDER, map.tiles);

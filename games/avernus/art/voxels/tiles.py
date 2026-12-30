@@ -1384,6 +1384,79 @@ def grass(seed=0, low=False):
     return t
 
 
+# Tall grass: where its clumps stand in a tile, how wide and how high. The same three kinds of place, five tiles of each.
+STANDS = (
+    ((19, 19, 4.6, 16), (9, 22, 3.0, 11)),
+    ((14, 20, 4.4, 15), (23, 12, 3.4, 12)),
+    ((21, 15, 4.8, 16), (12, 25, 2.8, 10), (9, 12, 2.6, 8)),
+    ((17, 22, 4.6, 15), (25, 22, 2.8, 11)),
+    ((22, 21, 4.4, 16), (12, 14, 3.4, 11)),
+    ((20, 20, 6.2, 18), (10, 14, 4.2, 12), (24, 9, 3.2, 10)),
+    ((13, 21, 5.8, 17), (24, 14, 4.8, 14), (24, 25, 3.4, 13)),
+    ((21, 13, 5.6, 15), (14, 23, 5.2, 17), (8, 11, 3.0, 9)),
+    ((18, 22, 6.0, 18), (24, 12, 4.4, 13), (10, 12, 3.8, 11)),
+    ((23, 22, 5.4, 17), (13, 15, 5.4, 14), (10, 25, 3.4, 12)),
+    ((19, 19, 8.4, 19), (8, 23, 4.4, 14), (24, 7, 4.2, 12), (8, 9, 3.6, 10)),
+    ((22, 22, 7.2, 20), (11, 14, 6.4, 15), (24, 9, 4.4, 12), (9, 25, 4.2, 14)),
+    ((15, 21, 7.6, 18), (25, 14, 5.6, 16), (26, 26, 3.6, 14), (9, 9, 4.2, 11)),
+    ((19, 24, 6.4, 20), (22, 12, 6.6, 16), (9, 14, 5.0, 13), (27, 21, 3.4, 14)),
+    ((17, 17, 8.0, 18), (26, 24, 4.8, 17), (10, 26, 4.4, 14), (25, 7, 3.4, 11)),
+)
+
+
+def stand(t, cx, cy, r, hgt, seed, clear):
+    """A clump of tall grass: stalks one voxel wide that part toward the tip as a sheaf does, shorter and more bent the farther out, dark
+    at the foot, dry and light where they end; one in four bears an ear. `clear(x, y)` is how high a stalk may be at a place."""
+    push = wind(cx, cy, 2.6)
+    for a, b in np.ndindex(2 * int(r) + 5, 2 * int(r) + 5):
+        a, b = a - int(r) - 2, b - int(r) - 2
+        q, w = h(cx + a + seed, cy + b, 71) + 0.5, h(a, b, seed + 13) + 0.5
+        turn = math.atan2(b, a)
+        d = math.hypot(a, b) / (r * (1 + 0.16 * math.sin(3 * turn + seed) + 0.1 * math.sin(5 * turn + 2 * seed)))
+        if d > 1.05 or (a + b) % 2 or (a % 2 and w > 0.55):
+            continue
+        top = round(min(hgt * (1 - 0.3 * d * d) * (0.78 + 0.32 * q) * (1 if d < 0.72 else 0.45 + 0.55 * w), clear(cx + a, cy + b)))
+        if top < 2:
+            continue
+        ear = 3 if top > 0.6 * hgt and w > 0.72 else 0
+        lean = 0.3 + 0.5 * q
+        at = (cx + a, cy + b)
+        for z in range(top + ear):
+            f = z / hgt
+            out = lean * max(0, z / top - 0.3) ** 1.6 * 0.95
+            x, y = round(cx + a + a * out + push * f * f * 2), round(cy + b + b * out)
+            tone = 0.65 + 2.0 * f * (0.8 + 0.4 * q) + 0.25 * (z == top - 1)
+            fam = "moss" if z < top * (0.6 + 0.3 * w) else "marsh"
+            if z >= top:
+                tone, fam = 2.1 + 0.35 * (z - top), "lichen"
+            for way in {at, (x, at[1]), (x, y)}:  # joined face to face where it bends
+                t.put(*way, G + z, tone, fam, 0)
+            at = (x, y)
+
+
+def tallgrass(seed=0, low=False):
+    """Tall grass, with the turf bare between its clumps and along the seams, so one can count the tiles in a meadow. Where someone stands
+    in it (`low`) it is trodden flat in the middle, and stands on about them: high behind, and in front no higher than leaves them seen."""
+    t = Tile(seed)
+
+    def clear(x, y):
+        if min(x, y) < 3 or max(x, y) > N - 4:
+            return 0
+        if not low:
+            return min(x, y) + 7
+        far = max(abs(x - 15.5), abs(y - 15.5))
+        return 0 if far < 9 else 13 if x + y < 26 else 8 - 0.12 * (x + y - 26)
+
+    for i, one in enumerate(STANDS[seed]):
+        stand(t, *one, seed + i, clear)
+    if low:
+        for x, y in np.ndindex(N, N):  # stalks that lie, their tips outward
+            a, b = x - 15.5, y - 15.5
+            if 3 < math.hypot(a, b) < 12 and h(int(math.atan2(b, a) * 5), seed, 3) > 0.1 and h(x, y, seed) > -0.25:
+                t.put(x, y, G, 1.6 + 0.1 * math.hypot(a, b), "marsh" if h(x // 2, y // 2, seed) > 0 else "moss", 0)
+    return t
+
+
 # Where flowers stand in a tile and how high: three tiles of pale stars, three of bells.
 FLOWERS = (
     ((9, 17, 5), (15, 27, 7), (26, 16, 6), (18, 8, 5)),
@@ -2380,6 +2453,8 @@ TILES = {
     "lowrubble": lambda s=0: rubble(3),
     "grass": grass,
     "lowgrass": lambda s=0: grass(s, True),
+    "tallGrass": tallgrass,
+    "trodden": lambda s=0: tallgrass(s, True),
     "flowers": flowers,
     "fungus": fungus,
     "shrub": shrub,

@@ -2,6 +2,7 @@
 strikes by, and by its name what else it has poses of its own for: to "fall" and "asleep", which are otherwise worked out from how it
 stands, or a move it makes)."""
 
+import basilisk
 import bat
 import bear
 import blobs
@@ -16,6 +17,8 @@ import gnoll
 import goblin
 import hero
 import jackal
+import lynx
+import mandrake
 import rat
 import shade
 import spider
@@ -56,6 +59,9 @@ BREEDS = {
     "boar": (boar.boar, boar.IDLE, boar.WALK, boar.STRIKE, dict(asleep=boar.ASLEEP)),
     "crayfish": (crayfish.crayfish, crayfish.IDLE, crayfish.WALK, crayfish.GRIP, dict(fall=crayfish.FALL, asleep=crayfish.ASLEEP)),
     "viper": (viper.viper, viper.IDLE, viper.MOVE, viper.STRIKE, dict(fall=viper.FALL, asleep=viper.ASLEEP)),
+    "mandrake": (mandrake.mandrake, mandrake.IDLE, mandrake.HOP, mandrake.SCREAM, dict(asleep=mandrake.ASLEEP, scream=mandrake.SCREAM)),
+    "lynx": (lynx.lynx, lynx.IDLE, lynx.RUN, lynx.STRIKE, dict(asleep=lynx.ASLEEP)),
+    "basilisk": (basilisk.basilisk, basilisk.IDLE, basilisk.WALK, basilisk.STRIKE, dict(gaze=basilisk.GAZE)),
     "crows": (crows.crows, crows.IDLE, crows.FLY, crows.FLY, dict(fall=crows.FALL, asleep=crows.ASLEEP)),
     "spider": (spider.spider, spider.IDLE, spider.MOVE, spider.STRIKE, dict(fall=spider.FALL, asleep=spider.ASLEEP)),
     "centipede": (centipede.centipede, centipede.IDLE, centipede.MOVE, centipede.STRIKE, dict(fall=centipede.FALL, asleep=centipede.ASLEEP)),

@@ -175,7 +175,7 @@ fun meant(game, name, values) { if MEANS[name] == nil { [name] .. values } else 
 // whatever the rules ask of anyone's kind they ask of the hero's too,
 // with no word of who it is. It is of flesh, throws what it has, takes
 // up what it steps on, and may learn any move.
-def KINDS = [hero = [key = "hero", flesh = true, throws = true, carries = true, learns = [items = true, moves = moves.MOVES->keys()]]];
+def KINDS = [hero = [key = "hero", flesh = true, throws = true, carries = true, learns = [items = true, moves = for key, move in moves.MOVES if move.learn != nil { key }]]];
 
 // The action a command stands for: [name, values...]; nil if it does not
 // fit the game.

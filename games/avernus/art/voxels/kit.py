@@ -61,6 +61,9 @@ FAMILIES |= {"mire": mixed("umber", "marsh", 0.3), "murk": mixed("pool", "umber"
 FAMILIES["baked"] = mixed("mire", "silt", 0.6)  # and what is left of it when that is gone
 FAMILIES |= {"olive": mixed("moss", "gold", 0.45), "mould": mixed("moss", "slate", 0.6)}  # the hides of goblins
 FAMILIES |= {"wine": mixed("plum", "rust", 0.5), "lead": mixed("plum", "slate", 0.5)}  # and the wings of bats
+FAMILIES["tawny"] = mixed("rust", "dun", 0.67)  # the coat of a lynx
+FAMILIES |= {"terra": mixed("rust", "umber", 0.3), "bark": mixed("umber", "slate", 0.3)}  # a flowerpot, and the root in it
+FAMILIES["leaf"] = mixed("moss", "teal", 0.12)
 TURF = {"turf0": mixed("moss", "teal", 0.14), "turf1": FAMILIES["moss"], "turf2": mixed("moss", "marsh", 0.45)}
 for hues in (*PAVING.values(), TURF):
     FAMILIES |= hues

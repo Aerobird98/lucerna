@@ -45,6 +45,7 @@ fun scatter(game) {
 fun furnish(game) {
   machines.build(game);
   architect.strew(game.level, game.dice, fun(x, y) { game->actorAt(x, y) != nil });
+  architect.ripen(game.level, game.dice);
   architect.weather(game.level);
   terrain.lay(game);
   for machine in game.level.machines { game->happen("machine", nil, [name = machine.name]); }

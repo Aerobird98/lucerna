@@ -112,7 +112,7 @@ fun testATreasureIsAtItsEnd() {
 }
 
 // Nothing but a passage from x 5 to 45 is on a level where a crypt opens, with the way into
-// that in it and the stairs behind it.
+// that in it and the stairs behind it, and no light but the hero's.
 fun passage() {
   var game = at("crypt");
   var map = game.level;
@@ -122,6 +122,7 @@ fun passage() {
   map.stairs = [40, 5];
   map->setTile(..map.branch, level.BRANCH);
   map->setTile(..map.stairs, level.STAIRS);
+  map.lights = [];
   [game.hero.x, game.hero.y] = [5, 5];
   return game;
 }

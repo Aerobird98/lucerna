@@ -99,6 +99,8 @@ fun testACaveHasNoCorridors() {
 fun testRoomsOfAStyleAreFoundThere() {
   var own = [=];
   for plan in rooms.PLANS { own[plan.name] = plan.group; }
+  // (Lairs are only where a side branch ends: basilisk_test.nox.)
+  for plan in rooms.LAIRS { own[plan.name] = "none"; }
   var found = [=];
   for seed in range(1, 13) {
     for mood in ["plain", "hollow"] {

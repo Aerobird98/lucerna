@@ -295,7 +295,7 @@ fun blaze(game, path) {
   if #path == 0 { return; }
   for cell in path {
     var over = game.level->tile(..cell);
-    if over == level.GRASS or over == level.BARREL or boils(over) { ignite(game, ..cell); }
+    if over in level.MEADOW or over == level.BARREL or boils(over) { ignite(game, ..cell); }
   }
   var [x, y] = path[-1];
   for [cx, cy] in rl.around(x, y, 1) {
@@ -346,7 +346,7 @@ fun conduct(game, caster, x, y, bolt, struck) {
 fun spark(game, x, y, lands) {
   var i = game.level->index(x, y);
   if reacts(game.level.gas[i], "explodes") { explode(game, i); }
-  if lands and game.level->tile(x, y) == level.GRASS { ignite(game, x, y); }
+  if lands and game.level->tile(x, y) in level.MEADOW { ignite(game, x, y); }
 }
 
 // A storm let out where a flask of it is drunk or shatters: lightning
@@ -446,7 +446,7 @@ fun soak(game, actor) {
 // on, and fire to what the burning carry.
 fun smoulder(game, actor) {
   var burning = actor->under("burning");
-  if (burning or actor.breed.touch == "fire") and game.level->tile(actor.x, actor.y) in [level.GRASS, level.MUD] { ignite(game, actor.x, actor.y); }
+  if (burning or actor.breed.touch == "fire") and game.level->tile(actor.x, actor.y) in level.MEADOW .. [level.MUD] { ignite(game, actor.x, actor.y); }
   if burning { singe(game, actor); }
 }
 

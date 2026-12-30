@@ -15,15 +15,16 @@ import core.terrain;
 import core.rules;
 import core.route;
 
-// - A site is a "room", the "corridor"s (all of them, as one site), or a
+// - A site is a "room", the "corridor"s (all of them, as one site), a
 //   "nook": what lies behind a door that is the only way in (a chokepoint,
-//   see rl.chokes). It has a `size` the blueprint gives, [fewest, most]
-//   cells. The hero's start and the ways down are never in a nook.
+//   see rl.chokes), or the "lair" at the end of a side branch (rooms.LAIRS).
+//   It has a `size` the blueprint gives, [fewest, most] cells. The hero's
+//   start and the ways down are never in a nook.
 // - A feature is a tile, a pack of monsters or an item, and where in the
 //   site it goes (PLACES): "any" free cell, the one "far"thest from the
 //   hero's start, a "patch" or a "trail" of cells, a "wall" that faces the
-//   site or the "face" of one, a "corner" of it, the "open", or "about" what was
-//   put there before it, within its `reach`. A pack with none lies anywhere on it. A
+//   site or the "face" of one, a "corner" of it, the "open", the "heart" of a lair, or
+//   "about" what was put there before it, within its `reach`. A pack with none lies anywhere on it. A
 //   tile that shines lights the site, and a chest may have a trap (`rigged`, the
 //   chance of one).
 // - A blueprint may belong to a style of architect.STYLES, or be likelier
@@ -62,6 +63,26 @@ def HOARDS = [
   ruin = [name = "apothecary", only = ["potion"]]
 ];
 
+// Who keeps the end of a side branch, a breed by its style. (Where there is none yet, a pack
+// sleeps there.) A sign of it is at the way in, which is told of as the hero stands there
+// (Game.arrive; the breed's `sign`).
+def KEEPERS = [ruin = "basilisk"];
+
+// What a side branch has at its end, in the lair of a style: its candle among its treasure,
+// three things, one to take, and who keeps it.
+fun treasure(style) {
+  var who = if KEEPERS[style] != nil { [breed = KEEPERS[style]] } else { [asleep = true] };
+  who.pack = true;
+  who.where = "about";
+  who.reach = 3;
+  return [
+    name = "treasure", styles = [(style) = 1], site = "lair", away = true, open = true, claims = true, vault = true,
+    count = fun(map, sites) { if route.ends(map.stop) { 1 } else { 0 } },
+    variants = HOARDS, styled = true,
+    features = [[tile = level.CANDLE, where = "heart"], [item = true, tile = level.ALTAR, where = "about", reach = 2, count = 3], who]
+  ];
+}
+
 // The Type Object pattern: a machine is data, build works for every one.
 def BLUEPRINTS = [
   // The candle of the level, with a pack asleep about it (Game.kindle): every level
@@ -71,17 +92,7 @@ def BLUEPRINTS = [
     count = fun(map, sites) { if route.ends(map.stop) { 0 } else { 1 } },
     features = [[tile = level.CANDLE, where = "open"], [pack = true, asleep = true, where = "about", reach = 3]]
   ],
-  // At the end of a side branch it stands among its treasure: three things, one to take.
-  [
-    name = "treasure", site = "room", away = true, open = true, claims = true, vault = true,
-    count = fun(map, sites) { if route.ends(map.stop) { 1 } else { 0 } },
-    variants = HOARDS, styled = true,
-    features = [
-      [tile = level.CANDLE, where = "open"],
-      [item = true, tile = level.ALTAR, where = "about", reach = 2, count = 3],
-      [pack = true, asleep = true, where = "about", reach = 3]
-    ]
-  ],
+  treasure("ruin"), treasure("cave"), treasure("halls"), treasure("crypt"),
   // Three things behind a locked door, one to take.
   [
     name = "vault", site = "nook", size = [9, 30], claims = true, gate = level.LOCKED, vault = true, key = "key",
@@ -283,6 +294,8 @@ def PLACES = [
   // Two walls behind, floor before.
   corner = nooks([corner = true, claimed = true]),
   open = nooks(OPEN),
+  // (In a room that is no lair, the open.)
+  heart = fun(plan, site, feature) { if site.room.heart != nil { [site.room.heart] } else { nooks(OPEN)(plan, site, feature) } },
   about = fun(plan, site, feature) {
     var near = for cell in bare(plan, site) if rl.steps(..site.last, ..cell) <= feature.reach { cell };
     return if feature.count == nil { near } else { plan.dice->shuffle(near)[:feature.count] };
@@ -328,7 +341,13 @@ def PLACES = [
 
 // The sites of a kind on the level: each is [cells, style, room, gate], the
 // gate only for a nook, and no style for the corridors, which are everywhere.
-fun rooms(plan) { for room in plan.map.rooms { [= cells = plan.map->floorOf(room), style = room.style, room] } }
+fun rooms(plan, lair = false) { for room in plan.map.rooms if (room.heart != nil) == lair { [= cells = plan.map->floorOf(room), style = room.style, room] } }
+
+// (Any room, where none is drawn for one.)
+fun lairs(plan) {
+  var drawn = rooms(plan, true);
+  return if #drawn > 0 { drawn } else { rooms(plan) };
+}
 
 fun corridors(plan) {
   var map = plan.map;
@@ -366,6 +385,7 @@ fun sitesOf(plan, blueprint) {
   var sites = match blueprint.site {
     "room" { rooms(plan) }
     "corridor" { corridors(plan) }
+    "lair" { lairs(plan) }
     // (Not where a machine has another gate in place of the door.)
     "nook" { for site in plan.deadEnds if level.shut(map->tile(..site.gate)) { site } }
   } else { [] };
@@ -568,4 +588,4 @@ fun spring(game, actor, item) {
   SPRINGS[machine.trap.kind](game, actor, machine);
 }
 
-return [= build, spring];
+return [= build, spring, KEEPERS];

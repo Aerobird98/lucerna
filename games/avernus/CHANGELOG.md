@@ -4,6 +4,20 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.294.0 (2026-12-30)
+
+- A basilisk now keeps the treasure at the end of a ruin's side branch, in a lair that it never leaves.
+- Whom it looks at from afar is slowed, and at its next look cannot move, but walls, tall grass and the dark hide you from it.
+- Meadows have tall grass in their middle, and whoever stands in it is seen only from the next cell, a monster as well as you.
+- In a ruin a lynx lies in the tall grass, leaps out at you from two steps away, and runs back there when it is hurt.
+- In a ruin there are mandrakes, plants in a pot until they wake, with a potion of healing about them and a scream that frightens.
+- Vipers lie in the tall grass now and no longer under it, so you see one from right beside it.
+- What flees runs into tall grass if there is some near.
+- At the way into a ruin a sign tells who waits at its end.
+- A creature that flees from all no longer stops a whole pack in a corridor.
+- The pilot no longer walks into a burning meadow when the stairs lie beyond it.
+- In the voxel view the blood of a blow is on the ground when the blow lands and no sooner, and a bolt that does no harm draws none.
+
 ## 0.292.1 (2026-12-30)
 
 - A hundred and twenty Hungarian texts now say what they say in the words one would use, from the rat's card to the refusals of a step.

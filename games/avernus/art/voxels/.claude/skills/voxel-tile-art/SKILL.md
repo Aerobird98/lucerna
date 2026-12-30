@@ -90,15 +90,14 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
 - Mushrooms stand as a troop of unequal size, off the middle.
   A shrub is clumps that rise from the ground, for a crown on a trunk is a toy tree.
 - Grass is tufts of one-voxel blades on bare turf, in thin and thick places by `runs`.
-- No stalk is higher than it stands from the tile's far sides.
-  Higher ones hide the seam behind them.
+- No stalk is higher than it stands from the tile's far sides, in tall grass 7 more, or it hides the seam behind it.
+- Tall grass is a few clumps that part like a sheaf, over bare turf.
 
 ## Someone on the tile
 
 - Whoever is on a tile is seen (`voxels_test.nox`), and stands on it (`firm`).
   Its middle is empty, broad enough for a foot of 8 voxels.
-- What would hide someone is made again, cut low.
-- Grass under a foot is the same tufts, trodden outward and paler.
+- What would hide someone is made again, cut low, and grass trodden outward and paler.
 - What is spilled is a flat stain, laid over whatever is there by [`voxel.stain`](../../../../../../../docs/voxel.md).
 
 ## Fire, gas and effects
@@ -108,22 +107,21 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
 - A fire amid others is a blaze whose foot fills its tile, so a burning field is one fire.
   What burns is trodden low.
 - What glows is not shaded, and it lights the floor.
-- A gas is a few big clouds, flat below and whole within the cell: the more of it, the more and the larger.
+- A gas is a few big clouds, flat below and whole within the cell: more gas is more and larger ones.
 - An effect is told by the shape of its head before its colour, and is brightest at its leading edge.
 - A halo lies behind its light: laid over it, it turns the white grey.
-- A lightning is straight between its bends, thin, and forks: what curves reads as a worm.
-- A burst is one, in the middle, with plain fire around it: on every cell it reads as popcorn.
-- The game turns a shape by quarters, so it must read from every side.
+- A lightning is straight between its bends, thin, and forks: one that curves is a worm.
+- A burst is one, in the middle, with plain fire around it: on every cell it is popcorn.
+- The game turns a shape by quarters: it reads from every side.
 - A ring that runs out and thins is the one sign for a sound or a shock.
-- An effect ends in gaps, a step a tick, and in few flat tones: soft fading looks foreign.
+- An effect ends in gaps, a step a tick, in few flat tones, and never fades softly.
 
 ## Motion
 
-- Everything is built for `tiles.FRAME`, a tick of the room from 0 to 15, and is as it was after sixteen.
+- Everything is built for `tiles.FRAME`, a tick of the room from 0 to 15, and begins anew after that.
   Only what drifts takes longer (`SLOW`, `DRIFT`): drops, mist, the lights about a torch.
 - Tick 0 is rest, for what is remembered stands at it: a drop falls in its last ticks.
-- Rest is the rule.
-  Fire changes at every tick, a condition at every second, a glow or a cloud at every fourth (`tiles.beat`).
+- Fire changes at every tick, a condition at every second, a glow or a cloud at every fourth (`tiles.beat`).
 - The air is still but for one gust that crosses the room (`tiles.gust`).
   Grass and plants move only while it is on them, each by its temper in `tiles.LIFE`.
 - What moves of a big tile is a small model of its own, laid over the still one the same way (`flows`).
@@ -133,6 +131,6 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
 
 1. Write the builder in `tiles.py` and name it in `TILES`, a plant in `HERBS` and `LIFE`.
    Say in `TILES` of `outputs/forms.nox` what its name does not tell.
-2. Look at its silhouette first, for a tile that is a plain box from the side fails.
+2. Look at its silhouette first: one that is a plain box from the side fails.
 3. Make it: `python3 games/avernus/art/voxels/make.py tiles/chest`.
 4. Look at it with `look.nox`, then lit and moving in a room of the game, among creatures.

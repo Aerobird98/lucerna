@@ -1,0 +1,164 @@
+// Tall grass, which hides whoever is in it from all who are not right beside, and those
+// who live in the meadows of a ruin: the lynx that leaps out of it, and the mandrake.
+// (The viper: lurkers_test.nox.)
+import core.elements;
+import core.level;
+import core.monsters;
+import core.player;
+import core.senses;
+import core.stats;
+import rl;
+import tests.scene;
+
+// The hero alone in a walled room of a ruin, with tall grass from so many cells to the
+// right of it on.
+fun meadow(from) {
+  var game = scene.alone(9, true);
+  var map = game.level;
+  var hero = game.hero;
+  map.quarters = for quarter in map.quarters { "ruin" };
+  hero.maxHp = 1000;
+  hero.hp = 1000;
+  for x in range(hero.x + from, hero.x + 9) { for y in range(hero.y - 8, hero.y + 9) { map->setTile(x, y, level.TALL); } }
+  game->look();
+  return [game, hero];
+}
+
+// Whoever stands in it is seen from the next cell and from no farther: a monster by the
+// hero, the hero by a monster, and one monster by another.
+fun testTallGrassHidesWhoIsInIt() {
+  for steps in [1, 2, 5] {
+    var [game, hero] = meadow(1);
+    var goblin = scene.put(game, "goblin", hero.x + steps, hero.y);
+    assert(senses.sees(game, goblin) == (steps == 1), "from %(steps) steps the hero sees it: %(senses.sees(game, goblin))");
+    // (And the other way round, each in the place of the other.)
+    [hero.x, goblin.x] = [goblin.x, hero.x];
+    game->look();
+    assert(senses.beholds(game, goblin, hero) == (steps == 1) and senses.sees(game, goblin), "from %(steps) steps it sees the hero: %(senses.beholds(game, goblin, hero))");
+    var rat = scene.put(game, "rat", hero.x, hero.y + 3);
+    rat.darkvision = 14;
+    var seen = scene.put(game, "goblin", hero.x - steps, hero.y + 3);
+    seen.darkvision = 14;
+    assert(senses.beholds(game, seen, rat) == (steps == 1), "from %(steps) steps one sees another");
+  }
+}
+
+// It hides no one who strikes or is struck, burns, or floats over it; and once the blows
+// are over it does again.
+fun testWhoFightsInTheGrassShows() {
+  var [game, hero] = meadow(1);
+  var goblin = scene.put(game, "goblin", hero.x + 3, hero.y);
+  stats.afflict(goblin, "paralysed", 100);
+  assert(not senses.sees(game, goblin), "it shows before");
+  game->tell(nil, goblin, "message.blow.lands", [actor = goblin->named(), verb = goblin->verb("hit"), target = goblin->named()]);
+  assert(senses.sees(game, goblin), "it is struck, and hidden");
+  scene.rests(game, 3);
+  assert(not senses.sees(game, goblin), "it is not hidden again");
+  for condition in ["burning", "floating"] {
+    stats.afflict(goblin, condition, 5);
+    assert(senses.sees(game, goblin), "%(condition), it is hidden");
+    stats.cure(goblin, condition);
+  }
+  elements.ignite(game, goblin.x, goblin.y);
+  for i in range(40) if #game.level.fire > 0 { scene.rests(game, 1); }
+  assert(#game.level.tiles->cells(level.TALL) == 0, "the grass does not burn");
+}
+
+// Who runs makes for tall grass that is near, and off from whom it runs.
+fun testWhoFleesHidesInTheGrass() {
+  for breed in ["lynx", "goblin"] {
+    var [game, hero] = meadow(4);
+    var one = scene.put(game, breed, hero.x + 1, hero.y);
+    one->spot(game, hero);
+    one.fleeing = true;
+    one.hp = 1;
+    one.base.regen = 1000;
+    stats.refresh(one);
+    for i in range(8) { scene.rests(game, 1); }
+    assert(one->alive() and game.level->tile(one.x, one.y) == level.TALL and not senses.sees(game, one), "the %(breed) is at %(one.x - hero.x), %(one.y - hero.y)");
+  }
+}
+
+// A lynx lies in the tall grass, unseen, and leaps at whoever comes within two steps.
+fun testALynxLeapsOutOfTheGrass() {
+  assert(monsters.BREEDS.lynx.haunts.tile == level.TALL);
+  var [game, hero] = meadow(4);
+  var lynx = scene.put(game, "lynx", hero.x + 5, hero.y);
+  hero.x += 3;
+  game->look();
+  assert(not senses.sees(game, lynx), "it is seen in the grass");
+  // (It does so one time in two, or else comes close.)
+  for i in range(30) {
+    scene.rests(game, 1);
+    if "message.move.lunge.yours" in scene.said(game) { break; }
+    [lynx.x, lynx.y] = [hero.x + 2, hero.y];
+  }
+  assert("message.move.lunge.yours" in scene.said(game) and hero.hp < hero.maxHp, "it does not leap: %(scene.said(game))");
+}
+
+// A mandrake is asleep, and no more than a plant, until something wakes it. Then it screams
+// once, which frightens who is near and sees it, and hops off; it never does harm.
+fun testAMandrakeScreamsAndHopsOff() {
+  var [game, hero] = meadow(9);
+  var root = scene.put(game, "mandrake", hero.x + 2, hero.y, true);
+  assert(root->shies() and root->harmless() and root.breed.asleep == 1, "it is not asleep, or does harm");
+  var sleeper = scene.put(game, "goblin", hero.x - 7, hero.y - 7, true);
+  var screams = 0;
+  game->listen(fun(game, what, actor, about) { if what == "screams" { screams += 1; } });
+  root->wake(game, hero);
+  for i in range(12) { scene.rests(game, 1); }
+  assert(screams == 1 and "move.scream.made.it" in scene.said(game), "it screams %(screams) times");
+  assert("condition.frightened.felt" in scene.said(game) and not sleeper.asleep, "no one minds it: %(scene.said(game))");
+  assert(rl.steps(root.x, root.y, hero.x, hero.y) > 4, "it stays, %(rl.steps(root.x, root.y, hero.x, hero.y)) steps off");
+  // No one learns it: that is the bear's roar.
+  assert("scream" not in player.KINDS.hero.learns.moves and "roar" in player.KINDS.hero.learns.moves);
+}
+
+// It keeps away from whoever it sees, however far off that is: a feeling for all that
+// lives goes farther than eyes do.
+fun testAMandrakeMindsWhoIsFarOff() {
+  var [game, hero] = meadow(9);
+  var root = scene.put(game, "mandrake", hero.x + 7, hero.y);
+  stats.afflict(root, "telepathic", 5);
+  assert(rl.steps(root.x, root.y, hero.x, hero.y) > root.breed.sight and senses.beholds(game, root, hero), "it does not see the hero");
+  scene.rests(game, 1);
+  assert(rl.steps(root.x, root.y, hero.x, hero.y) == 8, "it does not mind the hero");
+}
+
+// It has a potion of healing about it. Whoever kills it in its sleep has that; hurt and
+// awake, it drinks it itself.
+fun testAMandrakeCarriesHealing() {
+  for asleep in [true, false] {
+    var [game, hero] = meadow(9);
+    var root = monsters.born(game, monsters.BREEDS.mandrake, hero.x + 1, hero.y);
+    root.asleep = asleep;
+    game->outfit(root, root.breed.starts);
+    game->add(root);
+    game->look();
+    assert(#root.backpack == 1 and root.backpack[0].key == "healing", "it has %(for item in root.backpack { item.key })");
+    if asleep {
+      root->hurt(game, 100, hero);
+      assert(game.items->first(fun(item) { item.key == "healing" }) != nil, "it leaves nothing");
+      continue;
+    }
+    root.hp = 2;
+    for i in range(6) { scene.rests(game, 1); }
+    assert(#root.backpack == 0 and root.hp > 2, "it does not drink: %(root.hp)");
+  }
+}
+
+// It is no one's stopper: what comes after the hero in a corridor gets past it.
+fun testAMandrakeStopsNoOne() {
+  var game = scene.alone(9, true);
+  var hero = game.hero;
+  for [x, y] in rl.around(hero.x, hero.y, 9) if y != hero.y { game.level->setTile(x, y, level.WALL); }
+  hero.maxHp = 1000;
+  hero.hp = 1000;
+  var root = scene.put(game, "mandrake", hero.x + 1, hero.y);
+  root.cooldowns.scream = 1000000;
+  // (It came first, so that no other rule lets them by.)
+  var pack = for i in range(2) { scene.put(game, "jackal", hero.x + 2 + i, hero.y) };
+  scene.rests(game, 4);
+  assert(pack->first(fun(one) { rl.steps(one.x, one.y, hero.x, hero.y) == 1 }) != nil and hero.hp < 1000, "they stand behind it: %(for one in pack { one.x - hero.x })");
+  assert(root->alive() and root.hp == root.maxHp, "they bite it");
+}

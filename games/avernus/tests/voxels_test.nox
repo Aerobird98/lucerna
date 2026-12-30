@@ -137,7 +137,7 @@ fun testNoPatternComesBack() {
 // lies.
 fun testNoStatueIsLikeOneNearIt() {
   var pairs = 0;
-  for plan in rooms.PLANS {
+  for plan in rooms.PLANS .. rooms.LAIRS {
     var statues = [];
     for y, row in plan.rows {
       for x in range(#row) if row[x] == "P" { statues->push([x, y]); }
@@ -414,6 +414,12 @@ fun testABlowIsSeenOnWhoIsStruck() {
   assert(at[0] > 5 and at[1] == 7 and at[2], "nothing is seen of the blow: %(at)");
   moments.goes(11);
   assert(wounds.stands(rat)[0] == 5 and not moments.goes(11.5), "it is not over");
+  // (What does no harm, a look or a bolt of slowness, only lights it up.)
+  wounds.hurts(rat, by, 0, false);
+  assert(moments.goes(11.51) and wounds.stands(rat)[0] == 5 and wounds.stands(rat)[2], "harmless, it is %(wounds.stands(rat))");
+  moments.goes(11.9);
+  assert(not moments.goes(11.95), "it is not over");
+  moments.goes(11.5);
   wounds.falls(rat, true);
   wounds.hurts(rat, by, 0.5);
   moments.goes(11.9);
@@ -435,6 +441,24 @@ fun testABlowIsSeenOnWhoIsStruck() {
   assert(wounds.lies(rat) == nil and wounds.stands(rat)[0] > 5, "it lies there before it comes");
   moments.goes(14 + poses.SLIDE + 0.01);
   assert(wounds.lies(rat) != nil);
+}
+
+// The blood a blow leaves on the ground is seen there when the blow is, not while the one
+// who strikes still leaps; what was there before is seen all along.
+fun testBloodFallsWithTheBlow() {
+  for [before, harms] in [[0, true], [1, true], [0, false]] {
+    var made = row(["floor"]);
+    var hero = oneOf(made.world, "hero");
+    var rat = [kind = "monster", id = 7, breed = "rat", flesh = true, x = hero.x + 1, y = hero.y, conditions = []];
+    made.shows(5);
+    made.world->layer("blood")->set(rat.x, rat.y, before);
+    voxels.happens(made.world, "aims", [who = hero, x = rat.x, y = rat.y]);
+    voxels.happens(made.world, "flashes", [who = rat, by = hero, cells = [[rat.x, rat.y]], flash = "hit", harms = harms]);
+    assert(passing.hidden(rat.x, rat.y, "blood") == (before == 0 and harms), "blood before: %(before), harm: %(harms)");
+    assert(not passing.hidden(rat.x, rat.y), "all of the cell is dark");
+    moments.goes(5 + poses.hits(hero) + 0.01);
+    assert(not passing.hidden(rat.x, rat.y, "blood"), "it is hidden for good");
+  }
 }
 
 // Whoever the floor gives way under, or is hurled out over a chasm, is seen to get
@@ -909,6 +933,11 @@ fun testAMoveIsMadeInPosesOfItsOwn() {
       poses.sees([maker]);
       poses.makes(maker, move);
       assert(poses.posed(maker)[0] == forms.figure(breed, move), "the %(breed) does not %(move)");
+      // (It may aim with that; a blow by hand is another thing.)
+      poses.strikes(maker, 9, 7);
+      assert(poses.posed(maker)[0] == forms.figure(breed, move) and poses.facing(maker) == 0, "the %(breed) does not %(move) at one far off");
+      poses.strikes(maker, 6, 7);
+      assert(poses.posed(maker)[0] == forms.figure(breed, "strike"), "the %(breed) does not strike");
       moments.goes(moments.now() + 5);
       poses.sees([maker]);
       assert(poses.posed(maker)[2] == "idle", "the %(breed) goes on to %(move)");
@@ -1104,7 +1133,7 @@ fun happening() {
     ["flashes", [cells = around, bolt = "fireball"]], ["flashes", [cells = around, bolt = "flames"]], ["flashes", [cells = around, bolt = "lightning"]], ["flashes", [= cells = around, item]], ["flashes", [cells = around, flash = "current", wait = 0]],
     ["flashes", [cells = [[x, y]], flash = "hurt", who = hero, by = [= x = x + 1, y]]], ["explode", [cells = around]], ["explode", [cells = []]], ["notices", [who = hero]], ["afflicted", [who = hero, condition = "wet", fresh = true]],
     ["pickup", [= who = hero, at = [= x, y], item]], ["splashes", [at = [= x, y]]], ["trap", [= x, y]], ["pod", [at = [= x, y], pod = "pods"]], ["heals", [who = hero]],
-    ["teleported", [who = hero, from = [x + 3, y]]], ["sinks", [who = hero]], ["mapped", [at = [= x, y], cells = around]], ["makes", [who = hero, move = "howl"]], ["howl", [who = hero]], ["roar", [who = hero]], ["alarm", [= x, y]], ["level", [depth = 2]]
+    ["teleported", [who = hero, from = [x + 3, y]]], ["sinks", [who = hero]], ["mapped", [at = [= x, y], cells = around]], ["makes", [who = hero, move = "howl"]], ["howl", [who = hero]], ["roar", [who = hero]], ["screams", [who = hero]], ["alarm", [= x, y]], ["level", [depth = 2]]
   ]];
 }
 

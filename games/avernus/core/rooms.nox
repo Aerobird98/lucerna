@@ -16,6 +16,7 @@
 // last: false for a room that needs a level below it.
 // group: the style it belongs to (a key of architect.STYLES): it is drawn
 // only in a quarter of that style; one with none, in any.
+// sure: there is one of it on the level, and no more.
 def PLANS = [
   // Where things are kept.
   [name = "storeroom", group = "halls", weight = 2, rows = [
@@ -470,4 +471,41 @@ def PLANS = [
   ]]
 ];
 
-return [= PLANS];
+// Where a side branch ends: one drawn for its style (`group`) is sure to be there. The
+// `*` is the heart of it: there is what the branch has to give, with who keeps it about.
+// It lies on no one's way: none has to go through it, and no way in is a secret.
+def LAIRS = [
+  // The basilisk's, whose look is caught by a wall and by tall grass: a court in the middle
+  // of a cloister,
+  [name = "sunken court", group = "ruin", sure = true, rows = [
+    "..#############..",
+    "..#\"||\".....\"\"#..",
+    ".\"#||\"..P....\"#..",
+    "\"|||\"\"...*.......",
+    "\"|#\"..........#..",
+    ".\"#.......P...#P.",
+    "..#...P......\"#..",
+    "..#..........\"\"..",
+    "P.#\"\".....\"\"|\"#\".",
+    "..#||\"\"..\"\"||\"#..",
+    "..##|\"###.#####..",
+    "...\"||\"..........",
+    "..P.\"\"........P.."
+  ]],
+  // and a hall with an aisle beside it.
+  [name = "fallen hall", group = "ruin", sure = true, rows = [
+    "..\".\"\"...############",
+    ".\"|||\"....P......\"\"##",
+    ".#\"||#...#...#...\"|\"#",
+    ".\"\"||\"..........\"\"||#",
+    "...\"\"|\"..........\"\"##",
+    "..#....\"...#...*...##",
+    "......\"|\"........P.##",
+    ".P...\"\"||\".......\".##",
+    ".####.####\"##.#######",
+    "...\"\"...\"|\"\".....\"\"..",
+    "..\"||\"............\"\"."
+  ]]
+];
+
+return [= PLANS, LAIRS];

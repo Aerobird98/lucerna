@@ -1,27 +1,26 @@
-// Who lies in wait: the viper in deep grass, which hisses before it bites, the
+// Who lies in wait: the viper in tall grass, which hisses before it bites, the
 // spider in its cobwebs and the centipede in the rock of a cave. (The eel under
-// the water: water_test.nox.)
+// the water: water_test.nox. The grass itself, and the lynx: meadow_test.nox.)
 import core.actions;
 import core.level;
 import core.monsters;
 import core.moves;
 import core.rules;
 import core.senses;
-import core.elements;
 import core.texts;
 import rl;
 import tests.scene;
 
-// The hero alone in a walled room, with a field of a tile from the cell to the
+// The hero alone in a walled room, with a field of a tile from so many cells to the
 // right of it on, and one of a breed in that, so many steps off and in a quarter
 // it lives in.
-fun field(tile, breed, steps) {
+fun field(tile, breed, steps, from = 1) {
   var game = scene.alone(8, true);
   game.level.quarters = for quarter in game.level.quarters { monsters.BREEDS[breed].styles->keys()[0] };
   var hero = game.hero;
   hero.maxHp = 1000;
   hero.hp = 1000;
-  for x in range(hero.x + 1, hero.x + 8) { for y in range(hero.y - 7, hero.y + 8) { game.level->setTile(x, y, tile); } }
+  for x in range(hero.x + from, hero.x + 8) { for y in range(hero.y - 7, hero.y + 8) { game.level->setTile(x, y, tile); } }
   var one = scene.put(game, breed, hero.x + steps, hero.y);
   one.submerged = tile == one.breed.hides;
   return [game, hero, one];
@@ -39,7 +38,7 @@ fun until(game, turns, so) {
 // A viper hisses at whoever comes near, once, and lets everyone be who comes no
 // nearer: the hero hears it and does not see it. Its bite poisons for long.
 fun testAViperHissesBeforeItBites() {
-  var [game, hero, viper] = field(level.GRASS, "viper", 5);
+  var [game, hero, viper] = field(level.TALL, "viper", 5, 4);
   var hisses = 0;
   game->listen(fun(game, what, actor, about) { if what == "hisses" { hisses += 1; } });
   scene.rests(game, 5);
@@ -47,27 +46,14 @@ fun testAViperHissesBeforeItBites() {
   hero.x += 3;
   game->look();
   scene.rests(game, 25);
-  assert(hisses == 1 and viper.submerged and viper.target == nil, "it hisses %(hisses) times: %(scene.said(game))");
+  assert(hisses == 1 and not senses.sees(game, viper) and viper.target == nil, "it hisses %(hisses) times: %(scene.said(game))");
   assert(hero.hp == hero.maxHp);
   viper.accuracy = 200;
   hero.x += 1;
   game->look();
   assert(until(game, 30, fun() { hero->under("poisoned") }), "no venom: %(scene.said(game))");
-  assert(told(game, "message.dive.grass.up.it") > 0 and hero->left("poisoned") >= rules.turns.venom - 1, "%(hero->left("poisoned"))");
+  assert(senses.sees(game, viper) and hero->left("poisoned") >= rules.turns.venom - 1, "%(hero->left("poisoned"))");
   assert(moves.MOVES.venom.turns > 2 * moves.MOVES.poison.turns);
-}
-
-// Fire leaves it nothing to hide in, and one that burns hides no more.
-fun testFireShowsAViper() {
-  for burns in [true, false] {
-    var [game, _, viper] = field(level.GRASS, "viper", 6);
-    var x = viper.x;
-    scene.rests(game, 10);
-    assert(viper.submerged and viper.x == x, "it does not stay where it lies");
-    if burns { elements.catch(game, viper); } else { game.level->setTile(viper.x, viper.y, level.FLOOR); }
-    scene.rests(game, 1);
-    assert(not viper.submerged and "message.dive.grass.up.it" in scene.said(game), "burning %(burns): it is hidden");
-  }
 }
 
 // Whoever tears a web, hero or monster, is felt by the spider that sits among

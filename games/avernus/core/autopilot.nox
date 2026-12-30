@@ -526,11 +526,14 @@ fun across(game) {
   return level.nearest(swum, fun(x, y) { map.knownCost->get(x, y) != 0 and walked->get(x, y) == math.inf });
 }
 
-// A step on the way across to a shore (see across), nil if there is none.
+// A step on the way across to a shore (see across), nil if there is none, and while
+// fire is on the way or comes there soon: it burns out.
 fun cross(game, shore) {
   var hero = game.hero;
   if shore == nil { return nil; }
-  var next = ahead(wetWay(game.level), hero, ..shore);
+  var harms = caution.harms(game.level, hero, rules.pilot.fire);
+  var fire = (harms.fire or []) .. (harms.soon or []);
+  var next = ahead(level.priced(wetWay(game.level), fire, 0), hero, ..shore);
   return if next != nil and game->actorAt(..next) == nil { actions.step(hero, ..next) };
 }
 

@@ -114,7 +114,7 @@ fun lay(world) {
     }
     if not sees { continue; }
     // (Blood lies on whatever the tile is.)
-    if blood->get(x, y) == 1 {
+    if blood->get(x, y) == 1 and not passing.hidden(x, y, "blood") {
       var [model, turn] = forms.blood(x, y);
       voxel.stain(model, x, y, turn);
     }
