@@ -429,8 +429,8 @@ class Monster is stats.Actor {
   // breed it seems, "the goblin"; and that breed's name alone.
   fun named(self) { texts.the(self->kind()) }
   fun kind(self) { texts.name(self->seems()) }
-  // The word for its blow that lands ("hit": its breed's own), one that
-  // does not ("miss") and one that kills ("kill").
+  // The word for its blow that lands ("hit": its breed's own) and one that
+  // kills ("kill").
   fun verb(self, how) { if how == "hit" { texts.word(self.breed, "verb") } else { texts.line("blow.%(how)") } }
 
   // A blow it lives through wakes its pack and shows them where it came
@@ -747,7 +747,7 @@ class Monster is stats.Actor {
     var carries = if items.keyOf(self) != nil { texts.line("seen.key") } else if #self.backpack == 1 { texts.line("seen.item") } else if #self.backpack > 1 { texts.line("seen.items", [count = #self.backpack]) };
     var breed = self->seems();
     var barred = if breed.barred { texts.line("seen.barred") };
-    return texts.chain([texts.line("seen.monster", [name = texts.name(breed)]), self->stance()] .. more .. [carries, texts.word(breed, "about"), barred, moves.about(self)]);
+    return texts.chain([texts.line("seen.monster", [name = texts.name(breed)]), self->stance()] .. more .. [carries, texts.word(breed, "about"), moves.about(self), barred]);
   }
 }
 

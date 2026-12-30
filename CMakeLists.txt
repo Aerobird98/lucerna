@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.291.0 LANGUAGES C CXX)
+project(lucerna VERSION 0.292.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -340,7 +340,7 @@ if(LUCERNA_BUILD_TESTS)
                              -DSTORE=${CMAKE_CURRENT_BINARY_DIR}/stores/${name} "-DSAYS=${says}" -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/text.cmake)
         endfunction()
         lucerna_text_test(text_avernus "" "The game is kept.")
-        lucerna_text_test(text_avernus_again ${CMAKE_CURRENT_BINARY_DIR}/stores/text_avernus "Welcome back.")
+        lucerna_text_test(text_avernus_again ${CMAKE_CURRENT_BINARY_DIR}/stores/text_avernus "Welcome back down here.")
         lucerna_text_test(text_avernus_older ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus/tests/saves/older "The game has changed since you left.")
         set_tests_properties(text_avernus PROPERTIES FIXTURES_SETUP text_avernus)
         set_tests_properties(text_avernus_again PROPERTIES FIXTURES_REQUIRED text_avernus)

@@ -359,14 +359,14 @@ fun testAWalkGoesThroughADoorByItsWay() {
 // A walk goes on when what harmed the hero is over, and as it floats out over
 // the deep; the end of what helped it ends the walk too.
 fun testAWalkGoesOnWhenWhatHarmedIsOver() {
-  for key, steps in [wet = 5, floating = 2] {
+  for key, steps in [weakened = 5, floating = 2] {
     var played = cleared();
     var hero = played.game.hero;
     var x = hero.x;
     stats.afflict(hero, key, 2);
     clicked(played, x + 5, hero.y);
     assert(hero.x - x == steps, "%(key): it walks %(hero.x - x) steps");
-    assert(lastSaid(played) == "message.recovered.you", "%(key): %(lastSaid(played))");
+    assert(lastSaid(played) == "condition.%(key).ended", "%(key): %(lastSaid(played))");
   }
   var played = cleared();
   var hero = played.game.hero;

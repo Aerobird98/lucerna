@@ -2,6 +2,7 @@
 
 The rules every text in `english.nox` keeps, so that the game speaks with one voice and a new text has a place and a shape.
 What a machine can check of them, `tools/texts.py` checks.
+How to find what to say, and to say it well, is in the [skill](languages/.claude/skills/game-text-art/SKILL.md) beside the texts, which Claude Code reads too.
 
 ## Voice
 
@@ -9,8 +10,8 @@ What a machine can check of them, `tools/texts.py` checks.
 - A sentence is short and says one thing.
   What explains it is a sentence of its own, or follows a comma: "You leave the mace.
   It would slow you down."
-- A description is whole sentences, and what it describes is part of them.
-  Two examples: "This short blade is weak, but it seldom misses." and "You are in a cave of rough rooms hung with webs."
+- A description is about the one who plays: what this does to you, and what you can do about it.
+  Its name stands over it, so it may begin without one: "Thick cloth, light to wear and of little use against a blow."
   It is never a name, a colon and an explanation.
 - One thing has one word.
   You **wield** a weapon, **wear** armor, **put on** a ring, **ready** a bow or what it shoots.
@@ -26,11 +27,13 @@ What a machine can check of them, `tools/texts.py` checks.
   No message is put together from pieces of sentences: where two things can happen, there are two texts (`barrel.you.empty`, `barrel.you.water`).
   Sentences that follow one another are joined by the code (`texts.sentences`), so no text begins or ends with a space.
 - An exclamation mark is for sudden danger to the hero and for winning.
-  That is fire, a fall, a trap, an explosion, a theft, a monster's move, and a condition that harms the hero ("You are poisoned!").
+  That is fire, a fall, a trap, an explosion, a theft, a monster's move, and a condition that harms the hero ("Your head spins!").
   A condition that helps ends with a full stop, as does what another is seen to suffer.
   What the hero does itself, finds or learns ends with a full stop.
 - Where the hero and another are told of differently, the text has a `you` and an `it` form.
   `{Actor}` is a name that begins a sentence ("The goblin"), `{actor}` one inside it ("the goblin").
+- A condition has words of its own for how it begins (`felt`, and `seen` on another) and how it ends (`ended`).
+  Without the last its end is not told.
 - No message names a key or a button.
   What to press is shown by the interface beside the text, by what the game is played with.
   Only the help (`help.keys`, `help.pad`, `help.touch`) speaks of keys.

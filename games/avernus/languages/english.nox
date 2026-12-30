@@ -16,13 +16,13 @@ def EN = [
   // the second when another is seen to. {Actor} is a name that begins a
   // sentence ("The goblin"), {actor} one inside it ("the goblin").
   message = [
-    afflicted = [it = "{Actor} is {name}.", seen = "{Actor} {seen}.", you = "You are {name}.", harmed = "You are {name}!"],
+    afflicted = "{Actor} {seen}.",
     altar = [
       cages = "Cages come down over the other altars.",
-      fire = "A click under the altar. Flames burst out by the door!",
+      fire = "Something clicks under the altar. Flames burst out by the door!",
       floor = "The floor around the altar cracks and falls in!",
-      gas = "A click under the altar. A cloud of {gas} hisses out by the door!",
-      grave = "Smoke pours out from under the statues, and something in it moves!"
+      gas = "Something clicks under the altar. A cloud of {gas} hisses out by the door!",
+      grave = "Smoke pours out from under the statues, and something moves in it!"
     ],
     archive = [
       died = "died {where} to {by}",
@@ -33,42 +33,45 @@ def EN = [
     heal = [it = "{Actor} looks healthier.", you = "Your wounds close."],
     herb = [
       burst = [it = "{Actor} bursts a pod of {herb}.", you = "A pod of {herb} bursts under your foot."],
-      heal = [it = "{Actor} looks better.", you = "Its sap closes your wounds a little."]
+      heal = [it = "{Actor} looks healthier.", you = "Its sap closes your wounds a little."]
     ],
     barrel = [
-      empty = [it = "{Actor} breaks a barrel open. It is empty.", you = "You break the barrel open. It is empty."],
+      empty = [it = "{Actor} breaks a barrel open, but it is empty.", you = "You break the barrel open, but it is empty."],
       gas = [it = "{Actor} breaks a barrel open. A cloud of {gas} hisses out!", you = "You break the barrel open. A cloud of {gas} hisses out!"],
-      item = [it = "{Actor} breaks a barrel open. Something was kept in it.", you = "You break the barrel open. Something was kept in it."],
+      item = [it = "{Actor} breaks a barrel open, and something rolls out.", you = "You break the barrel open, and something rolls out."],
       rolls = "The barrel rolls away.",
-      water = [it = "{Actor} breaks a barrel open. Water pours out over the floor.", you = "You break the barrel open. Water pours out over the floor."]
+      water = [it = "{Actor} breaks a barrel open, and water pours out over the floor.", you = "You break the barrel open, and water pours out over the floor."]
     ],
     barricade = [it = "{Actor} breaks a barricade down.", you = "You break the barricade down."],
     // A blow is said after who strikes and who is struck (Game.tell):
     // `you` when the hero strikes, `yours` when the hero is struck, `it`
     // when the hero only sees it.
     unguarded = [it = "{Actor} was off guard.", you = "You were off guard!"],
-    blow = [lands = [it = "{Actor} {verb} {target}.", you = "You {verb} {target}.", yours = "{Actor} {verb} you."]],
+    blow = [
+      lands = [it = "{Actor} {verb} {target}.", you = "You {verb} {target}.", yours = "{Actor} {verb} you."],
+      misses = [it = "{Actor} misses {target}.", you = "You miss {target}.", yours = "{Actor} misses you."]
+    ],
     breathe = [it = "{Actor} breathes in the {gas}.", you = "You breathe in the {gas}."],
     bursts = "{Monster} bursts in a cloud of {gas}!",
     chasm = [it = "{Actor} falls into the chasm.", you = "You fall into the chasm!"],
     candle = [
-      lit = "You light the candle. Whoever stayed here shows you the way.",
-      whose = "This candle is for the one killed here by {by}."
+      lit = "You light the candle. In return, the one who stayed here shows you the way.",
+      whose = "It burns for the one who was killed here by {by}."
     ],
     chest = [
       locked = "The chest is locked. Its key must be somewhere on this level.",
       open = [it = "{Actor} opens a chest.", you = "You open the chest. What it kept lies at your feet."],
-      unlock = [it = "{Actor} opens a chest.", you = "You unlock the chest; the key stays in the lock. What it kept lies at your feet."]
+      unlock = [it = "{Actor} unlocks a chest.", you = "The key turns, and stays in the lock. What the chest kept lies at your feet."]
     ],
-    command = [noWay = "You know no way there.", harmWay = "The only way you know there leads over a trap or a pod, through cobwebs, gas or fire, or too near someone.", harmAhead = "You stop. A trap, a pod, cobwebs, gas or fire is in the way.", noOne = "There is no one there to fight.", noStairs = "You have not found the stairs yet.", nothing = "There is nothing to do here.", wary = "One step only. You can see {monster}.", where = "Where? Pick a spot first.", which = "There is more than one thing to do here. Which way?"],
+    command = [noWay = "You know no way there.", harmWay = "The only way you know there is not safe. A trap, a pod, cobwebs, gas, fire or someone is on it.", harmAhead = "You stop, for there is a trap, a pod, cobwebs, gas or fire ahead.", noOne = "There is no one there to fight.", noStairs = "You have not found the stairs yet.", nothing = "There is nothing to do here.", wary = "You take only one step, with {monster} in sight.", where = "Where? Pick a spot first.", which = "More than one thing can be done here. Which way?"],
     dies = [it = "{Actor} is killed by {killer}.", you = ""],
     door = [
       locked = "The door is locked. Its key must be somewhere on this level.",
       secret = [it = "{Actor} comes through a secret door!", you = ""],
-      unlock = [it = "{Actor} unlocks the door.", you = "You unlock the door; the key stays in the lock. One of the things here is yours to take."]
+      unlock = [it = "{Actor} unlocks the door.", you = "The key turns, and stays in the lock. Of the things in here you may take one, and only one."]
     ],
     explosion = [
-      caught = [it = "{Actor} is caught in the explosion.", you = "You are caught in the explosion!"],
+      caught = [it = "The explosion catches {actor}.", you = "The explosion catches you!"],
       seen = "The gas explodes!"
     ],
     find = [door = "You find a secret door.", thing = "You find {what}.", trap = "You find {trap}."],
@@ -77,42 +80,42 @@ def EN = [
     float = [
       chasm = "You float out over the chasm.",
       water = "You float out over the deep water.",
-      short = "You would come down before you were across. You stop at the edge."
+      short = "You would come down before you were across, so you stop at the edge."
     ],
     floatAway = "{Item} floats away!",
     follows = "Something comes down the stairs after you!",
-    deed = "A deed done: {name}.",
+    deed = "A deed to remember: {name}.",
     game = [
-      back = "Welcome back.",
-      cutShort = "The rest of the saved game does not fit this version. You go on from here.",
-      replayCut = "The rest of this replay does not fit the game. It ends here.",
+      back = "Welcome back down here.",
+      cutShort = "The rest of the saved game does not fit this version, so you go on from here.",
+      replayCut = "The rest of this replay does not fit the game, so it ends here.",
       descend = "You go down to depth {depth}.",
       aside = "You go down into {the style}.",
       deeper = "You go deeper into {the style}.",
       die = "You die {where}.",
-      otherVersion = "The saved game is of another version of the game; a new one starts.",
+      otherVersion = "The saved game belongs to another version, so a new one begins.",
       carried = "The game has changed since you left.",
       replay = "A replay of your game.",
       trial = "A game to try things out: seed {seed}, from depth {depth}.",
-      win = "You find the way out of the dungeon. You win!"
+      win = "You walk out under the open sky. You win!"
     ],
     gasCloud = "A cloud of {gas} billows out.",
     gloom = "The darkness here swallows your light.",
-    hiss = "You hear a hiss.",
-    identified = "{are Before} {item}.",
-    hidesNothing = "You find nothing hidden in {item}.",
+    hiss = "Something hisses.",
+    identified = "What you took for {before} turns out to be {item}.",
+    hidesNothing = "There is no secret in it. It is {item}.",
     item = [
       drop = [it = "{Actor} drops {item}.", you = "You drop {item}."],
-      familiar = "You know your {name} well now: {item}.",
+      familiar = "By now you know your {name}. It is {item}.",
       flames = "Flames burst out.",
       hits = [it = "The {name} {verb} {target}.", you = "The {name} {verb} {target}.", yours = "The {name} {verb} you."],
       isKnown = "It is {item}.",
-      key = "A key opens a locked door. Walk into the door.",
+      key = "A key needs no using. Walk into the locked door or chest.",
       misses = [it = "The {name} misses {target}.", you = "The {name} misses {target}.", yours = "The {name} misses you."],
       noBow = "You have nothing to shoot with.",
       noCharge = "The staff has no charge yet.",
-      noRoom = "There is no room here to drop anything.",
-      noShot = "There is no room for it to fly there.",
+      noRoom = "Nothing more fits on the floor here.",
+      noShot = "Nothing can fly that way.",
       // By the place where it is in use then (items.using).
       putOn = [
         armour = [it = "{Actor} wears {name}.", you = "You wear {name}."],
@@ -122,17 +125,18 @@ def EN = [
         weapon = [it = "{Actor} wields {name}.", you = "You wield {name}."]
       ],
       eat = [it = "{Actor} eats a piece of meat.", you = "You eat a piece of meat. It does you good."],
-      whole = "You have no wound to eat for.",
+      whole = "You have no wound that a meal would close.",
       revealed = "It is {item}.",
       shoot = [it = "{Actor} shoots {name}.", you = "You shoot {name}."],
       spent = "The wand is spent.",
       takeOff = [it = "{Actor} takes off {name}.", you = "You take off {name}."],
+      putAway = [it = "{Actor} puts away {name}.", you = "You put away {name}."],
       burnsUp = "{Item} burns up.",
       singed = [it = "{Item} burns up in the pack of {actor}.", you = "{Item} burns up in your pack!"],
-      corrodes = [it = "The {name} of {actor} corrodes.", you = "Your {name} corrodes!"],
+      corrodes = [it = "Acid eats into the {name} of {actor}.", you = "Acid eats into your {name}!"],
       throw = [it = "{Actor} throws {name}.", you = "You throw {name}."],
-      turned = [it = "{Actor} turns {name} away.", you = "You turn {name} away."],
-      twoRings = "You already wear two rings. One has to come off.",
+      turned = [it = "{Name} glances off {actor}.", you = "{Name} glances off you."],
+      twoRings = "You already wear two rings, so one has to come off.",
       use = [it = "{Actor} {verbs} {name}.", you = "You {verb} {name}."],
       wasKnown = "It was {item}."
     ],
@@ -145,95 +149,92 @@ def EN = [
     ],
     magic = [
       another = [it = "Another {name} appears!", you = ""],
-      appears = [it = "{Actor} appears out of nowhere.", you = "You are somewhere else."],
+      appears = [it = "{Actor} appears out of nowhere.", you = "All at once you are somewhere else."],
       banished = [it = "{Actor} sinks through the floor.", you = "The floor gives way under you."],
-      blinks = [it = "{Actor} blinks away.", you = "You are somewhere else."],
-      cleanse = [it = "{Actor}'s conditions are gone.", you = "Your conditions are gone."],
-      dread = [it = "A wave of dread rolls out from {actor}.", you = "A wave of dread rolls out from you."],
-      enchant = [it = "{Actor}'s {name} glows.", you = "Your {name} glows for a moment."],
+      blinks = [it = "{Actor} vanishes and turns up farther off.", you = "All at once you are somewhere else."],
+      cleanse = [it = "Whatever was done to {actor} is undone.", you = "Whatever was done to you is undone."],
+      dread = [it = "All who see {actor} shrink back.", you = "All who see you shrink back."],
+      enchant = [it = "Something glows for a moment in the hands of {actor}.", you = "What you chose glows for a moment."],
       gone = [it = "{Actor} is gone.", you = ""],
-      map = "An image of the level forms in your mind.",
+      map = "Now you know every corner of this level.",
       pull = [it = "{Actor} is pulled closer.", you = "You are pulled off your feet."],
       push = [it = "{Actor} is hurled back.", you = "You are hurled back."],
       unmoved = [it = "{Actor} does not budge.", you = "You do not budge."],
-      nothing = [it = "{Actor}'s staff hums with power.", you = "Nothing happens. You carry no staff."],
-      recharge = [it = "{Actor}'s staff hums with power.", you = "Your staff hums with power."],
-      reflect = [it = "{Actor} turns the bolt back.", you = "You turn the bolt back."],
+      nothing = [it = "Nothing happens.", you = "Nothing happens, for you carry neither staff nor wand."],
+      recharge = [it = "New power runs into the staff of {actor}.", you = "New power runs into your staffs and wands."],
+      reflect = [it = "The bolt bounces back from {actor}.", you = "The bolt bounces back from you."],
       sink = [it = "{Actor} sinks through the floor.", you = "You sink through the floor."],
-      life = [it = "{Actor} looks hale.", you = "You feel more alive than ever."],
-      strength = [it = "{Actor} looks stronger.", you = "You feel stronger."],
-      studies = [it = "{Actor} studies {item}.", you = ""],
-      waver = "You feel your shape waver, and hold."
+      life = [it = "{Actor} is bursting with health.", you = "It will take more to kill you now."],
+      strength = [it = "{Actor} grows stronger.", you = "You are stronger now."],
+      studies = [it = "{Actor} studies {item} for a long time.", you = ""],
+      waver = "For a moment you blur, and then you are yourself again."
     ],
     move = [
       bolt = [it = "{Actor} {verbs} a {bolt}!", you = "You {verb} a {bolt}."],
       byItself = "{Move} works by itself.",
       cannot = "You cannot do that.",
       unready = "You do not keep {move} ready.",
-      done = [it = "{Actor} {verbs}!", you = "You {verb}."],
       emptySlot = "No move is in that slot.",
-      full = "You already use {slots} moves. Take one off first.",
-      howl = [it = "{Actor} howls!", you = "You howl."],
-      roar = [it = "{Actor} roars!", you = "You roar."],
-      learn = [it = "{Actor} has learned to {verb}.", you = "You have learned to {verb}, from seeing it done."],
-      lunge = [it = "{Actor} lunges!", you = "You lunge."],
+      full = "You already keep {slots} moves ready. Put one away first.",
+      learn = [it = "{Actor} has learned to {verb}.", you = "You have seen it done so often that now you can {verb} too."],
+      lunge = [it = "{Actor} lunges at {target}!", you = "You lunge at {target}.", yours = "{Actor} lunges at you!"],
       noStaff = "You have no staff to overcharge.",
       notThere = "You cannot {verb} there.",
       notYet = "You cannot {verb} again yet.",
-      instead = "You now use {move} instead of {other}.",
-      off = "You no longer use {move}.",
-      on = "You now use {move}.",
+      instead = "You now keep {move} ready instead of {other}.",
+      off = "You no longer keep {move} ready.",
+      on = "You now keep {move} ready.",
       overcharge = [it = "{Actor} forces a {bolt} out of its staff!", you = "You force a {bolt} out of your staff."],
       steal = [it = "You snatch {name} from {actor}.", you = "{Attacker} snatches {name} from your pack!"],
       unknown = "You do not know that move."
     ],
-    mustBe = [its = "{Owner}'s {kind} must be {item}.", yours = "Your {kind} must be {item}."],
+    mustBe = [its = "The {kind} of {owner} must be {item}.", yours = "Your {kind} must be {item}."],
     pickUp = [
-      altar = "You leave {name} on the altar. Only a step of your own takes what lies there.",
-      burdened = "You are burdened.",
-      heavy = "You cannot carry {name} as well. {it Name} would be too heavy.",
+      altar = "You leave {name} on the altar. Step there yourself if you want it.",
+      burdened = "You carry too much.",
+      heavy = "You leave {name}. {it Name} would be too much to carry.",
       it = "{Actor} picks up {name}.",
-      ready = [armour = "You wear it.", quiver = "That goes in your quiver.", ranged = "You ready it.", weapon = "You wield it."],
+      ready = [armour = "You wear it.", quiver = "That goes in your quiver.", ranged = "You keep it at hand.", weapon = "You wield it."],
       slow = "You leave {name}. {it Name} would slow you down.",
-      you = "You now have {item} ({place})."
+      you = "You pick up {item} ({place}).", more = "You now have {item} ({place})."
     ],
     pilot = [
       explored = "There is nothing left to explore here.",
-      exploredSafe = "What is left to explore lies beyond a trap, a pod, gas, fire or someone.",
-      hurt = "You are badly hurt. You stop fighting.",
+      exploredSafe = "All that is left to explore lies beyond a trap, a pod, gas, fire or someone.",
+      hurt = "You are badly hurt, so you stop fighting.",
       lost = "You lose sight of {target}."
     ],
     pricked = [
-      it = "{Actor} is pricked by its spikes.",
+      it = "{Actor} is pricked by the spikes of {target}.",
       mine = [it = "{Actor} is pricked by your spikes.", you = ""],
-      you = "The spikes of {target}'s armor prick you."
+      you = "The spikes of {target} prick you."
     ],
-    recovered = [it = "{Actor} is no longer {name}.", you = "You are no longer {name}."],
+    recovered = "{Actor} is no longer {name}.",
     runic = [
       burden = [it = "", you = "Your {name} feels heavier."],
-      burn = [it = "{Actor}'s {name} bursts into flames!", you = "Your {name} bursts into flames!"],
+      burn = [it = "The {name} of {actor} bursts into flames!", you = "Your {name} bursts into flames!"],
       reflect = [it = "{Actor} is hurt in turn.", you = "You are hurt in turn."],
       slain = [it = "{Actor} is slain.", you = ""],
       slay = [it = "{Actor} falls dead.", you = ""],
-      speed = [it = "{Actor} strikes in a blur.", you = "You strike in a blur."]
+      speed = [it = "{Actor} strikes so fast that it can strike again.", you = "You strike so fast that you can strike again."]
     ],
     see = [many = "You see {count} {kinds}.", one = "You see {kind}.", asleep = "sleeping {kind}"],
     shatters = "{Item} shatters.",
-    threat = "Not now. You can see {monster}.",
+    threat = "Not now, with {monster} in sight.",
     trap = [
       alarm = [
-        altar = [it = "A click under the altar. A bell rings out!", you = "A click under the altar. A bell rings out!"],
-        foot = [it = "{Actor} steps on a trap. A bell rings out!", you = "A click under your foot. A bell rings out!"],
-        lock = [it = "A click in the lock. A bell rings out!", you = "A click in the lock. A bell rings out!"]
+        altar = [it = "Something clicks under the altar. A bell rings out!", you = "Something clicks under the altar. A bell rings out!"],
+        foot = [it = "{Actor} steps on a trap. A bell rings out!", you = "Something clicks under your foot. A bell rings out!"],
+        lock = [it = "Something clicks in the lock. A bell rings out!", you = "Something clicks in the lock. A bell rings out!"]
       ],
       fall = [it = "The floor opens under {actor}!", you = "The floor opens under your feet!"],
       fire = [
-        foot = [it = "{Actor} steps on a trap. Flames burst out!", you = "A click under your foot. Flames burst out!"],
-        lock = [it = "A click in the lock. Flames burst out!", you = "A click in the lock. Flames burst out!"]
+        foot = [it = "{Actor} steps on a trap. Flames burst out!", you = "Something clicks under your foot. Flames burst out!"],
+        lock = [it = "Something clicks in the lock. Flames burst out!", you = "Something clicks in the lock. Flames burst out!"]
       ],
       gas = [
-        foot = [it = "{Actor} steps on a trap. A cloud of {gas} hisses out!", you = "A click under your foot. A cloud of {gas} hisses out!"],
-        lock = [it = "A click in the lock. A cloud of {gas} hisses out!", you = "A click in the lock. A cloud of {gas} hisses out!"]
+        foot = [it = "{Actor} steps on a trap. A cloud of {gas} hisses out!", you = "Something clicks under your foot. A cloud of {gas} hisses out!"],
+        lock = [it = "Something clicks in the lock. A cloud of {gas} hisses out!", you = "Something clicks in the lock. A cloud of {gas} hisses out!"]
       ]
     ],
     turnsInto = "{Monster} turns into {breed}.",
@@ -246,14 +247,14 @@ def EN = [
     wakes = "{Monster} wakes up.",
     sleeps = "{Monster} lies down to sleep.",
     walk = [
-      barricade = "A barricade of dry wood is in the way. Fire clears it, or a pickaxe.",
-      burdened = "You carry too much to move.",
+      barricade = "A barricade of dry wood is in the way. Burn it, or take a pickaxe to it.",
+      burdened = "You carry so much that you cannot take a step.",
       candle = "The candle burns already.",
-      caught = "You struggle, but are held fast. Strike whoever has hold of you. Cobwebs give way by themselves.",
-      chasm = "There is a chasm in the way.",
+      caught = "You are held fast. Strike the one who holds you. Cobwebs tear by themselves in the end.",
+      chasm = "A chasm is in the way.",
       chest = "An open chest is in the way.",
-      corner = "There is no room to step around the corner.",
-      deep = "The water is too deep.",
+      corner = "You cannot squeeze past the corner.",
+      deep = "The water is too deep there.",
       noStairs = "There are no stairs here.",
       something = "Something is in the way.",
       statue = "A statue is in the way.",
@@ -265,7 +266,7 @@ def EN = [
       pod = "The pod there would do you harm. Step that way again to burst it.",
       web = "The cobwebs there would hold you fast. Step that way again to walk into them.",
       harm = "It is not safe there. Step that way again to go all the same.",
-      wall = "There is a wall in the way."
+      wall = "A wall is in the way."
     ],
     dive = [
       deep = [
@@ -282,7 +283,7 @@ def EN = [
       ]
     ],
     mud = [
-      covers = [it = "{Actor} sinks into the mud.", you = "You sink into the mud. It slows you down, and sticks to you."],
+      covers = [it = "{Actor} sinks into the mud.", you = "You sink into the mud. It slows you down, and it sticks."],
       douse = [it = "The mud puts {actor} out.", you = "The mud puts you out."]
     ],
     water = [
@@ -294,110 +295,110 @@ def EN = [
       swim = [it = "{Actor} dives into the water.", you = "You are swimming."]
     ],
     web = [it = "{Actor} is caught in the cobwebs.", you = "You are caught in the cobwebs!"],
-    welcome = "Avernus is the gate of the underworld. Many went down and stayed there. Light a candle for them on every level, and get out at the bottom."
+    welcome = "Avernus is the gate of the underworld. Many have come down here, and here they stayed. Light a candle for them on every level, and get out at the bottom."
   ],
 
   // The kinds of items (items.KINDS): the name, as it stands after "a
   // potion of" and the like, and what the pack says of it.
   item = [
-    key = [name = "key", about = "It opens a locked door of this level, once. Walk into the door. It does not leave the level."],
-    healing = [name = "healing", about = "It heals every wound."],
-    strength = [name = "strength", about = "It makes you stronger, for good."],
-    life = [name = "life", about = "It heals every wound and lets you bear more of them, for good. Its flask is known to all."],
-    telepathy = [name = "telepathy", about = "For a while, it shows every monster of the level, wherever it is."],
-    descent = [name = "descent", about = "It sinks you through the floor, to the next level."],
+    key = [name = "key", about = "It fits every lock on this level, but only once, for it stays in the lock. Just walk into the door or the chest."],
+    healing = [name = "healing", about = "All your wounds close. Most heroes drink it one turn too late."],
+    strength = [name = "strength", about = "You grow stronger, and you stay so."],
+    life = [name = "life", about = "All your wounds close, and from now on it takes more to kill you. Everyone knows this flask."],
+    telepathy = [name = "telepathy", about = "For a while you feel every mind on the level, wherever it hides."],
+    descent = [name = "descent", about = "The floor lets you through, down to the next level. There is no faster way out of trouble."],
     bravery = [
       name = "bravery",
-      about = "It clears a confused head, or for a while makes your hand surer. A hero that plays by itself grows more curious, too."
+      about = "For a while your hand is surer, and nothing frightens you. If you are confused or afraid, it only puts an end to that."
     ],
-    might = [name = "might", about = "For a while, it makes you stronger."],
-    haste = [name = "haste", about = "For a while, you move and fight twice as fast."],
-    levitation = [name = "levitation", about = "For a while, you float off the floor, over chasms and deep water, and over whatever lies in wait underfoot."],
-    caustic = [name = "caustic gas", about = "A cloud of poison bursts out of it, where it is drunk or where it shatters."],
+    might = [name = "might", about = "For a while you are much stronger. What was too heavy for you is light enough now."],
+    haste = [name = "haste", about = "For a while you do everything twice as fast. It is as good for running as for fighting."],
+    levitation = [name = "levitation", about = "For a while you float over chasms, deep water and traps. Have firm ground under you when it ends."],
+    caustic = [name = "caustic gas", about = "A cloud of poison bursts out of it. It is for throwing, not for drinking."],
     confusion = [
       name = "confusion",
-      about = "A cloud of gas that makes everyone in it stumble about bursts out of it, where it is drunk or where it shatters."
+      about = "All who breathe its gas stagger about. Throw it among them, and stay out of the cloud."
     ],
     paralysis = [
       name = "paralysis",
-      about = "A cloud of gas bursts out of it, where it is drunk or where it shatters. Whoever breathes it cannot move while it lasts, friend or foe. It thins out fast."
+      about = "Those who breathe its gas cannot move a finger. Throw it from afar, let the cloud thin out, and then be quick."
     ],
     smoke = [
       name = "smoke",
-      about = "A cloud of dark smoke bursts out of it, where it is drunk or where it shatters. Whoever stands in it has no light, sees only close by and is hard to see."
+      about = "Dark smoke pours out of it. Those in it see little and are hard to see. Nothing is better for slipping away."
     ],
-    incineration = [name = "incineration", about = "It bursts into flames, where it is drunk or where it shatters."],
-    storms = [name = "storms", about = "Lightning strikes where it is drunk or where it shatters, all around, and runs on through any water there. The wet it strikes harder." ],
+    incineration = [name = "incineration", about = "It bursts into flames as soon as air gets to it. Throw it, and mind the dry grass."],
+    storms = [name = "storms", about = "Lightning strikes all around where it breaks, and water carries it far. Throw it at those who stand in water, but do not stand in it yourself." ],
     darkness = [
       name = "darkness",
-      about = "For a while, it puts out your light and gets your eyes used to the dark. You see only close by, and the monsters hardly see you."
+      about = "Your light goes out, and your eyes get used to it. You see only what is close, but you are hardly seen at all."
     ],
-    blindness = [name = "blindness", about = "It blinds whoever drinks it, or whoever it splashes when thrown."],
+    blindness = [name = "blindness", about = "Drink it and you go blind. Throw it and they do."],
     hallucination = [
       name = "hallucination",
-      about = "For a while nothing looks like what it is. Colors dance, and every creature seems another kind each time you look."
+      about = "For a while nothing looks like what it is. The colors dance, and a rat may turn out to be a troll."
     ],
     fear = [
       name = "fear",
-      about = "It fills whoever drinks it, or whoever it splashes when thrown, with terror. They strike no blow, and run if they can."
+      about = "Drink it and terror takes hold of you. Throw it and they run."
     ],
     radiance = [
       name = "radiance",
-      about = "For a while, whoever drinks it or is splashed by it shines like a lamp, seen from afar, even in the dark."
+      about = "You shine like a lamp, and are seen from twice as far. Throw it at what hides in the dark."
     ],
-    mending = [name = "mending", about = "For a while, wounds close by themselves, a little every turn. It drives out poison."],
-    weakness = [name = "weakness", about = "It saps the strength of whoever drinks it, or whoever it splashes when thrown, for a while."],
-    heaviness = [name = "heaviness", about = "It weighs down whoever drinks it, or whoever it splashes when thrown, for a while. What floats or flies comes down."],
-    enchanting = [name = "enchanting", about = "It makes a weapon, an armor, a ring or a staff better, for good, and gives a wand two charges."],
-    mapping = [name = "magic mapping", about = "It shows the whole level."],
-    identify = [name = "identify", about = "It tells all about an item, what it is, and what magic it carries."],
-    dread = [name = "fear", about = "Every enemy in sight of its reader takes fright. For a while they strike no blow, and run."],
-    teleport = [name = "teleportation", about = "It takes its reader somewhere else on the level, far from here."],
+    mending = [name = "mending", about = "For a while your wounds close by themselves. If you are poisoned, it only drives out the poison."],
+    weakness = [name = "weakness", about = "Drink it and your arms go weak. Throw it and theirs do."],
+    heaviness = [name = "heaviness", about = "It makes you as heavy as lead. Throw it at what flies, and down it comes."],
+    enchanting = [name = "enchanting", about = "It makes a weapon, armor, ring or staff of yours better for good. A wand gets two charges."],
+    mapping = [name = "magic mapping", about = "The whole level lies before you as on a map."],
+    identify = [name = "identify", about = "You learn what one of your things is, and what magic it hides."],
+    dread = [name = "fear", about = "All enemies you can see take fright and run. Keep it for when they are all around you."],
+    teleport = [name = "teleportation", about = "It takes you somewhere else on the level, as far from here as it can."],
     recharging = [
       name = "recharging",
-      about = "It fills every staff its reader carries, and gives every wand a charge."
+      about = "It fills all your staffs, and gives every wand a charge."
     ],
-    firebolt = [name = "firebolt", about = "It casts a bolt of fire at every enemy its reader has in sight."],
+    firebolt = [name = "firebolt", about = "A bolt of fire flies at every enemy you can see."],
     lightning = [
       name = "lightning",
-      about = "It casts lightning at every enemy its reader has in sight. Each stroke leaps on from whoever it hits to the nearest other close by, and on from there, friend or foe of yours. Only whoever cast it is safe."
+      about = "Lightning strikes every enemy you can see, and leaps on from each to the next. Only you are safe from it."
     ],
-    slowness = [name = "slowness", about = "It slows every enemy its reader has in sight."],
-    negation = [name = "negation", about = "It ends every condition of every enemy its reader has in sight, and of its reader."],
-    firestaff = [name = "firebolt", about = "It casts a bolt of fire that burns whoever it hits."],
+    slowness = [name = "slowness", about = "Every enemy you can see grows slow."],
+    negation = [name = "negation", about = "It undoes whatever was done to you, good or bad, and to every enemy you can see."],
+    firestaff = [name = "firebolt", about = "Its bolt of fire sets alight what it hits."],
     lightningstaff = [
       name = "lightning",
-      about = "It casts lightning that leaps on from whoever it hits to the nearest other close by, and on from there, friend or foe of yours. Only whoever cast it is safe."
+      about = "Its lightning leaps on from each it strikes to the next one near. Only you are safe from it."
     ],
-    poisonstaff = [name = "poison", about = "It casts a bolt that poisons whoever it hits."],
+    poisonstaff = [name = "poison", about = "Its bolt poisons the one it hits, and the poison works while you run."],
     flamestaff = [
       name = "flames",
-      about = "It breathes a jet of flame a few steps long, through everyone in its line; dry grass in its way burns."
+      about = "It breathes a jet of flame a few steps long, through everyone in its way. Dry grass catches fire from it."
     ],
-    confusionstaff = [name = "confusion", about = "It casts a bolt that confuses whoever it hits. Half its steps go the wrong way."],
+    confusionstaff = [name = "confusion", about = "The one its bolt hits no longer knows the way, and every other step goes wrong."],
     smokestaff = [
       name = "smoke",
-      about = "It casts a bolt that bursts into a cloud of dark smoke where it ends. Whoever stands in it has no light, sees only close by and is hard to see."
+      about = "Its bolt turns to dark smoke where it ends. Those in the smoke see little and are hard to see."
     ],
-    blinkstaff = [name = "blinking", about = "It carries whoever raises it along the bolt it casts, as far as the way is free."],
-    slowwand = [name = "slowness", about = "It casts a bolt that slows whoever it hits."],
-    negationwand = [name = "negation", about = "It casts a bolt that ends every condition of whoever it hits."],
-    beckonwand = [name = "beckoning", about = "It casts a bolt that pulls whoever it hits along its line, up to whoever cast it."],
+    blinkstaff = [name = "blinking", about = "Its bolt carries you along, as far as the way is free. It is good for getting there, and better for getting away."],
+    slowwand = [name = "slowness", about = "Its bolt slows the one it hits to half the speed."],
+    negationwand = [name = "negation", about = "Its bolt undoes whatever was done to the one it hits, good or bad."],
+    beckonwand = [name = "beckoning", about = "Its bolt pulls the one it hits right up to you."],
     repelwand = [
       name = "repulsion",
-      about = "It casts a bolt that hurls whoever it hits a few steps on along its line, into what lies in wait there, or down a chasm."
+      about = "Its bolt hurls the one it hits a few steps back. Aim so that there is a chasm behind."
     ],
     banishwand = [
       name = "banishment",
-      about = "It casts a bolt that sinks whoever it hits through the floor, to the next level. They are not gone. They wait down there."
+      about = "The one its bolt hits sinks through the floor to the next level. It is not gone, it waits for you down there."
     ],
     fireballwand = [
       name = "fireball",
-      about = "It casts a ball of fire that bursts where it ends. It burns everyone a step around, and sets the floor there alight. Keep your distance."
+      about = "Its ball of fire bursts where it strikes and burns everyone a step around, you too. Keep your distance."
     ],
     polywand = [
       name = "polymorph",
-      about = "It casts a bolt that turns the monster it hits into another kind by chance, be it a rat or a troll."
+      about = "Its bolt turns a monster into another, and chance decides which. A troll may become a rat, and a rat a troll."
     ],
     stealth = [name = "stealth"],
     regeneration = [name = "regeneration"],
@@ -408,41 +409,41 @@ def EN = [
     absorption = [name = "absorption"],
     reprisal = [name = "reprisal"],
     reflection = [name = "reflection"],
-    dagger = [name = "dagger", about = "This short blade is weak, but it seldom misses."],
-    sword = [name = "sword", about = "A good sword hits hard and often."],
-    axe = [name = "war axe", about = "This heavy axe hits hardest, when it hits."],
+    dagger = [name = "dagger", about = "A short blade that does little harm, but seldom misses."],
+    sword = [name = "sword", about = "The weapon of those who want no surprises. It hits hard, and it hits often."],
+    axe = [name = "war axe", about = "Nothing hits harder, when it hits."],
     pick = [
       name = "pickaxe",
-      about = "A miner's pick is heavy and clumsy in a fight, but whoever carries one breaks down a barricade by walking into it."
+      about = "Made for stone, not for fighting. But with one in your hands you can walk straight through a barricade."
     ],
-    mace = [name = "mace", about = "This spiked head on a short haft is heavy, and it lands hard."],
+    mace = [name = "mace", about = "A spiked iron head on a short haft. It is heavier than a sword and hits less hard, but it beats bare hands."],
     torch = [
       name = "torch",
-      about = "A burning torch. In your hand it adds to your light; thrown, it lights the place where it lies, and sets dry grass alight where it lands. A blow of it may set whoever it hits on fire."
+      about = "In your hand it lights your way, and a blow of it may set someone on fire. Thrown, it goes on burning where it falls, and lights dry grass."
     ],
-    meat = [name = "piece of meat", about = "What is left of something that lived. Eaten, it closes wounds."],
-    knives = [name = "throwing knife", plural = "throwing knives", about = "Light knives balanced for throwing."],
-    spears = [name = "spear", about = "Short spears to throw."],
-    javelins = [name = "javelin", about = "Thrown by a strong arm, this heavy javelin hits as hard as a sword."],
-    shortbow = [name = "short bow", about = "A light bow that shoots arrows. In the hand it is a poor stick."],
-    longbow = [name = "long bow", about = "This bow is as tall as its archer. Its arrows hit hard, in strong hands."],
-    crossbow = [name = "crossbow", about = "Heavy, and it shoots straight. Its bolts seldom miss."],
-    sling = [name = "sling", about = "A strip of leather that throws stones. Anyone is strong enough for it."],
-    arrows = [name = "arrow", about = "Arrows for a bow. One that is shot may be picked up again, if it did not break."],
+    meat = [name = "piece of meat", about = "It is best not to ask what it was. It closes a few wounds."],
+    knives = [name = "throwing knife", plural = "throwing knives", about = "Light, and balanced to be thrown."],
+    spears = [name = "spear", about = "Too short to keep anyone off, and just right to throw."],
+    javelins = [name = "javelin", about = "Thrown by a strong arm it hits almost as hard as a sword."],
+    shortbow = [name = "short bow", about = "A light bow. Do not try to strike with it, they will only laugh."],
+    longbow = [name = "long bow", about = "It is as tall as its archer, and its arrows hit hard if the arm that draws it is strong."],
+    crossbow = [name = "crossbow", about = "It shoots the same arrows as a bow, and hardly ever misses."],
+    sling = [name = "sling", about = "A strip of leather and a few stones. Anyone is strong enough for it."],
+    arrows = [name = "arrow", about = "For a bow or a crossbow. Half of them can be picked up and shot again."],
     firearrows = [
       name = "fire arrow",
-      about = "These arrows are wrapped in pitch. Whoever one hits catches fire, and so does dry grass where it lands."
+      about = "Wrapped in pitch and lit. Whoever is hit burns, and so does dry grass."
     ],
-    poisonarrows = [name = "poisoned arrow", about = "Arrows dipped in poison."],
-    slowarrows = [name = "slowing arrow", about = "These arrows have a barbed, heavy head. Whoever one hits drags it along for a while."],
-    stones = [name = "stone", about = "Round stones for a sling."],
+    poisonarrows = [name = "poisoned arrow", about = "Dipped in poison, which goes on working after the wound."],
+    slowarrows = [name = "slowing arrow", about = "Made with a heavy, barbed head that stays in the wound. Whoever is hit drags it along for a while."],
+    stones = [name = "stone", about = "Round, and made for a sling. A stone seldom breaks."],
     robe = [
       name = "robe",
-      about = "This robe of thick cloth is the lightest thing to wear, and little more than nothing against a blow. Goblins that cast spells wear one."
+      about = "Thick cloth, light to wear and of little use against a blow. Goblins who cast spells swear by it."
     ],
-    leather = [name = "leather armor", about = "Light armor of boiled leather."],
-    scale = [name = "scale mail", about = "Overlapping scales of steel."],
-    banded = [name = "banded mail", about = "These heavy bands of steel are the best armor in the dungeon."]
+    leather = [name = "leather armor", about = "Boiled leather, light enough for anyone."],
+    scale = [name = "scale mail", about = "Steel scales that overlap like those of a fish."],
+    banded = [name = "banded mail", about = "Heavy bands of steel. There is no better armor down here, if you can carry it."]
   ],
 
   // What a staff, a wand or a scroll casts (items.BOLTS).
@@ -467,155 +468,155 @@ def EN = [
   // The monsters (monsters.BREEDS): the name, the word for its blow, and
   // what looking at it says.
   monster = [
-    rat = [name = "rat", verb = "bites", about = "Rats live in packs. A hurt rat runs away, and its pack with it, until it is well again."],
+    rat = [name = "rat", verb = "bites", about = "A rat alone is nothing, but no rat is ever alone. Hurt one and the whole pack runs with it, and once it has healed they all come back." ],
     crayfish = [
       name = "blind crayfish",
       verb = "pinches",
-      about = "White, blind and slow, in a hard shell. It sits at the edge of a cave's lakes and minds only who comes within its reach."
+      about = "White as bone and without eyes, for there is nothing to see down here. It sits by the water and grabs what comes before its claws. Two steps away you are safe."
     ],
     viper = [
       name = "viper",
       verb = "bites",
-      about = "It lies in deep grass, and bites whoever all but treads on it. It hisses when anyone comes near, and fire drives it out."
+      about = "You will not see it in the tall grass, but it hisses before you tread on it. Go round it, or set the grass on fire."
     ],
     spider = [
       name = "cave spider",
       verb = "bites",
-      about = "It sits in its cobwebs, which do not hold it, and feels whoever tears one. It lets everyone be who does not do that or come too near."
+      about = "It sits in its web and waits for a thread to tear. Leave the web whole, keep three steps away, and it will let you pass."
     ],
     centipede = [
       name = "giant centipede",
       verb = "bites",
-      about = "Pale and blind, it lives in the rock of a cave as an eel does in water. There it is not seen and nothing reaches it; it comes out to bite whoever stands by the wall, and goes in again. A rock that stands free is too thin for it."
+      about = "It swims through rock as an eel swims through water, and no blow reaches it there. It bites those who walk along the wall, so keep to the middle of the cave."
     ],
     scullion = [
       name = "goblin cook",
       verb = "slaps",
-      about = "A timid goblin of the kitchens, and no fighter. It throws its knives, and runs once it is hurt, with the meat in its basket."
+      about = "It came down here to cook, not to fight. It throws its knives from afar, and runs when it is hurt. Catch it, for there is always meat in its basket."
     ],
     crows = [
       name = "flock of crows",
       verb = "pecks",
-      about = "They harm no one, and fly up from whoever comes near. So you know that someone is coming, and so does everyone else who hears them."
+      about = "They harm no one, but nothing gets past them. When they fly up, someone is coming, and all who hear them know it too."
     ],
-    jackal = [name = "jackal", verb = "bites", about = "Jackals are fast. There is no running away from one."],
-    bat = [name = "bat", verb = "bites", about = "Bats fly over chasms and deep water as over the floor. They flit about as they come, quick and hard to hit."],
+    jackal = [name = "jackal", verb = "bites", about = "There is no running away from a jackal. Save your breath for the fight."],
+    bat = [name = "bat", verb = "bites", about = "It flits about so wildly that it hardly knows itself where it is going, which makes it hard to hit. Neither chasm nor deep water keeps it off." ],
     goblin = [
       name = "goblin",
       verb = "hits",
-      about = "Goblins are slow, but strong and hard to hit. They pick up what they find, use it, and throw it at you; they know a potion of healing when they see one."
+      about = "Slow, but strong, and no fool. What it finds it picks up and uses, and what it can spare it throws at you."
     ],
     shaman = [
       name = "goblin shaman",
       verb = "hits",
-      about = "A goblin that knows a few spells."
+      about = "It fights with its head, not with its hands, and while it lives the others are the more dangerous. Get to it first."
     ],
     fireeater = [
       name = "goblin fire-eater",
       verb = "hits",
-      about = "A goblin that fire does not burn. It knows a potion of incineration and a staff of flames when it finds one."
+      about = "It has swallowed so much fire that no flame harms it now. If it finds a potion of incineration, it knows whom to throw it at."
     ],
     mage = [
       name = "goblin mage",
       verb = "hits",
-      about = "A goblin with a staff, which is yours, if you get to it."
+      about = "All its strength is in its staff. Kill it, and the staff is yours."
     ],
     archer = [
       name = "goblin archer",
       verb = "hits",
-      about = "A goblin with a bow. It keeps its distance; what is left of its arrows is yours, if you get to it."
+      about = "It likes to kill from afar, so wait for it behind a corner. The arrows it has left will be yours."
     ],
     thief = [
       name = "goblin thief",
       verb = "hits",
-      about = "This goblin is quicker than its kin, and after what you carry, not your life."
+      about = "It is not after your life, only after what you carry."
     ],
     gnoll = [
       name = "gnoll",
       verb = "hits",
-      about = "Gnolls are jackals that walk upright. They hunt in packs and howl as jackals do, and pick up, use and throw what they find as goblins do."
+      about = "A jackal that has learned to walk upright and to hold a weapon. It hunts in a pack, and uses what it finds as goblins do."
     ],
     gnollquack = [
       name = "gnoll quack",
       verb = "hits",
-      about = "A gnoll that deals in powders and fumes, and walks through any gas unharmed."
+      about = "It mixes powders and breathes their smoke like air, so no gas harms it. Kill it before the others."
     ],
     troll = [
       name = "cave troll",
       verb = "smashes",
-      about = "A cave troll is slow and sleeps a lot, but one blow of its fist is worth four of a goblin's."
+      about = "It is slow, and it sleeps half its life away. That is your luck, for one blow of its fist is worth two of a goblin's."
     ],
     bear = [
       name = "cave bear",
       verb = "mauls",
-      about = "The big beast of the caves. It sleeps soundly in its den, and lets everyone be who does not wake it or come too near. It does not leave its cave."
+      about = "The cave belongs to it, and it sleeps like one who knows it. Keep three steps away and it pays you no mind. If it wakes, run for the way out, for it never leaves its cave."
     ],
     boar = [
       name = "wild boar",
       verb = "gores",
-      about = "The big beast of the ruins. It sleeps in the mud, which does not slow it, and lets everyone be who does not wake it or come too near. It does not leave its ruin."
+      about = "It sleeps in the mud, which slows you but not it. Give it a wide berth. If it comes for you, run out of the ruins, for it will not follow you there."
     ],
     marshtroll = [
       name = "marsh troll",
       verb = "smashes",
-      about = "A troll of the marshes, slow as its kin of the caves. It walks through any gas unharmed, and swims after you where the water is deep."
+      about = "Its kin in the caves stop at deep water. This one swims after you, and breathes any gas like air."
     ],
     fireelemental = [
       name = "fire elemental",
       verb = "scorches",
-      about = "Fire that walks, and sets the grass it treads alight. Its blow sets bare skin on fire, and so does a bare hand that strikes it; a weapon or armor between takes no harm."
+      about = "Fire that has learned to walk, and the grass burns where it treads. Do not strike it with your bare hands, and do not let it touch bare skin."
     ],
     eel = [
       name = "eel",
       verb = "bites",
-      about = "It lives in deep water and never leaves it. Under the water it is not seen and nothing reaches it; it comes up to bite whoever stands at the edge, and goes under again. It heals fast."
+      about = "Under the water nothing reaches it, and its wounds close fast there. It comes up only to bite those who stand at the edge, so step back."
     ],
     electriceel = [
       name = "electric eel",
       verb = "bites",
-      about = "This eel is lightning to the touch. Its bite, and a blow that strikes it, may jolt whoever it is, weapon and armor or not, and the jolt runs on through the water. Lightning does it no harm."
+      about = "Lightning runs into you when it bites, and when you strike it too. Water carries the shock to everyone in it, so keep your feet dry."
     ],
     piranha = [
       name = "piranha",
       verb = "bites",
-      about = "Small, quick and never alone. A pack of these fish strips whoever is in the water with it, and cannot leave it. Blood in the water calls them from afar, and lightning kills them all."
+      about = "One of them is a mouthful, but they come in a shoal, and blood in the water calls them from afar. On dry land they cannot reach you, and one bolt of lightning ends them all."
     ],
     fish = [
       name = "school of fish",
       verb = "nibbles",
-      about = "Small cave fish with a light along the back. They harm no one and keep away from everyone. Where they flee from no one you see, something hunts under the water. Those that lightning kills float up as meat."
+      about = "Small, shy and glowing, they harm no one. If they scatter and it was not from you, something else is in the water. A bolt of lightning makes a meal of them."
     ],
     acidmound = [
       name = "acid mound",
       verb = "smears",
-      about = "A slow heap of acid that eats at whatever touches it, be it the weapon that strikes it or the bare hand, the armor it strikes or the bare skin. It leaves a cloud of acid where it dies. Fight it from afar, or choose what to lose."
+      about = "Acid eats the weapon that strikes it and the armor it strikes, or your skin if there is nothing between. Shoot it, or decide beforehand what you can do without. It dies in a cloud of acid."
     ],
     bloat = [
       name = "bloat",
       verb = "bumps",
-      about = "A bladder of caustic gas that drifts slowly toward you through the air, over chasms and water too. It does no harm until it bursts. Kill it from afar, or where the gas has room."
+      about = "A bladder of caustic gas that drifts after you, harmless until it bursts. So burst it while it is far away."
     ],
     giddy = [
       name = "giddy bloat",
       verb = "bumps",
-      about = "This bloat is full of confusion gas. Whoever breathes it staggers about, friend or foe."
+      about = "This one is full of a gas that goes to the head. All who breathe it stagger, so burst it among your enemies."
     ],
     marsh = [
       name = "marsh bloat",
       verb = "bumps",
-      about = "A bloat full of marsh gas, harmless to breathe. Keep fire away from where it burst."
+      about = "Its gas is safe to breathe, but a single flame blows it up."
     ],
     spore = [
       name = "spore bloat",
       verb = "bumps",
-      about = "This bloat is full of dream spores. Whoever breathes them sees things that are not there."
+      about = "It is full of dream spores. Breathe them in and you will see what is not there."
     ],
     smokeshade = [
       name = "smoke shade",
       verb = "claws",
-      about = "A lesser shade. It needs no light to see, and comes for you through its own smoke."
+      about = "It needs no light. In its own smoke it sees you, and you do not see it."
     ],
-    shade = [name = "shade", verb = "claws", about = "A thing of the dark, which it sees through as you see by your lamp."]
+    shade = [name = "shade", verb = "claws", about = "It sees in the dark as you see by your lamp. Meet it where something burns."]
   ],
 
   // The moves (moves.MOVES): the name, the words after "to" for making
@@ -625,201 +626,285 @@ def EN = [
     howl = [
       name = "howl",
       verb = "howl",
-      about = "Its howl wakes every monster that hears it and sends them after you.",
-      yours = "You howl a challenge. Every monster that hears it wakes up and comes for you."
+      about = "Its howl wakes all who hear it and sets them on you.",
+      yours = "You howl a challenge. All who hear it wake up and come for you.", made = [it = "{Actor} howls!", you = "You howl."]
     ],
     roar = [
       name = "roar", short = "roar",
       verb = "roar",
-      about = "It roars so that you dare strike no blow for a few turns if you are near, and wakes every monster that hears it.",
-      yours = "You roar so that the monsters near you that see you dare strike no blow for a few turns, and run. Every monster that hears it wakes up."
+      about = "Stand near when it roars, and for a few turns you will not dare to strike. All who hear it wake up.",
+      yours = "You roar. Those near who see you do not dare to strike for a few turns, but run. All who hear you wake up.", made = [it = "{Actor} roars!", you = "You roar."]
     ],
     poison = [
       name = "poison",
       verb = "poison with a blow",
-      about = "Its bite may poison.",
-      yours = "Your blows may poison. It works by itself while in use."
+      about = "Now and then it leaves poison in the wound.",
+      yours = "Your blows may poison those they hit."
     ],
     venom = [
       name = "venom", short = "venom",
       verb = "poison badly with a blow",
-      about = "Its venom works for a long time.",
-      yours = "Your blows may poison for a long time. It works by itself while in use."
+      about = "There is venom in its bite, and it works for a long time.",
+      yours = "Your blows often poison those they hit, and the venom works for a long time."
     ],
     lunge = [
       name = "lunge",
       verb = "lunge",
-      about = "It lunges from two steps away, and that blow always hits.",
-      yours = "You lunge at a monster two steps away, and that blow always hits."
+      about = "From two steps away it lunges at you, and that blow never misses.",
+      yours = "You lunge at someone two steps away, and that blow never misses."
     ],
     firebolt = [
       name = "firebolt", short = "fire",
       verb = "cast a firebolt",
-      about = "It casts firebolts.",
-      yours = "You cast a firebolt, as the scroll does."
+      about = "It casts bolts of fire.",
+      yours = "You cast a bolt of fire, with neither scroll nor staff."
     ],
     flames = [
       name = "flame breath", short = "flames",
       verb = "breathe out a jet of flame",
-      about = "It breathes a jet of flame a few steps long, through everyone in its line.",
-      yours = "You breathe a jet of flame a few steps long, through everyone in its line, as the staff does."
+      about = "It breathes a jet of flame a few steps long, through everyone in its way.",
+      yours = "You breathe a jet of flame a few steps long, through everyone in its way."
     ],
     slowness = [
       name = "slowness", short = "slow",
       verb = "cast a bolt of slowness",
-      about = "It casts bolts of slowness.",
-      yours = "You cast a bolt of slowness, as the scroll does."
+      about = "It casts bolts that slow you.",
+      yours = "You cast a bolt that slows the one it hits."
     ],
     overcharge = [
       name = "overcharge", short = "charge",
       verb = "overcharge a staff",
-      about = "It forces a bolt out of the staff it carries, whether the staff has a charge or not.",
-      yours = "You force a bolt out of a staff you carry, whether it has a charge or not. It is the first in your pack that harms, or else the first."
+      about = "It can wring a bolt out of its staff even when the staff is empty.",
+      yours = "You wring a bolt out of a staff, even an empty one. It is the first staff in your pack that does harm, or else the very first."
     ],
     shot = [
       name = "shot",
       verb = "shoot",
-      about = "It shoots, while it has something to shoot with.",
-      yours = "You shoot at what you aim at, with the bow or sling you have ready and what is in your quiver (use them in your pack to choose)."
+      about = "It shoots for as long as it has something to shoot.",
+      yours = "You shoot with the bow or sling you have ready, and with what is in your quiver. Your pack is where you choose both."
     ],
     hurl = [
       name = "hurling blow", short = "hurl",
       verb = "hurl with a blow",
-      about = "Its blow may hurl you a step back, over an edge if there is one behind you.",
-      yours = "Your blows may hurl what they hit a step back, over an edge if there is one behind it. It works by itself while in use."
+      about = "Its blow may send you back a step, over an edge if there is one behind you.",
+      yours = "Your blows may send back a step the one they hit, over an edge if there is one behind."
     ],
     grip = [
       name = "grip", short = "grip",
       verb = "get hold with a blow",
-      about = "Its blow may get hold of you. Then you cannot step away until you strike it.",
-      yours = "Your blows may get hold of what they hit. Then it cannot step away until it strikes you. It works by itself while in use."
+      about = "It may get hold of you, and then you cannot step away until you hit it.",
+      yours = "You may get hold of the one you hit, and then it cannot step away until it hits you."
     ],
     steal = [
       name = "theft",
       verb = "steal with a blow",
-      about = "Its blow may snatch something out of your pack; then it runs. Kill it to have it back.",
-      yours = "Your blows may snatch something from one that carries things. It works by itself while in use."
+      about = "Its blow may snatch something out of your pack, and then it runs. Kill it to get it back.",
+      yours = "Your blows may snatch something from those who carry things."
     ],
     daze = [
       name = "cloud of confusion", short = "confuse",
-      verb = "blow a cloud of confusion",
-      about = "It blows a cloud of confusion gas at you from a few steps away.",
-      yours = "You blow a cloud of confusion gas at what you aim at, a few steps away. Keep out of it yourself."
+      verb = "blow confusion gas",
+      about = "It blows confusion gas at you from a few steps away.",
+      yours = "You blow confusion gas a few steps away. Keep out of it yourself.", made = [it = "{Actor} blows confusion gas!", you = "You blow confusion gas."]
     ],
     quicken = [
       name = "quickening", short = "quicken",
       verb = "quicken a friend",
-      about = "It makes another monster near it twice as fast for a while.",
-      yours = "You have no friend down here. You quicken yourself, twice as fast for a few turns."
+      about = "Now and then it quickens a friend, which is then twice as fast for a while.",
+      yours = "You have no friend down here, so you quicken yourself. For a few turns you are twice as fast.", made = [it = "{Actor} quickens a friend!", you = "You quicken yourself."]
     ],
     mend = [
       name = "mending", short = "mending",
       verb = "mend a friend",
-      about = "It closes the wounds of another monster near it, a little every turn for a while.",
-      yours = "You have no friend down here. You mend yourself, a little every turn for a while."
+      about = "It sees to the wounds of its friends, which then close by themselves for a while.",
+      yours = "You have no friend down here, so you see to your own wounds. For a while they close by themselves.", made = [it = "{Actor} sees to a friend's wounds!", you = "You see to your own wounds."]
     ],
     breath = [
       name = "caustic breath", short = "caustic",
       verb = "breathe out caustic gas",
-      about = "It breathes a cloud of caustic gas at you from a few steps away.",
-      yours = "You breathe a cloud of caustic gas at what you aim at, a few steps away. Keep out of it yourself."
+      about = "It breathes caustic gas at you from a few steps away.",
+      yours = "You breathe out caustic gas a few steps away. Keep out of it yourself.", made = [it = "{Actor} breathes caustic gas!", you = "You breathe out caustic gas."]
     ],
     pall = [
       name = "smoke breath", short = "smoke",
       verb = "breathe out dark smoke",
-      about = "It breathes a cloud of dark smoke over you from a few steps away. Your light is out while you stand in it.",
-      yours = "You breathe a cloud of dark smoke at what you aim at, a few steps away. Whoever stands in it has no light and is hard to see."
+      about = "It breathes dark smoke over you, and while you stand in it your light is out.",
+      yours = "You breathe out dark smoke a few steps away. Those in it have no light and are hard to see.", made = [it = "{Actor} breathes dark smoke!", you = "You breathe out dark smoke."]
     ],
     sap = [
       name = "sapping touch", short = "sap",
       verb = "sap with a blow",
-      about = "Its touch may sap your strength for a while.",
-      yours = "Your blows may sap the strength of what they hit for a while. It works by itself while in use."
+      about = "Its touch may take some of your strength for a while.",
+      yours = "Your blows may take some strength from the one they hit, for a while."
     ],
     gloom = [
       name = "gloom",
       verb = "call the dark",
-      about = "It puts out your light, and hunts you in the dark.",
-      yours = "You put out your own light for a while. You see only close by, and are hard to see."
+      about = "It puts out your light and hunts you in the dark.",
+      yours = "You put out your own light for a while. You see only close by, but you are hard to see.", made = [it = "{Actor} calls the dark!", you = "You call the dark."]
     ]
   ],
 
   // The conditions (stats.CONDITIONS): the name, what it does, what the
-  // hero is told when it begins, what another is seen to do, and what it
-  // kills as.
+  // hero is told when it begins (felt) and when it is over (ended: never,
+  // without one), what another is seen to do, and what it kills as.
   condition = [
-    poisoned = [name = "poisoned", cause = "poison", about = "Poison hurts every turn and stops all healing."],
-    corroded = [name = "acid-burned", cause = "acid", about = "Acid eats at the skin. It hurts every turn until it is spent or washed off in water."],
-    hasted = [name = "hasted", felt = "You feel yourself speed up.", seen = "speeds up", about = "Every step and blow takes half the time."],
-    slowed = [name = "slowed", about = "Every step and blow takes twice the time."],
-    confused = [name = "confused", about = "Half the steps go the wrong way."],
-    paralysed = [name = "paralyzed", about = "Nothing can be done, and every blow that comes is sure to land, three times as hard."],
+    poisoned = [
+      name = "poisoned",
+      cause = "poison",
+      felt = "There is poison in your blood!",
+      seen = "is poisoned",
+      ended = "The poison leaves you.",
+      about = "Poison hurts every turn, and until it is gone no wound closes by itself."
+    ],
+    corroded = [
+      name = "acid-burned",
+      cause = "acid",
+      felt = "Acid burns your skin!",
+      seen = "is burned by the acid",
+      ended = "The acid is spent.",
+      about = "Acid eats at the skin every turn, until it is spent or washed off."
+    ],
+    hasted = [
+      name = "hasted",
+      felt = "You quicken, and the world slows down around you.",
+      seen = "speeds up",
+      ended = "You are back to your own pace.",
+      about = "Everything takes half the time, a step as well as a blow."
+    ],
+    slowed = [
+      name = "slowed",
+      felt = "You slow down!",
+      seen = "slows down",
+      ended = "You are as quick as ever again.",
+      about = "Everything takes twice the time, a step as well as a blow."
+    ],
+    confused = [
+      name = "confused",
+      felt = "Your head spins!",
+      seen = "begins to stagger",
+      ended = "Your head clears.",
+      about = "Every other step goes astray."
+    ],
+    paralysed = [
+      name = "paralyzed",
+      felt = "You cannot move!",
+      seen = "cannot move",
+      ended = "You can move again.",
+      about = "Not a finger will move, and every blow lands, three times as hard."
+    ],
     caught = [
       name = "held fast",
       felt = "It has hold of you, and does not let go!",
       seen = "is held fast",
-      about = "No step can be taken, but blows can be struck. One that lands on whoever holds on ends the hold. Cobwebs soon give way by themselves."
+      ended = "You are free.",
+      about = "Stepping away is out of the question, but striking is not. Hit the one who holds on and it lets go. Cobwebs soon tear by themselves."
     ],
-    burning = [name = "burning", cause = "fire", about = "The fire hurts every turn, and lights up all around. Water and mud put it out."],
-    wet = [name = "wet", about = "Fire only dries the water off, but lightning strikes harder through it."],
-    muddy = [name = "muddy", about = "The mud hides all scent, and fire only dries it. Water washes it off."],
-    blinded = [name = "blinded", felt = "You are blind!", seen = "is blinded", about = "Nothing farther than a step away can be seen."],
+    burning = [
+      name = "burning",
+      cause = "fire",
+      ended = "The fire on you goes out.",
+      about = "Fire hurts every turn, and lights up everything around. Water and mud put it out."
+    ],
+    wet = [
+      name = "wet",
+      about = "Fire only dries one who is wet, but lightning strikes harder."
+    ],
+    muddy = [
+      name = "muddy",
+      ended = "The mud dries and falls off you.",
+      about = "Mud hides the scent, and fire only dries it. Water washes it off."
+    ],
+    blinded = [
+      name = "blinded",
+      felt = "You go blind!",
+      seen = "goes blind",
+      ended = "You can see again.",
+      about = "Nothing is to be seen beyond a step away."
+    ],
     darkened = [
       name = "darkened",
       felt = "Your light goes out, and your eyes get used to the dark.",
       seen = "fades into the dark",
-      about = "The light is out, and the eyes are used to the dark. Only what is close can be seen, but whoever has no light is hard to see too."
+      ended = "Your light is back.",
+      about = "Without light only what is near can be seen, but whoever has none is hard to see too."
     ],
     hallucinating = [
       name = "hallucinating",
       felt = "Colors begin to dance before your eyes!",
       seen = "stares at nothing",
-      about = "Nothing looks like what it is. Colors dance, and every creature seems another kind at each look."
+      ended = "Things look like themselves again.",
+      about = "Nothing looks like what it is. Colors dance, and every creature seems another at each look."
     ],
     brave = [
       name = "brave",
-      felt = "You feel bold enough to try anything.",
+      felt = "Nothing down here frightens you now.",
       seen = "looks bolder",
-      about = "The hand is surer, and the unknown holds no fear."
+      ended = "Your daring is gone.",
+      about = "The hand is surer, and nothing frightens."
     ],
     frightened = [
       name = "frightened",
       felt = "Terror takes hold of you!",
       seen = "shrinks back in terror",
-      about = "Fear holds back every blow, and shrinks from the unknown."
+      ended = "You dare to fight again.",
+      about = "Fear holds back every blow, and leaves only flight."
     ],
     radiant = [
       name = "radiant",
       felt = "You begin to shine like a lamp!",
       seen = "begins to shine",
-      about = "It shines far, and can be noticed from twice as far."
+      ended = "You no longer shine.",
+      about = "So much light reaches far, and is seen from twice as far."
     ],
     mending = [
       name = "mending",
-      felt = "Your wounds begin to close.",
+      felt = "Slowly your wounds begin to close.",
       seen = "begins to mend",
+      ended = "Your wounds stop closing.",
       about = "Wounds close by themselves, a little every turn."
     ],
     weakened = [
       name = "weakened",
       felt = "Your arms grow weak!",
-      seen = "looks weaker",
-      about = "Strength is two points less, so what was light enough may be too heavy now."
+      seen = "grows weak",
+      ended = "Your strength is back.",
+      about = "The arms have two points of strength less, for striking and for carrying alike."
     ],
-    strengthened = [name = "strengthened", felt = "Strength floods your arms.", seen = "looks stronger", about = "Strength is two points more, so what was too heavy may be light enough now, and blows fall harder."],
-    gilled = [name = "gilled", felt = "Gills open on your neck.", seen = "grows gills", about = "Deep water is a way like any other, and takes nothing that is carried."],
-    floating = [name = "floating", felt = "Your feet leave the floor.", seen = "rises off the floor", about = "It carries over chasms, deep water, traps and pods alike. If it ends over a chasm, a fall follows."],
+    strengthened = [
+      name = "strengthened",
+      felt = "Nothing feels heavy now.",
+      seen = "grows strong",
+      ended = "You are only as strong as before.",
+      about = "The arms have two points of strength more, for striking and for carrying alike."
+    ],
+    gilled = [
+      name = "gilled",
+      felt = "Gills open on your neck.",
+      seen = "grows gills",
+      ended = "Your gills close.",
+      about = "Deep water is a way like any other, and carries nothing off."
+    ],
+    floating = [
+      name = "floating",
+      felt = "Your feet leave the floor.",
+      seen = "rises off the floor",
+      ended = "The air no longer holds you up.",
+      about = "Chasms, deep water, traps and pods all pass by below. Whoever is over a chasm when it ends will fall."
+    ],
     weighted = [
       name = "weighted",
-      felt = "Your limbs turn to lead.",
+      felt = "Your legs turn to lead.",
       seen = "grows heavy",
-      about = "The weight slows every step and blow, but nothing can hurl or drag it. There is no floating with it, and deep water swallows it."
+      ended = "The weight falls off you.",
+      about = "One so heavy is slow to step and to strike, but nothing can hurl or drag them away. Deep water swallows them."
     ],
     telepathic = [
       name = "telepathic",
-      felt = "You sense the minds around you.",
+      felt = "You sense every mind around you.",
       seen = "looks far away",
-      about = "Every mind of the level can be felt, wherever it is."
+      ended = "The minds around you fall silent.",
+      about = "Every mind on the level can be felt, wherever it hides."
     ]
   ],
 
@@ -869,9 +954,9 @@ def EN = [
 
   // What is said on coming to a level of a mood (architect.MOODS).
   mood = [
-    flooded = [name = "flooded", says = "The air is damp down here, and water laps against stone."],
-    riven = [name = "riven", says = "The ground is cracked here, and a cold draught comes from below."],
-    hollow = [name = "hollow", says = "No hand built this place. It is one great cave, winding away into the dark."],
+    flooded = [name = "flooded", says = "The air is damp here, and somewhere water laps against stone."],
+    riven = [name = "riven", says = "The floor is cracked here, and a cold draft comes up through it."],
+    hollow = [name = "hollow", says = "No one built this place. It is one great cave, and its far end is lost in the dark."],
     overgrown = [name = "overgrown", says = "Roots have split the stone here. Grass stands deep on the floor, and pale fungus glows in it."]
   ],
 
@@ -879,56 +964,56 @@ def EN = [
   // sidebar has for where the hero stands, and what the level's sheet
   // says of it.
   style = [
-    halls = [name = "halls", about = "Hands built these halls, with wide rooms, straight ways and statues in the corners. Goblins keep them."],
-    crypt = [name = "crypt", about = "You are in a crypt of small cells on winding ways, among old bones. Shades and thieves like such places."],
-    cave = [name = "cave", about = "You are in a winding cave hung with webs. Rats, jackals, bats and trolls den here."],
-    ruin = [name = "ruin", about = "You are in a ruin of fallen walls and rubble, half of it gone back to cave. Gnolls camp here, and things that grow in the damp." ]
+    halls = [name = "halls", about = "Someone built these halls with great care, wide and straight, with statues in the corners. Now they belong to the goblins."],
+    crypt = [name = "crypt", about = "Small cells on winding ways, and old bones everywhere. Shades like it here, and so do thieves."],
+    cave = [name = "cave", about = "The cave winds on and on, and webs hang from its walls. Rats, jackals, bats and trolls have their dens here."],
+    ruin = [name = "ruin", about = "The walls have fallen, and the cave is taking the place back. Gnolls camp among the rubble, and much grows here that likes the damp." ]
   ],
 
   // What a weapon or armour may be (magic.PREFIXES): the word before its
   // name, and what its description says.
   prefix = [
-    keen = [name = "keen", about = "It is keen, so it hits more often."],
-    brutal = [name = "brutal", about = "It is brutal, so it hits harder, but less often."],
-    padded = [name = "padded", about = "Its padding gives one more point of armor."],
-    quiet = [name = "quiet", about = "It is quiet, and monsters hear you from three quarters as far."],
-    light = [name = "light", about = "It is light, weighs half as much and asks for less strength."],
-    heavy = [name = "heavy", about = "It is heavy, hits a good deal harder, but weighs more and asks for more strength."],
-    glowing = [name = "glowing", about = "It glows, and with it your light shines farther."],
-    spiked = [name = "spiked", about = "It is spiked, and whoever lands a blow on you is pricked by it."]
+    keen = [name = "keen", about = "It seems to find its mark by itself."],
+    brutal = [name = "brutal", about = "It hits harder, but less often."],
+    padded = [name = "padded", about = "Its padding is worth one more point of armor."],
+    quiet = [name = "quiet", about = "Nothing on it rattles, so monsters hear you only from closer by."],
+    light = [name = "light", about = "It weighs half as much, and asks for less strength."],
+    heavy = [name = "heavy", about = "It hits a good deal harder, but it weighs more and asks for more strength."],
+    glowing = [name = "glowing", about = "It glows, and your light shines farther with it."],
+    spiked = [name = "spiked", about = "Those who hit you prick themselves on its spikes."]
   ],
 
   // The magic a thing may carry (magic.SUFFIXES): the word after "of", and
   // what its description says.
   suffix = [
-    stealth = [name = "stealth", about = "Monsters hear you only from closer by."],
-    regeneration = [name = "regeneration", about = "You heal faster."],
-    awareness = [name = "awareness", about = "You find secret doors and traps more easily."],
-    wisdom = [name = "wisdom", about = "Good conditions last longer on you, and bad ones end sooner."],
+    stealth = [name = "stealth", about = "You tread so softly that monsters hear you only from close by."],
+    regeneration = [name = "regeneration", about = "Your wounds close faster."],
+    awareness = [name = "awareness", about = "Secret doors and traps catch your eye sooner."],
+    wisdom = [name = "wisdom", about = "What does you good lasts longer, and what does you harm ends sooner."],
     light = [name = "light", about = "Your light shines farther."],
     darkvision = [name = "darkvision", about = "You see farther in the dark."],
-    clamour = [name = "clamor", about = "It rattles. Monsters hear you from twice as far."],
-    speed = [name = "speed", about = "Now and then a blow takes no time at all."],
-    quietus = [name = "quietus", about = "Now and then a blow kills outright."],
-    paralysis = [name = "paralysis", about = "Now and then a blow leaves its target unable to move."],
-    slowing = [name = "slowing", about = "Now and then a blow slows its target."],
-    confusion = [name = "confusion", about = "Now and then a blow confuses its target."],
-    blinding = [name = "blinding", about = "Now and then a blow blinds its target."],
-    venom = [name = "venom", about = "Now and then a blow poisons its target."],
-    flame = [name = "flame", about = "Now and then a blow sets its target on fire, and dry grass under it."],
-    slaying = [name = "slaying", about = "It kills {kind} outright."],
-    mercy = [name = "mercy", about = "Now and then a blow heals its target."],
-    plenty = [name = "plenty", about = "Now and then a blow makes a copy of its target."],
-    mutuality = [name = "mutuality", about = "The monsters next to you share the blows you take."],
+    clamour = [name = "clamor", about = "It rattles at every step, and monsters hear you from twice as far."],
+    speed = [name = "speed", about = "Now and then a blow is so quick that you can strike again at once."],
+    quietus = [name = "quietus", about = "Now and then a single blow is enough, whoever it hits."],
+    paralysis = [name = "paralysis", about = "Now and then the one it hits cannot move for a while."],
+    slowing = [name = "slowing", about = "Now and then the one it hits grows slow."],
+    confusion = [name = "confusion", about = "Now and then the one it hits begins to stagger."],
+    blinding = [name = "blinding", about = "Now and then the one it hits goes blind."],
+    venom = [name = "venom", about = "Now and then it poisons the one it hits."],
+    flame = [name = "flame", about = "Now and then the one it hits catches fire, and the dry grass as well."],
+    slaying = [name = "slaying", about = "It kills {kind} with one blow."],
+    mercy = [name = "mercy", about = "Now and then it heals the one it hits."],
+    plenty = [name = "plenty", about = "Now and then it makes two of the one it hits."],
+    mutuality = [name = "mutuality", about = "The monsters beside you get their share of every blow you take."],
     absorption = [name = "absorption", about = "It takes the edge off every blow."],
-    reprisal = [name = "reprisal", about = "Whoever hits you is hurt in turn."],
+    reprisal = [name = "reprisal", about = "Those who hit you from close by are hurt as well."],
     immunity = [name = "immunity", about = "{Kind} cannot hurt you."],
-    respiration = [name = "respiration", about = "Gas does not harm you."],
-    dampening = [name = "dampening", about = "Fire does not catch on you."],
+    respiration = [name = "respiration", about = "You breathe any gas like air."],
+    dampening = [name = "dampening", about = "You do not catch fire."],
     reflection = [name = "reflection", about = "Now and then it turns away what is thrown or cast at you."],
-    vulnerability = [name = "vulnerability", about = "Every blow at you hits."],
-    burden = [name = "burden", about = "Now and then, when hit, it grows heavier."],
-    immolation = [name = "immolation", about = "Now and then, when hit, it bursts into flames."]
+    vulnerability = [name = "vulnerability", about = "Every blow at you finds its mark."],
+    burden = [name = "burden", about = "Now and then a blow makes it heavier."],
+    immolation = [name = "immolation", about = "Now and then a blow sets it on fire, with you inside."]
   ],
 
   // What a tile is called when it is looked at (the `key` of level.TILES).
@@ -996,10 +1081,10 @@ def EN = [
     glowpods = "a pod of glowcap, faintly shining",
     nettle = "a nettle, bristling with stings",
     nettlepods = "a pod of nettle, prickly to the touch",
-    sleepcap = "a sleepcap, pink and drowsy",
+    sleepcap = "a sleepcap, pink and drooping",
     sleeppods = "a pod of sleepcap, heavy with spores",
-    swiftroot = "a swiftroot, its stem twitching",
-    swiftpods = "a pod of swiftroot, quick and green",
+    swiftroot = "a swiftroot, its stem never still",
+    swiftpods = "a pod of swiftroot, bright green",
     leadroot = "a leadroot, bowed to the mud",
     leadpods = "a pod of leadroot, dull and heavy",
     shrub = "a shrub, thick with dark leaves",
@@ -1038,22 +1123,21 @@ def EN = [
   // What the pack says of an item beyond its own description
   // (Item.describe).
   describe = [
-    untried = "You do not know what it does until you try it.",
-    unworn = "You do not know what it does until you put it on.",
-    staff = "A staff casts as many times as its level, {level} for this one, and gets each back by itself after a while, sooner the higher its level. The higher its level, the stronger what it casts. A scroll of enchanting raises it." ,
-    wand = "A wand casts as many times as it has charges. Nothing gives them back but scrolls, one of recharging a charge, one of enchanting two." ,
-    ringHidden = "How strong it is shows when you put it on.",
-    ringCursed = "This one is cursed. It does the opposite.",
+    untried = "You will not know what it does until you try it.",
+    unworn = "You will not know what it does until you put it on.",
+    staff = "It fills up again by itself. A scroll of enchanting makes it stronger and quicker to fill, with room for one more charge.",
+    wand = "It does not fill up again by itself. A scroll of recharging gives it one charge, a scroll of enchanting two.",
+    ringHidden = "How strong it is will show when you put it on.",
+    ringCursed = "This one is cursed, and does the opposite.",
     oneKind = "one kind of monster",
     fire = "fire",
     over = "{above} over {ground}",
     on = "{item} {on ground}",
     stained = "{ground} stained with blood",
     bleeding = "{ground} wet with fresh blood",
-    suffix = "Of {suffix}: {about}",
-    hidden = "It may carry magic that shows only once it is used.",
+    hidden = "There may be magic in it that shows only in use.",
     needs = "It weighs {weight} and needs a strength of {strength}.",
-    needsMore = "It weighs {weight} and needs a strength of {strength}, {more} more than yours.",
+    needsMore = "It weighs {weight} and needs a strength of {strength}, {more} more than you have.",
     shot = "A shot does {least}-{most}.",
     thrown = "Thrown, it does {least}-{most}.",
     weapon = "Damage {least}-{most}, accuracy {accuracy}%.",
@@ -1076,11 +1160,11 @@ def EN = [
     takes = "It hits you {chance}% of the time, and kills you in about {turns} turns.",
     ready = "Ready: {moves}",
     fight = "fight it",
-    plain = "Worked stone, dry and still.",
+    plain = "The stone is dry here, and all is quiet.",
     stairs = "You know where the stairs down are.",
     noStairs = "You have not found the stairs down yet.",
     last = "There is no level below this one.",
-    branch = "There is another way down, into {the style}. It is longer, but a treasure lies at its end.",
+    branch = "There is another way down, into {the style}. It is longer, but there is a treasure at its end.",
     comes = "This side branch comes out on depth {depth}.",
     candle = [
       none = "You have not found the candle of this level yet.",
@@ -1107,8 +1191,8 @@ def EN = [
 
   // The hero in a sentence, and the words for its blows; those of a
   // monster that are the same for all (its own is monster.<key>.verb).
-  hero = [name = "you", hit = "hit", miss = "miss", kill = "kill"],
-  blow = [hit = "hits", miss = "misses", kill = "kills"],
+  hero = [name = "you", hit = "hit", kill = "kill"],
+  blow = [hit = "hits", kill = "kills"],
 
   // What is done with an item or a move, as the hero does it; another
   // does it in the form `does` ("drinks").
@@ -1123,17 +1207,17 @@ def EN = [
     auto = [label = "pilot", about = "plays by itself until you stop it."],
     explore = [label = "explore", about = "walks to what you have not seen yet, and stops at what it finds."],
     stairs = [label = "to the stairs", short = "stairs", about = "walks to the stairs, or takes them."],
-    rest = [label = "rest", about = "looks for secret doors and traps for five turns, then rests until healed or disturbed."],
+    rest = [label = "rest", about = "looks for secret doors and traps for five turns, then rests until you are healed or disturbed."],
     pack = [label = "pack", about = "what you carry: use, throw, drop."],
     throw = [label = "throw", about = "throws something from your pack. A monster that has not noticed you goes to look where it lands."],
     moves = [label = "moves", about = "the moves you know and keep ready."],
     move1 = [label = "first move", about = "makes the first move kept ready."],
     move2 = [label = "second move", about = "makes the second."],
-    act = [label = "act", about = "does what is at hand, which is to take the stairs you stand on, fight the nearest monster, or open, break or take what is beside you." ],
+    act = [label = "act", about = "does what is at hand. It takes the stairs you stand on, fights the nearest monster, or opens, breaks or takes what is beside you." ],
     look = [label = "look", about = "a cursor to look around, and to go where it stands."],
     next = [label = "next monster", about = "looks at the next monster in sight."],
     messages = [label = "messages", about = "all the messages so far."],
-    sheet = [label = "yourself", about = "what you are, wear and carry on you."],
+    sheet = [label = "yourself", about = "who you are, what you wear and what is on you."],
     known = [label = "what you know", about = "the kinds of things there are, and those you know."],
     help = [label = "help", about = "this list."],
     menu = [label = "menu", about = "help, the controls, sound, saving and leaving."]
@@ -1164,18 +1248,18 @@ def EN = [
   help = [
     title = "How to play",
     keys = [
-      "Move with {north}, {west}, {south} and {east}, aslant with {northwest}, {northeast}, {southwest} and {southeast}; into a monster to attack it. {wait} waits a turn. Shift and a direction runs." ,
-      "A click walks there or attacks; a long press looks. In a screen, {up} and {down} choose a line and {confirm} takes it.",
-      "What the mouse drags is moved, and its wheel brings the level nearer in voxels."
+      "Move with {north}, {west}, {south} and {east}, and aslant with {northwest}, {northeast}, {southwest} and {southeast}. Walk into a monster to attack it. {wait} waits a turn. Shift and a direction runs." ,
+      "A click walks there or attacks, and a long press looks. In a screen, {up} and {down} choose a line and {confirm} takes it.",
+      "Drag the map with the mouse to move it. In voxels, the wheel brings the level nearer."
     ],
     pad = [
-      "Move with the left stick or the D-pad; into a monster to attack it. The right stick looks around.",
+      "Move with the left stick or the D-pad, and walk into a monster to attack it. The right stick looks around.",
       "In a screen, up and down choose a line. Every command is in this list, to choose here.",
-      "A press of the left stick waits a turn. A press of the right stick steps over the buttons of the screen instead."
+      "Press the left stick to wait a turn. Press the right stick to step over the buttons of the screen instead."
     ],
     touch = [
       "Tap a place to walk there and a monster to attack it. Swipe to take a step that way.",
-      "Hold a finger on the map to look around. Two fingers move it; apart, they bring it nearer in voxels.",
+      "Hold a finger on the map to look around. Move it with two fingers, and in voxels spread them to bring it nearer.",
       "In a screen, tap a line to take it. A tap on the messages shows them all."
     ],
     line = "{name}: {about}"
@@ -1254,12 +1338,12 @@ def EN = [
     title = "Your moves",
     insteadOf = "In the place of which?",
     slots = "{used} of {slots} kept ready",
-    none = "None yet. You learn a move by seeing a monster make it often enough.",
+    none = "None yet. You learn a move by seeing it made often enough.",
     ready = "(kept ready)",
     waiting = "(ready in {turns})",
     seen = "(seen {seen} of {learn})",
-    unknown = "You have not learned it yet. You saw it {seen} times of {learn}.",
-    active = "You make it yourself, once it is kept ready.",
+    unknown = "You have not learned it yet. You have seen it {seen} times of {learn}.",
+    active = "It is for you to make, once it is kept ready.",
     passive = "Kept ready, it works by itself as you hit.",
     make = "make it",
     keep = "keep ready",
@@ -1333,9 +1417,9 @@ def EN = [
     mouse_wheel_down = "mouse wheel down",
     reset = "all as they came",
     why = [
-      held = "Not with shift, ctrl or alt. Shift and a step runs.",
-      fixed = "The sticks stay what they are.",
-      label = "In a screen the letters and the digits are the lines'.",
+      held = "Press it without shift, ctrl or alt. Shift turns a step into a run.",
+      fixed = "The sticks cannot be changed.",
+      label = "On a screen the letters and the digits pick the lines.",
       taken = "That one is another command's, and the two cannot change places."
     ],
     ways = [
@@ -1424,12 +1508,12 @@ def EN = [
 
   // What a new player is told once (hints.nox), each in two rows of a phone's log at most.
   hint = [
-    fire = "If you burn, water and mud put the fire out.",
-    crowd = "Face several foes in a doorway, where they come one by one.",
-    surprise = "Your first blow on a foe you surprise does triple damage.",
+    fire = "If you burn, run for water or mud.",
+    crowd = "Stand in a doorway, and they can only come one by one.",
+    surprise = "Catch one off guard, and your first blow counts for three.",
     calm = "One that lets you be attacks only if you come near.",
-    rest = "Rest after a fight until you heal, for there is no hunger.",
-    candle = "A candle shows the level, but wakes sleepers near it.",
+    rest = "Rest after every fight, for nobody starves down here.",
+    candle = "A candle shows you the level, but wakes whoever sleeps near.",
     branch = "A side branch is longer, but it ends at a treasure.",
     potion = "Drink an unknown potion only when no one attacks you.",
     move = "See a move often enough and you learn it yourself."
@@ -1466,8 +1550,8 @@ def EN = [
     gone = "out of sight",
     ways = "The way is free {ways}.",
     reach = "{way} for {steps}",
-    dark = "{way} for {steps}",
-    darks = "It is free {ways} and on into the unknown.",
+    dark = "{way} after {steps}",
+    darks = "The way leads on into the unknown {ways}.",
     shut = "There is no way out.",
     empty = "You carry nothing.",
     keyed = "{key}: {line}",
@@ -1510,8 +1594,8 @@ def EN = [
     help = "The hero does: {lines}.",
     helpView = "You are told: {lines}.",
     opens = "You open the door.",
-    farther = "Farther off {count} more can be gone to, {look} {all} lists them too.",
-    kindsMore = "{count} more are not known yet, {known} {all} lists them too.",
+    farther = "Things farther off: {count}. {Look} {all} lists them too.",
+    kindsMore = "Kinds you do not know yet: {count}. {Known} {all} lists them too.",
     noNumber = "Nothing has the number {number}. Look says what has one.",
     noPlace = "You carry no such thing: {place}. Say pack for what you carry.",
     whichPlace = "Say which of them by its number: {lines}.",
@@ -1520,9 +1604,9 @@ def EN = [
     noStep = "No step is free {way}.",
     tooFar = "The way is free only {steps} {way}.",
     helpStep = "For a step say a way, as {way} or {short} for short. For more steps say it with their number, as {way} 3.",
-    helpGo = "With what a {look} numbered, {travel} 1 walks there and does what there is to do, and {fight} 1 goes at it.",
-    helpOn = "To {explore} walks the depth by itself. To the {stairs} it walks, and to {descend} takes them.",
-    helpWhere = "Where is a number of the lines of a {look}, or a way with its steps.",
+    helpGo = "A {look} gives each thing a number. {Travel} 1 walks to the first and does what can be done there, and {fight} 1 attacks it.",
+    helpOn = "{Explore} walks the level by itself. {Stairs} walks to the stairs, and {descend} goes down them.",
+    helpWhere = "For where, say the number of a line of the {look}, or a way with its steps.",
     helpShort = "An empty line says the last one again.",
     whatTakes = "It is said so: what where.",
     left = "The game is kept."
@@ -1530,37 +1614,37 @@ def EN = [
 
   // How a game ends.
   deed = [
-    halfway = [name = "Halfway down", about = "Reach depth 4."],
-    bottom = [name = "The bottom", about = "Reach depth 8."],
-    escaped = [name = "Out again", about = "Escape the dungeon."],
-    unmended = [name = "No remedy", about = "Escape without a potion of healing."],
-    trollslayer = [name = "Troll slayer", about = "Kill five trolls."],
-    longarm = [name = "A long arm", about = "Kill five with what you throw or shoot."],
-    fireworks = [name = "Fireworks", about = "See a monster die in a blast."],
-    thread = [name = "By a thread", about = "Live on with 3 health or less."],
-    gardener = [name = "Gardener", about = "Burst 5 pods of herbs."],
-    herbalist = [name = "Herbalist", about = "Burst a pod of every herb."],
-    thinair = [name = "On thin air", about = "Float out over a chasm."],
-    fish = [name = "Like a fish", about = "Swim with gills."],
-    locksmith = [name = "Locksmith", about = "Open two locked chests."],
-    seeker = [name = "Seeker", about = "Find 10 secret doors."],
-    student = [name = "Quick study", about = "Learn 3 moves by watching them."],
-    taster = [name = "Taster", about = "Know every potion."],
-    scholar = [name = "Scholar", about = "Know every scroll."],
-    sage = [name = "Sage", about = "Know every potion, scroll, staff, wand and ring."],
-    medicine = [name = "Own medicine", about = "Kill three with moves you learned."],
-    vault = [name = "Vault breaker", about = "Unlock 6 vaults."],
-    unscathed = [name = "Unscathed", about = "Pass a level from depth 3 on without a wound."],
-    trapper = [name = "Trapper", about = "See a monster die of a trap it sprang."],
-    mirror = [name = "Mirror", about = "Turn a bolt back on whoever cast it, and kill it."],
-    stormcaller = [name = "Stormcaller", about = "Strike 3 foes with one bolt of lightning."],
-    overboard = [name = "Overboard", about = "Hurl a monster into a chasm or deep water."],
-    alchemist = [name = "Alchemist", about = "See three monsters die of potions you threw."],
-    unseen = [name = "Unseen", about = "Pass a level from depth 3 on with no monster noticing you."],
-    feast = [name = "Feast", about = "Eat 5 pieces of meat."],
-    recovered = [name = "Recovered", about = "Kill two thieves that robbed you."],
-    conductor = [name = "Conductor", about = "Strike 3 foes at once with lightning through water."],
-    cooling = [name = "Cooling off", about = "Put out the fire on you in water three times."]
+    halfway = [name = "Halfway down", about = "You reach depth 4."],
+    bottom = [name = "The bottom", about = "You reach depth 8."],
+    escaped = [name = "Out again", about = "You escape the dungeon."],
+    unmended = [name = "No remedy", about = "You escape, and never drink a potion of healing."],
+    trollslayer = [name = "Troll slayer", about = "You kill five trolls."],
+    longarm = [name = "A long arm", about = "You kill five with what you throw or shoot."],
+    fireworks = [name = "Fireworks", about = "A monster dies in a blast before your eyes."],
+    thread = [name = "By a thread", about = "You live on with 3 health or less."],
+    gardener = [name = "Gardener", about = "You burst five pods of herbs."],
+    herbalist = [name = "Herbalist", about = "You burst a pod of every herb there is."],
+    thinair = [name = "On thin air", about = "You float out over a chasm."],
+    fish = [name = "Like a fish", about = "You swim with gills."],
+    locksmith = [name = "Locksmith", about = "You open two locked chests."],
+    seeker = [name = "Seeker", about = "You find ten secret doors."],
+    student = [name = "Quick study", about = "You learn three moves, only by watching them."],
+    taster = [name = "Taster", about = "You know every potion."],
+    scholar = [name = "Scholar", about = "You know every scroll."],
+    sage = [name = "Sage", about = "You know every potion, scroll, staff, wand and ring."],
+    medicine = [name = "Own medicine", about = "You kill three with moves you learned from them."],
+    vault = [name = "Vault breaker", about = "You unlock six vaults."],
+    unscathed = [name = "Unscathed", about = "You pass a level from depth 3 on without a wound."],
+    trapper = [name = "Trapper", about = "A monster dies of a trap it sprang."],
+    mirror = [name = "Mirror", about = "You turn a bolt back, and it kills the one who cast it."],
+    stormcaller = [name = "Stormcaller", about = "You strike three foes with one bolt of lightning."],
+    overboard = [name = "Overboard", about = "You hurl a monster into a chasm or deep water."],
+    alchemist = [name = "Alchemist", about = "Three monsters die of potions you threw."],
+    unseen = [name = "Unseen", about = "You pass a level from depth 3 on, and no monster notices you."],
+    feast = [name = "Feast", about = "You eat five pieces of meat."],
+    recovered = [name = "Recovered", about = "You kill two thieves that robbed you."],
+    conductor = [name = "Conductor", about = "You strike three foes at once with lightning through water."],
+    cooling = [name = "Cooling off", about = "You put out the fire on you in water, three times."]
   ],
   ending = [
     lowest = "Lowest health: {count}",
@@ -1609,8 +1693,7 @@ def GRAMMAR = [
     return before .. (PLURALS[noun] or (noun .. "s")) .. after;
   },
   on = fun(name) { (if name->split(" ")->first(fun(word) { word in WITHIN }) != nil { "in " } else { "on " }) .. name },
-  // ("An arrow is", "2 arrows are"; "it", "they".)
-  are = fun(name) { name .. (if several(name) { " are" } else { " is" }) },
+  // ("an arrow": "it", "2 arrows": "they".)
   it = fun(name) { if several(name) { "they" } else { "it" } },
   does = fun(verb) {
     var space = verb->find(" ");

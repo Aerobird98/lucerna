@@ -206,9 +206,8 @@ class Game {
       self->ground(actor);
       return;
     }
-    var you = if kind.felt != nil { texts.line("condition.%(key).felt") } else { texts.line(if kind.good { "message.afflicted.you" } else { "message.afflicted.harmed" }, [name = texts.name(kind)]) };
-    var it = if kind.seen != nil { texts.line("message.afflicted.seen", [actor = actor->named(), seen = texts.word(kind, "seen")]) } else { texts.line("message.afflicted.it", [actor = actor->named(), name = texts.name(kind)]) };
-    self->report(actor, you, it, if kind.good { "good" });
+    var it = texts.line("message.afflicted", [actor = actor->named(), seen = texts.word(kind, "seen")]);
+    self->report(actor, texts.word(kind, "felt"), it, if kind.good { "good" });
     if key == "hallucinating" { self->dream(); }
   }
 
@@ -435,12 +434,14 @@ class Game {
     self->report(actor, ..lines, "good");
   }
 
-  // A condition of an actor is over. That the hero is rid of what harmed
-  // it is good news, and keeps it from nothing it is at.
+  // A condition of an actor is over, and it is told if there are words for
+  // that. That the hero is rid of what harmed it is good news, and keeps
+  // it from nothing it is at.
   fun recovered(self, actor, kind) {
+    if kind.ended == nil { return; }
     if kind.good or actor != self.hero {
-      self->told(actor, "message.recovered", [name = texts.name(kind)]);
-    } else { self->mention("message.recovered.you", [name = texts.name(kind)], "good"); }
+      self->report(actor, texts.word(kind, "ended"), texts.line("message.recovered", [actor = actor->named(), name = texts.name(kind)]));
+    } else { self->put(texts.word(kind, "ended"), "good"); }
   }
 
   fun forms(self, actor, key, values) {
@@ -473,6 +474,7 @@ class Game {
     }
     if item.told { senses.witnessItem(self, actor, item, actor.x, actor.y); }
     var held = self->give(actor, item);
+    var told = if held == item { "message.pickUp.you" } else { "message.pickUp.more" };
     self->lift(item);
     var place = self->ready(actor, held);
     var ready = if place != nil { texts.line("message.pickUp.ready.%(place)") };
@@ -480,7 +482,7 @@ class Game {
     if actor == self.hero {
       var burdened = if actor.load > actor.strength { texts.line("message.pickUp.burdened") };
       // The place is left for whoever shows the line to call (log.nox).
-      self->put(texts.chain([texts.line("message.pickUp.you", [item = held->named(self.lore), place = "{place}"]), ready, burdened]), nil, actor.backpack->find(held));
+      self->put(texts.chain([texts.line(told, [item = held->named(self.lore), place = "{place}"]), ready, burdened]), nil, actor.backpack->find(held));
       self->happen("pickup", actor, [item = held]);
     } else if senses.sees(self, actor) {
       self->say("message.pickUp.it", [= actor = actor->named(), name]);
@@ -692,10 +694,11 @@ class Game {
     stats.refresh(actor);
   }
 
-  // An actor takes off what it has in use.
+  // An actor takes off what it wears, or puts away what it wields.
   fun doff(self, actor, item) {
     self->free(actor, item);
-    self->told(actor, "message.item.takeOff", [name = item->called(self.lore, false)]);
+    var worn = item.kind.category in ["armour", "ring"];
+    self->told(actor, if worn { "message.item.takeOff" } else { "message.item.putAway" }, [name = item->called(self.lore, false)]);
   }
 
   fun drop(self, actor, item) {
@@ -748,7 +751,7 @@ class Game {
     var thing = how.thing;
     if thing == nil { self->happen("aims", attacker, [x = target.x, y = target.y]); }
     if not self.dice->chance(odds) {
-      if thing == nil { self->tell(attacker, target, "message.blow.lands", [actor = attacker->named(), verb = attacker->verb("miss"), target = target->named()]); } else { self->tell(attacker, target, "message.item.misses", [name = texts.name(thing), target = target->named()]); }
+      if thing == nil { self->tell(attacker, target, "message.blow.misses", [actor = attacker->named(), target = target->named()]); } else { self->tell(attacker, target, "message.item.misses", [name = texts.name(thing), target = target->named()]); }
       self->happen("miss", if target->heroic() { target } else { attacker });
       return;
     }

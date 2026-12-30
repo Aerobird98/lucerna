@@ -472,7 +472,7 @@ fun testAGameIsToldAndLeftAndTakenUp() {
   var again = tell(["continue"]);
   assert(where[-1] in again and again[-1] == texts.get("prose.left"), "the game was not taken up where it was left: %(again) after %(where[-1])");
   // What it said when it began is not said again.
-  assert(#(for line in again if line->starts("Welcome!") { line }) == 0 and "Welcome back." in again, "a game taken up is welcomed as a new one: %(again)");
+  assert(#(for line in again if line->starts("Welcome!") { line }) == 0 and texts.get("message.game.back") in again, "a game taken up is welcomed as a new one: %(again)");
   // The view changes the language when asked, in the words of each, and
   // the choice is kept as the screens keep it.
   var spoken = tell(["continue", "language", "nyelv"]);
@@ -795,7 +795,7 @@ fun testOneFeltFromAfarIsTold() {
   scene.put(made, "jackal", hero.x + 9, hero.y, true);
   made->look();
   var table = Table(made);
-  var look = fun() { (for line in table.told->look() if "goblin" in line or "jackal" in line or "rat" in line { line[line->find(" ") + 1:] })->sort() };
+  var look = fun() { (for line in table.told->look() if line->ends(").") { line[line->find(" ") + 1:] })->sort() };
   assert(same(look(), ["The rat, 1 east (%(rat.hp) of %(rat.maxHp) life, unaware)."]), "who is out of sight is told: %(look())");
   stats.afflict(hero, "telepathic", 100);
   made.loop.acts += 1;
@@ -832,12 +832,12 @@ fun testTheOtherScreensAreSaidWhenAskedFor() {
   }, fun(line, tone) { said->push(line); });
   var answer = fun(i) { said[marks[i + 1]:marks[i + 2]] };
   // Those known, and how many more there are; all of them when asked.
-  assert(answer(0)[0]->starts("What you know: ") and #answer(0) < 10 and "known all" in answer(0)[#answer(0) - 1], "the kinds are not said: %(answer(0))");
+  assert(answer(0)[0]->starts("What you know: ") and #answer(0) < 10 and "Known all" in answer(0)[#answer(0) - 1], "the kinds are not said: %(answer(0))");
   var whole = answer(8);
   assert(#whole > 20 and whole[1]->starts("0: ") and "potion of life (known)" in "%(whole)" and "potion of haste (" not in "%(whole)", "all the kinds are not said: %(whole)");
   assert(#answer(1) == 2 and same(answer(2), answer(0)), "one kind is not said, or one there is not is: %(answer(1))");
   assert(answer(3)[0]->starts("Deeds: ") and answer(3)[1] == "0: Halfway down", "the deeds are not said: %(answer(3))");
-  assert(same(answer(4), ["Halfway down", "Reach depth 4.", texts.get("deeds.not")]), "one deed is not said: %(answer(4))");
+  assert(same(answer(4), ["Halfway down", "You reach depth 4.", texts.get("deeds.not")]), "one deed is not said: %(answer(4))");
   assert(answer(5)[0] == "0: Games" and answer(6)[0] == "Fights: now / ever" and answer(6)[1]->starts("Monsters killed: 0 / "), "the numbers are not said: %(answer(5)) %(answer(6))");
   assert(#answer(7) > 0 and said[marks[0]] in answer(7), "the log is not said: %(answer(7))");
 }
@@ -889,7 +889,7 @@ fun testAGameIsWatchedAgainFromATurnOfItsStory() {
     return if at <= #lines { lines[at - 1] };
   }, fun(line, tone) { said->push(line); });
   var moments = for line in said if line->starts("Turn ") { line };
-  assert(moments[0]->starts("Turn 10: A deed done: ") and moments[1]->starts("Turn 20: A deed done: "), "the story is told so: %(moments)");
+  assert(moments[0]->starts("Turn 10: A deed to remember: ") and moments[1]->starts("Turn 20: A deed to remember: "), "the story is told so: %(moments)");
   assert(steps["replay 25"] == 3 and steps["replay 12"] <= 1 and steps["replay 3"] == 0 and steps["replay soon"] == 0, "it is watched again from %(steps)");
 }
 
@@ -1113,7 +1113,7 @@ fun testAStepOnlyIsSaidAndAThrowTakesAt() {
   table.told->heard();
   var x = hero.x;
   assert(table->say("west 3") == nil and hero.x == x - 1, "a way with someone in sight is not a step: %(state(made))");
-  assert("One step only. You can see the rat." in table.told->heard(), "why it is a step only is not said");
+  assert("You take only one step, with the rat in sight." in table.told->heard(), "why it is a step only is not said");
   table.told->look();
   assert(table.told->ask("throw javelin at 1") == nil, "a throw does not take at: %(table.told->ask("throw javelin at 1"))");
   var sent = table.known.world->take()[0];
