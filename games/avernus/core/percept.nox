@@ -18,6 +18,7 @@ import core.deeds;
 import core.numbers;
 import core.caution;
 import core.elements;
+import core.events;
 import core.terrain;
 import core.rules;
 import core.uses;
@@ -137,15 +138,19 @@ fun learnable(lore) {
   }
 }
 
-// What the hero hears to be near: how many steps off the nearest fire
-// and the nearest deep water are, each nil where there is none as far
-// as it is heard (rules.pace.heard).
+// Whether something is where the hero is.
+fun own(hero, at) { hero != nil and at.x == hero.x and at.y == hero.y }
+// A cell the hero hears something from, and how many steps off it is.
+fun sounding(hero, x, y) { [= x, y, steps = rl.steps(hero.x, hero.y, x, y)] }
+
+// What the hero hears to be near: the nearest fire and the nearest deep water
+// (sounding), each nil where there is none as far as it is heard (rules.pace.heard).
 fun near(map, hero) {
   var heard = rules.pace.heard;
-  var steps = fun(at) { rl.steps(hero.x, hero.y, ..at) };
   var nearest = fun(cells, within) {
-    var at = cells->least(steps);
-    return if at != nil and steps(at) < within { steps(at) };
+    var at = cells->least(fun(at) { rl.steps(hero.x, hero.y, ..at) });
+    var one = if at != nil { sounding(hero, ..at) };
+    return if one != nil and one.steps < within { one };
   };
   return [= fire = nearest(for i, _ in map.fire { map->cell(i) }, heard.fire), water = nearest(map.tiles->cells(level.DEEP), heard.water)];
 }
@@ -229,7 +234,7 @@ fun conditions(actor) {
 //            hero       [x, y] of the hero, or nil with none
 //            lamps      what the light on the cells is of: each [x, y, how far
 //                       it shines, colour]
-//            near       [fire, water]: steps to the nearest the hero hears
+//            near       [fire, water]: the nearest the hero hears, [x, y, steps]
 //            place      where it is: how deep, what the place is like, and
 //                       the `room` it stands in ([wide, tall, exits])
 //
@@ -242,7 +247,9 @@ fun conditions(actor) {
 //   who      the actor the event is of, as above, if the hero knows of it
 //   at       [x, y] of that actor, if the hero sees the cell (one under
 //            the water is not seen, the ripples are)
-//   unknown  true where the event is of an actor the hero does not know of
+//   heard    [x, y, steps]: where it is, and how far off, if the hero does not
+//            see it and hears it (events.NOISES, senses.hears)
+//   unknown  true where the hero neither sees nor hears it
 // The events are delivered at once: a listener hears each as it happens.
 class Percept {
   var world;  // What is known, for the outputs to read.
@@ -432,8 +439,12 @@ class Percept {
     }
     if actor != nil {
       told.who = self->actor(game, actor);
-      if told.who == nil { told.unknown = true; }
       if actor == hero or game->shows(actor.x, actor.y) { told.at = [x = actor.x, y = actor.y]; }
+    }
+    // (What is of no one is where it says, if it does.)
+    var place = actor or (if about != nil and about.x != nil { about });
+    if place != nil and not own(hero, place) and not (game->shows(place.x, place.y) and (actor == nil or told.who != nil)) {
+      if what in events.NOISES and senses.hears(game, place.x, place.y) { told.heard = sounding(hero, place.x, place.y); } else { told.unknown = true; }
     }
     w->tell(what, told);
     w->deliver();

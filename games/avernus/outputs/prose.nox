@@ -98,10 +98,6 @@ fun wayOf(word) {
   meant(word, "way", NAMED) or meant(word, "short", NAMED)
 }
 
-// What the screens only show and sound, with no line of the log: here
-// it is said, by who does it.
-def HEARD = ["door"];
-
 // What no line asks for, as no screen does: a search of a strength of
 // its own is the resting hero's, a step of its way.
 def UNSAID = ["search"];
@@ -219,11 +215,28 @@ class Prose {
   fun init(self, world) {
     self.world = world;
     world->listen(fun(name, about) {
-      if name in HEARD and not about.unknown { self.said->push([texts.get("prose.heard.%(name).%(if about.who.kind == "hero" { "you" } else { "it" })"), "plain"]); }
+      // Of what is only heard, and of a door that opens, no line of the log tells.
+      if about.heard != nil {
+        self->hears(name, about.heard);
+      } else if name == "door" and not about.unknown {
+        if about.who.kind == "hero" { self.said->push([texts.get("prose.opens"), "plain"]); } else { self->hears(name, about.at); }
+      }
       // (That it died was said: that it is out of sight is no news.)
       if name == "dies" and about.who != nil and self.last != nil { self.last.named = for one in self.last.named if one.key != "monster %(about.who.id)" { one }; }
       if name == "says" { self.said->push([if about.place == nil { texts.say(about.line) } else { texts.say(about.line)->replace("{place}", placed(about.place)) }, about.kind or "plain"]); }
     });
+  }
+
+  // What is heard and which way it is, as a line: the screens write it over the map
+  // (captions.nox).
+  fun sounding(self, what, at) {
+    var hero = self.world.facts.hero;
+    return texts.fill("prose.heard", [= what, way = texts.line("prose.way.%(toward(at.x - hero.x, at.y - hero.y))")]);
+  }
+  // Tells of a sound, but once of what goes on.
+  fun hears(self, name, at) {
+    var line = self->sounding(texts.get("heard.%(name)"), at);
+    if self.said->first(fun(one) { one[0] == line }) == nil { self.said->push([line, "plain"]); }
   }
 
   // How many lines were said since they were last read.
@@ -463,7 +476,8 @@ class Prose {
     // (Its scenery is news with the place, not as each piece comes in sight.)
     var scenery = self->scenery();
     if #scenery > 0 { notes->push([key = "in %(place.key)", line = texts.fill("prose.scenery", [scenery = scenery->join("; ")])]); }
-    return notes .. (for what, steps in facts.near if steps != nil { [key = "near %(what)", line = texts.get("prose.hears.%(what)")] });
+    // (What the hero stands in is no way from it, and is said to be on it.)
+    return notes .. (for what, at in facts.near if at != nil and at.steps > 0 { [key = "near %(what)", line = self->sounding(texts.get("heard.near.%(what)"), at)] });
   }
 
   // Where the hero is and what it knows of around it, as it is to be

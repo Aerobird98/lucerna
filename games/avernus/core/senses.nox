@@ -76,6 +76,9 @@ fun noise(game, hero) {
   return math.max(1, math.round(noise * hero.stealth));
 }
 
+// Whether the hero hears a noise made at a cell, seen or not.
+fun hears(game, x, y) { game.hero != nil and rl.steps(game.hero.x, game.hero.y, x, y) <= rules.senses.carries }
+
 // Leaves the hero's scent around it, as Brogue does: not behind a wall, nor
 // through the mud on it, and the fresher and the nearer the hero, the lower.
 fun smell(game) {
@@ -153,5 +156,5 @@ fun look(game) {
 
 return [=
   inSight, sees, seesCell, beholds, visible, witnessItem,
-  fighting, noise, smell, look
+  fighting, noise, hears, smell, look
 ];

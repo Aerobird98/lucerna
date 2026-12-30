@@ -1104,7 +1104,7 @@ fun happening() {
     ["flashes", [cells = around, bolt = "fireball"]], ["flashes", [cells = around, bolt = "flames"]], ["flashes", [cells = around, bolt = "lightning"]], ["flashes", [= cells = around, item]], ["flashes", [cells = around, flash = "current", wait = 0]],
     ["flashes", [cells = [[x, y]], flash = "hurt", who = hero, by = [= x = x + 1, y]]], ["explode", [cells = around]], ["explode", [cells = []]], ["notices", [who = hero]], ["afflicted", [who = hero, condition = "wet", fresh = true]],
     ["pickup", [= who = hero, at = [= x, y], item]], ["splashes", [at = [= x, y]]], ["trap", [= x, y]], ["pod", [at = [= x, y], pod = "pods"]], ["heals", [who = hero]],
-    ["teleported", [who = hero, from = [x + 3, y]]], ["sinks", [who = hero]], ["mapped", [at = [= x, y], cells = around]], ["makes", [who = hero, move = "howl", cry = true]], ["alarm", [= x, y]], ["level", [depth = 2]]
+    ["teleported", [who = hero, from = [x + 3, y]]], ["sinks", [who = hero]], ["mapped", [at = [= x, y], cells = around]], ["makes", [who = hero, move = "howl"]], ["howl", [who = hero]], ["roar", [who = hero]], ["alarm", [= x, y]], ["level", [depth = 2]]
   ]];
 }
 
@@ -1313,7 +1313,7 @@ fun testWhatComesOfAStepWaitsForIt() {
     }
     return counts->join(" ");
   };
-  for what, about in [trap = [=], pod = [pod = "pods"], splashes = [=], makes = [move = "howl", cry = true], pickup = [item = [key = "longbow", category = "weapon", count = 1]]] {
+  for what, about in [trap = [=], pod = [pod = "pods"], splashes = [=], howl = [=], pickup = [item = [key = "longbow", category = "weapon", count = 1]]] {
     var shown = more(what, about);
     assert(shown == if what == "pickup" { "1 1 1" } else if what == "pod" { "0 0 4" } else { "0 0 1" }, "%(what): %(shown)");
   }

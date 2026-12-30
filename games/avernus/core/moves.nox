@@ -40,7 +40,7 @@ fun lungeThrough(game, actor, x, y) {
 // monster's; to the howler itself, for the hero's challenge.
 fun howl(game, actor, move, x, y) {
   game->told(actor, "message.move.howl");
-  game->rouse(actor, actor.x, actor.y, rules.monsters.cry, if actor->heroic() { actor } else { game->actorAt(x, y) });
+  game->rouse(actor, actor.x, actor.y, rules.senses.carries, if actor->heroic() { actor } else { game->actorAt(x, y) });
   return turn.succeed();
 }
 
@@ -48,7 +48,7 @@ fun howl(game, actor, move, x, y) {
 // another side that sees where it comes from gets what it gives.
 fun roar(game, actor, move, x, y) {
   game->told(actor, "message.move.roar");
-  game->rouse(actor, actor.x, actor.y, rules.monsters.cry, nil);
+  game->rouse(actor, actor.x, actor.y, rules.senses.carries, nil);
   game->near(actor.x, actor.y, move.reach, fun(other) {
     if not game->fellows(actor, other) and senses.beholds(game, actor, other) { game->befall(other, move, actor); }
   });
@@ -115,7 +115,7 @@ fun afflict(game, actor, move, x, y) {
 // clear shot from two steps or more, "lunge" an enemy two steps away,
 // nil nothing); "hit", made by itself when the user's blow lands.
 // reach: from no farther than so many steps.
-// cry: it is heard from afar.
+// noise: what is heard of it, an event (events.NOISES).
 // gives: the condition it puts on the enemy, for `turns` turns: at once
 // when it "sees", with the blow when it is a "hit" move. helps: the
 // condition goes on a friend in sight instead (the hero has none, and
@@ -137,10 +137,10 @@ fun afflict(game, actor, move, x, y) {
 // are done alike.
 def MOVES = [
   howl = [
-    worth = 0, when = "sees", does = howl, cry = true, chance = 0.3, wait = 60, learn = 3
+    worth = 0, when = "sees", does = howl, noise = "howl", chance = 0.3, wait = 60, learn = 3
   ],
   roar = [
-    worth = 0, when = "sees", does = roar, cry = true, gives = "frightened", turns = 4, reach = 5, chance = 0.6, wait = 60, learn = 3
+    worth = 0, when = "sees", does = roar, noise = "roar", gives = "frightened", turns = 4, reach = 5, chance = 0.6, wait = 60, learn = 3
   ],
   poison = [
     worth = 3, when = "hit", gives = "poisoned", turns = rules.turns.poisoned, chance = 0.2, learn = 4
@@ -300,7 +300,8 @@ fun better(actor) {
 // Everyone who sees a move made counts it; seen often enough, it is
 // learned, by the same rule of sight for the hero and monsters.
 fun witness(game, actor, key) {
-  game->happen("makes", actor, [move = key, cry = MOVES[key].cry]);
+  game->happen("makes", actor, [move = key]);
+  if MOVES[key].noise != nil { game->happen(MOVES[key].noise, actor); }
   var watchers = game.heroes .. game.monsters;
   for watcher in watchers if watcher != actor and watcher->alive() and learns(watcher, key) {
     if not senses.beholds(game, watcher, actor) { continue; }

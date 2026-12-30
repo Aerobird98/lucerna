@@ -2,8 +2,10 @@
 import outputs.sounds;
 import math;
 import core.architect;
-import core.moves;
+import core.events;
 import core.play;
+import core.rules;
+import languages.english;
 import tests.scene;
 
 // The world of a game with nobody near the hero.
@@ -21,16 +23,26 @@ fun testEveryMoodSoundsLikeSomePlace() {
 // Every sound named is a file: a missing one is an error here.
 fun testEverySoundIsThere() {
   sounds.surround(nil, nil, 0);
-  for name in sounds.SOUNDS->keys() {
-    sounds.hear(if moves.MOVES[name] == nil { name } else { "makes" }, [move = name]);
-  }
+  for name in sounds.SOUNDS->keys() { sounds.hear(name, [=]); }
   sounds.surround(nil, nil, 0);
 }
 
+// And each has its text, as each text has its sound, and each noise is one of them.
+fun testEverySoundIsWritten() {
+  var written = english.texts.heard;
+  for name in sounds.SOUNDS->keys() { assert(written[name] is "string", "the sound '%(name)' is not written"); }
+  for name, text in written { assert(sounds.SOUNDS[name] != nil or text is not "string", "nothing sounds as '%(text)'"); }
+  for name in events.NOISES { assert(sounds.SOUNDS[name] != nil, "the noise '%(name)' is not heard"); }
+}
+
 fun testWhatIsUnknownIsNotHeard() {
-  assert(sounds.heard("nothing", [=]) == nil and sounds.heard("makes", [move = "lunge"]) == nil, "what has no sound is heard");
+  assert(sounds.heard("nothing", [=]) == nil, "what has no sound is heard");
   assert(sounds.heard("notices", [=]) != nil and sounds.heard("notices", [unknown = true]) == nil, "one the hero does not see is heard");
-  assert(sounds.heard("makes", [move = "howl", cry = true, unknown = true])[0] == "howl", "a howl from afar is not heard");
+}
+
+fun testWhatIsNotSeenIsTheFainterTheFartherOff() {
+  var loud = fun(steps) { sounds.heard("howl", if steps != nil { [heard = [= steps]] } else { [=] })[1] };
+  assert(0 < loud(rules.senses.carries) < loud(3) < loud(nil), "a howl is as loud as %(for steps in [rules.senses.carries, 3, nil] { loud(steps) })");
 }
 
 fun testTheSmallSoundHigh() {
@@ -57,7 +69,7 @@ fun testWhatIsNearIsHeard() {
   var before = sounds.around(one);
   for loop, share in sounds.PLACES[facts.place.mood] { assert(before[loop] == share, "a place is not heard as it is"); }
   assert(before.fire == nil, "what is not near is heard");
-  facts.near = [fire = 2, water = 0];
+  facts.near = [fire = [steps = 2], water = [steps = 0]];
   var after = sounds.around(one);
   assert(after.fire == 0.75 and after.water == 1, "neither fire nor water is heard");
 }

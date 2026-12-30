@@ -35,8 +35,8 @@ import core.texts;
 // than so many steps. Whoever comes nearer, strikes it, wakes it or is felt
 // (terrain.felt), hero or monster, it goes for; or runs from, if it can do no
 // harm (Monster.shies).
-// noise: what is heard of it, an event, when someone comes in its sight, and
-// cry: from afar (Monster.startled).
+// noise: what is heard of it, an event, when someone comes in its sight
+// (Monster.startled).
 def BREEDS = [
   rat = [
     hp = 6, strength = 4, accuracy = 70, defense = 0, damage = [1, 2], speed = turn.NORMAL,
@@ -57,7 +57,7 @@ def BREEDS = [
   viper = [
     hp = 7, strength = 3, accuracy = 85, defense = 20, damage = [1, 2], speed = turn.NORMAL,
     depth = 2, asleep = 0, sight = 4, darkvision = 4, barred = true,
-    hides = level.GRASS, neutral = 1, noise = "hisses", cry = true, styles = [ruin = 0], stays = true,
+    hides = level.GRASS, neutral = 1, noise = "hisses", styles = [ruin = 0], stays = true,
     haunts = [tile = level.GRASS, every = 40, most = 1],
     moves = ["venom"]
   ],
@@ -93,7 +93,7 @@ def BREEDS = [
   crows = [
     hp = 1, strength = 1, accuracy = 0, defense = 20, damage = [0, 0], speed = 20,
     depth = 1, asleep = 0, sight = 6, darkvision = 3, barred = true,
-    innate = ["floating"], neutral = 6, noise = "caws", cry = true, styles = [ruin = 0], stays = true,
+    innate = ["floating"], neutral = 6, noise = "caws", styles = [ruin = 0], stays = true,
     haunts = [tile = level.FLOOR, every = 300, most = 2]
   ],
   jackal = [
@@ -598,18 +598,19 @@ class Monster is stats.Actor {
   }
 
   // Who comes in sight of one with a noise of its own (`noise`) startles it: it
-  // makes that, and no more until it has settled. A `cry` is heard from afar, by
-  // the hero and by whoever else is about. It is told of, but for one that runs
-  // from someone the hero sees: that is plain.
+  // makes that, and no more until it has settled. Whoever else is about hears it.
+  // It is news to the hero, but for one that runs from someone it sees: that is plain.
   fun startled(self, game, others) {
     var calm = not self.wary;
     self.wary = #others > 0 or (self.wary and not game.dice->chance(rules.monsters.settles));
     if #others == 0 or not calm { return; }
-    var cry = self.breed.cry;
-    game->happen(self.breed.noise, self, [= cry]);
+    game->happen(self.breed.noise, self);
     var known = for other in others if other->heroic() or senses.sees(game, other) { other };
-    if #known == 0 or not self->shies() { game->told(self, "message.startled.%(self.breed.noise)"); }
-    if cry { game->lure(self, [self.x, self.y]); }
+    if #known == 0 or not self->shies() {
+      game->told(self, "message.startled.%(self.breed.noise)");
+      game->alert(self.x, self.y);
+    }
+    game->lure(self, [self.x, self.y]);
   }
 
   // One that does no harm stays where it is, and runs from all it sees.

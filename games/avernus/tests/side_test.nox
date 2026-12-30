@@ -380,7 +380,7 @@ fun testWhatTheHeroIsAtIsSaid() {
         played.game.loop.acts += 1;
         screens.draw(0, nil);
         var path = "side.pilot.%(pilot.name)";
-        assert(texts.has(path), "%(language) has no word for %(pilot.name)");
+        assert(texts.either(path, nil) != nil, "%(language) has no word for %(pilot.name)");
         assert(texts.get(path) in scene.written("|"), "%(name) in %(language): %(texts.get(path)) is not in sight");
       }
     }

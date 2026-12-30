@@ -3,6 +3,7 @@
 import math;
 import screen;
 import core.stats;
+import outputs.captions;
 import outputs.edge;
 import outputs.layout;
 import outputs.looks;
@@ -107,6 +108,27 @@ fun testASignAtTheEdgeIsWhomItIsOf() {
     screens.show([mode = "pause"]);
     screens.draw(3, nil);
     assert(#cells(one) == 0, "%(name): its sign is over a screen");
+    screens.show(nil);
+  });
+}
+
+// In the corner where what is heard is written there is a sign beside that, not on it; and
+// neither is under a screen.
+fun testNoSignIsOnWhatIsHeard() {
+  var noises = ["a rather long noise", "another long noise", "and one more noise"];
+  everywhere([["goblin", 13, 13], ["jackal", 13, 10], ["rat", 13, 7], ["troll", 13, 4], ["bat", 13, 1], ["bloat", 10, 13]], fun(played, name) {
+    for text in noises { captions.write(text, [x = 0, y = 0]); }
+    var world = played->now();
+    for screen in [nil, "pause"] {
+      screens.show(if screen != nil { [mode = screen] });
+      screens.draw(0, nil);
+      var written = scene.written();
+      for text in noises { assert((text in written) == (screen == nil), "%(name): under %(screen), of '%(text)' shows %(text in written)"); }
+      for one in wording.foes(world) if screen == nil {
+        var at = views.now().shown(world, one.x, one.y);
+        assert(#cells(one) == 2 or (at != nil and not captions.over(..at)), "%(name): the %(one.breed) shows nowhere");
+      }
+    }
     screens.show(nil);
   });
 }

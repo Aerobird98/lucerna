@@ -180,6 +180,33 @@ fun testAnEventOfACreatureOutOfSightDoesNotSayWho() {
   assert(told.move == "howl", "what the event is about was lost");
 }
 
+// Of what the hero does not see it hears the noises, as far as they carry, and where
+// that is; but not who makes them, and of all else it knows nothing.
+fun testANoiseOutOfSightIsHeardFromWhereItIs() {
+  var carries = rules.senses.carries;
+  var g = scene.alone(carries + 3);
+  var hero = g.hero;
+  hero.sight = 1;
+  hero.darkvision = 1;
+  g->look();
+  for [what, steps, wanted] in [["door", 2, true], ["door", carries, true], ["door", carries + 1, false], ["notices", 2, false]] {
+    var one = scene.put(g, "goblin", hero.x + steps, hero.y);
+    // (Of someone, and of no one but a place.)
+    for told in [heard(g, what, one, nil), heard(g, what, nil, [x = one.x, y = one.y])] {
+      assert(told.who == nil and told.at == nil, "the world says who and where the unseen creature is");
+      assert((told.heard != nil) == wanted and (told.unknown == true) != wanted, "%(what) from %(steps) steps off: %(told)");
+      if wanted { assert(same(told.heard, [= steps, x = one.x, y = one.y]), "it is heard from %(told.heard)"); }
+    }
+    g.monsters = [];
+  }
+  // What it sees or does itself it hears as it did.
+  var near = scene.put(g, "goblin", hero.x + 1, hero.y);
+  for actor in [hero, near] {
+    var told = heard(g, "door", actor, nil);
+    assert(told.heard == nil and told.unknown == nil and told.at.x == actor.x, "a door before its eyes is %(told)");
+  }
+}
+
 fun testAnEventOfACreatureInSightSaysWhoInTheShapeItHas() {
   var g = scene.alone(3);
   var one = scene.put(g, "rat", g.hero.x + 2, g.hero.y);
@@ -730,8 +757,8 @@ fun testAWayKeepsToTheGroundTheHeroKnows() {
   }
 }
 
-// Fire and deep water are heard as far as the rules say, by their steps.
-fun testWhatIsNearIsHeardByItsSteps() {
+// Fire and deep water are heard as far as the rules say, where the nearest is.
+fun testWhatIsNearIsHeardWhereItIs() {
   var g = scene.alone(3);
   var hero = g.hero;
   var map = g.level;
@@ -743,7 +770,7 @@ fun testWhatIsNearIsHeardByItsSteps() {
   map->setTile(hero.x, hero.y + 1, level.DEEP);
   g->look();
   near = one->update(g).facts.near;
-  assert(near.fire == 2 and near.water == 1, "the nearest fire and water are not as far as they are");
+  assert(same(near.fire, [x = hero.x + 2, y = hero.y, steps = 2]) and same(near.water, [x = hero.x, y = hero.y + 1, steps = 1]), "the nearest fire and water are %(near)");
   map->setTile(hero.x, hero.y + 1, level.FLOOR);
   for dy in range(-rules.pace.heard.water, rules.pace.heard.water + 1) {
     for dx in range(-rules.pace.heard.water, rules.pace.heard.water + 1) if map->tile(hero.x + dx, hero.y + dy) == level.DEEP {

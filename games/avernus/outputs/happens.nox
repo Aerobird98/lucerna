@@ -46,6 +46,8 @@ fun ring(world, name, x, y, wait = 0) {
 // What shows of someone in sight, and nothing of one who is not: `shows` is told
 // who that is.
 fun of(shows) { fun(world, about) { if about.who != nil { shows(world, about, about.who); } } }
+// A ring runs out from one that cries out.
+def CRIES = of(fun(world, about, who) { ring(world, "howl", who.x, who.y, poses.arrives(who)); });
 
 def HAPPENS = [
   level = fun(world, about) { moments.forget(); },
@@ -119,10 +121,8 @@ def HAPPENS = [
       passing.hides(..cell, math.min(PACE.sight.map, far * PACE.sight.mapStep));
     }
   },
-  makes = of(fun(world, about, who) {
-    poses.makes(who, about.move);
-    if about.cry { ring(world, "howl", who.x, who.y, poses.arrives(who)); }
-  }),
+  makes = of(fun(world, about, who) { poses.makes(who, about.move); }),
+  howl = CRIES, roar = CRIES,
   alarm = fun(world, about) { ring(world, "alarm", about.x, about.y); }
 ];
 

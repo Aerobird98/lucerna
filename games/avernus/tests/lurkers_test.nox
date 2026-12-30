@@ -40,12 +40,14 @@ fun until(game, turns, so) {
 // nearer: the hero hears it and does not see it. Its bite poisons for long.
 fun testAViperHissesBeforeItBites() {
   var [game, hero, viper] = field(level.GRASS, "viper", 5);
+  var hisses = 0;
+  game->listen(fun(game, what, actor, about) { if what == "hisses" { hisses += 1; } });
   scene.rests(game, 5);
-  assert(told(game, "message.startled.hisses.heard") == 0, "it hisses from afar");
+  assert(hisses == 0, "it hisses from afar");
   hero.x += 3;
   game->look();
   scene.rests(game, 25);
-  assert(told(game, "message.startled.hisses.heard") == 1 and viper.submerged and viper.target == nil, "%(scene.said(game))");
+  assert(hisses == 1 and viper.submerged and viper.target == nil, "it hisses %(hisses) times: %(scene.said(game))");
   assert(hero.hp == hero.maxHp);
   viper.accuracy = 200;
   hero.x += 1;

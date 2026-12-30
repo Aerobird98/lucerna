@@ -651,7 +651,7 @@ fun testWhatIsOnTheHeroAndTheMovesItKnowsAreSaid() {
   made->look();
   table->show();
   var news = table.told->news();
-  assert(look[2] == wording.place(table.known.world).about and texts.get("prose.hears.fire") in news, "the place and what is heard are not said: %(look) %(news)");
+  assert(look[2] == wording.place(table.known.world).about and "Fire crackles to the south." in news, "the place and what is heard are not said: %(look) %(news)");
   var known = table.told->moves();
   assert(#known == 3 and known[0]->starts("0: lunge") and known[1]->starts("1: howl") and known[2] == "0 of %(moves.SLOTS) kept ready", "the moves are not said: %(known)");
   // One of them: what it does and how it is made.
@@ -671,6 +671,25 @@ fun testWhatIsOnTheHeroAndTheMovesItKnowsAreSaid() {
   made->look();
   table->show();
   assert(table.told->moves()[0] == texts.get("moves.none"), "no moves are not said");
+}
+
+// What is heard near is said with its way, and not where the hero stands in it: that it does
+// is said, and there is no way to it.
+fun testWhatTheHeroStandsInHasNoWay() {
+  for what, [lay, heard] in [
+    water = [fun(map, x, y) { map->setTile(x, y, level.DEEP); }, "Water laps"], fire = [fun(map, x, y) { map.fire[map->index(x, y)] = 3; }, "Fire crackles"]
+  ] {
+    for steps, way in [nil, "south"] {
+      var made = room();
+      lay(made.level, made.hero.x, made.hero.y + steps);
+      made->look();
+      var table = Table(made);
+      var near = table.known.world.facts.near[what];
+      assert(near != nil and near.steps == steps, "%(what) %(steps) steps off is not heard: %(near)");
+      var lines = for line in table.told->look() if line->starts(heard) { line };
+      assert(same(lines, if way != nil { ["%(heard) to the %(way)."] } else { [] }), "%(what) %(steps) steps off is told as %(lines)");
+    }
+  }
 }
 
 // A world with no hero in it has no one to look, and no way is a cell.

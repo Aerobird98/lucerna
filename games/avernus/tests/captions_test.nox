@@ -1,0 +1,131 @@
+// What is heard, in writing (captions.nox): its rows in the corner of the map.
+import math;
+import core.texts;
+import outputs.captions;
+import outputs.lately;
+import outputs.layout;
+import outputs.settings;
+import outputs.sounds;
+import outputs.views;
+import outputs.widgets;
+import screen;
+import tests.scene;
+
+// The world of a game in which nothing was heard yet, and the screen of a desk.
+fun begun() {
+  scene.desk();
+  sounds.hear("level", [=]);
+  return scene.seen(scene.alone(6));
+}
+// A cell so far from the hero that something is heard from.
+fun from(world, dx, dy) { [x = world.facts.hero.x + dx, y = world.facts.hero.y + dy, steps = 5] }
+
+// The rows at a time in seconds, as they are read. A box so high stands at the lower end of
+// the map.
+fun rows(world, time, box = 0) {
+  var frame = layout.FRAME;
+  lately.begin(time);
+  screen.clear();
+  widgets.begin(nil);
+  for i in range(box) { widgets.area(frame.sidebar, frame.rows - 1 - i, frame.width, "box"); }
+  captions.draw(world, views.now());
+  return for row in scene.written()->split("\n") if row->trim() != "" { row->trim() };
+}
+
+// Three rows at most: a sound heard again keeps its own, and the one last heard for the
+// longest ago gives way. What is only heard is another row than the same seen.
+fun testTheLastSoundsStandInTheCorner() {
+  var world = begun();
+  var east = from(world, 5, 0);
+  for [name, heard, wanted] in [
+    ["door", nil, ["a door opens"]], ["howl", east, ["a door opens", "a howl →"]],
+    ["door", east, ["a door opens", "a howl →", "a door opens →"]],
+    ["door", nil, ["a door opens", "a howl →", "a door opens →"]],
+    ["hit", nil, ["a door opens", "a door opens →", "a blow lands"]],
+    ["makes", nil, ["a door opens", "a door opens →", "a blow lands"]]
+  ] {
+    sounds.hear(name, [= heard]);
+    assert(same(rows(world, 0), wanted), "after %(name) the rows are %(rows(world, 0))");
+  }
+  sounds.hear("level", [=]);
+  assert(#rows(world, 0) == 0, "on another level the rows are %(rows(world, 0))");
+}
+
+// The arrow points where the sound is in the picture, as the hero goes too.
+fun testTheArrowIsAsTheViewHasIt() {
+  for view, ways in [
+    tiles = ["→" = [5, 1], "↓" = [0, 5], "←" = [-5, 2], "↑" = [1, -5]],
+    voxels = ["→" = [5, -5], "↓" = [5, 5], "←" = [-5, 5], "↑" = [-5, -5]]
+  ] {
+    settings.set("view", view);
+    for arrow, [dx, dy] in ways {
+      var world = begun();
+      sounds.hear("howl", [heard = from(world, dx, dy)]);
+      assert(same(rows(world, 0), ["a howl %(arrow)"]), "%(view): %([dx, dy]) from the hero is %(rows(world, 0))");
+      // Where it was there is none, and past it the one that points back.
+      var back = ways->keys()[(ways->keys()->find(arrow) + 2) % 4];
+      for wanted in ["a howl", "a howl %(back)"] {
+        [world.facts.hero.x, world.facts.hero.y] = [world.facts.hero.x + dx, world.facts.hero.y + dy];
+        assert(same(rows(world, 0), [wanted]), "%(view): going %([dx, dy]) the row is %(rows(world, 0)), not '%(wanted)'");
+      }
+    }
+  }
+  settings.set("view", nil);
+}
+
+// A row stands for some seconds, however fast the hero goes, and as long as it stands still.
+fun testARowIsThereToBeRead() {
+  var world = begun();
+  var sheet = world.facts.sheet;
+  sounds.hear("door", [=]);
+  assert(#rows(world, 1) == 1 and #rows(world, 60) == 1, "it goes while the hero does nothing");
+  sheet.turns += 1;
+  assert(#rows(world, 61) == 0, "it stands for ever");
+  sounds.hear("door", [=]);
+  for time in [62, 63, 64] {
+    assert(#rows(world, time) == 1, "it is gone after %(time - 62) seconds");
+    sheet.turns += 1;
+  }
+  assert(#rows(world, 65) == 0, "it stands for longer than it takes to read");
+}
+
+// What goes on is written as it comes to be heard, not for as long as it is.
+fun testWhatGoesOnIsWrittenOnce() {
+  var world = begun();
+  var self = world.facts.self;
+  var goes = fun(water, hp) {
+    [world.facts.near, self.hp] = [[= water], hp];
+    captions.clear();
+    sounds.surround(world, nil, 0);
+    return rows(world, 0);
+  };
+  var south = from(world, 0, 5);
+  for time in ["at first", "again"] {
+    assert(same(goes(south, 1), ["water laps ↓", "your heart pounds"]), "%(time) the rows are %(rows(world, 0))");
+    assert(#goes(south, 1) == 0, "what goes on is written twice: %(rows(world, 0))");
+    assert(#goes(nil, self.maxHp) == 0, "what is over is written: %(rows(world, 0))");
+  }
+}
+
+// They stand on the map alone, above whatever stands at its lower end, and have room there in
+// every language and on every grid.
+fun testTheRowsHaveRoom() {
+  var world = begun();
+  for name in ["howl", "door", "hit"] { sounds.hear(name, [=]); }
+  for box in [0, 8] {
+    var frame = layout.FRAME;
+    assert(#rows(world, 0, box) == 3, "above a box %(box) high the rows are %(rows(world, 0, box))");
+    for y in range(frame.rows) {
+      for x in range(frame.cols) if captions.over(x, y) { assert(x >= frame.sidebar and frame.top <= y < frame.rows - box, "a row stands at %([x, y])"); }
+    }
+  }
+  var narrow = math.min(..for [input, cols, rows] in [["keys", 80, 34], ["keys", 40, 43], ["finger", 60, 30], ["finger", 33, 51]] { layout.lay(input, cols, rows).width });
+  for language in texts.LANGUAGES {
+    texts.use(language);
+    for name in sounds.SOUNDS->keys() .. ["near.fire", "near.water"] {
+      var text = texts.get("heard.%(name)");
+      assert(texts.wide(text) + 4 <= narrow, "%(language): '%(text)' is wider than a map %(narrow) wide");
+    }
+  }
+  texts.use("en");
+}

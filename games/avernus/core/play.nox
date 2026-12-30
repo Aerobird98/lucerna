@@ -417,14 +417,8 @@ class Game {
   // one about another also with the actor's names and, for a `verb`, the
   // verb as it does it (`verbs`). The one place that decides whose
   // "you" a line is.
-  // A key that has a `heard` too is told so when the hero does not see
-  // the actor (a howl, a bell).
   // `then` is a line said after it in the same breath, if any.
   fun told(self, actor, key, values = [=], then = nil) {
-    if actor != self.hero and not senses.sees(self, actor) and texts.has("%(key).heard") {
-      self->say("%(key).heard", values);
-      return;
-    }
     var [you, it] = self->forms(actor, key, values);
     self->report(actor, texts.chain([you, then]), texts.chain([it, then]));
   }
@@ -579,7 +573,7 @@ class Game {
   // come to look if it was the hero's doing.
   fun smash(self, actor, x, y) {
     self.level->setTile(x, y, level.BROKEN);
-    self->happen("smash", actor);
+    self->happen("smash", actor, [= x, y]);
     var holds = chance.pick(self.dice, terrain.CASKS);
     var gas = elements.GASES[holds];
     if holds == "item" { self->place(self->found(), x, y); }
@@ -600,22 +594,24 @@ class Game {
   // made it, wake, and come for `whom` if it is of someone; but not one that is
   // neutral. One rule for a howl, a bell and a barrel that breaks.
   fun rouse(self, actor, x, y, reach, whom) {
+    if actor != self.hero { self->alert(x, y); }
     for monster in self.monsters if monster != actor and monster->alive() and rl.steps(x, y, monster.x, monster.y) <= reach {
       if monster.asleep { monster->wake(self, actor); }
       if whom != nil and monster.breed.neutral == nil { monster->spot(self, whom); }
     }
   }
 
-  // A small noise at a cell, of a thing thrown there: it wakes no one, but
+  // A small noise at a cell, as of a thing thrown there: it wakes no one, but
   // a pack within reach that hunts no one goes to look what it was, as
   // little on its guard as before, if it can get there.
   fun lure(self, actor, cell) {
     for monster in self->foes() if monster != actor and monster->state() == "wandering" and rl.steps(..cell, monster.x, monster.y) <= rules.senses.clatter {
       var leader = monster->leader();
-      if leader.goal == cell { continue; }
+      var before = leader.goal;
+      if before == cell { continue; }
       leader.goal = cell;
       if self->waypoint(leader, leader)->get(leader.x, leader.y) == math.inf {
-        leader.goal = nil;
+        leader.goal = before;
         continue;
       }
       if senses.sees(self, monster) { self->say("message.lured", [monster = monster->named()]); }
@@ -629,7 +625,7 @@ class Game {
     var locked = self.level->tile(x, y) == level.LOCKED_CHEST;
     if locked { self->take(actor, items.keyOf(actor)); }
     self.level->setTile(x, y, level.OPEN_CHEST);
-    self->happen(if locked { "unlock" } else { "door" }, actor, [what = "chest"]);
+    self->happen(if locked { "unlock" } else { "opens" }, actor, [what = "chest"]);
     self->happen("chest", actor, [lock = if locked { "locked" } else { "plain" }]);
     for n in range(if locked { rules.terrain.chest.locked } else { 1 }) {
       var item = self->found();
@@ -1204,8 +1200,8 @@ class Game {
     var known = if news { texts.line("message.item.wasKnown", [item = item->named(self.lore)]) };
     if seen {
       self->voice(texts.chain([texts.line("message.shatters", [item = name]), known]));
-      self->happen("shatter", nil, [by = actor]);
     }
+    self->happen("shatter", nil, [= x, y, by = actor]);
     self->happen("flashes", actor, [= cells = rl.around(x, y, rules.combat.splash), item]);
     self->near(x, y, rules.combat.splash, fun(other) {
       if actor != nil and actor->heroic() { other->hurt(self, 0, actor); }  // It notices.
@@ -1496,7 +1492,7 @@ class Game {
       }
       one->come(..at);
       self->add(one);
-      self->happen("follows", one, [cry = true]);
+      self->happen("follows", one);
       self->say("message.follows");
       one->spot(self, self.hero, self.level.start);
     }
@@ -1566,6 +1562,9 @@ class Game {
     if self.hero.pilot != nil and self.hero.pilot.steady { return; }
     self.hero.pilot = nil;
   }
+
+  // Something the hero does not see is to stop it as well, if it hears that.
+  fun alert(self, x, y) { if senses.hears(self, x, y) { self->disturb(); } }
 
   // Leaves the hero to a pilot, or to nobody (nil), from this moment on.
   fun leave(self, pilot) {

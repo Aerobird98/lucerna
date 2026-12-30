@@ -407,27 +407,27 @@ fun testACookCallsAndThrowsAndRuns() {
   assert(#game.items == 1 and game.items[0].key == "meat", "%(for item in game.items { item.key })");
 }
 
-// Crows fly up from whoever comes near. A hero who does not see from whom is
-// told so, and one who does not see them hears them; and a pack that is about
-// goes to look what it was. They are not told of twice while they are wary.
+// Crows fly up from whoever comes near, and cry once while they are wary. A hero
+// who sees them and not from whom is told so. A pack that is about goes to look
+// what it was.
 fun testCrowsTellThatSomeoneComes() {
-  for wanted in ["message.startled.caws.heard", "message.startled.caws.it", nil] {
+  for [seen, by] in [[false, "goblin"], [true, "goblin"], [true, "hero"]] {
     var game = scene.alone(18, true);
     var hero = game.hero;
     var x = hero.x + 11;
     var y = hero.y;
+    var cries = 0;
+    game->listen(fun(game, what, actor, about) { if what == "caws" { cries += 1; } });
     // (In the light of a torch the hero sees them from there.)
-    if wanted == nil or ".it" in wanted { game->lay(items.Item("torch"), x, y); }
+    if seen { game->lay(items.Item("torch"), x, y); }
     var crows = scene.put(game, "crows", x, y);
     crows.darkvision = 5;
     scene.rests(game, 3);
-    assert(crows->state() == "wandering" and crows.x == x, "they fled from no one");
+    assert(crows->state() == "wandering" and crows.x == x and cries == 0, "they fled from no one");
     var goblin = nil;
-    if wanted == nil { move(game, x - 4, y); } else { goblin = scene.put(game, "goblin", x + 5, y); }
+    if by == "hero" { move(game, x - 4, y); } else { goblin = scene.put(game, "goblin", x + 5, y); }
     scene.rests(game, 1);
-    assert(crows->state() == "fleeing", "%(wanted): the crows are %(crows->state())");
-    var said = for key in scene.said(game) if "message.startled" in key { key };
-    assert(same(said, if wanted == nil { [] } else { [wanted] }), "%(wanted): %(said)");
+    assert(crows->state() == "fleeing" and cries == 1, "from a %(by) the crows are %(crows->state()) and cry %(cries) times");
     if goblin != nil {
       assert(same(goblin->leader().goal, [x, y]), "the goblin goes to %(goblin->leader().goal)");
       goblin.x = x - 8;  // (Out of their sight, and back.)
@@ -436,8 +436,10 @@ fun testCrowsTellThatSomeoneComes() {
       goblin.x = crows.x + 3;
       goblin.y = crows.y;
       scene.rests(game, 1);
-      assert(#(for key in scene.said(game) if key == wanted { key }) == 1 and game.log.lines[-1].count == 1, "%(wanted): they cry again");
+      assert(cries == 1, "they cry again");
     }
+    var said = for key in scene.said(game) if "message.startled" in key { key };
+    assert(same(said, if seen and by == "goblin" { ["message.startled.caws.it"] } else { [] }), "of crows that a %(by) startles, seen %(seen), is said %(said)");
   }
 }
 
