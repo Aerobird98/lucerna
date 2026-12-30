@@ -6,7 +6,7 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
 ## 0.292.1 (2026-12-30)
 
-- Some ninety Hungarian texts now say what they say in the words one would use, from the rat's card to the refusals of a step.
+- A hundred and twenty Hungarian texts now say what they say in the words one would use, from the rat's card to the refusals of a step.
 - In Hungarian the electric eel is called "villámangolna", and a chasm, a caged altar, a nettle and a bear's den have better names.
 - In text mode Hungarian tells your state after "Állapotod", and a room by the number of its ways out.
 - In English the rat, the shaman, the piranhas and the electric eel are told more plainly.
