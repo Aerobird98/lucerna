@@ -121,7 +121,7 @@ A Hungarian text is not translated: both are written from the same facts, and ma
 | It heals every wound. | All your wounds close. Most heroes drink it one turn too late. | It says when to drink it. |
 | Whoever breathes it cannot move while it lasts, friend or foe. It thins out fast. | Throw it from afar, let the cloud thin out, and then be quick. | The facts became something to do. |
 | You are no longer confused. | Your head clears. | It is felt. |
-| Magában semmi, csakhogy sosincs magában. | Egy patkánnyal könnyű elbánni, csakhogy sosem jár egyedül. | It is what one would say. |
+| Magában semmi, csakhogy sosincs magában. | Könnyű elbánni vele, csakhogy sosem jár egyedül. | It is what one would say. |
 
 ## Learned from
 
