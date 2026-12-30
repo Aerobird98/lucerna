@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.284.0 (2026-12-30)
+
+- A light runs over each new message from its first letter to its last, so the eye finds it among the older ones.
+
 ## 0.283.0 (2026-12-30)
 
 - Every screen opens from the top down like a scroll, in an eighth of a second, and takes your presses from the first moment.

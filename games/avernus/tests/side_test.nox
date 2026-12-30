@@ -1,5 +1,6 @@
 // The parts around the map (side.nox) on grids of many sizes: the map goes on
 // under them, and they take no more of it than what is written in them.
+import math;
 import screen;
 import core.autopilot;
 import core.items;
@@ -8,6 +9,7 @@ import core.monsters;
 import core.moves;
 import core.stats;
 import core.texts;
+import outputs.lately;
 import outputs.layout;
 import outputs.palette;
 import outputs.settings;
@@ -574,4 +576,27 @@ fun testWhatIsFoundOutTakesShape() {
   assert(log(3.1) == "It is a potion of healing. You hear a hiss.", "after another message it is %(log(3.1))");
   tells("haste");
   assert(log(3.2) == "It is a potion of healing. You hear a hiss. It is * ****** ** *****.", "the next is %(log(3.2))");
+}
+
+// A message that comes lights up from its first letter to its last, row after row, and those
+// that were there stay as they are. The same again is a new one.
+fun testANewMessageLightsUp() {
+  var colors = for j in range(12) { side.lit(j, 7) };
+  assert(same(colors, [nil, nil] .. (for i in range(5) { palette.gold4 }) .. for i in range(5) { palette.grey1 }), "with the light on the seventh letter they are %(colors)");
+  var played = session.Session();
+  played->adopt(scene.alone(3));
+  played.game.log.lines = [];
+  // How many letters of each row of the log it has come over at a time.
+  var lights = fun(time) {
+    played.game.loop.acts += 1;
+    lately.begin(time);
+    return for [_, _, light] in side.newest(played->now(), 14) { math.round(light) };
+  };
+  assert(#lights(0) == 0, "an empty log has rows");
+  played.game->say("message.hiss");  // (In two rows, "You hear a" and "hiss.".)
+  assert(same([lights(0), lights(0.1), lights(0.2)], [[0, -10], [11, 1], [22, 12]]), "as it comes the light is at %(lights(0.2))");
+  scene.rests(played.game, 1);
+  assert(same(lights(1), [110, 100]), "a turn later it comes again, at %(lights(1))");
+  played.game->say("message.hiss");
+  assert(lights(1.5)[0] == 0, "the same again does not light up: %(lights(1.5))");
 }
