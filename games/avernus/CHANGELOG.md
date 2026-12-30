@@ -4,6 +4,15 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.287.0 (2026-12-30)
+
+- On every level stands a great candle for those who stayed down there: walk into it to light it, and you know the whole level.
+- Its light wakes whoever sleeps within nine steps, and a pack always sleeps beside it.
+- A candle burns for the last of your own heroes that fell so deep and has none yet, and it says what killed that one.
+- The end of a game shows a row of candles, one for each level, and those you lit burn.
+- The first words of a game tell what Avernus is and why you go down.
+- The pilot lights the candle of each level before it takes a thing from an altar or tries what it does not know.
+
 ## 0.286.0 (2026-12-30)
 
 - What plays by itself is called the pilot, on its button, in the help and in the text view, where it was "auto".

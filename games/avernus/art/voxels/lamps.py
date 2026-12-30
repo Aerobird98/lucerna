@@ -1,6 +1,8 @@
 # What gives a level its light: the same fire in every style, in what each has for it. It stands in a niche of a wall (tiles.niche), or
 # where that is cut low, or on a rock, alone.
 
+import math
+
 import numpy as np
 
 import flames
@@ -106,3 +108,54 @@ def lit(place):
 
 IN_NICHE = lit(lambda u, d: (*stone.PLACE["+x"](16 - u, 1 + d), 8))  # (So the edge of the niche hides least of it.)
 ALONE = lit(lambda u, d: (15 + u, 17 - d, 6))
+
+
+# ---- the candle of a level
+
+WAX = "hoar"
+MIDDLE = 15.5
+THICK, HIGH = 4.3, 18
+LOW = 0.7  # the way round to where its rim has melted down
+# Where wax ran down its side, and hangs there in a drop: the way round, and how far down.
+RUNS = ((-2.5, 9), (-1.2, 6), (0.05, 15), (0.95, 7), (1.75, 12), (2.7, 5))
+
+
+def great(burns):
+    """The candle of a level: a thick one that stands in its own wax, which ran out over the floor in lobes. Its rim is one ring but for
+    where it melted down, toward the camera, and there its bright hollow shows while it burns. The flame stands clear of it, on the wick."""
+
+    def f(seed=0):
+        t, heat = Tile(seed), {}
+        for x, y in np.ndindex(32, 32):
+            dx, dy = x - MIDDLE, y - MIDDLE
+            r, way = flames.around(dx, dy), math.atan2(dy, dx)
+            lobe = 8.8 + 1.5 * math.sin(3 * way + 0.8) + 0.9 * math.sin(5 * way + 1.6)
+            for z in range(2):
+                if r < lobe - 2.2 * z:
+                    t.put(x, y, G + z, 2.7 + 0.25 * z + 0.45 * tiles.front(x, y), WAX, 0.08)
+            side = 0.5 + (dx + dy) / THICK / 5  # how much it faces the camera
+            top = round(HIGH - (1.7 * max(0, math.cos(way - LOW)) if r > THICK * 0.4 else 0))
+            if r <= THICK:
+                hollow = r <= THICK - 1.3
+                for z in range(top - hollow):
+                    down = top - hollow - 1 - z
+                    tone, fam = 2.75 + 0.5 * z / HIGH + 0.45 * side - 0.35 * (hollow and down == 0), WAX
+                    if burns and down < 3:
+                        tone, fam = (4.0, 3.9, 3.7)[down], "clay" if down else "gold"
+                    t.put(x, y, G + z, tone, fam, 0.08, burns and down == 0)
+            elif r <= THICK + 1.35:
+                for at, length in RUNS:
+                    gap, drop = abs((way - at + math.pi) % (2 * math.pi) - math.pi) * THICK, max(0, top - length)
+                    for z in range(drop, top - 2 * (math.cos(way - LOW) <= 0.5)):
+                        if gap <= 1.05 or gap <= 1.9 and length > 3 and z < drop + 2:
+                            t.put(x, y, G + z, 3.3 + 0.35 * side + 0.25 * (z < drop + 2), WAX, 0.05)
+        for z in range(6):  # the wick, two voxels thick and bent over at its end
+            for a in (0, 1):
+                t.put(MIDDLE - 0.5 + a * 0.5 + (z == 5), MIDDLE - 0.5 - a * 0.5 - (z == 5), G + HIGH - 2 + z, 0.3, "soot", 0)
+        if burns:
+            flames.tongue(heat, MIDDLE, MIDDLE, HIGH + 2, 12 + HIGHER[tiles.FRAME % 4], 2.1, tiles.FRAME, 0.2, 0.6, False, 0.22)
+        for (x, y, z), v in heat.items():
+            t.put(x, y, G + z, flames.colour(v)[1], flames.colour(v)[0], 0, True)
+        return t
+
+    return f

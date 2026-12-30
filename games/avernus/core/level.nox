@@ -66,6 +66,9 @@ def SWIFTPODS = 49;     // a pod of it: haste for a few turns.
 def LEADROOT = 50;      // A leadroot, a herb of the shores, and
 def LEADPODS = 51;      // a pod of it: those about grow heavy for a while.
 def MUD = 52;           // It slows whoever stands in it, and sticks (elements.mire); fire dries it (elements.ignite).
+def CANDLE = 53;        // The great candle of a level, out: a hero who walks into it
+                        // lights it (Game.kindle).
+def LIT_CANDLE = 54;    // The same, burning.
 // What a step costs a path onto what no one treads on without need: all go
 // round it where there is a way round.
 def SHUNNED = rules.levels.shunned;
@@ -123,7 +126,9 @@ def TILES = [
   (CHAIR) = [key = "chair", run = true, ash = FLOOR, stout = 0.3],
   (STONES) = [key = "stones", run = true, awash = true],
   (SHRUB) = [key = "shrub", refuses = "message.walk.shrub", blocked = true, ash = FLOOR],
-  (MUD) = [key = "mud", price = 2]
+  (MUD) = [key = "mud", price = 2],
+  (CANDLE) = [key = "candle", blocked = true],
+  (LIT_CANDLE) = [key = "litCandle", refuses = "message.walk.candle", blocked = true, light = 9]
 ];
 // What a step into a shut door costs one that it bars: there is no way.
 def DOORLESS = [=];
@@ -308,7 +313,8 @@ class Level {
   var swum;       // The cost for one that swims: deep water is a way too.
   var flown;      // The cost for one that floats: chasms are a way as well,
                   // and nothing on the floor is worth a way round.
-  var unknown;    // 0 where the hero has not seen yet, math.inf elsewhere.
+  var unknown;    // 0 where the hero knows of nothing yet, 1 where of what it has not
+                  // seen itself (a map told it), math.inf elsewhere.
   var scent;      // The hero's trail: the fresher, the lower (see senses.smell).
   var rooms, start, stairs;
   var inRoom;         // 1 in the rectangle of a room, 0 elsewhere.
@@ -551,11 +557,17 @@ class Level {
 
   fun known(self, x, y) { self.remembered->get(x, y) == 1 }
 
+  // Whether its candle burns.
+  fun mourned(self) { #self.tiles->cells(LIT_CANDLE) > 0 }
+
   // Magic mapping: remembers every cell next to a floor, and gives those that
-  // were not known.
+  // were not known. (They are still to be seen: see explore of autopilot.nox.)
   fun reveal(self) {
     var cells = for at in self.cost->changed(rl.field(self.width, self.height), 1) if not self->known(..at) { at };
-    for at in cells { self->remember(..at); }
+    for at in cells {
+      self->remember(..at);
+      self.unknown->set(..at, 1);
+    }
     return cells;
   }
 
@@ -571,6 +583,7 @@ class Level {
     var known = self.remembered->copy();
     known->fill(1, seen, 1);
     for at in known->changed(self.remembered) { self->remember(..at); }
+    self.unknown->fill(math.inf, seen, 1);
   }
 }
 
@@ -578,6 +591,6 @@ return [=
   SIDES, STEPS, sides, inside, middle, priced, hollow, reach, nearest, closest,
   WALL, FLOOR, DOOR, OPEN_DOOR, STAIRS, SECRET_DOOR,
   BRIDGE, STONES, WEB, CHAIR, BLOODWORT, GILLWORT, FLOATCAP, PUFFBALL, PUFFPODS, HEMLOCK, SHADEWORT, GLOWCAP, NETTLE, SLEEPCAP, SWIFTROOT, LEADROOT,
-  TORCH, FUNGUS, GRASS, VENT, LOCKED, ALTAR, CAGE, BARRICADE, WATER, DEEP, CHASM, MUD, SHRUB, TRAP, BARREL, BROKEN, CHEST, LOCKED_CHEST, OPEN_CHEST, STATUE, TABLE,
+  TORCH, FUNGUS, GRASS, VENT, LOCKED, ALTAR, CAGE, BARRICADE, WATER, DEEP, CHASM, MUD, SHRUB, TRAP, BARREL, BROKEN, CHEST, LOCKED_CHEST, OPEN_CHEST, STATUE, TABLE, CANDLE, LIT_CANDLE,
   solid, opaque, blocked, shut, takes, keeps, DECOR, TILES, SHUNNED, HERBS, stalkOf, podOf, Level
 ];

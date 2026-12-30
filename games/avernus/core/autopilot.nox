@@ -80,13 +80,17 @@ class Travel is Pilot {
 // The cells of a tile that the hero knows of.
 fun knownOf(map, tile) { for at in map.tiles->cells(tile) if map->known(..at) { at } }
 
+// As far as what is gone to when nothing else is left.
+def LAST = 1000;
+
 // A step toward the nearest cell not seen yet; nil when there is none.
 // gather: toward what is worth going for as well, as one who plays would:
 // an item seen lying about that would not slow the hero down, and what is
 // shut that it can open (actions.does). What lies on an altar is the
 // player's to take, and so is all of a vault; but a curious hero that
 // gathers takes what lies on an altar by itself (a key, most often, and
-// a trap with it), and of a vault the thing it would have (choices.prize).
+// a trap with it), last of all while the candle is to be lit (the floor may
+// fall in), and of a vault the thing it would have (choices.prize).
 // cost: what the walking costs (the level's knownCost, or wary's).
 // The pilot goes straight on where that is as short, and not to and fro.
 fun explore(pilot, game, gather, cost) {
@@ -102,7 +106,7 @@ fun explore(pilot, game, gather, cost) {
       } else if item.vault == nil and hero.curiosity > 0 and (item.kind.category != "key" or items.keyOf(hero) == nil) {
         // An altar that stands alone: the curious take what is on it,
         // whatever that sets off.
-        goals->set(item.x, item.y, 0);
+        goals->set(item.x, item.y, if map->mourned() { 0 } else { LAST });
         prizes->push(item);
       }
     }
@@ -137,13 +141,13 @@ fun explore(pilot, game, gather, cost) {
 }
 
 // What the hero knows of that is worth a stop when it comes into view:
-// the things lying about, the stairs, a chest, a locked door. By place, with what
-// to call it.
+// the things lying about, the stairs, a chest, a candle, a locked door. By
+// place, with what to call it.
 fun finds(game) {
   var map = game.level;
   var found = [=];
   for item in game.items if item.seen { found["%([item.x, item.y])"] = item->named(game.lore); }
-  for tile in [level.STAIRS, level.CHEST, level.LOCKED_CHEST, level.LOCKED] {
+  for tile in [level.STAIRS, level.CHEST, level.LOCKED_CHEST, level.CANDLE, level.LOCKED] {
     for at in knownOf(map, tile) { found["%(at)"] = texts.line("tile.%(level.TILES[tile].key)"); }
   }
   return found;

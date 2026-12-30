@@ -37,8 +37,9 @@ def GAME = "avernus.game.";
 def DEEDS = "avernus.deeds";
 def RECORD = "avernus.record";
 def START = "avernus.start";
-def KEPT = rules.pace.kept;    // How many games gone by are kept.
-def TRIED = rules.pace.tried;  // Actions a game of another version is tried for.
+def KEPT = rules.pace.kept;        // How many games gone by are kept,
+def MOURNED = rules.pace.mourned;  // and how many of the heroes that fell.
+def TRIED = rules.pace.tried;      // Actions a game of another version is tried for.
 
 // A game as its file has it, if this version can play it.
 fun playable(kept) {
@@ -173,13 +174,15 @@ fun deeds() {
 // The games ever ended, in numbers: [games, won, left (given up for a
 // new one), deepest, causes = [the path of a text = [count, by]], counts =
 // how often what came up in them all, as a game's tally has it
-// (events.COUNTS)], `by` what ended a game as the game said it (a line:
+// (events.COUNTS), fallen = the heroes no candle was lit for yet, the last at the
+// end, each [depth, by]], `by` what ended a game as the game said it (a line:
 // see texts.line).
 fun record() {
   var all = files.read(RECORD);
   if all is not "map" { all = [=]; }
   for key in ["games", "won", "left", "deepest"] { all[key] = all[key] or 0; }
   for key in ["causes", "counts"] if all[key] is not "map" { all[key] = [=]; }
+  if all.fallen is not "list" { all.fallen = []; }
   return all;
 }
 
@@ -197,8 +200,21 @@ fun ended(depth, tally, how, by = nil) {
     // read.
     var cause = all.causes[by.key] or [count = 0];
     all.causes[by.key] = [= count = cause.count + 1, by];
+    all.fallen = (all.fallen .. [[= depth, by]])[-MOURNED:];
   }
   files.write(RECORD, all);
+}
+
+// Whom the candle of a level is for: the last of the player's heroes that fell there
+// and has none yet, who has this one now. Gives what killed it, or nil for no one.
+fun mourned(depth) {
+  var all = record();
+  var there = for i, one in all.fallen if one.depth == depth { i };
+  if #there == 0 { return nil; }
+  var by = all.fallen[there[-1]].by;
+  all.fallen->remove(there[-1]);
+  files.write(RECORD, all);
+  return by;
 }
 
 // The game that waits to be gone on with, in numbers: its tally as it
@@ -243,4 +259,4 @@ fun heard(game, what, actor, about) {
   if KEEPS[what] != nil { KEEPS[what](game, about); }
 }
 
-return [= SINCE, start, saved, snapshot, forget, past, gone, archive, deeds, record, waiting, left, heard, keep];
+return [= SINCE, start, saved, snapshot, forget, past, gone, archive, deeds, record, mourned, waiting, left, heard, keep];

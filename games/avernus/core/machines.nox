@@ -21,9 +21,10 @@ import core.rules;
 // - A feature is a tile, a pack of monsters or an item, and where in the
 //   site it goes (PLACES): "any" free cell, the one "far"thest from the
 //   hero's start, a "patch" or a "trail" of cells, a "wall" that faces the
-//   site or the "face" of one, or a "corner" of it. A pack with none lies
-//   anywhere on it. A tile that shines lights the site, and a chest may have a
-//   trap (`rigged`, the chance of one).
+//   site or the "face" of one, a "corner" of it, the "open", or "about" what was
+//   put there before it, within its `reach`. A pack with none lies anywhere on it. A
+//   tile that shines lights the site, and a chest may have a trap (`rigged`, the
+//   chance of one).
 // - A blueprint may belong to a style of architect.STYLES, or be likelier
 //   in one: its `styles` has the chance that a site is taken for it, by
 //   the style the site is built in, and none where that is left out. One
@@ -33,7 +34,8 @@ import core.rules;
 //   that claims is built over it. What a level has is in its machines
 //   list, and the cells claimed are in its claimed field. One that is `away`
 //   is not in the room where the hero starts, and one `aside` neither there
-//   nor in one on the way from there to the stairs.
+//   nor in one on the way from there to the stairs. One in the `open` is where one
+//   gets by no secret door, and has floor on all its sides.
 // - A blueprint may put another tile in place of a nook's door (gate): a
 //   locked door makes it a vault, a secret door a hiding place.
 // - A vault holds a few things on altars, known at sight and never
@@ -52,6 +54,13 @@ import core.rules;
 
 // The Type Object pattern: a machine is data, build works for every one.
 def BLUEPRINTS = [
+  // The candle of the level, with a pack asleep about it (Game.kindle): every level
+  // has one, and no luck is needed to find it.
+  [
+    name = "candle", site = "room", away = true, open = true, claims = true,
+    count = fun(map, sites) { 1 },
+    features = [[tile = level.CANDLE, where = "open"], [pack = true, asleep = true, where = "about", reach = 3]]
+  ],
   // Three things behind a locked door, one to take.
   [
     name = "vault", site = "nook", size = [9, 30], claims = true, gate = level.LOCKED, vault = true, key = "key",
@@ -241,6 +250,9 @@ fun walls(sides, alone = false) {
 // The bare floor of a site.
 fun bare(plan, site) { for cell in site.cells if plan.map->tile(..cell) == level.FLOOR { cell } }
 
+// Floor with floor on all its sides.
+def OPEN = [claimed = true];
+
 // Where a feature goes: each gives a list of [x, y, lx, ly], the cell and
 // where its light shines from.
 def PLACES = [
@@ -254,6 +266,8 @@ def PLACES = [
   },
   // Two walls behind, floor before.
   corner = nooks([corner = true, claimed = true]),
+  open = nooks(OPEN),
+  about = fun(plan, site, feature) { for cell in bare(plan, site) if rl.steps(..site.last, ..cell) <= feature.reach { cell } },
   // A few cells apart from the way in, in the open where there is some.
   spread = fun(plan, site, feature) {
     var free = for cell in bare(plan, site) if plan.game->itemAt(..cell) == nil and (site.gate == nil or rl.steps(..site.gate, ..cell) > 1) { cell };
@@ -341,6 +355,10 @@ fun sitesOf(plan, blueprint) {
   var off = if blueprint.away or blueprint.aside { [map.start] } else { [] };
   if blueprint.aside { off ..= rl.path(map.cost, ..map.start, ..map.stairs); }
   for at in off { sites = for site in sites if not level.inside(site.room, ..at) { site }; }
+  if blueprint.open {
+    var reach = rl.dijkstra(level.priced(map.cost, map.tiles->cells(level.SECRET_DOOR), 0), [map.start]);
+    sites = for site in sites if site.cells->first(fun(cell) { reach->get(..cell) != math.inf and architect.nook(map, ..cell, OPEN) }) != nil { site };
+  }
   if blueprint.styles != nil { sites = for site in sites if plan.dice->chance(blueprint.styles[site.style] or 0) { site }; }
   return plan.dice->shuffle(sites);
 }
@@ -376,6 +394,7 @@ fun place(plan, site, feature, machine) {
   var spots = for spot in PLACES[feature.where](plan, site, feature) if feature.tile == nil or game->actorAt(..spot[:2]) == nil { spot };
   for spot in spots {
     var at = spot[:2];
+    site.last = at;
     if feature.mark != nil { map->setMark(..at, feature.mark); }
     if feature.tile != nil {
       map->setTile(..at, feature.tile);

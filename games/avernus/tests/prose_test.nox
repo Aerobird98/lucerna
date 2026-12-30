@@ -549,14 +549,28 @@ fun testEveryLineHasATone() {
   assert(tones[0] == "here" and tones[-1] == "ways" and "note" in tones and "thing" in tones, "what is around is not told by what it is of: %(sight)");
   assert(same(table.told->look(), for one in sight { one[0] }), "a look is not the lines of the sight");
   assert(#table.told->sight(false, false) == 0, "what was told is news");
-  table.game->say("message.welcome", [times = 8], "good");
-  table.game->say("message.welcome", [times = 8]);
+  table.game->say("message.welcome", [=], "good");
+  table.game->say("message.welcome");
   var voiced = table.told->voiced();
   assert(voiced[0][1] == "good" and voiced[1][1] == "plain" and voiced[0][0] == voiced[1][0], "a line said has not the tone of its kind: %(voiced)");
   // The view gives each line said with its tone.
   saver.forget();
   var said = for [_, tone] in talked(session.Session(), ["new 3", "bogus", "help", "s"]) { tone };
   for tone in ["title", "here", "note", "ways", "refused", "answer"] { assert(tone in said, "no line was said as %(tone): %(said)"); }
+}
+
+// What is only heard is said with its way, which the screens write over the map: each
+// once, however often it is heard before the player reads.
+fun testWhatIsHeardIsSaidWithItsWay() {
+  var made = room();
+  var table = Table(made);
+  var [x, y] = [made.hero.x, made.hero.y];
+  table.told->heard();
+  for [what, dx, dy] in [["door", 8, 0], ["door", 8, 1], ["splashes", 0, -9], ["door", -8, 0]] {
+    table.known->tell(made, what, nil, [x = x + dx, y = y + dy]);
+  }
+  var lines = table.told->heard();
+  assert(same(lines, ["A door opens to the east.", "A splash to the north.", "A door opens to the west."]), "it is told as %(lines)");
 }
 
 // A door the hero walks into opens, which the screens show and sound:

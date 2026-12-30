@@ -42,7 +42,7 @@ def DEPTHS = rules.levels.depths;
 def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or armour is known.
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.278.0";                    // A game saved by another version is not
+def VERSION = "0.287.0";                    // A game saved by another version is not
 // played again, as the same actions may not do
 // the same there: it goes on from its last copy
 // (saver.carried).
@@ -279,7 +279,7 @@ class Game {
     furnish.furnish(self);
     self->look();
     // (Where they are is told before what there is.)
-    if first { self->say("message.welcome", [times = DEPTHS - depth + 1]); } else { self->say("message.game.descend", [= depth], "part"); }
+    if first { self->say("message.welcome"); } else { self->say("message.game.descend", [= depth], "part"); }
     if architect.MOODS[mood].says != nil { self->say("mood.%(mood).says"); }
     for hero in self.heroes { self->arrive(hero); }
   }
@@ -590,9 +590,26 @@ class Game {
     self->rouse(actor, x, y, rules.terrain.cask.noise, if actor == self.hero { actor });
   }
 
-  // A loud noise at a cell: the monsters within reach of it, but the one who
-  // made it, wake, and come for `whom` if it is of someone; but not one that is
-  // neutral. One rule for a howl, a bell and a barrel that breaks.
+  // The hero comes to know the whole level, by magic or by the light of its
+  // candle.
+  fun map(self, hero) { self->happen("mapped", hero, [cells = self.level->reveal()]); }
+
+  // The hero lights the candle of the level: who stayed there shows it the way, and
+  // the light wakes those who sleep as near as it shines.
+  fun kindle(self, hero, x, y) {
+    var lit = level.TILES[level.LIT_CANDLE];
+    self.level->setTile(x, y, level.LIT_CANDLE);
+    self.level->shine(x, y, lit);
+    self->say("message.candle.lit", [=], "good");
+    self->happen("kindles", hero, [= x, y, depth = self.level.depth]);
+    self->map(hero);
+    self->rouse(hero, x, y, lit.light, hero);
+  }
+
+  // A loud noise at a cell, or a light in the dark: the monsters within reach of
+  // it, but the one who made it, wake, and come for `whom` if it is of someone; but
+  // not one that is neutral. One rule for a howl, a bell, a barrel that breaks and a
+  // candle.
   fun rouse(self, actor, x, y, reach, whom) {
     if actor != self.hero { self->alert(x, y); }
     for monster in self.monsters if monster != actor and monster->alive() and rl.steps(x, y, monster.x, monster.y) <= reach {

@@ -81,6 +81,7 @@ fun place(world) {
     about = about->join(" "),
     says = about,
     stairs = texts.get(if where.depth == where.depths { "sheet.last" } else if where.stairs { "sheet.stairs" } else { "sheet.noStairs" }),
+    candle = texts.get("sheet.candle.%(where.candle)"),
     traps = texts.fill("sheet.traps", [count = where.traps])
   ];
 }
@@ -196,8 +197,8 @@ fun kindLine(one) { texts.sentences([one.name, if one.known { "(%(texts.get("kno
 // What is said of one kind: what it does, if that is known.
 fun kindSays(one) { if one.known { one.about } else { texts.get("known.not") } }
 
-// The end of a game as the world says it ended: `head`, how it ended; `sum`, its
-// numbers; and `story`, its moments (log.nox), each with its `turn`, the actions it had
+// The end of a game as the world says it ended: `head`, how it ended; `candles`, of each
+// level whether its candle burns; `sum`, its numbers; and `story`, its moments (log.nox), each with its `turn`, the actions it had
 // come to (`at`), what was said then, and the kind of that: the first of KINDS it had.
 def KINDS = ["part", "deed", "good", "danger"];
 fun end(world) {
@@ -211,6 +212,7 @@ fun end(world) {
     } else {
       [texts.fill("ending.died", [depth = fact(world, "place").depth]), texts.fill("ending.diedBy", [= killer = end.by, turns])]
     },
+    candles = end.candles,
     sum,
     story = for one in end.story {
       [turn = one.turn, at = one.at, said = texts.sentences(for [text, _] in one.lines { text }), kind = KINDS->first(fun(kind) { kind in (for [_, kind] in one.lines { kind }) })]

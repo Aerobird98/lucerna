@@ -56,6 +56,14 @@ class Open is At {
   }
 }
 
+// Lights the candle of the level (Game.kindle).
+class Kindle is At {
+  fun perform(self, game, actor) {
+    game->kindle(actor, self.x, self.y);
+    return turn.succeed();
+  }
+}
+
 // Unlocks a door with a key, which is used up: a door as any other from
 // then on. (A monster seldom walks into one.)
 class Unlock is At {
@@ -180,16 +188,17 @@ fun wades(game, actor, careful) {
 // What walking into a tile does in place of the step, for all alike: the
 // action, made with the cell. What is in the way of others is what the
 // tile itself says (level.TILES: refuses).
-def INTO = [(level.LOCKED) = Unlock, (level.BARREL) = Smash, (level.CHEST) = Open, (level.LOCKED_CHEST) = Open];
+def INTO = [(level.LOCKED) = Unlock, (level.BARREL) = Smash, (level.CHEST) = Open, (level.LOCKED_CHEST) = Open, (level.CANDLE) = Kindle];
 
-// What only those open that carry things.
+// What only those open that carry things, and what only a hero has a mind to.
 def HANDS = [level.LOCKED, level.CHEST, level.LOCKED_CHEST];
+def HEROIC = [level.CANDLE];
 
 // What a step into a tile is for an actor in place of the step: the
 // action to make with the cell, nil where it is a step or a refusal.
 fun met(actor, tile) {
   // (What asks for hands, a beast that flits into it leaves shut.)
-  if INTO[tile] != nil and (actor.breed.carries or tile not in HANDS) { return INTO[tile]; }
+  if INTO[tile] != nil and (actor.breed.carries or tile not in HANDS) and (actor->heroic() or tile not in HEROIC) { return INTO[tile]; }
   if tile == level.BARRICADE and items.breakerOf(actor) != nil { return Clear; }
   return nil;
 }

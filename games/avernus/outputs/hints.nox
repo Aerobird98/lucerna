@@ -21,6 +21,7 @@ def HINTS = [
   // (One that does no harm runs.)
   calm = fun(world) { #(for one in minded(world, "calm") if one.takes != nil { one }) > 0 },
   rest = fun(world) { hunters(world) == 0 and world.facts.self.hp <= world.facts.self.maxHp / 2 },
+  candle = fun(world) { hunters(world) == 0 and world.facts.place.candle == "out" },
   potion = fun(world) { hunters(world) == 0 and world.facts.pack->first(fun(item) { item.category == "potion" and not item.known }) != nil },
   move = fun(world) { hunters(world) == 0 and world.facts.moves.all->first(fun(one) { not one.known }) != nil }
 ];

@@ -26,7 +26,7 @@ What there is to go to has a number:
 - the creatures in sight (each with its life and what is on it),
 - those only sensed from afar, with telepathy,
 - the things known to lie about,
-- the stairs once known,
+- the stairs and the candle of the level, once known,
 - the doors, chests and altars in sight,
 - the nearest of every other kind of thing in sight that is not everywhere.
 

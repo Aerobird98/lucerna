@@ -1,0 +1,148 @@
+// The candle of a level: where it stands, what comes of lighting it, for whom it
+// burns, and what is told of it.
+import core.actions;
+import core.architect;
+import core.autopilot;
+import core.level;
+import core.play;
+import core.texts;
+import outputs.prose;
+import outputs.saver;
+import outputs.ui;
+import outputs.wording;
+import math;
+import play.session;
+import rl;
+import tests.scene;
+
+// The hero alone in a hall with a candle that is out, so many steps to the east.
+fun hall(steps) {
+  var game = scene.alone(12, true);
+  game.level->setTile(game.hero.x + steps, game.hero.y, level.CANDLE);
+  game->look();
+  return game;
+}
+
+// The hero steps to the east, and all else has its turn.
+fun walk(game) {
+  assert(game->obey("walk", [1, 0, false]), "the hero may not walk");
+  game->step(10, true);
+}
+
+// Every level has one, whatever it is like: one gets to it by no secret door, and all
+// round it, there is a way past it, and someone sleeps there.
+fun testEveryLevelHasOne() {
+  for seed in range(1, 6) {
+    for i, mood in architect.MOODS->keys() {
+      var game = play.unwatched(seed, [= depth = 1 + (seed + i) % 8, mood]);
+      var map = game.level;
+      var where = "seed %(seed), depth %(map.depth), %(mood)";
+      var all = map.tiles->cells(level.CANDLE);
+      assert(#all == 1, "%(where): %(#all) candles");
+      var [x, y] = all[0];
+      var reach = rl.dijkstra(level.priced(map.cost, map.tiles->cells(level.SECRET_DOOR), 0), [map.start]);
+      for [dx, dy] in level.SIDES { assert(reach->get(x + dx, y + dy) != math.inf, "%(where): no way to the %([dx, dy]) of it"); }
+      for room in map.rooms if level.inside(room, x, y) { assert(not level.inside(room, ..map.start), "%(where): it is where the hero starts"); }
+      assert(game.monsters->first(fun(one) { one.asleep and rl.steps(x, y, one.x, one.y) <= 3 }) != nil, "%(where): no one sleeps by it");
+    }
+  }
+}
+
+// Walked into, it burns: the hero knows the level from then on, and those who sleep in
+// its light come for the hero, but no one farther off.
+fun testLightingItShowsTheLevelAndWakes() {
+  var game = hall(1);
+  var hero = game.hero;
+  var near = scene.put(game, "goblin", hero.x + 4, hero.y + 3, true);
+  var far = scene.put(game, "goblin", hero.x + 1, hero.y, true);
+  far.x += level.TILES[level.LIT_CANDLE].light + 1;
+  var x = hero.x;
+  assert(not game.level->known(..game.level.stairs), "the hero knows of the stairs before");
+  walk(game);
+  assert(hero.x == x and game.level->tile(x + 1, hero.y) == level.LIT_CANDLE, "it is not lit");
+  assert("message.candle.lit" in scene.said(game), "nothing is said of it: %(scene.said(game))");
+  assert(#game.level->reveal() == 0, "the level is not all known");
+  assert(not near.asleep and near.target != nil, "who slept by it sleeps on, or does not come");
+  assert(far.asleep, "who is out of its light wakes");
+  walk(game);
+  assert("message.walk.candle" in scene.said(game), "it is lit twice: %(scene.said(game))");
+}
+
+// No monster lights it, though it stumbles into it.
+fun testOnlyAHeroLightsIt() {
+  var game = hall(3);
+  var hero = game.hero;
+  var goblin = scene.put(game, "goblin", hero.x + 2, hero.y);
+  assert(not actions.Walk(1, 0)->perform(game, goblin).ok, "it walks through the candle");
+  assert(game.level->tile(hero.x + 3, hero.y) == level.CANDLE, "a goblin lit it");
+}
+
+// Exploring stops where one comes in sight, and goes on after the map: what it shows
+// is still to be seen.
+fun testExploringGoesOnAfterTheMap() {
+  var game = play.unwatched(3, nil);
+  scene.clear(game);
+  game.level->setTile(game.hero.x + 1, game.hero.y, level.CANDLE);
+  game->look();
+  var explore = autopilot.Explore();
+  explore.known = [=];
+  assert(explore->next(game) == nil and "message.find.thing" in scene.said(game), "it does not stop at a candle: %(scene.said(game))");
+  walk(game);
+  assert(autopilot.Explore()->next(game) != nil, "nothing is left to explore: %(scene.said(game))");
+}
+
+// The hero that plays by itself lights it.
+fun testThePilotLightsIt() {
+  var game = hall(5);
+  for i in range(40) if game.level->tile(game.hero.x + 1, game.hero.y) != level.LIT_CANDLE { game->playOn(); }
+  assert(#game.level.tiles->cells(level.LIT_CANDLE) == 1, "it leaves the candle: %(game.record)");
+}
+
+// It is for the last of the player's heroes who fell on a level so deep and has none
+// yet; for no one, if none did.
+fun testItIsForOneWhoFellThere() {
+  var by = fun(breed) { texts.a(texts.line("monster.%(breed).name")) };
+  var fell = fun(depth, breed) { saver.heard([level = [= depth], tally = [=]], "death", nil, [by = by(breed)]); };
+  fell(2, "goblin");
+  fell(3, "rat");
+  fell(3, "jackal");
+  assert(same([saver.mourned(3), saver.mourned(3), saver.mourned(3), saver.mourned(2)], [by("jackal"), by("rat"), nil, by("goblin")]), "it is for another");
+  // It is said to one who plays, and not of a game played again.
+  fell(1, "goblin");
+  var table = session.Session();
+  table->begin(7);
+  var lights = fun(game) {
+    game.level->setTile(game.hero.x + 1, game.hero.y, level.CANDLE);
+    game->kindle(game.hero, game.hero.x + 1, game.hero.y);
+    return for one in game.log.lines if one.line.key == "message.candle.whose" { texts.say(one.line) };
+  };
+  assert(same(lights(table.game), ["This candle is for the one killed here by a goblin."]), "it is told so: %(texts.say(table.game.log.lines[-1].line))");
+  fell(1, "goblin");
+  assert(#lights(table->watchReplay()) == 0, "a replay takes it from the next");
+  assert(saver.mourned(1) != nil, "no one is left of it for the next game");
+}
+
+// The sheet of a level says how it is with its candle, and the end of a game on which
+// levels one burns: in signs on the screen, and in words.
+fun testItIsToldOf() {
+  var game = scene.alone(6, true);
+  var at = [game.hero.x + 3, game.hero.y];
+  var says = fun(how) {
+    var said = wording.place(scene.seen(game)).candle;
+    assert(said == texts.get("sheet.candle.%(how)"), "a candle that is %(how) is told so: %(said)");
+  };
+  says("none");
+  game.level->setTile(..at, level.CANDLE);
+  game->look();
+  says("out");
+  game->kindle(game.hero, ..at);
+  says("lit");
+  game->count("kindles/hero/3");
+  game.over = true;
+  var world = scene.seen(game);
+  var told = prose.Prose(world)->ending();
+  assert("Candles burn on these levels: 1, 3." in told, "the end is told so: %(told)");
+  scene.desk();
+  scene.settled(fun() { ui.ending(world, [=]); });
+  assert("Candles lit: ≥↔≥↔↔↔↔↔" in scene.written(), "the end shows %(scene.written())");
+}
