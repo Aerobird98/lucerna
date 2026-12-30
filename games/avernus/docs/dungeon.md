@@ -8,9 +8,8 @@
 - **Beasts** that are no one's enemy: bears in caves, boars in mud, vipers in tall grass, crayfish on shores, spiders in cobwebs.
   They keep to their place, and let everyone be who neither wakes them nor comes too near.
   Whoever does has them for an enemy, a monster as well as the hero.
-- **Fish** in deep water, **crows** and **mandrakes** in a ruin, which harm no one and flee from everyone, seen by the hero or not.
+- **Fish** in deep water and **crows** in a ruin, which harm no one and flee from everyone, seen by the hero or not.
   Crows cry as they fly up, so all about there know that someone comes.
-  A mandrake looks like a plant in a pot until it wakes, and its scream frightens whoever is near.
 - **Items** that are not known until tried: potions, scrolls, rings, staffs and wands.
   Weapons and armour have a strength they ask for, an enchantment, and magic of their own.
   The magic is a prefix plain to see or a runic hidden until it works.
@@ -28,7 +27,7 @@
   Stepping stones or a bridge lead over it where there is no other way, and where the way round is long.
 - **Tall grass** in the middle of a meadow, with low grass about it.
   Whoever stands in it is seen only from the next cell, the hero too, unless they strike or burn.
-  A lynx lies in wait there and leaps, and whoever flees runs into it.
+  Vipers lie in wait there, and whoever flees runs into it.
 - **Mud** in caves and ruins, which slows whoever wades in it.
   Whoever it covers leaves no scent and does not burn, until it dries or water washes it off.
   Fire dries it where it touches it, and by and by at the rim it burns beside: cracked floor is left, which slows no one.
@@ -57,6 +56,10 @@
   Each of its levels has a candle, and the second one stands in a treasure, in a lair drawn by hand.
   That is three things on altars, and as one is taken, the others are shut in.
   Halls keep weapons and armour, a ruin potions, a crypt scrolls, and a cave something of everything.
+
+  Some creatures live in a branch and nowhere else.
+  In a ruin a **lynx** lies in the tall grass and leaps at whoever comes by, and hurt it runs back there.
+  A **mandrake** looks like a plant in a pot until it wakes, and then its scream frightens whoever is near.
 
   In a ruin a **basilisk** keeps the treasure, elsewhere a pack asleep.
   Whom it looks at from afar is slowed, and at the next look cannot move.

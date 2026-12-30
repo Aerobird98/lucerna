@@ -25,7 +25,8 @@ import core.texts;
 // it is there: any if left out, and 0 where only a machine has one, or its
 // haunts.
 // haunts: where it lives besides, or instead: a pack for every so many cells of
-// a tile (or of those of it `beside` another), up to the most there may be.
+// a tile (or of those of it `beside` another), up to the most there may be; one
+// `aside` in the side branches alone (route.stop).
 // lives: the tile it is in and never leaves (an eel's deep water), and way: how
 // it goes, if not as all others do (Actor.way).
 // hides: the tile it goes under, where it is not seen and nothing reaches it; it
@@ -67,7 +68,7 @@ def BREEDS = [
     hp = 9, strength = 3, accuracy = 0, defense = 10, damage = [0, 0], speed = turn.NORMAL,
     depth = 3, asleep = 1, sight = 6, darkvision = 6,
     neutral = 3, styles = [ruin = 0], stays = true,
-    haunts = [tile = level.GRASS, every = 60, most = 2],
+    haunts = [tile = level.GRASS, every = 60, most = 2, aside = true],
     carries = true, starts = [["healing", 1]], knows = ["healing"],
     moves = ["scream"]
   ],
@@ -84,7 +85,7 @@ def BREEDS = [
     hp = 18, strength = 12, accuracy = 80, defense = 20, damage = [2, 6], speed = 20,
     depth = 4, asleep = 0.3, sight = 9, darkvision = 9, barred = true,
     flees = true, regen = 8, styles = [ruin = 0], stays = true,
-    haunts = [tile = level.TALL, every = 60, most = 1],
+    haunts = [tile = level.TALL, every = 60, most = 1, aside = true],
     moves = ["lunge"]
   ],
   // It sits in its cobwebs and feels them tear: whoever is caught there is soon
@@ -844,6 +845,7 @@ fun stock(game, breed, deep) {
 // The cells of a level where one that `haunts` a tile may live.
 fun haunted(map, breed) {
   var haunts = breed.haunts;
+  if haunts.aside and map.stop.step == 0 { return []; }
   return for at in map.tiles->cells(haunts.tile) if map->home(breed, ..at) and map->common(..at) and (breed.way == nil or map->open(..at, breed.way)) and
       (haunts.beside == nil or map.tiles->count(..at, 1, haunts.beside) > 0) { at };
 }

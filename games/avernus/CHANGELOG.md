@@ -9,8 +9,8 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 - A basilisk now keeps the treasure at the end of a ruin's side branch, in a lair that it never leaves.
 - Whom it looks at from afar is slowed, and at its next look cannot move, but walls, tall grass and the dark hide you from it.
 - Meadows have tall grass in their middle, and whoever stands in it is seen only from the next cell, a monster as well as you.
-- In a ruin a lynx lies in the tall grass, leaps out at you from two steps away, and runs back there when it is hurt.
-- In a ruin there are mandrakes, plants in a pot until they wake, with a potion of healing about them and a scream that frightens.
+- In the branch a lynx lies in the tall grass, leaps out at you from two steps away, and runs back there when it is hurt.
+- Mandrakes live there too, plants in a pot until they wake, with a potion of healing about them and a scream that frightens.
 - Vipers lie in the tall grass now and no longer under it, so you see one from right beside it.
 - What flees runs into tall grass if there is some near.
 - At the way into a ruin a sign tells who waits at its end.
