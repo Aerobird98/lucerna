@@ -6,6 +6,11 @@ The games to watch are the one that was left and the last few gone by, which the
 `avernus.games` lists them and `avernus.game.N` holds each.
 The menu of the game (Escape) goes back to the title.
 
+The way out is at the bottom, eight stairs down.
+On every level stands a candle for those who stayed there: walk into it to light it.
+You know the whole level then, but its light wakes who sleeps near it.
+It burns for the last of your own heroes that fell there and has none yet, and says what killed that one.
+
 With a controller, a press of the right stick puts a focus on the buttons of the screen.
 The D-pad steps over them, A presses the one in focus and B leaves them.
 
@@ -52,8 +57,8 @@ Every command is a key, a line of the sidebar to click, and a button of a contro
 
 | Key | Command |
 | --- | --- |
-| `p` | Auto: plays by itself until any key or click, which stops it and does no more (`p` again as well). |
-| `space` | Explore: walks to what you have not seen yet, and stops at what it finds. |
+| `p` | The pilot: plays by itself until any key or click, which stops it and does no more (`p` again as well). |
+| `space` | Explore: walks to what you have not seen yet, and stops at all that is worth a look or may harm you. |
 | `g` | To the stairs, or down them. |
 | `r` | Rest: search for secret doors and traps for five turns, then rest until healed or disturbed. |
 | `i` | The pack: use, throw, drop. |
@@ -94,7 +99,8 @@ F5 loads the game's scripts again.
 The game saves itself as it goes and when it is left, and goes on from there the next time.
 One left in an older version goes on too, and its replay begins where it was left.
 
-The end of a game tells its story turn by turn.
+The end of a game shows a row of candles, one for each level, and those you lit burn.
+Under them it tells its story turn by turn.
 A line of it chosen shows the game again from there, and `replay` from its start, at any speed, forward and back.
 A step is one action of the hero (step + and step -).
 A level goes to where the next depth began or this one did (level + and level -).

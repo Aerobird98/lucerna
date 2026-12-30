@@ -213,11 +213,12 @@ class Played {
     var pilot = hero.pilot;
     // The pilot that plays takes care of the hero's things first, and, as
     // curious as the hero is, tries what it does not know, by the
-    // monsters' rules; the others leave the pack to the player.
+    // monsters' rules, once the candle burns: such a thing may take it off
+    // the level. The others leave the pack to the player.
     if pilot.plays {
       var use = choices.choose(hero);
       if use == nil and game->menace() == nil { use = choices.timely(hero); }
-      if use == nil { use = choices.gamble(hero, false, true, game.whims); }
+      if use == nil { use = choices.gamble(hero, false, game.level->mourned(), game.whims); }
       if use != nil { return actions.Use(use, choices.target(hero, use)); }
     }
     var action = pilot->next(game);

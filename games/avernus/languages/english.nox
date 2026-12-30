@@ -51,6 +51,10 @@ def EN = [
     breathe = [it = "{Actor} breathes in the {gas}.", you = "You breathe in the {gas}."],
     bursts = "{Monster} bursts in a cloud of {gas}!",
     chasm = [it = "{Actor} falls into the chasm.", you = "You fall into the chasm!"],
+    candle = [
+      lit = "You light the candle. Whoever stayed here shows you the way.",
+      whose = "This candle is for the one killed here by {by}."
+    ],
     chest = [
       locked = "The chest is locked. Its key must be somewhere on this level.",
       open = [it = "{Actor} opens a chest.", you = "You open the chest. What it kept lies at your feet."],
@@ -242,6 +246,7 @@ def EN = [
     walk = [
       barricade = "A barricade of dry wood is in the way. Fire clears it, or a pickaxe.",
       burdened = "You carry too much to move.",
+      candle = "The candle burns already.",
       caught = "You struggle, but are held fast. Strike whoever has hold of you. Cobwebs give way by themselves.",
       chasm = "There is a chasm in the way.",
       chest = "An open chest is in the way.",
@@ -287,7 +292,7 @@ def EN = [
       swim = [it = "{Actor} dives into the water.", you = "You are swimming."]
     ],
     web = [it = "{Actor} is caught in the cobwebs.", you = "You are caught in the cobwebs!"],
-    welcome = "Welcome! Take the stairs down {times} times to get out."
+    welcome = "Avernus is the gate of the underworld. Many went down and stayed there. Light a candle for them on every level, and get out at the bottom."
   ],
 
   // The kinds of items (items.KINDS): the name, as it stands after "a
@@ -963,6 +968,8 @@ def EN = [
     lockedChest = "a locked chest bound in iron",
     openChest = "an open chest",
     statue = "a statue, worn smooth",
+    candle = "an unlit candle",
+    litCandle = "a burning candle",
     bloodwort = "a bloodwort, its stalk dark red",
     pods = "a pod of bloodwort, ripe to burst",
     gillwort = "a gillwort, its fronds wet",
@@ -1049,7 +1056,7 @@ def EN = [
   // What looking at a monster says (Monster.describe).
   // The sheet of the hero or of a monster (ui.sheet).
   sheet = [
-    hero = "You came down for what lies under Avernus, and the only way out is down.",
+    hero = "You came down for those who stayed here, and the only way out is down.",
     health = "Health {hp}/{most}",
     armour = "Armor {armour}. It turns {aside}% of blows aside.",
     strength = "Strength {strength}",
@@ -1063,6 +1070,11 @@ def EN = [
     stairs = "You know where the stairs down are.",
     noStairs = "You have not found the stairs down yet.",
     last = "There is no level below this one.",
+    candle = [
+      none = "You have not found the candle of this level yet.",
+      out = "The candle of this level is not lit yet.",
+      lit = "The candle of this level burns."
+    ],
     traps = "Traps found: {count}."
   ],
 
@@ -1096,7 +1108,7 @@ def EN = [
   // The commands of the game (layout.COMMANDS): the name on the button, a
   // shorter one where that does not fit, and what the help says of it.
   command = [
-    auto = [label = "auto", about = "plays by itself until you stop it."],
+    auto = [label = "pilot", about = "plays by itself until you stop it."],
     explore = [label = "explore", about = "walks to what you have not seen yet, and stops at what it finds."],
     stairs = [label = "to the stairs", short = "stairs", about = "walks to the stairs, or takes them."],
     rest = [label = "rest", about = "looks for secret doors and traps for five turns, then rests until healed or disturbed."],
@@ -1197,7 +1209,7 @@ def EN = [
     burdened = "Burdened",
     swimming = "Swimming",
     // What the hero that goes on by itself is at (the names of autopilot.nox).
-    pilot = [travelling = "(travelling)", exploring = "(exploring)", running = "(running)", resting = "(resting)", fighting = "(fighting)", auto = "(auto)"]
+    pilot = [travelling = "(travelling)", exploring = "(exploring)", running = "(running)", resting = "(resting)", fighting = "(fighting)", auto = "(pilot)"]
   ],
 
   // The pack and what is done with an item.
@@ -1271,7 +1283,7 @@ def EN = [
     games = "Games ended", won = "Escapes", left = "Given up", deepest = "Deepest depth", killer = "Ended most often by {killer} ({count})",
     kills = "Monsters killed", shots = "Shots loosed", throws = "Things thrown", made = "Moves made", learned = "Moves learned",
     potions = "Potions drunk", scrolls = "Scrolls read", staffs = "Staffs and wands used", meals = "Meals eaten",
-    levels = "Levels entered", secrets = "Secrets found", searches = "Searches", doors = "Vault doors unlocked",
+    levels = "Levels entered", candles = "Candles lit", secrets = "Secrets found", searches = "Searches", doors = "Vault doors unlocked",
     chests = "Chests opened", barrels = "Barrels broken", pods = "Pods burst", traps = "Traps sprung", deeds = "Deeds done"
   ],
 
@@ -1353,6 +1365,7 @@ def EN = [
     howl = "a howl",
     hurt = "a cry of pain",
     kill = "someone collapses",
+    kindles = "a candle flares up",
     learns = "a bright tune",
     life = "a swelling chime",
     miss = "a swish",
@@ -1405,6 +1418,7 @@ def EN = [
     surprise = "Your first blow on a foe you surprise does triple damage.",
     calm = "One that lets you be attacks only if you come near.",
     rest = "Rest after a fight until you heal, for there is no hunger.",
+    candle = "A candle shows the level, but wakes sleepers near it.",
     potion = "Drink an unknown potion only when no one attacks you.",
     move = "See a move often enough and you learn it yourself."
   ],
@@ -1421,6 +1435,7 @@ def EN = [
     cave = "A winding cave.",
     over = [deep = "Open water, {wide} wide and {tall} long.", chasm = "Over a chasm, {wide} wide and {tall} long."],
     scenery = "In sight: {scenery}.",
+    candles = "Candles burn on these levels: {levels}.",
     exit = "a way out",
     heard = "{What} to the {way}.",
     burdened = "a burden",
@@ -1474,7 +1489,7 @@ def EN = [
     short = [n = "n", ne = "ne", e = "e", se = "se", s = "s", sw = "sw", w = "w", nw = "nw"],
     command = [
       walk = "walk", rest = "wait", descend = "descend", drop = "drop", throw = "throw", use = "use", move = "move", slot = "slot",
-      stop = "stop", explore = "explore", auto = "auto", recover = "rest", run = "run", travel = "travel", stairs = "stairs", fight = "fight", act = "act"
+      stop = "stop", explore = "explore", auto = "pilot", recover = "rest", run = "run", travel = "travel", stairs = "stairs", fight = "fight", act = "act"
     ],
     word = [at = "at", on = "on", all = "all"],
     // And what the text view itself is asked (text.nox).

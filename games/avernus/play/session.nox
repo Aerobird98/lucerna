@@ -62,7 +62,10 @@ class Session {
         "cut" { return told->say(if self.replay != nil { "message.game.replayCut" } else { "message.game.cutShort" }); }
         "appears" { self.stood.news = true; }
       }
-      if self.saved and self->own() { saver.heard(told, what, actor, about); }
+      if self.saved and self->own() {
+        saver.heard(told, what, actor, about);
+        if what == "kindles" { self->mourn(told, about.depth); }
+      }
       if self.restoring or (self.replay != nil and self.replay.seek != nil) { return; }
       self.known->tell(told, what, actor, about);
       // A game's first level clears the stage (see sights.nox): the
@@ -106,6 +109,12 @@ class Session {
   fun unwatched(self, seed, start) {
     self->fresh(false);
     return self->take(play.unwatched(seed, start));
+  }
+
+  // The candle lit on a level is for one of the player's own that fell there, if any did.
+  fun mourn(self, game, depth) {
+    var by = saver.mourned(depth);
+    if by != nil { game->say("message.candle.whose", [= by], "good"); }
   }
 
   // Before an action of the hero: what is kept of the course, and of a

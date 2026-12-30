@@ -548,17 +548,6 @@ fun testActDoesWhatIsAtHand() {
   assert(acts()[0] == "descend", "the stairs are not at hand");
 }
 
-// Exploring stops for a chest that comes into view.
-fun testExploringStopsForAChest() {
-  var played = cleared();
-  var game = played.game;
-  var pilot = autopilot.Explore();
-  game->look();
-  pilot->next(game);
-  game.level->setTile(game.hero.x + 3, game.hero.y, level.CHEST);
-  assert(pilot->next(game) == nil and lastSaid(played) == "message.find.thing", "a chest is passed by");
-}
-
 // What cannot be used is not aimed first, and is no use counted.
 fun testAnEmptyStaffIsNotAimed() {
   var played = cleared();

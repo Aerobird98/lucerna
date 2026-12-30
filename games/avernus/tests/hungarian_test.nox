@@ -3,7 +3,9 @@
 import languages.english;
 import languages.hungarian;
 import outputs.looks;
+import outputs.settings;
 import rl;
+import store;
 import play.session;
 import core.items;
 import core.stats;
@@ -171,8 +173,11 @@ fun testWhatIsOverIsSaid() {
   texts.use("en");
 }
 
-// A game played by itself, and what it said: [key, the line] each.
+// A game played by itself, and what it said: [key, the line] each. It is a player's
+// first: what was told or done in one before would not be again.
 fun told(language, seed, rounds) {
+  for file in [settings.FILE, "avernus.deeds", "avernus.record"] { store.remove(file); }
+  settings.renew();
   texts.use(language);
   var current = session.Session();
   var lines = [];

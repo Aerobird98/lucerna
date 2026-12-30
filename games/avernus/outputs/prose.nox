@@ -26,13 +26,13 @@ def NAMED = WAYS->keys();
 // those said wherever the hero knows them to be, "each" for those said
 // one by one while in sight. Of any other kind of tile in sight the
 // nearest is said, but for the PLAIN, which are everywhere, and SCENERY.
-def PLACES = [stairs = "known", door = "each", openDoor = "each", locked = "each", chest = "each", lockedChest = "each", altar = "each", cage = "each"];
+def PLACES = [stairs = "known", candle = "known", door = "each", openDoor = "each", locked = "each", chest = "each", lockedChest = "each", altar = "each", cage = "each"];
 def PLAIN = ["wall", "floor", "secretDoor", "stones", "bridge", "water", "trap"];
 // What nobody goes to, but a machine may be known by (core/machines.nox): it
 // is said with the place the hero is in, each kind once. Each is the text of
 // its name, which begins with its layer and its key there.
 def SCENERY = [
-  "tile.torch", "tile.fungus", "tile.grass", "tile.table", "tile.chair", "tile.statue", "tile.shrub", "tile.broken",
+  "tile.torch", "tile.fungus", "tile.grass", "tile.table", "tile.chair", "tile.statue", "tile.litCandle", "tile.shrub", "tile.broken",
   "tile.openChest", "decor.scorch.name", "decor.cracked.name", "decor.bones.name", "decor.rubble.name", "decor.bed.name", "decor.claws.name",
   "decor.hole.name", "decor.topbasin.name", "decor.glowworms.name"
 ];
@@ -675,7 +675,9 @@ class Prose {
   // breaks into lines to fit is a sentence here.)
   fun ending(self) {
     var end = wording.end(self.world);
-    return [end.head->join(" ")] .. end.sum .. for one in end.story { texts.fill("prose.moment", [turn = one.turn, line = one.said]) };
+    var burning = for i, lit in end.candles if lit { "%(i + 1)" };
+    var candles = if #burning > 0 { [texts.fill("prose.candles", [levels = burning->join(", ")])] } else { [] };
+    return [end.head->join(" ")] .. candles .. end.sum .. for one in end.story { texts.fill("prose.moment", [turn = one.turn, line = one.said]) };
   }
   // The moment of that story that the words of a line name by a turn: how many
   // actions the game had come to by the last one until then. Nil if they name none.

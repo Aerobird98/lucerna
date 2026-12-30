@@ -4,6 +4,30 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.289.0 (2026-12-30)
+
+- The pilot looks for the key of a locked chest, too, and once the candle burns it searches only beside places that no way leads to.
+- It takes what lies on an altar last of all, and there a key first, for the floor may fall in.
+
+## 0.288.0 (2026-12-30)
+
+- Exploring stops at every chest and barrel that comes in sight, and at the first herb of each kind on a level.
+- It stops at danger, too: at fire and harmful gas, at deep water, mud, cobwebs, a chasm, a gas vent and the traces of a beast.
+- It no longer walks past a chest, stairs or a locked door that came in sight together with something else.
+
+## 0.287.0 (2026-12-30)
+
+- On every level stands a great candle for those who stayed down there: walk into it to light it, and you know the whole level.
+- Its light wakes whoever sleeps within nine steps, and a pack always sleeps beside it.
+- A candle burns for the last of your own heroes that fell so deep and has none yet, and it says what killed that one.
+- The end of a game shows a row of candles, one for each level, and those you lit burn.
+- The first words of a game tell what Avernus is and why you go down.
+- The pilot lights the candle of each level before it takes a thing from an altar or tries what it does not know.
+
+## 0.286.0 (2026-12-30)
+
+- What plays by itself is called the pilot, on its button, in the help and in the text view, where it was "auto".
+
 ## 0.285.0 (2026-12-30)
 
 - You hear doors, splashes, shots, traps and other noises from 14 steps off, the fainter the farther, even where you do not see them.

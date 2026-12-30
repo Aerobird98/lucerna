@@ -17,7 +17,6 @@ def POOL_TRIES = rules.levels.poolTries;
 def ISLET = rules.levels.islet;
 def SPAN = rules.levels.span;
 def FORD = rules.levels.ford;
-def ROCK = [level.WALL, level.TORCH, level.SECRET_DOOR];  // What the hero takes for a wall and nothing else.
 
 // The parts of a level (STYLES) whose floor is earth, not slabs: mud lies there.
 def MUDDY = ["cave", "ruin"];
@@ -504,13 +503,13 @@ fun strew(map, dice, taken) {
 fun weather(map) {
   var free = [=];
   var todo = [];
-  for tile in ROCK { todo ..= map.tiles->cells(tile); }
+  for tile in level.ROCK { todo ..= map.tiles->cells(tile); }
   for [x, y] in todo {
     var tile = map->tile(x, y);
     var rocks = STYLES[map->styleAt(x, y)].rocks;
     if rocks == nil or map->mark(x, y) != nil { continue; }
     var holds = for one in level.sides(x, y) if level.opaque(map->tile(..one)) and free[map->index(..one)] == nil { one };
-    if #holds > 1 or (#holds == 1 and map->tile(..holds[0]) not in ROCK) { continue; }
+    if #holds > 1 or (#holds == 1 and map->tile(..holds[0]) not in level.ROCK) { continue; }
     for rock in rocks if tile in level.DECOR[rock.mark].on and not (rock.beside != nil and map.tiles->count(x, y, 1, rock.beside) == 0) {
       map->setMark(x, y, rock.mark);
       free[map->index(x, y)] = true;

@@ -1,7 +1,7 @@
 # Avernus
 
 The example game of [Lucerna](../../README.md), named after the Roman entrance to the underworld: a roguelike of eight levels, after [Brogue](https://sites.google.com/site/broguegame/) and [Hauberk](https://github.com/munificent/hauberk).
-Go down the stairs eight times to get out.
+Many went down there and stayed: light a candle for them on every level, and get out at the bottom, eight stairs down.
 On the screen the game is called Lucerna; Avernus is its name in the repository.
 
 It is a whole game, and it is there to be read.

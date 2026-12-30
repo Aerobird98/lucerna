@@ -325,6 +325,8 @@ def ground(add):
                 ticks and add(named, ticks, lambda t, s=SEEDS[i], a=(step, bool(part)), at=at: built(lambda s: grotto.basin(s, *a), s, at))
     for i in range(4):
         add("tiles/glowworms%d" % (i + 1), ROUND, lambda t, s=i: built(grotto.glowworms, s))
+    for name, burns in (("candle", False), ("litCandle", True)):
+        add("tiles/" + name, ROUND if burns else 1, lambda t, b=burns: built(lamps.great(b)))
     above = ("floor", "chip", "clod", "niche", *IN_WALLS, "water", "deep", "sward", "grass", "lowgrass", "flowers", "bridge", "stones")
     for name, build in tiles.TILES.items():
         if name in above:

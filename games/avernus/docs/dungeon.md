@@ -39,6 +39,9 @@
   A crypt has the most dark rooms, and tombs whose dead get up for the key.
   Caves have nests, vents of swamp gas, hollows full of puffballs, colonies of bats and the dens of bears.
   In a ruin grass burns, wood bars the way, and a floor falls in under whoever takes what is on the altar.
+- **A candle** on every level, for those who stayed there: a machine as well, with a pack asleep about it.
+  It stands in the open, not where the hero starts, and no secret door is before it.
+  A hero who walks into it lights it and knows the whole level, but its light wakes who sleeps near.
 - **Barrels** in the corners of rooms: in the way but seen over, broken open by walking into them, which is loud.
   Most are empty; some keep a thing, a gas or water.
   A bolt of repulsion rolls one away.

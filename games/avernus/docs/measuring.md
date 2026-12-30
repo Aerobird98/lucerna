@@ -76,18 +76,29 @@ Put in `tests/proofs/` here, it is a test that ctest runs.
 ## The pilots
 
 Two pilots play for the hero.
-Explore (`x`) only explores.
-It walks to what has not been seen and stops when something comes into view.
-That may be a thing on the floor, the stairs, a locked door or a monster.
+Explore (`space`) only explores: it walks to what has not been seen.
+It stops at whatever comes in sight that one would have a look at, or be wary of.
 
-Auto (`A`) plays: it fights, keeps out of gas and fire, rests well clear of them, gathers, uses the hero's things and goes down.
+- Everything lying about, chests, barrels, candles, locked doors, stairs and creatures.
+- The first of a kind on a level of herbs, deep water, mud, cobwebs, chasms, vents and the traces of beasts.
+- Fire and harmful gas.
+
+The `find` of a tile says so (`TILES` of `core/level.nox`).
+
+The pilot (`p`) plays: it fights, keeps out of gas and fire, rests well clear of them, gathers, uses the hero's things and goes down.
 It fights more than one enemy from a narrow place, if one is near, and lets those that run away run.
+It lights the candle of a level first of all, for much else may take it down before that.
+So it tries what it does not know only once the candle burns, and leaves altars for last: there the floor may fall in.
 
 Neither goes where a fire will be within twenty turns (`rules.pilot.fire`), such as onto the rest of a burning meadow.
 One on fire keeps off the grass, which it would set alight.
-Nor does either come too near a creature that lets the hero be, but Auto does where nothing else is left.
+Nor does either come too near a creature that lets the hero be, but the pilot does where nothing else is left.
+
+Where something is locked and no key is found, the pilot searches for a hidden door.
+A burning candle shows the whole level, so there it searches only beside what no way leads to.
+Without one it searches at places far from each other.
 
 The hero's curiosity is a number like a monster's (`rules.hero.curiosity`, 0 never does; a potion raises it).
 It says how readily the pilot tries what it does not know.
 It says whether it takes a thing from a vault or a key from an altar.
-It also says how long it searches for a hidden door when the stairs or a key are missing.
+It also says in how many places it searches without a map.
