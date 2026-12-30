@@ -25,6 +25,7 @@ import items
 import kit
 import lairs
 import lamps
+import mouths
 import signs
 import states
 import stone
@@ -230,6 +231,7 @@ def house(add, style):
         "tiles/%s/%s" % (style, name), ticks, lambda t: built(build, seed, sides, damp, style)
     )
     put("chip", tiles.TILES["chip"])
+    put("branch", tiles.seated(mouths.MOUTHS[style]), ticks=ROUND)
     for hue, i in np.ndindex(len(PAVING[style]), 4):
         put("floor%d-%d" % (hue + 1, i + 1), lambda s, h=hue: tiles.floor(s, hue=h), SEEDS[i])
     if style == "crypt":  # what is built into its walls, two cells wide and so in halves

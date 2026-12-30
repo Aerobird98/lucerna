@@ -26,7 +26,7 @@ def NAMED = WAYS->keys();
 // those said wherever the hero knows them to be, "each" for those said
 // one by one while in sight. Of any other kind of tile in sight the
 // nearest is said, but for the PLAIN, which are everywhere, and SCENERY.
-def PLACES = [stairs = "known", candle = "known", door = "each", openDoor = "each", locked = "each", chest = "each", lockedChest = "each", altar = "each", cage = "each"];
+def PLACES = [stairs = "known", branch = "known", candle = "known", door = "each", openDoor = "each", locked = "each", chest = "each", lockedChest = "each", altar = "each", cage = "each"];
 def PLAIN = ["wall", "floor", "secretDoor", "stones", "bridge", "water", "trap"];
 // What nobody goes to, but a machine may be known by (core/machines.nox): it
 // is said with the place the hero is in, each kind once. Each is the text of
@@ -256,6 +256,9 @@ class Prose {
   // The hero of the world, or nil.
   fun hero(self) { self.world.things->first(fun(thing) { thing.kind == "hero" }) }
 
+  // What a tile is called here, a line (Level.called).
+  fun tile(self, key) { texts.line("tile.%(key)", [style = self.world.facts.place.opens]) }
+
   // The places the hero knows that a look numbers: each [x, y, key,
   // name], the key what it is known again by and the name a line. Those
   // said one by one come row by row; then of every other kind of thing in
@@ -277,7 +280,7 @@ class Prose {
         if key == nil { continue; }
         var sees = seen->get(x, y) == 1;
         if PLACES[key] == "known" or (sees and PLACES[key] == "each") {
-          found->push([= x, y, key = "at %(x) %(y)", name = texts.line("tile.%(key)")]);
+          found->push([= x, y, key = "at %(x) %(y)", name = self->tile(key)]);
         } else if sees and PLACES[key] == nil and not (key in PLAIN or "tile.%(key)" in SCENERY) {
           kind("tile.%(key)", x, y);
         }
@@ -394,7 +397,7 @@ class Prose {
       var key = "at %(x) %(y)";
       // (A door in sight has a place already.)
       if all->first(fun(one) { one.key == key }) != nil { continue; }
-      all->push([= thing = [= x, y], key, name = texts.line(if PLACES[kind] == nil { "prose.exit" } else { "tile.%(kind)" })]);
+      all->push([= thing = [= x, y], key, name = if PLACES[kind] == nil { texts.line("prose.exit") } else { self->tile(kind) }]);
     }
     return all;
   }
@@ -481,7 +484,7 @@ class Prose {
   }
 
   // Where the hero is and what it knows of around it, as it is to be
-  // told: how deep and how it is (`here`), what else there is to say of
+  // told: on which level (`at`) and how it is (`here`), what else there is to say of
   // it and the place (`notes`), what there is to go to, each with its number (`named`: as
   // in `nameable`, with its line, whether it moves, and how far it is),
   // and how far each way is free (`ways`). Nil with no hero.
@@ -502,8 +505,8 @@ class Prose {
     var below = for one in all if under(one) { texts.words(texts.line("prose.under", [name = one.name])) };
     var reaches = self->reaches(hero);
     return [
-      depth = place.depth,
-      here = texts.fill("prose.here", [depth = place.depth, depths = place.depths, hp = hero.hp, maxHp = hero.maxHp]),
+      at = place.at,
+      here = texts.fill("prose.here", [title = place.title, hp = hero.hp, maxHp = hero.maxHp]),
       notes = self->notes(hero) .. (for line in below { [= key = line, line] }),
       // The creatures in sight first, then the rest, each by its number.
       named = (for one in named if one.moves { one }) .. (for one in named if not one.moves { one }),
@@ -536,7 +539,7 @@ class Prose {
     var had = [=];
     for one in if was == nil { [] } else { was.named } { had[one.key] = one; }
     var here = for one in now.named { one.key };
-    for one in if was == nil or was.depth != now.depth { [] } else { was.named } if one.moves and one.key not in here { lines->push([self->numbered(one, texts.get("prose.gone")), "thing"]); }
+    for one in if was == nil or was.at != now.at { [] } else { was.named } if one.moves and one.key not in here { lines->push([self->numbered(one, texts.get("prose.gone")), "thing"]); }
     var still = (for one in now.named if not one.moves { one.steps })->sort();
     var reach = if whole and not all and #still > NEAR { still[NEAR - 1] };
     var far = 0;
@@ -609,7 +612,7 @@ class Prose {
     if self->hero() == nil { return [texts.get("prose.nobody")]; }
     var where = wording.place(w);
     var conditions = for condition in wording.fact(w, "self").conditions { wording.explained(condition) };
-    return [where.depth, where.about, where.stairs, where.traps] .. wording.hero(w) .. conditions .. (if wording.ready(w) == nil { [] } else { [wording.ready(w)] });
+    return [where.title, where.about] .. where.known .. wording.hero(w) .. conditions .. (if wording.ready(w) == nil { [] } else { [wording.ready(w)] });
   }
 
   // What a creature in sight at a cell is, how it fares and what is on it, or nil with none
@@ -675,8 +678,10 @@ class Prose {
   // breaks into lines to fit is a sentence here.)
   fun ending(self) {
     var end = wording.end(self.world);
-    var burning = for i, lit in end.candles if lit { "%(i + 1)" };
+    var burning = for i, lit in end.candles.main if lit { "%(i + 1)" };
     var candles = if #burning > 0 { [texts.fill("prose.candles", [levels = burning->join(", ")])] } else { [] };
+    var aside = end.candles.aside;
+    if #aside > 0 { candles->push(texts.fill("prose.candlesAside", [count = #(for lit in aside if lit { lit }), of = #aside])); }
     return [end.head->join(" ")] .. candles .. end.sum .. for one in end.story { texts.fill("prose.moment", [turn = one.turn, line = one.said]) };
   }
   // The moment of that story that the words of a line name by a turn: how many

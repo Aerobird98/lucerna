@@ -5,6 +5,7 @@ import core.furnish;
 import core.level;
 import core.monsters;
 import core.play;
+import core.route;
 import tests.scene;
 import math;
 import rl;
@@ -13,9 +14,12 @@ import core.rules;
 
 fun made(seed, depth) {
   var dice = rl.rng(seed);
-  var mood = architect.moodFor(dice, depth, depth == rules.levels.depths, nil);
-  return architect.build(depth, rules.levels.width, rules.levels.height, dice, depth == rules.levels.depths, mood);
+  var stop = route.stop([=], depth);
+  return architect.build(stop, rules.levels.width, rules.levels.height, dice, architect.moodFor(dice, stop, nil));
 }
+
+// One of a mood.
+fun of(depth, seed, mood) { architect.build(route.stop([=], depth), rules.levels.width, rules.levels.height, rl.rng(seed), mood) }
 
 // The tiles of a level as one text, to compare.
 fun drawn(built) {
@@ -53,7 +57,7 @@ fun testTheStairsCanBeReached() {
 // one; one that is a cave from end to end is of one quarter.
 fun testEveryQuarterOfALevelHasAStyleOfItsOwn() {
   for seed in range(1, 6) {
-    var built = architect.build(3, rules.levels.width, rules.levels.height, rl.rng(seed), false, "plain");
+    var built = of(3, seed, "plain");
     var ground = 0;
     for i, key in built.quarters {
       var cells = built.quarter->cells(i);
@@ -67,7 +71,7 @@ fun testEveryQuarterOfALevelHasAStyleOfItsOwn() {
       assert(built->styleAt(..middle) == room.style, "seed %(seed): %(room) stands in %(built->styleAt(..middle))");
     }
   }
-  var hollow = architect.build(3, rules.levels.width, rules.levels.height, rl.rng(1), false, "hollow");
+  var hollow = of(3, 1, "hollow");
   assert(#hollow.quarters == 1 and hollow->styleAt(5, 5) == "cave" and hollow->styleAt(hollow.width - 5, 5) == "cave");
 }
 
@@ -98,7 +102,7 @@ fun testRoomsOfAStyleAreFoundThere() {
   var found = [=];
   for seed in range(1, 13) {
     for mood in ["plain", "hollow"] {
-      var built = architect.build(4, rules.levels.width, rules.levels.height, rl.rng(seed), false, mood);
+      var built = of(4, seed, mood);
       for room in built.rooms if room.name != nil {
         assert(own[room.name] == room.style or (own[room.name] == nil and room.style != "cave"), "seed %(seed): the %(room.name) in a %(room.style)");
         if own[room.name] != nil { found["%(mood) %(room.style)"] = true; }
@@ -116,7 +120,7 @@ fun testFordsAndBridgesLeadEverywhere() {
     var under = 0;
     var over = 0;
     for seed in range(1, 7) {
-      var built = architect.build(5, rules.levels.width, rules.levels.height, rl.rng(seed), false, mood);
+      var built = of(5, seed, mood);
       var cells = #built.tiles->cells(pool.tile);
       under += cells;
       over += #built.tiles->cells(pool.crossing);
@@ -243,7 +247,7 @@ fun testRocksThatStandFreeHaveWeathered() {
   ];
   var tiles = [("#") = level.WALL, (".") = level.FLOOR, T = level.TORCH, ("+") = level.DOOR, s = level.SECRET_DOOR, ("\"") = level.GRASS];
   for style in architect.STYLES->keys() {
-    var map = level.Level(1, #rows[0], #rows, "");
+    var map = level.Level(route.stop([=], 1), #rows[0], #rows, "");
     map->dug(rl.field(map.width, map.height, level.WALL), []);
     map.quarters = [style];
     map.quarter = rl.field(map.width, map.height);

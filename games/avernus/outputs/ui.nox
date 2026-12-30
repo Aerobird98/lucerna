@@ -320,8 +320,8 @@ fun sheet(world, menu, at) {
   if who == nil {
     // The level: where it is, what it is like, and what is known of it.
     var where = wording.place(world);
-    title = where.depth;
-    lines = [[where.about, palette.grey2], ["", nil], [where.stairs, palette.grey4], [where.candle, palette.grey4], [where.traps, palette.grey4]];
+    title = where.title;
+    lines = [[where.about, palette.grey2], ["", nil]] .. for line in where.known { [line, palette.grey4] };
   } else if who == "hero" {
     var hero = wording.fact(world, "self");
     title = texts.get("side.you");
@@ -344,7 +344,8 @@ fun sheet(world, menu, at) {
 
 // The end of a game, won or lost, as the world says it ended: as low as it can stand
 // down the middle of the map, on what is under that, with the place it ended at above it.
-// Under how it ended stand the candles, one of each level: those burn that the hero lit.
+// Under how it ended stand the candles, one of each level of the main way, and after them
+// those of the side branches: those burn that the hero lit.
 // What to do next is no part of it, but stands in the place of the commands. Its story is
 // a line for each moment, after the turn that was: one chosen (MOMENT and the actions the
 // game had come to) shows the game again from there.
@@ -361,7 +362,8 @@ fun ending(world, menu) {
     lines->push([one.said, side.TONES[one.kind or "plain"][1], "%(MOMENT)%(one.at)", turn]);
   }
   var head = for line in end.head { [line, palette.white] };
-  var candles = (for lit in end.candles { looks.TILES[if lit { "litCandle" } else { "candle" }][0] })->join();
+  var signs = fun(candles) { (for lit in candles { looks.TILES[if lit { "litCandle" } else { "candle" }][0] })->join() };
+  var candles = (for one in [end.candles.main, end.candles.aside] if #one > 0 { signs(one) })->join(" ");
   head->push([texts.fill("numbers.line", [name = texts.get("numbers.candles"), count = candles]), palette.gold4]);
   widgets.box([top = under, most = widgets.READ, under = head], lines, menu, false, [= top, left = frame.sidebar, width = frame.width, height = under - top]);
 }

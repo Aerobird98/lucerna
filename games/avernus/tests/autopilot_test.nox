@@ -287,7 +287,7 @@ fun testTheRimOfTheLevelHidesNothing() {
 
 // As if nothing of a level had been seen yet.
 fun forget(map) {
-  var anew = level.Level(map.depth, map.width, map.height, map.mood);
+  var anew = level.Level(map.stop, map.width, map.height, map.mood);
   for what in ["remembered", "unknown", "knownCost"] { map[what] = anew[what]; }
 }
 
@@ -682,7 +682,8 @@ fun testExploringGoesNotToAndFro() {
       game->look();
       game->obey("explore", []);
       var way = [];
-      for i in range(20) {
+      // (Something beyond the hall may stop it.)
+      for i in range(20) if hero.pilot != nil {
         var was = [hero.x, hero.y];
         game->step(rules.pace.step, true);
         way->push([hero.x - was[0], hero.y - was[1]]);
@@ -749,13 +750,14 @@ fun testAMonsterGoesRoundACornerToAChest() {
 }
 
 // A game with nothing in the rock but a passage from x 5 on, so many cells
-// long, that the hero stands in, and no one in it.
+// long, that the hero stands in and knows nothing of, and no one in it.
 fun passage(cells) {
   var game = play.unwatched(5, nil);
   var map = game.level;
   scene.clear(game);
   for y in range(map.height) { for x in range(map.width) { map->setTile(x, y, if y == 5 and 5 <= x < 5 + cells { level.FLOOR } else { level.WALL }); } }
   game.hero.y = 5;
+  forget(map);
   return game;
 }
 

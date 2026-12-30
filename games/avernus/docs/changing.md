@@ -29,6 +29,9 @@ Any of them can be left out.
 They are the same dungeon every time, a deeper level to start on, things in the pack and moves the hero knows from the first.
 The things are keys of `items.KINDS`, the moves keys of `moves.MOVES`.
 A `"mood"` (a key of `architect.MOODS`) sets what the first level is like.
+
+A `"branch"` (a key of `architect.STYLES`) has a side branch of that style open there.
+With `"step"` 1 or 2 the game starts on a level of that branch instead.
 A game begun so is saved and played again like any other.
 
 ## Texts
@@ -38,8 +41,8 @@ The code names a text by its path and gives the values that go into it.
 The sentence stands in the file, with a `{name}` where a value goes:
 
 ```nox
-texts.get("pack.title")                                // "Your pack"
-    texts.fill("side.depth", [depth = 3, depths = 8])  // "Depth 3 of 8"
+texts.get("pack.title")                                      // "Your pack"
+    texts.fill("route.main.title", [depth = 3, depths = 8])  // "Depth 3 of 8"
 ```
 
 The texts are grouped by what they belong to:

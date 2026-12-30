@@ -38,11 +38,16 @@ CANDLES = ((-5, 2, 4), (-3, 1, 8), (0, 2, 6), (0, 0, 3), (2, 1, 10), (5, 2, 5)) 
 
 
 def candles(put, fire, tick):
-    """The crypt's: candles that ran down over one another, and the small lights on them."""
+    """The crypt's: candles that ran down over one another."""
     for u, d in np.ndindex(14, 4):
         if abs(u - 6.5) < 6 - 1.2 * (d == 0) and h(u, d, 5) > -0.35:
             put(u - 6, d, 0, 2.7 + 0.4 * h(u // 2, d, 9), "bone")
-    for k, (u, d, high) in enumerate(CANDLES):
+    burning(put, tick, CANDLES)
+
+
+def burning(put, tick, those):
+    """Candles as CANDLES has them, with wax that ran down them, and the small lights on them."""
+    for k, (u, d, high) in enumerate(those):
         for a, b, z in np.ndindex(2, 2, high):
             put(u + a, d + b, z, 2.6 + 0.8 * z / high, "bone")
         if h(k, 1, 3) > -0.2:
@@ -99,8 +104,7 @@ def lit(place):
             flames.tongue(heat, x, y, foot + z, high, wide, tiles.FRAME, phase, 0.9, False)
 
         LIGHTS[tiles.CTX.style](put, fire, tiles.FRAME)
-        for (x, y, z), v in heat.items():
-            t.put(x, y, G + z, flames.colour(v)[1], flames.colour(v)[0], 0, True)
+        t.burn(heat)
         return t
 
     return f
@@ -154,8 +158,7 @@ def great(burns):
                 t.put(MIDDLE - 0.5 + a * 0.5 + (z == 5), MIDDLE - 0.5 - a * 0.5 - (z == 5), G + HIGH - 2 + z, 0.3, "soot", 0)
         if burns:
             flames.tongue(heat, MIDDLE, MIDDLE, HIGH + 2, 12 + HIGHER[tiles.FRAME % 4], 2.1, tiles.FRAME, 0.2, 0.6, False, 0.22)
-        for (x, y, z), v in heat.items():
-            t.put(x, y, G + z, flames.colour(v)[1], flames.colour(v)[0], 0, True)
+        t.burn(heat)
         return t
 
     return f

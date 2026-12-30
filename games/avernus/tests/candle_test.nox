@@ -6,6 +6,7 @@ import core.autopilot;
 import core.items;
 import core.level;
 import core.play;
+import core.route;
 import core.texts;
 import outputs.prose;
 import outputs.saver;
@@ -105,7 +106,7 @@ fun testThePilotLightsIt() {
 // yet; for no one, if none did.
 fun testItIsForOneWhoFellThere() {
   var by = fun(breed) { texts.a(texts.line("monster.%(breed).name")) };
-  var fell = fun(depth, breed) { saver.heard([level = [= depth], tally = [=]], "death", nil, [by = by(breed)]); };
+  var fell = fun(depth, breed) { saver.heard([level = [stop = route.stop([=], depth)], tally = [=]], "death", nil, [by = by(breed)]); };
   fell(2, "goblin");
   fell(3, "rat");
   fell(3, "jackal");
@@ -131,8 +132,8 @@ fun testItIsToldOf() {
   var game = scene.alone(6, true);
   var at = [game.hero.x + 3, game.hero.y];
   var says = fun(how) {
-    var said = wording.place(scene.seen(game)).candle;
-    assert(said == texts.get("sheet.candle.%(how)"), "a candle that is %(how) is told so: %(said)");
+    var said = wording.place(scene.seen(game)).known;
+    assert(texts.get("sheet.candle.%(how)") in said, "a candle that is %(how) is told so: %(said)");
   };
   says("none");
   game.level->setTile(..at, level.CANDLE);

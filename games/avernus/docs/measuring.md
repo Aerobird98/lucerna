@@ -79,7 +79,7 @@ Two pilots play for the hero.
 Explore (`space`) only explores: it walks to what has not been seen.
 It stops at whatever comes in sight that one would have a look at, or be wary of.
 
-- Everything lying about, chests, barrels, candles, locked doors, stairs and creatures.
+- Everything lying about, chests, barrels, candles, locked doors, creatures, the stairs and the way into a side branch.
 - The first of a kind on a level of herbs, deep water, mud, cobwebs, chasms, vents and the traces of beasts.
 - Fire and harmful gas.
 
@@ -89,6 +89,7 @@ The pilot (`p`) plays: it fights, keeps out of gas and fire, rests well clear of
 It fights more than one enemy from a narrow place, if one is near, and lets those that run away run.
 It lights the candle of a level first of all, for much else may take it down before that.
 So it tries what it does not know only once the candle burns, and leaves altars for last: there the floor may fall in.
+When all is done it goes down, and into a side branch if it knows the way into one.
 
 Neither goes where a fire will be within twenty turns (`rules.pilot.fire`), such as onto the rest of a burning meadow.
 One on fire keeps off the grass, which it would set alight.

@@ -84,6 +84,12 @@ class Tile:
                         continue
                     self.put(x, y, G + z, tone(x, y, z) if callable(tone) else tone, fam, jitter)
 
+    def burn(self, heat):
+        """The fire that flames.tongue made, z from the floor."""
+        for (x, y, z), v in heat.items():
+            fam, tone = flames.colour(v)
+            self.put(x, y, G + z, tone, fam, 0, True)
+
 
 def front(x, y):
     """0 at the far corner, 1 at the corner nearest the camera: tops are graded by it."""
@@ -1651,9 +1657,7 @@ def trap(seed=0, fam="rust", tone=2.2, holds="fire"):
         heat = {}
         for cx, cy, hgt, r in ((13, 15, 10, 2.3), (19, 19, 7, 1.8)):
             flames.tongue(heat, cx, cy, 0, hgt + (0, 1, 0, -1)[FRAME % 4], r, FRAME % 4, 0.3 * (cx > 15), 0.8, False)
-        for (x, y, z), v in heat.items():
-            f_, tn = flames.colour(v)
-            t.put(x, y, G + z, tn, f_, 0, True)
+        t.burn(heat)
     elif holds == "billow":
         lump(15, 15, 3, 4)
         lump(20, 19, 2 + b % 2, 3, 0.3)

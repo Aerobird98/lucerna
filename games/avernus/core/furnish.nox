@@ -13,16 +13,17 @@ import core.rules;
 // Whether an item may be laid on a cell: bare floor, nothing on it.
 fun bare(game, x, y) { game.level->tile(x, y) == level.FLOOR and game->itemAt(x, y) == nil }
 
-// Whoever went down ahead of the hero is here, awake, in a room of their
+// Whoever went down to here ahead of the hero is awake, in a room of their
 // own choosing.
 fun receive(game) {
-  for monster in game.exiles {
+  var here = fun(one) { same(one.below, [game.level.stop.home, game.level.stop.step]) };
+  for monster in game.exiles if here(monster) {
     var at = chance.tried(rules.levels.spawnTries * 4, fun() { game.level->anywhere(game.dice) }, fun(at) { game->vacant(..at) and game.level->common(..at) });
     if at == nil { continue; }
     monster->come(..at);
     game->add(monster);
   }
-  game.exiles = [];
+  game.exiles = for one in game.exiles if not here(one) { one };
 }
 
 // Lays an item somewhere in a room, wherever the floor is bare.

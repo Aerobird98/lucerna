@@ -36,7 +36,7 @@ ROOT = os.path.dirname(os.path.dirname(GAME))
 
 def summary(root, jobs, word):
     ends, killers, tally = collections.Counter(), collections.Counter(), collections.Counter()
-    depths, games, turns, lines, gave = {}, 0, 0, [], []
+    levels, games, turns, lines, gave = {}, 0, 0, [], []
     for i in range(jobs):
         path = os.path.join(root, "s%d" % i, "avernus.report")
         if not os.path.exists(path):
@@ -48,15 +48,15 @@ def summary(root, jobs, word):
         ends.update(report["ends"])
         killers.update(report["killers"])
         tally.update(report["tally"])
-        for depth in report["depths"]:
-            at = depths.setdefault(depth["depth"], [0, 0])
-            at[0] += depth["reached"]
-            at[1] += depth["died"]
+        for level in report["levels"]:
+            at = levels.setdefault(level["at"], [0, 0])
+            at[0] += level["reached"]
+            at[1] += level["died"]
         for game in report.get("each", []):
             if game["end"] == "given up":
-                gave.append("gave up: seed %s depth %s %s" % (game["seed"], game["depth"], game["by"]))
+                gave.append("gave up: seed %s level %s %s" % (game["seed"], game["at"], game["by"]))
     lines.append("games %d turns %d %s" % (games, round(turns / max(1, games)), dict(sorted(ends.items()))))
-    lines.append("depth reached/died: " + " ".join("%s:%d/%d" % (d, v[0], v[1]) for d, v in sorted(depths.items())))
+    lines.append("level reached/died: " + " ".join("%s:%d/%d" % (d, v[0], v[1]) for d, v in sorted(levels.items())))
     lines.append("killers %s" % dict(sorted(killers.items(), key=lambda pair: (-pair[1], pair[0]))))
     lines += sorted(gave)
     extra = []

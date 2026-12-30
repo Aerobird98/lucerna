@@ -7,6 +7,8 @@ import core.items;
 import core.level;
 import core.monsters;
 import core.moves;
+import core.route;
+import core.rules;
 import core.stats;
 import core.texts;
 import outputs.lately;
@@ -489,12 +491,14 @@ fun testAMonsterIsNamedWhole() {
   texts.use(texts.LANGUAGES[0]);
 }
 
-// The depth stands in one row, in every language and however narrow the column.
-fun testTheDepthIsOneRow() {
+// What a level is called stands in one row, in every language and however narrow the column.
+fun testTheNameOfALevelIsOneRow() {
   for language in texts.LANGUAGES {
     texts.use(language);
-    var row = texts.fill("side.depth", [depth = 8, depths = 8]);
-    assert(texts.wide(row) <= layout.INPUTS.finger.wide.side[0] - 2, "%(language): %(row)");
+    for stop in [route.stop([=], rules.levels.depths), route.stop([(7) = "crypt"], 7, rules.levels.branch)] {
+      var row = texts.say(route.title(stop));
+      assert(texts.wide(row) <= layout.INPUTS.finger.wide.side[0] - 2, "%(language): %(row)");
+    }
   }
   texts.use("en");
 }

@@ -20,7 +20,7 @@ The content and the rules know the names only, so another view of the game would
 `TILES` in `core/level.nox` holds all the rules have to say of a tile (its name, whether it blocks, burns or shines).
 So a new tile is one line there and one in `outputs/looks.nox`.
 
-The herbs, the glowing fungus, the locked chest and two icons are our own signs, for the font has none.
+Some signs are our own, for the font has none: the herbs, the glowing fungus, the locked chest, ways into branches, and two icons.
 The pods of a herb have its colour.
 
 The hero and the monsters stay the characters they are, as roguelikes have them.

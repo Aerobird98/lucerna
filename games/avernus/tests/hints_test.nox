@@ -27,11 +27,16 @@ def SCENES = [
   calm = [fun(game, hero) { scene.put(game, "boar", hero.x + 5, hero.y); }, fun(game, hero) { scene.put(game, "crows", hero.x + 5, hero.y); }],
   rest = [fun(game, hero) { hero.hp = 12; }, fun(game, hero) { hero.hp = 13; }],
   candle = [fun(game, hero) { game.level->setTile(hero.x + 2, hero.y, level.CANDLE); }, fun(game, hero) { game.level->setTile(hero.x + 2, hero.y, level.LIT_CANDLE); }],
+  branch = [fun(game, hero) { opens(game, [hero.x + 2, hero.y]); }, fun(game, hero) { opens(game, nil); }],
   potion = [fun(game, hero) { hero.backpack->push(items.Item("healing")); }, fun(game, hero) { hero.backpack->push(items.Item("mapping")); }],
   move = [fun(game, hero) { hero.watched.lunge = 1; }, fun(game, hero) { hero.moves->push("lunge"); }]
 ];
+fun opens(game, at) {
+  game.level.branch = at;
+  if at != nil { game.level->setTile(..at, level.BRANCH); }
+}
 fun hunted(game, hero, dx = 3) { scene.put(game, "goblin", hero.x + dx, hero.y)->spot(game, hero); }
-def LATER = ["rest", "candle", "potion", "move"];  // Those that wait for the end of a fight.
+def LATER = ["rest", "candle", "branch", "potion", "move"];  // Those that wait for the end of a fight.
 
 fun testEachIsToldWhenItIsOfUse() {
   assert(same(SCENES->keys(), hints.HINTS->keys()), "a hint has no scene");

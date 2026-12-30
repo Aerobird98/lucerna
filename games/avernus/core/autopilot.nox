@@ -121,8 +121,9 @@ fun explore(pilot, game, gather, cost) {
     for cell in opened { goals->set(..cell, 0); }
   }
   for i, machine in map.machines if machine.vault and not machine.chosen {
-    for cell in machine.cells { goals->set(..cell, math.inf); }
-    if gather and hero.curiosity > 0 and map->tile(..machine.gate) != level.LOCKED {
+    var gate = machine.gate;
+    if gate != nil { for cell in machine.cells { goals->set(..cell, math.inf); } }
+    if gather and hero.curiosity > 0 and (gate == nil or map->tile(..gate) != level.LOCKED) {
       var offered = for item in game.items if item.vault == i + 1 and item.seen and items.canCarry(hero, item) { item };
       var prize = choices.prize(hero, offered);
       if prize != nil {
@@ -153,7 +154,7 @@ fun finds(game) {
   var found = [=];
   for item in game.items if item.seen { found[item] = texts.line("message.find.thing", [what = item->named(game.lore)]); }
   var add = fun(kind, name, at) { found[if kind.find == "each" { "%(at)" } else { kind.key }] = texts.line("message.find.thing", [what = name]); };
-  for tile, kind in level.TILES if kind.find != nil { for at in map.tiles->cells(tile) if map->seen(..at) { add(kind, texts.line("tile.%(kind.key)"), at); } }
+  for tile, kind in level.TILES if kind.find != nil { for at in map.tiles->cells(tile) if map->seen(..at) { add(kind, map->called(tile), at); } }
   for i, _ in map.marks {
     var at = map->cell(i);
     var mark = map->mark(..at);
@@ -238,7 +239,7 @@ class Run is Pilot {
     var ahead = map->tile(x, y);
     if self.steps > 0 and (ahead == nil or (not level.TILES[ahead].run and ahead != map->tile(hero.x, hero.y))) { return nil; }
     if harmAhead(game, x, y) { return nil; }
-    self.there = ahead == level.STAIRS or game->itemAt(x, y) != nil;
+    self.there = level.down(ahead) or game->itemAt(x, y) != nil;
     self.steps += 1;
     return careful(self.dx, self.dy);
   }
@@ -718,12 +719,16 @@ fun burn(auto, game, cost) {
 
 fun wander(auto, game, cost) { explore(auto, game, true, cost) }
 
+// Down: the curious by a side branch, where they know of one, for what there is to light
+// and to have in it; and all by the stairs.
 fun descend(auto, game, cost) {
   var hero = game.hero;
-  var stairs = game.level.stairs;
-  if not game.level->known(..stairs) { return nil; }
-  if hero->at(stairs) { return actions.Descend(); }
-  return toward(cost, hero, ..stairs);
+  var map = game.level;
+  for way in map->downs()->reverse() if map->known(..way) and (way == map.stairs or hero.curiosity > 0) {
+    var next = if hero->at(way) { actions.Descend() } else { toward(cost, hero, ..way) };
+    if next != nil { return next; }
+  }
+  return nil;
 }
 
 // What is left lies past one that lets it be (caution.grounds): there is no

@@ -35,14 +35,14 @@ def NOTES = [
   throw = LOOSED,
   shoot = LOOSED,
   wounded = [who = "hero", takes = fun(game, actor, about, noted) {
-    noted.hurtAt = game.level.depth;
+    game.entered[-1].hurt = true;
     if actor.hp > 0 { noted.lowest = math.min(noted.lowest or actor.hp, actor.hp); }
   }],
   makes = [who = "hero", takes = fun(game, actor, about, noted) { noted.made = game.hero.turns; }],
   stepped = [who = "enemy", takes = fun(game, actor, about, noted) { if senses.sees(game, actor) { noted.sprang = game.hero.turns; } }],
   reflects = [who = "hero", takes = fun(game, actor, about, noted) { noted.mirrored = about.caster; }],
   shatter = [by = "hero", takes = fun(game, actor, about, noted) { noted.shattered = game.hero.turns; }],
-  notices = [takes = fun(game, actor, about, noted) { noted.noticedAt = game.level.depth; }],
+  notices = [takes = fun(game, actor, about, noted) { game.entered[-1].noticed = true; }],
   steals = [takes = fun(game, actor, about, noted) { if about.target == game.hero { noted.thief = actor; } }]
 ];
 
@@ -62,6 +62,11 @@ fun learned(game, category) {
 def LATELY = 20;
 fun lately(game, turn) { turn != nil and game.hero.turns - turn <= LATELY }
 
+// Whether the hero has just left a level so deep that it is worth telling of, with nothing of
+// a kind noted there.
+def TOLD = 3;
+fun passed(game, kind) { game.entered[-2].stop.depth >= TOLD and not game.entered[-2][kind] }
+
 // on: the event it is done at (events.nox).
 // who, by: whom that must be about and who must have done it, if not just
 //   anyone (keys of WHO); when: whether what else it takes was so.
@@ -70,10 +75,10 @@ fun lately(game, turn) { turn != nil and game.hero.turns - turn <= LATELY }
 //   many different ones.
 def DEEDS = [
   // (The stairs are told of on the level they lead to.)
-  halfway = [on = "stairs", when = fun(game, actor, about, noted) { about.depth >= 4 }],
-  bottom = [on = "stairs", when = fun(game, actor, about, noted) { about.depth >= 8 }],
-  unscathed = [on = "stairs", when = fun(game, actor, about, noted) { about.depth - 1 >= 3 and noted.hurtAt != about.depth - 1 }],
-  unseen = [on = "stairs", when = fun(game, actor, about, noted) { about.depth - 1 >= 3 and noted.noticedAt != about.depth - 1 }],
+  halfway = [on = "stairs", when = fun(game, actor, about, noted) { game.level.stop.home >= 4 }],
+  bottom = [on = "stairs", when = fun(game, actor, about, noted) { game.level.stop.last }],
+  unscathed = [on = "stairs", when = fun(game, actor, about, noted) { passed(game, "hurt") }],
+  unseen = [on = "stairs", when = fun(game, actor, about, noted) { passed(game, "noticed") }],
   escaped = [on = "win"],
   unmended = [on = "win", when = fun(game, actor, about, noted) { events.counted(game.tally, "uses", [who = "hero", kind = "healing"]) == 0 }],
   trollslayer = [on = "dies", who = "enemy", by = "hero", of = 5, when = fun(game, actor, about, noted) { actor.breed.key in ["troll", "marshtroll"] }],

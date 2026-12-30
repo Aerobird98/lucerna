@@ -42,6 +42,17 @@
 - **A candle** on every level, for those who stayed there: a machine as well, with a pack asleep about it.
   It stands in the open, not where the hero starts, and no secret door is before it.
   A hero who walks into it lights it and knows the whole level, but its light wakes who sleeps near.
+- **Side branches**: in every game two of four are open.
+  A ruin or a cave opens on level 2, 3 or 4, and halls or a crypt on level 5, 6 or 7.
+  The way in lies in a quarter of that style.
+
+  A branch is two levels of nothing but its style, each as hard as the level so far down is.
+  It comes out one level below where one went in.
+  So it is a longer way down, and no one ever comes back.
+
+  Each of its levels has a candle, and the second one stands in a treasure.
+  That is three things on altars, and as one is taken, the others are shut in.
+  Halls keep weapons and armour, a ruin potions, a crypt scrolls, and a cave something of everything.
 - **Barrels** in the corners of rooms: in the way but seen over, broken open by walking into them, which is loud.
   Most are empty; some keep a thing, a gas or water.
   A bolt of repulsion rolls one away.

@@ -99,7 +99,7 @@ def PILOTS = [=
   run = fun(game, dx, dy) { setOut(game, dx, dy, autopilot.Run(dx, dy)) },
   travel,
   // Takes the stairs: down them where the hero stands on them, or else to
-  // them.
+  // them. (A way into a side branch is no stairs: one goes there oneself.)
   stairs = fun(game) {
     var map = game.level;
     var stairs = map.stairs;
@@ -126,7 +126,7 @@ def PILOTS = [=
 // step to a cell beside it, and to any other a walk.
 fun pointed(game, x, y) {
   var hero = game.hero;
-  if x == hero.x and y == hero.y { return [if game.level->tile(x, y) == level.STAIRS { "descend" } else { "rest" }]; }
+  if x == hero.x and y == hero.y { return [if level.down(game.level->tile(x, y)) { "descend" } else { "rest" }]; }
   var step = ["walk", x - hero.x, y - hero.y, false];
   var beside = rl.steps(hero.x, hero.y, x, y) == 1;
   var other = game->actorAt(x, y);
@@ -148,7 +148,7 @@ fun pointed(game, x, y) {
 fun atHand(game) {
   var hero = game.hero;
   var map = game.level;
-  if map->tile(hero.x, hero.y) == level.STAIRS { return ["descend"]; }
+  if level.down(map->tile(hero.x, hero.y)) { return ["descend"]; }
   var seen = senses.visible(game);
   var far = fun(monster) { rl.steps(hero.x, hero.y, monster.x, monster.y) };
   var awake = seen->least(fun(monster) { if not monster.asleep { far(monster) } });

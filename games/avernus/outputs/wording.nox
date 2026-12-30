@@ -68,8 +68,8 @@ fun moveSlots(world) {
   return texts.fill("moves.slots", [used = #known.slots, slots = known.places]);
 }
 
-// Where the hero is, as its sheet says it: [depth, about, stairs, traps],
-// a line each.
+// Where the hero is, as the sheet of the level says it: its `title`, what it is like (`about`,
+// and `says`, a line for each thing), and what is known of it (`known`, a line each).
 fun place(world) {
   var where = fact(world, "place");
   var about = [];
@@ -77,12 +77,16 @@ fun place(world) {
   if where.style != nil { about->push(texts.get("style.%(where.style).about")); }
   if #about == 0 { about->push(texts.get("sheet.plain")); }
   return [
-    depth = texts.fill("side.depth", [depth = where.depth, depths = where.depths]),
+    title = where.title,
     about = about->join(" "),
     says = about,
-    stairs = texts.get(if where.depth == where.depths { "sheet.last" } else if where.stairs { "sheet.stairs" } else { "sheet.noStairs" }),
-    candle = texts.get("sheet.candle.%(where.candle)"),
-    traps = texts.fill("sheet.traps", [count = where.traps])
+    known = for line in [
+      if where.comes != nil { texts.fill("sheet.comes", [depth = where.comes]) },
+      texts.get(if where.depth == where.depths { "sheet.last" } else if where.stairs { "sheet.stairs" } else { "sheet.noStairs" }),
+      if where.branch { texts.fill("sheet.branch", [style = where.opens]) },
+      texts.get("sheet.candle.%(where.candle)"),
+      texts.fill("sheet.traps", [count = where.traps])
+    ] if line != nil { line }
   ];
 }
 
@@ -197,8 +201,8 @@ fun kindLine(one) { texts.sentences([one.name, if one.known { "(%(texts.get("kno
 // What is said of one kind: what it does, if that is known.
 fun kindSays(one) { if one.known { one.about } else { texts.get("known.not") } }
 
-// The end of a game as the world says it ended: `head`, how it ended; `candles`, of each
-// level whether its candle burns; `sum`, its numbers; and `story`, its moments (log.nox), each with its `turn`, the actions it had
+// The end of a game as the world says it ended: `head`, how it ended; `candles`, of the levels
+// whether theirs burns (percept.candles); `sum`, its numbers; and `story`, its moments (log.nox), each with its `turn`, the actions it had
 // come to (`at`), what was said then, and the kind of that: the first of KINDS it had.
 def KINDS = ["part", "deed", "good", "danger"];
 fun end(world) {
@@ -210,7 +214,7 @@ fun end(world) {
     head = if end.won {
       [texts.get("ending.won"), texts.fill("ending.wonAfter", [= turns])]
     } else {
-      [texts.fill("ending.died", [depth = fact(world, "place").depth]), texts.fill("ending.diedBy", [= killer = end.by, turns])]
+      [texts.fill("ending.died", [where = fact(world, "place").where]), texts.fill("ending.diedBy", [= killer = end.by, turns])]
     },
     candles = end.candles,
     sum,
