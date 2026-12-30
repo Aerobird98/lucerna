@@ -176,25 +176,32 @@ fun testWhateverIsOverTheMapIsInAFrame() {
   });
 }
 
-// The lines of the frames are red while the hero's heart is heard, brighter as a beat
-// begins, and what is in front is brighter than the rest at any time. On the title no heart
-// is seen.
+// The lines of the frames are red while the hero's heart is heard, and each beat runs along
+// them as a light from where its life is. What is in front is brighter than the rest at any
+// time. On the title no heart is seen.
 fun testTheFramesBeatWithTheHeart() {
   var played = session.Session();
   played->begin(7);
   screens.begin(played, sights.Sights(played->place()), [size = fun() { nil }], false);
+  scene.desk();
   var hero = played.game.hero;
-  fun lines(life, time) {
+  // The colours of a line where its life is, and of one half a beat from there.
+  fun lines(life, time, kind = "part") {
     hero.hp = life;
     played.game.loop.acts += 1;
     screens.draw(time, nil);
-    return [widgets.edge("part"), widgets.edge("front")];
+    var [x, y] = covers(fun(key) { key == widgets.does("sheet") })[-1];
+    for x > 0 and widgets.areaAt(x - 1, y) == widgets.does("sheet") { x -= 1; }
+    return [widgets.edge(kind, x, y), widgets.edge(kind, x + 40, y + 5)];
   }
   var calm = lines(hero.maxHp, 0);
-  var beaten = lines(1, 0);
-  var between = lines(1, 0.3);
-  assert(same(calm, [palette.slate1, palette.slate3]) and same(calm, lines(hero.maxHp, 0.3)), "the lines are %(calm) without a heart to be heard");
-  assert(same(between, [palette.red1, palette.red2]) and same(beaten, [palette.red2, palette.red3]), "the lines are %(beaten) at a beat and %(between) after it");
+  assert(same(calm, [palette.slate1, palette.slate1]) and same(calm, lines(hero.maxHp, 0.3)), "without a heart to be heard the lines are %(calm)");
+  assert(same(lines(hero.maxHp, 0, "front"), [palette.slate3, palette.slate3]), "what is in front has no brighter lines");
+  // (A beat of the first level is 0.6 seconds long.)
+  assert(same(lines(1, 0), [palette.red3, palette.red1]), "as a beat begins the lines are %(lines(1, 0))");
+  assert(same(lines(1, 0.12), [palette.red2, palette.red1]), "a moment later they are %(lines(1, 0.12))");
+  assert(same(lines(1, 0.3), [palette.red1, palette.red3]), "in the middle of a beat they are %(lines(1, 0.3))");
+  assert(same(lines(1, 0.3, "front"), [palette.red2, palette.red4]), "what is in front is then %(lines(1, 0.3, "front"))");
   assert(same(lines(0, 0), calm), "the heart of the dead is seen");
   hero.hp = 1;
   screens.show([mode = "title", cursor = 0]);

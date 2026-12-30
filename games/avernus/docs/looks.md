@@ -55,7 +55,7 @@ So a silent event gets a sound by a line in `SOUNDS` under its name.
 It plays if it is the hero's doing or in sight.
 
 Under them the place is heard: `PLACES` mixes the loops of a mood, and fire and deep water join them when near.
-With little life left the hero's heart beats, and the frames flare up with it (`sounds.beat`, `widgets.edge`).
+With little life left the hero's heart beats, and each beat runs along the frames as a light (`sounds.beat`, `widgets.edge`).
 All of it is in one scale and sinks with the depth, a semitone a level: the last is a pure fifth under the first.
 What a small creature does sounds a fourth higher, and what a big one does a fifth lower.
 

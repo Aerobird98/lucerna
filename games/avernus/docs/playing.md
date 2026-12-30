@@ -75,7 +75,7 @@ A command has one press on a device; a press that was another command's changes 
 
 The sounds are short effects and, under them, what the level sounds like by its mood.
 Fire and deep water sound over it when they are near.
-With a quarter of your life or less left you hear your heart, and all the frames flare up red at each beat.
+With a quarter of your life or less left you hear your heart, and each beat runs along the frames, which are red then.
 The deeper the level, the lower all of it sounds, and the bigger a creature, the lower what it does.
 Music plays all the time: quietly under the dungeon, in three tunes, each darker than the one above it.
 

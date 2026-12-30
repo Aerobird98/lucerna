@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.282.0 (2026-12-30)
+
+- With little life left, each beat of your heart runs along the frames as a light, from the bar of your life outward.
+
 ## 0.281.0 (2026-12-30)
 
 - When a message says what a thing turns out to be, its name takes shape letter by letter out of runes.
