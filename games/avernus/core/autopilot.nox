@@ -407,7 +407,8 @@ fun hiding(game, cost, spots, most) {
   var looked = for spot in spots { rl.fov(map.opaque, ..spot, rules.senses.search.radius) };
   var beside = [];
   for wall in veils(map, here) if looked->first(fun(sight) { sight->get(..wall) == 1 }) == nil {
-    beside ..= for at in level.sides(..wall) if way->get(..at) != math.inf and safe(..at) { at };
+    // (Beyond the rim of the level, where the way is nil, one stands nowhere.)
+    beside ..= for at in level.sides(..wall) if (way->get(..at) or math.inf) != math.inf and safe(..at) { at };
   }
   if #beside > 0 { return beside->least(fun(at) { way->get(..at) }); }
   if #spots >= most { return nil; }

@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.289.1 (2026-12-30)
+
+- The pilot no longer stops for good when fire shuts it in on a level with a hidden room at its rim.
+
 ## 0.289.0 (2026-12-30)
 
 - The pilot looks for the key of a locked chest, too, and once the candle burns it searches only beside places that no way leads to.

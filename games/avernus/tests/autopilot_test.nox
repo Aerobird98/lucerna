@@ -270,6 +270,21 @@ fun testAMapSaysWhereADoorIsHidden() {
   }
 }
 
+// Shut in, it searches where it stands, and does not stop for good over a room at the
+// rim of the level that no way leads to: from beyond the rim there is no searching.
+fun testTheRimOfTheLevelHidesNothing() {
+  var game = scene.alone(2, true);
+  var hero = game.hero;
+  var map = game.level;
+  var [x, y] = [map.width - 2, 5];
+  map->setTile(x, y, level.FLOOR);
+  for at in [[x, y]] .. level.sides(x, y) { map->remember(..at); }
+  game->look();
+  var turns = hero.turns;
+  scene.played(game, 30);
+  assert(hero.pilot != nil, "it stops after %(hero.turns - turns) turns");
+}
+
 // As if nothing of a level had been seen yet.
 fun forget(map) {
   var anew = level.Level(map.depth, map.width, map.height, map.mood);
