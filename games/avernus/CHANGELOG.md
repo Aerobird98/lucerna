@@ -4,6 +4,11 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.289.2 (2026-12-30)
+
+- Any key, button or tap stops the pilot at once again, whoever has come in sight since it set out.
+- So does a tap on a frame, on a text or beyond the edge of the level.
+
 ## 0.289.1 (2026-12-30)
 
 - The pilot no longer stops for good when fire shuts it in on a level with a hidden room at its rim.

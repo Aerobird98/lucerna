@@ -4,11 +4,8 @@
 import outputs.wording;
 
 // What a click on a cell of the level does, and enter when looking at
-// it: the game knows what the cell asks for (player.pointed). While the
-// hero goes by itself it only stops it, as a press does.
-fun go(session, x, y) {
-  if session->state().piloted { session->send("stop", []); } else { session->send("travel", [x, y]); }
-}
+// it: the game knows what the cell asks for (player.pointed).
+fun go(session, x, y) { session->send("travel", [x, y]); }
 
 // Aims, at the nearest monster in sight, the awake ones first; at the hero
 // when there is none. does: the command that waits for its cell, "throw" or
