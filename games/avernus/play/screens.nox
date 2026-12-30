@@ -598,12 +598,6 @@ def ON_MAP = [
 ];
 
 fun mapKey(name) {
-  // A press while the hero goes by itself stops it, and does no more:
-  // the key that set it going stops it as well.
-  if current->state().piloted {
-    send("stop", []);
-    return;
-  }
   // The right stick looks around: the cursor, a step that way, as the
   // left one then moves it.
   if after(name, "pad2_") != nil {
@@ -668,6 +662,14 @@ fun replayKey(name) {
   current->control(command);
 }
 
+// While the hero goes by itself any press stops it, wherever on the screen it is,
+// and does no more: what set it going stops it as well. Whether this one did.
+fun stops() {
+  if menu != nil or not current->state().piloted { return false; }
+  send("stop", []);
+  return true;
+}
+
 // How much nearer a command brings the view of the level.
 def NEARER = [nearer = 1, farther = -1];
 
@@ -687,6 +689,7 @@ fun key(name) {
     views.now().nearer(nearer);
     return;
   }
+  if stops() { return; }
   if onMap() and not aims() {
     if focusKey(name) { return; }
   } else if not fronts("seed") {
@@ -726,6 +729,7 @@ fun meets(x, y) {
 // (pointing.go). Its other buttons are presses as the keys are
 // (bindings.nox), short of leaving a screen that stays.
 fun click(x, y, button) {
+  if stops() { return; }
   var stays = menu != nil and SCREENS[menu.mode].stays == true;
   if button != "left" {
     if not stays or commandOf("mouse_" .. button, "screen") != "back" { key("mouse_" .. button); }
@@ -755,10 +759,10 @@ fun click(x, y, button) {
 // A long press on the map looks at the cell, as the mouse over it does.
 fun hold(x, y) {
   if not current->mine() { return; }
+  stops();
   var at = under(x, y);
   if at == nil { return; }
   if menu == nil {
-    send("stop", []);
     look(at);
   } else {
     menu.x = at.x;
@@ -790,6 +794,7 @@ fun swiped(fromX, fromY, x, y) {
   return nil;
 }
 fun drag(fromX, fromY, x, y) {
+  if stops() { return; }
   var command = swiped(fromX, fromY, x, y);
   if command != nil { key(widgets.DO .. command); }
 }

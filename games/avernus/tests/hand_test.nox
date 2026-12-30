@@ -330,6 +330,41 @@ fun testAHeldKeyStopsForWhoComesInSight() {
   settings.set("view", nil);
 }
 
+// While the pilot plays any press stops it at once, whoever has come in sight since
+// it set out: a key, and what a finger does on any cell of the screen, be it the
+// level's, a button, a text or none.
+fun testAnyPressStopsThePilot() {
+  for view in VIEWS {
+    var played = begun(view, "finger");
+    var hero = played.game.hero;
+    var comes = foe(played, "goblin", 0, -5);
+    goes(played, FRAME);
+    var stops = fun(what, press) {
+      played.game->auto();
+      comes.noticed = false;
+      played.game->watch();
+      assert(hero.pilot != nil and played.calm < rules.pace.seen, "in %(view), the pilot does not play on");
+      press();
+      played->obey();
+      assert(hero.pilot == nil, "in %(view), the pilot is not stopped by %(what)");
+      screens.show(nil);
+    };
+    for key in [widgets.DO .. "auto", "p", "d", "i", "escape", "pad_a", "pad_rs", "mouse_right"] { stops(key, fun() { screens.key(key); }); }
+    // (Its buttons may have been chosen from by a controller.)
+    widgets.focusOn(nil);
+    stops("a button that leaves them", fun() { screens.key("pad_b"); });
+    widgets.focusOff();
+    for y in range(layout.FRAME.rows) {
+      for x in range(y % 2, layout.FRAME.cols, 2) {
+        stops("a press on %(x), %(y)", fun() { screens.click(x, y, "left"); });
+        stops("a long one on %(x), %(y)", fun() { screens.hold(x, y); });
+        stops("a swipe from %(x), %(y)", fun() { screens.drag(x, y, x + 4, y); });
+      }
+    }
+  }
+  settings.set("view", nil);
+}
+
 // A hand strikes at packs of foes for so many seconds, `by` a press or a swipe:
 // how many blows that makes, and how many steps.
 fun strikes(played, by, seconds) {

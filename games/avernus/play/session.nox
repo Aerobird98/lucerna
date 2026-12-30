@@ -345,9 +345,10 @@ class Session {
   // from its cell it is a blow, and never a step after it: at that one, if it was
   // pointed at (it shows on more than its cell) and can be struck where it is
   // now, and else nothing. Nor is anything done where another has come in sight, so
-  // that a key held down does not lead on to it, but by one in a fight.
+  // that a key held down does not lead on to it, but by one in a fight. (One that goes
+  // by itself is only ever told to stop, and has to do that at once.)
   fun breath(self, sent, means) {
-    if means == nil or self.calm >= rules.pace.seen { return means; }
+    if means == nil or self.game.hero.pilot != nil or self.calm >= rules.pace.seen { return means; }
     if self.stood.news and #self.stood.foes == 0 { return nil; }
     var hero = self.game.hero;
     var pointed = sent.name == "travel";
