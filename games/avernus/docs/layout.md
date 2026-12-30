@@ -41,6 +41,7 @@ The interface shows where something has changed, by what the last frame had ther
 That is only to be seen: no turn waits for it, and nothing is told by it alone.
 
 What a life has lost stays on its bar for a quarter of a second, and then runs out of it (`filled` in `outputs/widgets.nox`).
+The name of a thing just found out takes shape in its message, letter by letter out of runes (`shaped` in `outputs/side.nox`).
 
 ## Sizes
 

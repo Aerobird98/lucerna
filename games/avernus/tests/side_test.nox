@@ -2,6 +2,7 @@
 // under them, and they take no more of it than what is written in them.
 import screen;
 import core.autopilot;
+import core.items;
 import core.level;
 import core.monsters;
 import core.moves;
@@ -21,6 +22,7 @@ import play.pointing;
 import play.screens;
 import play.session;
 import tests.scene;
+import utf8;
 
 // The smallest of each shape, and those of a wide monitor, held both ways, a
 // phone and a tablet.
@@ -521,4 +523,48 @@ fun testTheLogShowsWholeMessages() {
       }
     }
   });
+}
+
+// What a message says a thing to be stands in it as it is found there (wording.found), in
+// every language.
+fun testAMessageHoldsTheNameItFindsOut() {
+  for language in texts.LANGUAGES {
+    texts.use(language);
+    var name = texts.line("naming.potion.known", [kind = texts.name(items.KINDS.healing)]);
+    for key in wording.TELLING {
+      var line = texts.chain([texts.line("message.hiss"), texts.line(key, [= name, item = name, before = name])]);
+      var found = wording.found(line);
+      assert(found == texts.say(name) and texts.say(line)->find(found) != nil, "%(language): %(key) finds out %(found)");
+    }
+    assert(wording.found(texts.line("message.item.drop.you", [item = name])) == nil, "%(language): a thing dropped is found out");
+  }
+  texts.use("en");
+}
+
+// The name of a thing just found out takes shape out of runes, from its first letter on, where
+// it is to stand; all else in the log is there at once.
+fun testWhatIsFoundOutTakesShape() {
+  var played = session.Session();
+  played->adopt(scene.alone(3));
+  screens.begin(played, sights.Sights(played->place()), [size = fun() { nil }], false);
+  scene.desk();
+  // The log at a time as one row, and with a "*" for each rune.
+  var log = fun(time) {
+    screens.draw(time, nil);
+    var signs = for y in range(1, layout.LOG + 1) { (for x in range(layout.FRAME.cols) if widgets.areaAt(x, y) == widgets.does("messages") { screen.get(x, y) or " " })->join() };
+    return (for sign in utf8.chars((for row in signs if row != "" { row })->join(" ")) { if sign in side.RUNES { "*" } else { sign } })->join();
+  };
+  var tells = fun(kind) { played.game->say("message.item.isKnown", [item = texts.line("naming.potion.known", [kind = texts.name(items.KINDS[kind])])]); };
+  played.game.log.lines = [];
+  log(0);
+  tells("healing");
+  assert(log(1) == "It is * ****** ** *******." and log(1.3) == log(1), "the name begins as %(log(1.3))");
+  var some = log(1.5);
+  assert(some->starts("It is a poti") and some->find("*") != nil, "in the middle it is %(some)");
+  assert(log(3) == "It is a potion of healing.", "in the end it is %(log(3))");
+  // Known, it stays so; another one takes shape in its turn.
+  played.game->say("message.hiss");
+  assert(log(3.1) == "It is a potion of healing. You hear a hiss.", "after another message it is %(log(3.1))");
+  tells("haste");
+  assert(log(3.2) == "It is a potion of healing. You hear a hiss. It is * ****** ** *****.", "the next is %(log(3.2))");
 }

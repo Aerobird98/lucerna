@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.281.0 (2026-12-30)
+
+- When a message says what a thing turns out to be, its name takes shape letter by letter out of runes.
+
 ## 0.280.0 (2026-12-30)
 
 - What a life has just lost stays on its bar in gold for a moment and then runs out of it: yours, and that of any creature in sight.

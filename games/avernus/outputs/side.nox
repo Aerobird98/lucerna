@@ -6,9 +6,11 @@ import math;
 import outputs.looks;
 import core.texts;
 import core.rules;
+import outputs.lately;
 import outputs.layout;
 import outputs.widgets;
 import outputs.wording;
+import utf8;
 
 // The name of a command, the shorter one where it has one, and what the
 // help says of it: texts under "command" by its id.
@@ -70,13 +72,31 @@ def TONES = [
 // said with it, and a place in the pack is called by its letter.
 fun said(line) { wording.logLine(line, widgets.label) }
 
+// The name of a thing just found out takes shape out of runes: letter after letter comes to
+// be itself, the first a moment after it shows (`ago`).
+def RUNES = utf8.chars("╡╢╖╜╛╞╟╧╨╙╘╓╫╪");  // Lines of the font that no frame has.
+def WAITS = 0.35;                          // Seconds until the first does,
+def PACE = 45;                             // how many do in a second,
+def TURNS = 12;                            // and how often in it a rune is another one.
+fun shaped(name, ago) {
+  var there = (ago - WAITS) * PACE;
+  var turn = math.floor(ago * TURNS);
+  var letters = for i, letter in utf8.chars(name) { if i < there or letter == " " { letter } else { RUNES[(i * 5 + turn * (3 + i % 4)) % #RUNES] } };
+  return letters->join();
+}
+
 // The newest messages of a log, broken into lines of the width: as many as the
 // log has rows for, each whole, in a frame of their own. A click on them shows them
 // all.
 fun latest(world, x, width) {
+  var news = wording.latest(world, layout.LOG);
+  var found = news[:]->reverse()->first(fun(line) { line.found != nil });
+  var [_, ago] = lately.changed("found", if found != nil { found.found });
   var rows = [];
-  for line in wording.latest(world, layout.LOG)[:]->reverse() {
-    var lines = widgets.fitted(said(line), width, layout.LOG);
+  for line in news[:]->reverse() {
+    var text = said(line);
+    if line == found { text = text->replace(line.found, shaped(line.found, ago)); }
+    var lines = widgets.fitted(text, width, layout.LOG);
     if #lines + #rows > layout.LOG { break; }
     var [fresh, recent, older] = TONES[line.kind or "plain"];
     var bright = if line.age == 0 { fresh } else if line.age < 3 { recent } else { older };
@@ -86,6 +106,7 @@ fun latest(world, x, width) {
   widgets.frame(x - 1, 0, width + 2, layout.LOG + 2, widgets.edge("part"));
   for i, [text, tone] in rows {
     screen.print(x, 1 + i, text, tone);
+    for j, sign in utf8.chars(text) if sign in RUNES { screen.put(x + j, 1 + i, nil, palette.gold3); }
     widgets.area(x, 1 + i, texts.wide(text), widgets.does("messages"));
   }
 }
@@ -364,4 +385,4 @@ fun parts(world, describe, whole, commands, replay = nil) {
   if replay != nil { replayBar(replay, frame.sidebar, last, frame.width); }
 }
 
-return [= replayCommands, sideCommands, latest, parts, TONES, commandAbout, commandShort, said];
+return [= replayCommands, sideCommands, latest, parts, TONES, RUNES, commandAbout, commandShort, said];
