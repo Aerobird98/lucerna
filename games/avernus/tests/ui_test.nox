@@ -79,14 +79,38 @@ fun testABoxKeepsToItsPartOfTheGrid() {
   assert(widgets.paged() == 3, "it goes by %(widgets.paged()) pages");
 }
 
+// A box opens from the top down as it comes, and can be pressed as a whole from the first
+// frame on. Another page of it is no other box, and one with no frame is there at once.
+fun testABoxOpensAsItComes() {
+  scene.desk();
+  var time = 0;
+  // How many of its rows show, and how many of its lines can be clicked, after so many seconds.
+  var after = fun(seconds, title, page = 0, bare = false) {
+    time += seconds;
+    lately.begin(time);
+    widgets.begin(nil);
+    screen.clear();
+    widgets.box([= top = 1, width = 24, title, bare], for i in range(60) { ["a line", 7, "%(i)"] }, [= page], false);
+    var all = [for row in scene.written()->split("\n") if "a line" in row { row }, for one in widgets.targets() if "following" not in one.key { one }];
+    return for some in all { #some };
+  };
+  var [closed, lines] = after(1, "a box");
+  assert(closed == 0 and lines > 20, "as it comes %(closed) rows show, and %(lines) lines can be clicked");
+  var half = after(0.06, "a box");
+  assert(0 < half[0] < lines and half[1] == lines, "a moment later it is %(half)");
+  assert(same(after(0.1, "a box"), [lines, lines]), "it does not open");
+  assert(same(after(0.01, "a box", 1), [lines, lines]), "it opens again at each page");
+  assert(after(0.01, "another")[0] == 0, "another is there at once");
+  assert(same(after(1, "bare", 0, true), [lines, lines]), "one with no frame opens");
+}
+
 // A line of a list that is longer than its place is cut between two
 // letters, wherever that falls: a letter with an accent is two bytes.
 fun testALineOfAListIsCutBetweenLetters() {
   layout.lay("keys", 80, 34);
   screen.open([cols = 80, rows = 34]);
   for width in range(10, 24) {
-    screen.clear();
-    widgets.box([= width], [["ő éő űáé öüóőú íűáőéúöü óüő a b", 7, "it", ["", nil, nil], true]]);
+    scene.settled(fun() { widgets.box([= width], [["ő éő űáé öüóőú íűáőéúöü óüő a b", 7, "it", ["", nil, nil], true]]); });
     assert(".." in scene.written(), "at %(width) it is %(scene.written()->trim())");
   }
 }
@@ -134,11 +158,10 @@ fun testALetterIsThatOfTheList() {
 fun testTheNumbersNameWhatEndedMostGames() {
   var frame = layout.FRAME;
   screen.open([cols = frame.cols, rows = frame.rows]);
-  screen.clear();
   var jackal = [key = "monster.jackal.name", values = [=], form = "a"];
   var eel = [key = "monster.eel.name", values = [=], form = "a"];
   var ended = [games = 3, won = 0, deepest = 2, causes = ["monster.jackal.name" = [count = 2, by = jackal], "monster.eel.name" = [count = 1, by = eel]]];
-  ui.numbers([mode = "numbers", group = 0, page = 0], [most = frame.cols - 4], numbers.groups(nil, [=], ended), false);
+  scene.settled(fun() { ui.numbers([mode = "numbers", group = 0, page = 0], [most = frame.cols - 4], numbers.groups(nil, [=], ended), false); });
   var shown = scene.written();
   assert("jackal" in shown and "eel" not in shown, "the numbers do not name what ended most games");
 }

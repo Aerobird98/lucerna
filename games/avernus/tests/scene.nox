@@ -9,6 +9,7 @@ import core.percept;
 import core.play;
 import core.rules;
 import core.texts;
+import outputs.lately;
 import outputs.layout;
 import rl;
 import screen;
@@ -82,6 +83,15 @@ fun desk() {
   var frame = layout.lay("keys", 80, 34);
   screen.open([cols = frame.cols, rows = frame.rows]);
 }
+// Draws something that has just come, and again a second later, when nothing of it moves any
+// more (lately.nox).
+fun settled(draw) {
+  for time in [0, 1] {
+    lately.begin(time);
+    screen.clear();
+    draw();
+  }
+}
 // All that stands on the screen, its rows joined by `gap`.
 fun written(gap = "\n") { (for y in range(screen.rows()) { (for x in range(screen.cols()) { screen.get(x, y) or " " })->join() })->join(gap) }
 
@@ -117,4 +127,4 @@ fun aged(version, was = [=]) {
   }
 }
 
-return [= clear, ground, alone, put, story, played, eye, seen, desk, written, rests, went, said, aged];
+return [= clear, ground, alone, put, story, played, eye, seen, desk, settled, written, rests, went, said, aged];

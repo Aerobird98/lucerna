@@ -85,28 +85,47 @@ fun shaped(name, ago) {
   return letters->join();
 }
 
-// The newest messages of a log, broken into lines of the width: as many as the
-// log has rows for, each whole, in a frame of their own. A click on them shows them
-// all.
-fun latest(world, x, width) {
-  var news = wording.latest(world, layout.LOG);
-  var found = news[:]->reverse()->first(fun(line) { line.found != nil });
-  var [_, ago] = lately.changed("found", if found != nil { found.found });
+// A message that has just come lights up letter by letter, and is dim until then. The colour
+// of its j-th letter as a light goes over it that has come over so many: nil for its own.
+def SPEED = 110;  // Letters it comes over in a second,
+def GLOW = 5;     // and those it is on at once.
+fun lit(j, light) { if j >= light { palette.grey1 } else if j >= light - GLOW { palette.gold4 } }
+
+// The newest messages of a log, broken into rows of the width: as many as the log has rows
+// for, each whole. Of each row its text, its colour and how many letters the light has come
+// over.
+fun newest(world, width) {
   var rows = [];
-  for line in news[:]->reverse() {
+  for line in wording.latest(world, layout.LOG)[:]->reverse() {
     var text = said(line);
-    if line == found { text = text->replace(line.found, shaped(line.found, ago)); }
-    var lines = widgets.fitted(text, width, layout.LOG);
-    if #lines + #rows > layout.LOG { break; }
+    // (What is said again in a later turn is another message.)
+    var ago = lately.there("%(world.facts.sheet.turns - line.age): %(text)");
+    if line.found != nil { text = text->replace(line.found, shaped(line.found, ago)); }
+    var parts = widgets.fitted(text, width, layout.LOG);
+    if #parts + #rows > layout.LOG { break; }
     var [fresh, recent, older] = TONES[line.kind or "plain"];
     var bright = if line.age == 0 { fresh } else if line.age < 3 { recent } else { older };
-    rows = (for part in lines { [part, bright] }) .. rows;
+    var light = ago * SPEED;
+    var own = [];
+    for part in parts {
+      own->push([part, bright, light]);
+      light -= texts.wide(part);
+    }
+    rows = own .. rows;
   }
+  return rows;
+}
+
+// They stand in a frame of their own. A click on them shows them all.
+fun latest(world, x, width) {
   widgets.ground(x - 1, 0, width + 2, layout.LOG + 2);
   widgets.frame(x - 1, 0, width + 2, layout.LOG + 2, "part");
-  for i, [text, tone] in rows {
+  for i, [text, tone, light] in newest(world, width) {
     screen.print(x, 1 + i, text, tone);
-    for j, sign in utf8.chars(text) if sign in RUNES { screen.put(x + j, 1 + i, nil, palette.gold3); }
+    for j, sign in utf8.chars(text) {
+      var color = if sign in RUNES { palette.gold3 } else { lit(j, light) };
+      if color != nil { screen.put(x + j, 1 + i, nil, color); }
+    }
     widgets.area(x, 1 + i, texts.wide(text), widgets.does("messages"));
   }
 }
@@ -386,4 +405,4 @@ fun parts(world, describe, whole, commands, replay = nil) {
   if replay != nil { replayBar(replay, frame.sidebar, last, frame.width); }
 }
 
-return [= replayCommands, sideCommands, latest, parts, TONES, RUNES, commandAbout, commandShort, said];
+return [= replayCommands, sideCommands, newest, latest, lit, parts, TONES, RUNES, commandAbout, commandShort, said];

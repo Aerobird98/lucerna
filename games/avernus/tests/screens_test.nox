@@ -192,8 +192,9 @@ fun everyScreen() {
         var front = screens.front();
         var mode = if front != nil { front.mode };
         assert(mode == expected, "%(name): the screen in front is %(mode)");
+        // (As it begins to open, and open.)
         var fault = nil;
-        try { screens.draw(0, nil); } else e { fault = e; }
+        try { for time in [0, 1] { screens.draw(time, nil); } } else e { fault = e; }
         assert(fault == nil, "%(name): %(fault)");
         assert(not widgets.scrolled(), "%(name): a page of the list is taller than the grid");
         assert(#atTheEdge() == 0, "%(name): at the edge are %(atTheEdge())");
@@ -276,7 +277,7 @@ fun testAThingIsGivenWhatItAsksFor() {
   // Only what it works on is there to choose.
   assert(use("enchanting") == "enchanting", "a scroll does not ask for what it works on: %(screens.front())");
   played->world()->take();
-  screens.draw(0, nil);
+  screens.draw(1, nil);
   var shown = scene.written();
   assert("mace" in shown and "staff" in shown and "mapping" not in shown, "there is to choose of%(shown)");
   press(["c"]);
@@ -289,7 +290,7 @@ fun testAThingIsGivenWhatItAsksFor() {
   game.loop.acts += 1;
   screens.draw(0, nil);
   assert(use("enchanting") == "enchanting", "a scroll with nothing to work on asks for %(screens.front())");
-  screens.draw(0, nil);
+  screens.draw(1, nil);
   assert(texts.get("pack.none") in scene.written(), "that nothing fits is not said:%(scene.written())");
 }
 
@@ -578,7 +579,7 @@ fun testWhatIsPressedIsToldWhole() {
     texts.use(language);
     for context, commands in bindings.DEFAULTS.keys {
       screens.show([mode = "controls", context = context]);
-      screens.draw(0, nil);
+      for time in [0, 1] { screens.draw(time, nil); }
       for row in scene.written()->split("\n") { assert(".." not in row, "%(context) in %(language) has a line cut: %(row)"); }
     }
   }
@@ -636,6 +637,7 @@ fun testNumbersStandInColumnsOnEveryGrid() {
         played.game->count("dies/rat/hero");
         played.game.loop.acts += 1;
         press(["do:menu", "u", "b"]);
+        screens.draw(1, nil);
         assert(screens.front() != nil and screens.front().mode == "numbers" and screens.front().group == 1, "the numbers of the fights are not in front");
         var frame = layout.FRAME;
         var edge = nil;

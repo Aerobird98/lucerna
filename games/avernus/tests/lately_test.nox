@@ -32,3 +32,13 @@ fun testWhatWasNotThereHasNotChanged() {
   var life = shows("one", [[2, 8]]);
   assert(life[0][0] == 8 and life[0][1] > 100, "what changed unseen shows: %(life)");
 }
+
+// Something is there since the frame it came in, for as long as every frame has it.
+fun testHowLongSomethingIsThere() {
+  var ago = [];
+  for [time, name] in [[1, "a box"], [1.5, "a box"], [2, "a line"], [2.5, "a box"], [3, "a box"]] {
+    lately.begin(time);
+    ago->push(lately.there(name));
+  }
+  assert(same(ago, [0, 0.5, 0, 0, 0.5]), "it is there for %(ago)");
+}
