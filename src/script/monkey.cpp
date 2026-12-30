@@ -9,7 +9,11 @@ std::vector<std::string> Monkey::frame(int cols, int rows, const Offers &offered
     static const std::vector<std::string> kKeys = [] {
         std::vector<std::string> keys = {"up", "down", "left", "right", "enter", "escape", "space", "tab",
                                          "backspace", "pageup", "pagedown", "home", "end", ".", ",", "/",
-                                         "shift+.", "shift+,", "shift+/", "f1"};
+                                         "shift+.", "shift+,", "shift+/", "f1",
+                                         // A controller's: the names are Pad's (core/pad.hpp).
+                                         "pad_a", "pad_b", "pad_x", "pad_y", "pad_lb", "pad_rb", "pad_lt", "pad_rt",
+                                         "pad_ls", "pad_rs", "pad_start", "pad_view", "pad_up", "pad_down",
+                                         "pad_left", "pad_right"};
         for (char c = 'a'; c <= 'z'; c++) {
             keys.emplace_back(1, c);
             keys.push_back("shift+" + std::string(1, c));

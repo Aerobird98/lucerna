@@ -171,21 +171,24 @@ fun seed(menu, at) {
   var keys = for i in range(#DIGITS) { [DIGITS[i], DIGITS[i]] };
   keys->push(["←", "backspace"]);
   var per = math.clamp(at.most \ wide, 1, #keys);
+  // (They are drawn in blank rows of the box, under the number and a gap.)
   var room = for i in range((#keys + per - 1) \ per * tall) { [" ", nil] };
-  // (The digits are drawn in the blank rows of the box.)
-  var [x, y] = widgets.box([= middle = at.middle, width = math.max(28, per * wide), title = texts.get("title.seed"), under = [[menu.text .. "_", palette.yellow4]]], room .. [
+  var digits = fun(x, y, open) {
+    if menu.text == "" and open > 0 { screen.print(x + 2, y, texts.get("title.noSeed"), palette.grey2); }
+    for i, [sign, key] in keys {
+      var left = x + (i % per) * wide;
+      var top = 2 + (i \ per) * tall;
+      for row in range(top, top + tall) { widgets.area(left, y + row, wide, key); }
+      var middle = top + (tall - 1) \ 2;
+      if middle < open { screen.print(left, y + middle, sign, if widgets.over(left, y + top, wide, tall) { palette.white } else { palette.grey4 }); }
+    }
+  };
+  widgets.box([= middle = at.middle, width = math.max(28, per * wide), title = texts.get("title.seed"), under = [[menu.text .. "_", palette.yellow4]], over = digits], room .. [
     ["", nil],
     [texts.get("title.begin"), palette.grey4, widgets.does("confirm"), widgets.hinted("screen", "confirm")],
     ["", nil],
     [texts.get("common.back"), palette.indigo2, widgets.does("back"), widgets.hinted("screen", "back")]
   ]);
-  if menu.text == "" { screen.print(x + 2, y, texts.get("title.noSeed"), palette.grey2); }
-  for i, [sign, key] in keys {
-    var kx = x + (i % per) * wide;
-    var ky = y + 2 + (i \ per) * tall;
-    for row in range(tall) { widgets.area(kx, ky + row, wide, key); }
-    screen.print(kx, ky + (tall - 1) \ 2, sign, if widgets.over(kx, ky, wide, tall) { palette.white } else { palette.grey4 });
-  }
 }
 
 // The menu of the game itself: its lines (`entries`: see offered).

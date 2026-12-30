@@ -93,20 +93,24 @@ fun hintColumn(hints) {
   if layout.device() == "pad" { return 2; }
   return math.max(1, texts.widest(for hint in hints { hint[0] })) + 2;
 }
-fun drawHint(x, y, hint, color) {
-  if hint is "string" {
-    screen.print(x, y, hint, color);
-    return;
-  }
+// What stands for a hint, by what the game is played with now: a text or the picture of a
+// button, and its colour, which is nil if it is that of the line; or nil if nothing does.
+fun shown(hint) {
+  if hint is "string" { return [hint, nil]; }
   var [key, button, icon] = hint;
-  if layout.device() == "keys" {
-    screen.print(x, y, key, color);
-  } else if layout.device() == "pad" and button != nil {
-    screen.put(x, y, screen.tile(GLYPHS + marks + PAD_BUTTONS->find(button)), palette.white);
-  } else if layout.device() == "touch" and icon != nil {
-    var look = sign(icon);
-    screen.put(x, y, ..look);
-  }
+  return match layout.device() {
+    "keys" { [key, nil] }
+    "pad" { if button != nil { [screen.tile(GLYPHS + marks + PAD_BUTTONS->find(button)), palette.white] } }
+    "touch" { if icon != nil { sign(icon) } }
+  };
+}
+// Draws that, in `color` if it has none of its own.
+fun stand(x, y, look, color) {
+  (if look[0] is "string" { screen.print } else { screen.put })(x, y, look[0], look[1] or color);
+}
+fun drawHint(x, y, hint, color) {
+  var look = shown(hint);
+  if look != nil { stand(x, y, look, color); }
 }
 
 // A list goes by pages (see box), its lines lettered from a on every
@@ -138,11 +142,17 @@ var clicks = [areas = [], mouse = nil, choices = [], scrolled = false, pages = 1
 // life was last drawn at.
 var heart = [beat = nil, x = 0, y = 0];
 
+// The boxes that are open, each over the one before it: as this frame has them, and as the
+// last one had. And the one that goes (see roll).
+var boxes = [open = [], before = [], going = nil];
+
 fun begin(mouse, beat = nil) {
   clicks.areas = [];
   clicks.choices = [];
   clicks.mouse = mouse;
   heart.beat = beat;
+  boxes.before = boxes.open;
+  boxes.open = [];
 }
 fun lives(x, y) { [heart.x, heart.y] = [x, y]; }
 
@@ -252,6 +262,8 @@ fun focusDraw() {
     focus = [want = true];
     return;
   }
+  // (Not before the box it is in is open.)
+  if #boxes.open > 0 and boxes.open[-1].far < 1 { return; }
   for y in range(t.top, t.bottom + 1) {
     for x in range(t.x, t.x + t.width) { screen.put(x, y, nil, palette.white, palette.slate0); }
   }
@@ -424,8 +436,8 @@ class Setting {
   }
   // A choice is as tall as the layout has it, or as its text if that is more.
   fun high(self, line) { if #line > 2 { math.max(layout.arranged().tall, #self->parted(line)) } else { 1 } }
-  // The rows of some lines, [text, colour, key, which choice, hint]; what
-  // can be chosen of them is noted.
+  // The rows of some lines, [text, colour, key, which choice, what stands for the
+  // hint]; what can be chosen of them is noted.
   fun rows(self, lines) {
     var rows = [];
     var last = nil;
@@ -437,8 +449,9 @@ class Setting {
       var parts = if key == nil { [line[0]] } else { for part in self->parted(line) { BLANK[:self.column] .. part } };
       var tall = self->high(line);
       var above = (tall - #parts) \ 2;
+      var hint = hintOf(line);
       for i in range(-above, tall - above) {
-        rows->push([if 0 <= i < #parts { parts[i] } else { "" }, line[1], key, #clicks.choices - 1, if i == 0 { hintOf(line) }]);
+        rows->push([if 0 <= i < #parts { parts[i] } else { "" }, line[1], key, #clicks.choices - 1, if i == 0 and hint != nil { shown(hint) }]);
       }
     }
     return rows;
@@ -523,8 +536,46 @@ fun show(x, y, width, rows, menu, open) {
     }
     var lit = if menu != nil { which == menu.cursor } else { over(x, y + i, width) };
     line(x, y + i, width, text, color, key, lit);
-    if hint != nil { drawHint(x, y + i, hint, if lit { palette.white } else { color }); }
+    if hint != nil { stand(x, y + i, hint, if lit { palette.white } else { color }); }
   }
+}
+
+// A box opens from the top down as it comes, as a scroll does, and rolls up again as it goes,
+// over what is there by then. That is only to be seen: all of one that comes can be pressed
+// and clicked at once, and nothing of one that goes.
+def ROLLS = 0.13;  // Seconds that either takes.
+// Draws a box as `far` as it is open, from 0 to 1.
+fun roll(one) {
+  var [x, y, width, tall] = [one.x, one.y, one.width, #one.rows];
+  var open = math.floor(tall * one.far);
+  ground(x - 1, y - 1, width + 2, tall + 2, open + 2);
+  if not one.bare { frame(x - 1, y - 1, width + 2, open + 2, "front", one.title); }
+  show(x, y, width, one.rows, one.menu, open);
+  if one.over != nil { one.over(x, y, open); }
+}
+// The box in front: one that was under another is as far open as it was then.
+fun front(one) {
+  var before = boxes.before;
+  var known = before->first(fun(old) { old.name == one.name });
+  one.far = if known == nil { 0 } else { math.clamp(known.far + lately.passed() / ROLLS, 0, 1) };
+  boxes.open = (if known == nil { before } else { before[:before->find(known)] }) .. [one];
+  roll(one);
+}
+// After all is drawn: the box that goes. It is the one that was in front, once fewer are open.
+fun rollUp() {
+  if #boxes.open != #boxes.before { boxes.going = if #boxes.open < #boxes.before { boxes.before[-1] }; }
+  var one = boxes.going;
+  if one == nil { return; }
+  one.far -= lately.passed() / ROLLS;
+  // (The grid may be a smaller one by now.)
+  if one.far <= 0 or one.x + one.width >= layout.FRAME.cols or one.y + #one.rows >= layout.FRAME.rows {
+    boxes.going = nil;
+    return;
+  }
+  var areas = clicks.areas;
+  clicks.areas = [];
+  roll(one);
+  clicks.areas = areas;
 }
 
 // A box of lines over the map, on black: every screen of the game is one.
@@ -547,11 +598,7 @@ fun show(x, y, width, rows, menu, open) {
 // too long. The title and the lines `under` it are there on every page, as the foot
 // is: what the grid is too low for goes on by pages (menu.page), every screen the same
 // way. A line above the foot says which page it is and turns to the next, the last to
-// the first (right, or left back, page up and down). Gives the cell its rows begin at.
-//
-// One that has just come opens from the top down, as a scroll does: that is only to be
-// seen (lately.nox), for all of it can be pressed and clicked at once.
-def OPENS = 0.13;  // Seconds until it is open.
+// the first (right, or left back, page up and down).
 fun box(at, lines, menu = nil, back = true, within = nil) {
   if within == nil { within = [left = 0, top = 0, width = layout.FRAME.cols, height = layout.FRAME.rows]; }
   var room = within.height - 2;
@@ -586,11 +633,8 @@ fun box(at, lines, menu = nil, back = true, within = nil) {
   var over = 1 + (room - (if clicks.pages > 1 { room } else { #rows })) \ 4;
   var x = placed((at.middle or within.left + within.width \ 2) - width \ 2, width, within.left, within.width);
   var y = placed(at.top or within.top + over, #rows, within.top, within.height);
-  var open = if at.bare { #rows } else { math.floor(#rows * math.min(1, lately.there("box %(at.title)") / OPENS)) };
-  ground(x - 1, y - 1, width + 2, #rows + 2, open + 2);
-  if not at.bare { frame(x - 1, y - 1, width + 2, open + 2, "front", title); }
-  show(x, y, width, rows, menu, open);
-  return [x, y];
+  var one = [= name = at.title, x, y, width, rows, menu, title, bare = at.bare, over = at.over, far = 1];
+  if at.bare { roll(one); } else { front(one); }
 }
 
 // How many pages the box drawn last goes by (see box): 1 if it fits.
@@ -630,4 +674,4 @@ fun card(menu, at, title, parts, actions) {
   box(at .. [= title], lines, menu);
 }
 
-return [= focused, focusOn, focusOff, focusKey, focusMove, focusDraw, ground, frame, parting, stroke, edge, lives, BEHIND, behind, READ, kind, DO, choice, choices, choiceAt, lights, asCommands, line, scrolled, paged, picked, targets, begin, areaAt, gap, BLANK, LETTER, area, bar, filled, box, buttons, card, does, drawHint, hintColumn, hinted, label, list, offered, over, progress, wrap, fitted];
+return [= focused, focusOn, focusOff, focusKey, focusMove, focusDraw, rollUp, ground, frame, parting, stroke, edge, lives, BEHIND, behind, READ, kind, DO, choice, choices, choiceAt, lights, asCommands, line, scrolled, paged, picked, targets, begin, areaAt, gap, BLANK, LETTER, area, bar, filled, box, buttons, card, does, drawHint, hintColumn, hinted, label, list, offered, over, progress, wrap, fitted];
