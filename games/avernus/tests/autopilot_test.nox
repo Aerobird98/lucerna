@@ -14,6 +14,7 @@ import core.caution;
 import core.elements;
 import core.moves;
 import core.terrain;
+import core.texts;
 import tests.scene;
 import rl;
 
@@ -552,6 +553,52 @@ fun testItDoesNotGoToAndFroBetweenTwo() {
     game->playOn();
   }
   assert(#game.monsters == 0, "it goes to and fro: it is at %([hero.x, hero.y]), %(hero.pilot.doing)");
+}
+
+// Exploring stops at all that one would have a look at, or be wary of: what comes in
+// sight with one step is told at once, whatever else stops the hero there.
+fun testExploringTellsAllThatComesInSight() {
+  var game = scene.alone(4, true);
+  var hero = game.hero;
+  var map = game.level;
+  var [x, y] = [hero.x + 4, hero.y];
+  map->setTile(x, y, level.DOOR);
+  for at in rl.around(x + 4, y, 3) { map->setTile(..at, level.FLOOR); }
+  for i, tile in [level.CHEST, level.BARREL, level.BARREL, level.HEMLOCK, level.DEEP, level.DEEP] { map->setTile(x + 5, y - 3 + i, tile); }
+  game->lay(items.Item("healing"), x + 5, y + 3);
+  map->shine(x + 4, y, level.TILES[level.TORCH]);
+  stats.afflict(scene.put(game, "goblin", x + 6, y), "paralysed", 1000);
+  for i in range(20) if map->tile(hero.x, hero.y) != level.OPEN_DOOR {
+    if hero.pilot == nil { game->obey("explore", []); }
+    game->step(rules.pace.step, true);
+  }
+  var told = for one in game.log.lines { "%(texts.say(one.line)) %(one.count)" };
+  for text in ["You find a chest. 1", "You find a barrel. 2", "You find a hemlock, its stem blotched. 1", "You find deep water. 1", "You see a goblin. 1"] {
+    assert(text in told, "it does not say %(text), but %(told)");
+  }
+  assert(told->first(fun(text) { text->find("potion") != nil }) != nil, "nothing is said of the potion: %(told)");
+  assert(hero.pilot == nil and map->tile(hero.x, hero.y) == level.OPEN_DOOR, "it goes on");
+}
+
+// It stops at what a map shows as well, where that comes in sight; of what grows or lies
+// about in many places at the first on the level only; and at a fire.
+fun testExploringStopsWhereAThingComesInSight() {
+  var game = passage(60);
+  var hero = game.hero;
+  var map = game.level;
+  hero.x = 5;
+  map->setTile(20, 4, level.CHEST);
+  for x in [30, 40] { map->setTile(x, 4, level.HEMLOCK); }
+  map->reveal();
+  map.fire[map->index(60, 5)] = 1000;
+  game->look();
+  var at = [];
+  for i in range(80) if #at < 3 {
+    if hero.pilot == nil { game->obey("explore", []); }
+    game->step(rules.pace.step, true);
+    if hero.pilot == nil { at->push([hero.x, texts.say(game.log.lines[-1].line)]); }
+  }
+  assert(same(for one in at { one[1] }, ["You find a chest.", "You find a hemlock, its stem blotched.", "You see fire."]), "it stops at %(at)");
 }
 
 // In a wide dark hall there is as much to see on one side as on the other: whoever

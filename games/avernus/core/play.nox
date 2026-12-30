@@ -1598,11 +1598,13 @@ class Game {
   // not the frame's: see look.)
   fun step(self, seconds, ready) {
     var hero = self.hero;
+    var pilot = hero.pilot;  // (Whatever stops it in this turn, it has made its step.)
     hero.clock += seconds;
     if ready { hero.ready = true; }
     var went = self.loop->update(seconds);
     // (What comes of an action in the midst of it is still to come.)
     if self.loop->acting() != nil { return; }
+    if went and pilot != nil { pilot->arrive(self); }
     self->watch();
     if went { invariants.check(self); }  // A rule broken shows where it broke.
   }

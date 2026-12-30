@@ -7,6 +7,7 @@ import rl;
 import core.actions;
 import core.level;
 import core.choices;
+import core.elements;
 import core.items;
 import core.tactics;
 import core.moves;
@@ -24,6 +25,8 @@ class Pilot {
   var steady = false;
   var plays = false;
   var way = [0, 0];  // The step it last took to where it has not been (explore).
+  // Has a look at where its step has led, at the end of the turn.
+  fun arrive(self, game) {}
 }
 
 // A step of the autopilot: careful, it leaves what would slow the hero.
@@ -140,15 +143,23 @@ fun explore(pilot, game, gather, cost) {
   return stepTo(hero, ..step);
 }
 
-// What the hero knows of that is worth a stop when it comes into view:
-// the things lying about, the stairs, a chest, a candle, a locked door. By
-// place, with what to call it.
+// What is worth a stop when it comes in sight, whether one would have it or be wary of
+// it: the things lying about, the tiles and marks that say so (level.TILES: find), and
+// the harm in sight. Each with what is said of it (a line), by what it is or where.
 fun finds(game) {
   var map = game.level;
   var found = [=];
-  for item in game.items if item.seen { found["%([item.x, item.y])"] = item->named(game.lore); }
-  for tile in [level.STAIRS, level.CHEST, level.LOCKED_CHEST, level.CANDLE, level.LOCKED] {
-    for at in knownOf(map, tile) { found["%(at)"] = texts.line("tile.%(level.TILES[tile].key)"); }
+  for item in game.items if item.seen { found[item] = texts.line("message.find.thing", [what = item->named(game.lore)]); }
+  var add = fun(kind, name, at) { found[if kind.find == "each" { "%(at)" } else { kind.key }] = texts.line("message.find.thing", [what = name]); };
+  for tile, kind in level.TILES if kind.find != nil { for at in map.tiles->cells(tile) if map->seen(..at) { add(kind, texts.line("tile.%(kind.key)"), at); } }
+  for i, _ in map.marks {
+    var at = map->cell(i);
+    var mark = map->mark(..at);
+    if mark != nil and mark.find != nil and map->seen(..at) { add(mark, texts.name(mark), at); }
+  }
+  for what, cells in caution.harms(map, game.hero) {
+    var at = cells->first(fun(cell) { game->shows(..cell) });
+    if at != nil { found[what] = texts.line("message.see.one", [kind = elements.describe(game, ..at)]); }
   }
   return found;
 }
@@ -173,21 +184,24 @@ fun away(game, apart, turns) {
 fun leave(auto, game, cost) { away(game, 1, 1) }
 
 // Explores, and only that: walks to the nearest cell not seen yet, again
-// and again, and stops at what it finds (finds, and whatever the game has
-// to say: a monster in view stops any pilot that is not steady). What to
-// do about it is the player's; the one that plays is Auto.
+// and again, and stops at what comes in sight (finds, and whatever else the
+// game has to say: a monster in view stops any pilot that is not steady).
+// What to do about it is the player's; the one that plays is Auto.
 class Explore is Pilot {
   var name = "exploring";
-  var known = nil;  // What it knew of a step ago.
-  fun next(self, game) {
+  var known = nil;  // What it has found up to now,
+  var depth = nil;  // and on which level.
+  fun arrive(self, game) {
+    if game.level.depth != self.depth { return; }
     var found = finds(game);
-    if self.known != nil {
-      for place, what in found if self.known[place] == nil {
-        game->say("message.find.thing", [= what]);
-        return nil;
-      }
-    }
+    for what, said in found if self.known[what] == nil { game->voice(said); }
     self.known = found;
+  }
+  fun next(self, game) {
+    if self.known == nil {
+      self.known = finds(game);
+      self.depth = game.level.depth;
+    }
     // What is left beyond a trap or a pod is the player's to go for.
     var step = explore(self, game, false, caution.heedful(game, game.hero, false, rules.pilot.fire));
     if step == nil { game->say(if explore(self, game, false, game.level->knownWay(game.hero)) == nil { "message.pilot.explored" } else { "message.pilot.exploredSafe" }); }

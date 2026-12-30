@@ -3,6 +3,7 @@
 import core.actions;
 import core.architect;
 import core.autopilot;
+import core.items;
 import core.level;
 import core.play;
 import core.texts;
@@ -77,25 +78,27 @@ fun testOnlyAHeroLightsIt() {
   assert(game.level->tile(hero.x + 3, hero.y) == level.CANDLE, "a goblin lit it");
 }
 
-// Exploring stops where one comes in sight, and goes on after the map: what it shows
-// is still to be seen.
+// Exploring goes on after the map: what it shows is still to be seen.
 fun testExploringGoesOnAfterTheMap() {
   var game = play.unwatched(3, nil);
   scene.clear(game);
   game.level->setTile(game.hero.x + 1, game.hero.y, level.CANDLE);
   game->look();
-  var explore = autopilot.Explore();
-  explore.known = [=];
-  assert(explore->next(game) == nil and "message.find.thing" in scene.said(game), "it does not stop at a candle: %(scene.said(game))");
   walk(game);
   assert(autopilot.Explore()->next(game) != nil, "nothing is left to explore: %(scene.said(game))");
 }
 
-// The hero that plays by itself lights it.
+// The hero that plays by itself lights it, and leaves until then what is on an altar: the
+// floor may fall in under whoever takes that.
 fun testThePilotLightsIt() {
   var game = hall(5);
-  for i in range(40) if game.level->tile(game.hero.x + 1, game.hero.y) != level.LIT_CANDLE { game->playOn(); }
-  assert(#game.level.tiles->cells(level.LIT_CANDLE) == 1, "it leaves the candle: %(game.record)");
+  var altar = [game.hero.x - 2, game.hero.y];
+  game.level->setTile(..altar, level.ALTAR);
+  game->lay(items.Item("healing"), ..altar);
+  game->look();
+  for i in range(40) if not game.level->mourned() { game->playOn(); }
+  assert(game.level->mourned(), "it leaves the candle: %(game.record)");
+  assert(game->itemAt(..altar) != nil, "it takes what is on the altar first");
 }
 
 // It is for the last of the player's heroes who fell on a level so deep and has none

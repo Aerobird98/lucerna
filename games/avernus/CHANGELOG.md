@@ -4,6 +4,12 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.288.0 (2026-12-30)
+
+- Exploring stops at every chest and barrel that comes in sight, and at the first herb of each kind on a level.
+- It stops at danger, too: at fire and harmful gas, at deep water, mud, cobwebs, a chasm, a gas vent and the traces of a beast.
+- It no longer walks past a chest, stairs or a locked door that came in sight together with something else.
+
 ## 0.287.0 (2026-12-30)
 
 - On every level stands a great candle for those who stayed down there: walk into it to light it, and you know the whole level.

@@ -58,7 +58,7 @@ Every command is a key, a line of the sidebar to click, and a button of a contro
 | Key | Command |
 | --- | --- |
 | `p` | The pilot: plays by itself until any key or click, which stops it and does no more (`p` again as well). |
-| `space` | Explore: walks to what you have not seen yet, and stops at what it finds. |
+| `space` | Explore: walks to what you have not seen yet, and stops at all that is worth a look or may harm you. |
 | `g` | To the stairs, or down them. |
 | `r` | Rest: search for secret doors and traps for five turns, then rest until healed or disturbed. |
 | `i` | The pack: use, throw, drop. |

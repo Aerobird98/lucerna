@@ -93,6 +93,8 @@ def SHUNNED = rules.levels.shunned;
 //   opens: a shut door, and the tile it is for as long as someone or
 //     something is in it (Game.shift, Game.shut).
 //   stalk, pod: the herb it is that of.
+//   find: worth a stop of one who explores (autopilot.finds): "each" of it, or
+//     only the "first" on a level.
 // The Type Object pattern and the Flyweight pattern: the grid holds a tile's number,
 // this table everything it is.
 def TILES = [
@@ -100,34 +102,34 @@ def TILES = [
   (FLOOR) = [key = "floor", run = true],
   (DOOR) = [key = "door", opens = OPEN_DOOR],
   (OPEN_DOOR) = [key = "openDoor", run = true],
-  (STAIRS) = [key = "stairs", run = true],
+  (STAIRS) = [key = "stairs", run = true, find = "each"],
   (SECRET_DOOR) = [key = "secretDoor", solid = true, opens = OPEN_DOOR],
   (TORCH) = [key = "torch", solid = true, blocked = true, light = 7],
   (FUNGUS) = [key = "fungus", run = true, light = 2.5],
   (GRASS) = [key = "grass", run = true, ash = FLOOR, stirs = "rustles"],
-  (VENT) = [key = "vent"],
-  (LOCKED) = [key = "locked", solid = true, blocked = true],
+  (VENT) = [key = "vent", find = "first"],
+  (LOCKED) = [key = "locked", solid = true, blocked = true, find = "each"],
   (ALTAR) = [key = "altar"],
   (CAGE) = [key = "cage"],
-  (BARRICADE) = [key = "barricade", refuses = "message.walk.barricade", solid = true, blocked = true, ash = FLOOR],
+  (BARRICADE) = [key = "barricade", refuses = "message.walk.barricade", solid = true, blocked = true, ash = FLOOR, find = "each"],
   (WATER) = [key = "water"],
-  (DEEP) = [key = "deep", refuses = "message.walk.deep", blocked = true, stirs = "splashes"],
-  (CHASM) = [key = "chasm", refuses = "message.walk.chasm", blocked = true],
+  (DEEP) = [key = "deep", refuses = "message.walk.deep", blocked = true, stirs = "splashes", find = "first"],
+  (CHASM) = [key = "chasm", refuses = "message.walk.chasm", blocked = true, find = "first"],
   (BRIDGE) = [key = "bridge", ash = CHASM],
   (TRAP) = [key = "trap", price = SHUNNED],
-  (BARREL) = [key = "barrel", blocked = true, ash = FLOOR, stout = 0.3],
+  (BARREL) = [key = "barrel", blocked = true, ash = FLOOR, stout = 0.3, find = "each"],
   (BROKEN) = [key = "broken", run = true, ash = FLOOR, stout = 0.3],
-  (WEB) = [key = "web", price = SHUNNED, ash = FLOOR],
-  (CHEST) = [key = "chest", blocked = true],
-  (LOCKED_CHEST) = [key = "lockedChest", blocked = true],
+  (WEB) = [key = "web", price = SHUNNED, ash = FLOOR, find = "first"],
+  (CHEST) = [key = "chest", blocked = true, find = "each"],
+  (LOCKED_CHEST) = [key = "lockedChest", blocked = true, find = "each"],
   (OPEN_CHEST) = [key = "openChest", refuses = "message.walk.chest", blocked = true],
   (STATUE) = [key = "statue", refuses = "message.walk.statue", blocked = true],
   (TABLE) = [key = "table", refuses = "message.walk.table", blocked = true, ash = FLOOR, stout = 0.3],
   (CHAIR) = [key = "chair", run = true, ash = FLOOR, stout = 0.3],
   (STONES) = [key = "stones", run = true, awash = true],
   (SHRUB) = [key = "shrub", refuses = "message.walk.shrub", blocked = true, ash = FLOOR],
-  (MUD) = [key = "mud", price = 2],
-  (CANDLE) = [key = "candle", blocked = true],
+  (MUD) = [key = "mud", price = 2, find = "first"],
+  (CANDLE) = [key = "candle", blocked = true, find = "each"],
   (LIT_CANDLE) = [key = "litCandle", refuses = "message.walk.candle", blocked = true, light = 9]
 ];
 // What a step into a shut door costs one that it bars: there is no way.
@@ -165,7 +167,7 @@ def HERBS = [
 ];
 for key, herb in HERBS {
   herb.key = key;
-  TILES[herb.stalk] = [= key, blocked = true, ash = FLOOR, stalk = herb];
+  TILES[herb.stalk] = [= key, blocked = true, ash = FLOOR, stalk = herb, find = "first"];
   TILES[herb.pod] = [key = herb.bears, price = SHUNNED, ash = FLOOR, pod = herb];
 }
 // The words of these are texts ("herb" of texts.nox).
@@ -190,10 +192,10 @@ def DECOR = [
   boulder = [on = [WALL, SECRET_DOOR], thin = true],
   torchstone = [on = [TORCH]],
   // Of a big beast (machines.nox).
-  claws = [on = [WALL]],
+  claws = [on = [WALL], find = "first"],
   bed = [on = [FLOOR]],
   // Of one that lives in the rock, where it came out.
-  hole = [on = [WALL]],
+  hole = [on = [WALL], find = "first"],
   // Pools behind rims of the stone that water lays down, by the step they lie
   // on, from the lowest; and what hangs over a lake and shines.
   basin = [on = [WATER]],
@@ -556,6 +558,8 @@ class Level {
   }
 
   fun known(self, x, y) { self.remembered->get(x, y) == 1 }
+  // Whether the hero has seen a cell, and does not only know of it by a map.
+  fun seen(self, x, y) { self.unknown->get(x, y) == math.inf }
 
   // Whether its candle burns.
   fun mourned(self) { #self.tiles->cells(LIT_CANDLE) > 0 }
