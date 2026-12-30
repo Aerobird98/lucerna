@@ -4,6 +4,22 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.282.0 (2026-12-30)
+
+- With little life left, each beat of your heart runs along the frames as a light, from the bar of your life outward.
+
+## 0.281.0 (2026-12-30)
+
+- When a message says what a thing turns out to be, its name takes shape letter by letter out of runes.
+
+## 0.280.0 (2026-12-30)
+
+- What a life has just lost stays on its bar in gold for a moment and then runs out of it: yours, and that of any creature in sight.
+
+## 0.279.0 (2026-12-30)
+
+- In the tile view a locked chest has a clasp on its front, so its shape tells it from any other chest, and not its colour alone.
+
 ## 0.278.0 (2026-12-30)
 
 - Whoever hunts you comes down the stairs after you, as much later as it was behind, so the stairs are no way out of a fight.

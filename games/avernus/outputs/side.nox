@@ -6,9 +6,11 @@ import math;
 import outputs.looks;
 import core.texts;
 import core.rules;
+import outputs.lately;
 import outputs.layout;
 import outputs.widgets;
 import outputs.wording;
+import utf8;
 
 // The name of a command, the shorter one where it has one, and what the
 // help says of it: texts under "command" by its id.
@@ -70,22 +72,41 @@ def TONES = [
 // said with it, and a place in the pack is called by its letter.
 fun said(line) { wording.logLine(line, widgets.label) }
 
+// The name of a thing just found out takes shape out of runes: letter after letter comes to
+// be itself, the first a moment after it shows (`ago`).
+def RUNES = utf8.chars("╡╢╖╜╛╞╟╧╨╙╘╓╫╪");  // Lines of the font that no frame has.
+def WAITS = 0.35;                          // Seconds until the first does,
+def PACE = 45;                             // how many do in a second,
+def TURNS = 12;                            // and how often in it a rune is another one.
+fun shaped(name, ago) {
+  var there = (ago - WAITS) * PACE;
+  var turn = math.floor(ago * TURNS);
+  var letters = for i, letter in utf8.chars(name) { if i < there or letter == " " { letter } else { RUNES[(i * 5 + turn * (3 + i % 4)) % #RUNES] } };
+  return letters->join();
+}
+
 // The newest messages of a log, broken into lines of the width: as many as the
 // log has rows for, each whole, in a frame of their own. A click on them shows them
 // all.
 fun latest(world, x, width) {
+  var news = wording.latest(world, layout.LOG);
+  var found = news[:]->reverse()->first(fun(line) { line.found != nil });
+  var [_, ago] = lately.changed("found", if found != nil { found.found });
   var rows = [];
-  for line in wording.latest(world, layout.LOG)[:]->reverse() {
-    var lines = widgets.fitted(said(line), width, layout.LOG);
+  for line in news[:]->reverse() {
+    var text = said(line);
+    if line == found { text = text->replace(line.found, shaped(line.found, ago)); }
+    var lines = widgets.fitted(text, width, layout.LOG);
     if #lines + #rows > layout.LOG { break; }
     var [fresh, recent, older] = TONES[line.kind or "plain"];
     var bright = if line.age == 0 { fresh } else if line.age < 3 { recent } else { older };
     rows = (for part in lines { [part, bright] }) .. rows;
   }
   widgets.ground(x - 1, 0, width + 2, layout.LOG + 2);
-  widgets.frame(x - 1, 0, width + 2, layout.LOG + 2, widgets.edge("part"));
+  widgets.frame(x - 1, 0, width + 2, layout.LOG + 2, "part");
   for i, [text, tone] in rows {
     screen.print(x, 1 + i, text, tone);
+    for j, sign in utf8.chars(text) if sign in RUNES { screen.put(x + j, 1 + i, nil, palette.gold3); }
     widgets.area(x, 1 + i, texts.wide(text), widgets.does("messages"));
   }
 }
@@ -114,9 +135,9 @@ fun say(pen, text, color) {
 
 // One that lives, as the sidebar shows every one of them, the hero and a
 // monster alike: its sign and its name, in as many lines as that needs and there
-// are (`lines`), and under them its health, a bar. A click on it opens its sheet
-// (`key`).
-fun entry(pen, look, name, lines, hp, most, fill, empty, key) {
+// are (`lines`), and under them its health, a bar, known again by `whose` it is. A click
+// on it opens its sheet (`key`).
+fun entry(pen, look, name, lines, hp, most, fill, empty, key, whose) {
   var room = pen.inner - 2;
   var named = widgets.wrap(name, room);
   if #named > lines { named = [name]; }
@@ -125,7 +146,7 @@ fun entry(pen, look, name, lines, hp, most, fill, empty, key) {
   screen.put(pen.x, pen.y, ..look);
   for i, line in named { screen.print(pen.x + 2, pen.y + i, texts.cut(line, room), palette.grey3); }
   pen.y += #named;
-  widgets.bar(pen.x, pen.y, pen.inner, texts.get("side.health"), hp, most, fill, empty);
+  widgets.bar(pen.x, pen.y, pen.inner, texts.get("side.health"), hp, most, fill, empty, whose);
   pen.y += 1;
 }
 
@@ -152,7 +173,8 @@ fun heroPart(world, pen) {
   var hero = wording.fact(world, "self");
   if hero == nil { return; }
   var health = looks.health(hero);
-  entry(pen, looks.hero(hero), texts.get("side.you"), 1, hero.hp, hero.maxHp, health[2], health[3], widgets.does("sheet"));
+  widgets.lives(pen.x, pen.y + 1);
+  entry(pen, looks.hero(hero), texts.get("side.you"), 1, hero.hp, hero.maxHp, health[2], health[3], widgets.does("sheet"), "hero");
   for condition in hero.conditions {
     say(pen, texts.capital(wording.lasts(condition)), looks.CONDITIONS[condition.key]);
   }
@@ -165,10 +187,11 @@ fun heroPart(world, pen) {
 // fit above the row `under`, each with how it is in the row under its health: how it
 // stands to the hero, unless it hunts it, as most do, and its conditions.
 fun sighted(world, pen, under) {
+  var depth = wording.fact(world, "place").depth;
   for i, monster in wording.foes(world)[:layout.LISTED] {
     var lines = under - pen.y - 2;
     if lines < 1 { break; }
-    entry(pen, looks.BREEDS[monster.breed], texts.capital(monster.name), lines, monster.hp, monster.maxHp, palette.orange1, palette.orange0, widgets.does("sheet:%(i)"));
+    entry(pen, looks.BREEDS[monster.breed], texts.capital(monster.name), lines, monster.hp, monster.maxHp, palette.orange1, palette.orange0, widgets.does("sheet:%(i)"), "%(depth) %(monster.id)");
     var how = if monster.mind == "hunting" { [] } else { [[texts.get("common.mind.%(monster.mind)"), palette.grey2]] };
     for condition in monster.conditions { how->push([condition.name, looks.CONDITIONS[condition.key]]); }
     if #how > 0 { ground(pen, 1); }
@@ -245,7 +268,7 @@ fun offered(pen, under, per, alone, blocks) {
     if laid.touch { widgets.buttons(pen.x - 1, y, (pen.inner + 2) \ per, laid.press, per, block); } else { listed(pen.x, y, pen.inner, per, column, block); }
     if alone { y += deep[i]; }
   }
-  widgets.frame(pen.x - 1, top - air, pen.inner + 2, rows + 2 * air, widgets.edge("part"));
+  widgets.frame(pen.x - 1, top - air, pen.inner + 2, rows + 2 * air, "part");
   return top - air;
 }
 
@@ -297,9 +320,9 @@ fun column(world, names, pen, under, per, describe, whole, commands) {
   // What is looked at is the lowest, and can be wider than the others.
   var top = if not whole or "told" not in names { pen.last } else if #pen.gaps > 0 { pen.gaps[-1] } else { pen.first };
   var shared = ends and pen.last == under;
-  if top > pen.first { widgets.frame(pen.x - 1, pen.first, inner + 2, top - pen.first + 1, widgets.edge("part"), "", shared); }
-  for y in pen.gaps if y < top { widgets.parting(pen.x - 1, y, inner + 2, widgets.edge("part")); }
-  if top < pen.last { widgets.frame(pen.x - 1, top, pen.inner + 2, pen.last - top + 1, widgets.edge("front"), "", shared and pen.inner == inner); }
+  if top > pen.first { widgets.frame(pen.x - 1, pen.first, inner + 2, top - pen.first + 1, "part", "", shared); }
+  for y in pen.gaps if y < top { widgets.parting(pen.x - 1, y, inner + 2, "part"); }
+  if top < pen.last { widgets.frame(pen.x - 1, top, pen.inner + 2, pen.last - top + 1, "front", "", shared and pen.inner == inner); }
 }
 
 // The columns of the head, in one frame that the log over them shares a line with,
@@ -308,18 +331,18 @@ fun heads(pens) {
   var top = layout.LOG + 1;
   var low = math.max(..for pen in pens { pen.last });
   for pen in pens { widgets.ground(pen.x - 1, pen.last, pen.inner + 2, low + 1 - pen.last); }
-  widgets.frame(0, top, layout.FRAME.cols, low + 1 - top, widgets.edge("part"));
-  widgets.parting(0, top, layout.FRAME.cols, widgets.edge("part"));
+  widgets.frame(0, top, layout.FRAME.cols, low + 1 - top, "part");
+  widgets.parting(0, top, layout.FRAME.cols, "part");
   pens = for pen in pens if pen.drawn { pen };
   // (The columns of the lines between two of them, and of the edges.)
   var downs = [0] .. (for pen in pens[1:] { pen.x - 2 }) .. [layout.FRAME.cols - 1];
   for x in downs[1:-1] {
-    screen.fill(x, top, 1, low - top, "│", widgets.edge("part"));
-    screen.put(x, top, "┬", widgets.edge("part"));
-    screen.put(x, low, "┴", widgets.edge("part"));
+    widgets.stroke(x, top, 1, low - top, "│", "part");
+    widgets.stroke(x, top, 1, 1, "┬", "part");
+    widgets.stroke(x, low, 1, 1, "┴", "part");
   }
   for i, pen in pens {
-    for y in pen.gaps { widgets.parting(downs[i], y, downs[i + 1] - downs[i] + 1, widgets.edge("part")); }
+    for y in pen.gaps { widgets.parting(downs[i], y, downs[i + 1] - downs[i] + 1, "part"); }
   }
 }
 
@@ -363,4 +386,4 @@ fun parts(world, describe, whole, commands, replay = nil) {
   if replay != nil { replayBar(replay, frame.sidebar, last, frame.width); }
 }
 
-return [= replayCommands, sideCommands, latest, parts, TONES, commandAbout, commandShort, said];
+return [= replayCommands, sideCommands, latest, parts, TONES, RUNES, commandAbout, commandShort, said];

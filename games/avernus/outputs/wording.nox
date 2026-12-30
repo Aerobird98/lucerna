@@ -12,10 +12,19 @@ fun read(world, name, make) { world->read("%(name) %(texts.language())", make) }
 // A fact of a world as it reads: every line in it put into words (the world
 // holds lines, and no words of any language).
 fun fact(world, name) { read(world, name, fun(known) { texts.words(known.facts[name]) }) }
-// The newest messages of the log as they read, so many of them: it is long,
-// and most of what shows it shows its end.
+// The messages that say what a thing is which the hero did not know, by its name (`item`);
+// and that name as it reads in a message, nil in any other.
+def TELLING = ["message.item.isKnown", "message.item.revealed", "message.item.familiar", "message.identified"];
+fun found(line) {
+  if line == nil { return nil; }
+  return if line.key in TELLING { texts.say(line.values.item) } else { found(line.then) };
+}
+// The newest messages of the log as they read, so many of them, each with what is `found`
+// out in it: it is long, and most of what shows it shows its end.
 fun latest(world, count) {
-  read(world, "latest %(count)", fun(known) { texts.words(known.facts.said[math.max(0, #known.facts.said - count):]) })
+  read(world, "latest %(count)", fun(known) {
+    for one in known.facts.said[math.max(0, #known.facts.said - count):] { texts.words(one) .. [found = found(one.text)] }
+  })
 }
 // The things there, as they read.
 fun things(world) { read(world, "things", fun(known) { texts.words(known.things) }) }
@@ -237,5 +246,5 @@ fun foes(world) {
 
 return [=
   foes, fact, latest, lasts, explained, burden, packLine, moveLine, moveState, moveSlots, place, hero, creature,
-  move, ready, aimed, logLine, replays, deedLine, deedSays, deedsDone, kindsKnown, kindLine, kindSays, end
+  move, ready, aimed, TELLING, found, logLine, replays, deedLine, deedSays, deedsDone, kindsKnown, kindLine, kindSays, end
 ];

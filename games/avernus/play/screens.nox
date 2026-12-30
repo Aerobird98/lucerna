@@ -10,6 +10,7 @@ import screen;
 import math;
 import outputs.edge;
 import outputs.eye;
+import outputs.lately;
 import outputs.layout;
 import outputs.widgets;
 import outputs.side;
@@ -896,6 +897,7 @@ fun draw(time, simulation) {
   eye.follows(now(), views.now(), if aims() { menu } else { whose() }, seen, lower);
   screen.clear();
   var world = heard();
+  lately.begin(time);
   widgets.begin(mouse, if world != nil { sounds.beat(world, time) });
   if not apart() { drawGame(time, state, pointer); }
   if menu != nil and not aims() { drawFront(); }

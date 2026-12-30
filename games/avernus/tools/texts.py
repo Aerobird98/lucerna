@@ -218,7 +218,7 @@ def main():
                 if isinstance(english[path], list):
                     continue
                 wanted = set(re.findall(r"\{(?:\w+ )*(\w+)\}", english[path]))
-                given = set(names(source, source.index("[", end))) if match.group(1) not in ("get", "has", "either") else set()
+                given = set(names(source, source.index("[", end))) if source[end] == "," and match.group(1) not in ("get", "has", "either") else set()
                 # (A {Name} with a capital is the value `name`: texts.fill.)
                 given |= {name[:1].upper() + name[1:] for name in given}
                 if wanted - given:
