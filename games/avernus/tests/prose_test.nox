@@ -103,7 +103,7 @@ fun testEveryCommandCanBeSaid() {
   // here fails, so that none is left that words cannot ask.
   var lines = [
     walk = "walk e", rest = "wait", descend = "descend", drop = "drop 0", throw = "throw 0 e 2",
-    use = "use 0 at se", move = "move lunge w 3", slot = "slot lunge", stop = "stop", explore = "explore", auto = "auto", recover = "rest", run = "run e",
+    use = "use 0 at se", move = "move lunge w 3", slot = "slot lunge", stop = "stop", explore = "explore", auto = "pilot", recover = "rest", run = "run e",
     travel = "travel s 2", stairs = "stairs", fight = "fight ne", act = "act"
   ];
   var made = room();
@@ -1028,7 +1028,7 @@ fun testAGameInWordsBeginsAtTheTitle() {
 fun testAHeroPlayingByItselfStopsToBeRead() {
   saver.forget();
   var played = session.Session();
-  var lines = ["new 3", "auto", "", ""];
+  var lines = ["new 3", "pilot", "", ""];
   var at = 0;
   var most = 0;
   var said = 0;
@@ -1145,7 +1145,7 @@ fun testAStaffUsedGoesAtTheFirstInSight() {
 fun testAGameLeftOnAutopilotWaitsWhenTakenUp() {
   saver.forget();
   var played = session.Session();
-  talked(played, ["new 3", "auto"] .. for i in range(10) { "" });
+  talked(played, ["new 3", "pilot"] .. for i in range(10) { "" });
   var left = #played.game.record;
   assert(left > 20, "the autopilot did not play: %(left)");
   var again = session.Session();

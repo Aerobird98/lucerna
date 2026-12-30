@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.286.0 (2026-12-30)
+
+- What plays by itself is called the pilot, on its button, in the help and in the text view, where it was "auto".
+
 ## 0.285.0 (2026-12-30)
 
 - You hear doors, splashes, shots, traps and other noises from 14 steps off, the fainter the farther, even where you do not see them.

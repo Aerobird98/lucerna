@@ -52,7 +52,7 @@ Every command is a key, a line of the sidebar to click, and a button of a contro
 
 | Key | Command |
 | --- | --- |
-| `p` | Auto: plays by itself until any key or click, which stops it and does no more (`p` again as well). |
+| `p` | The pilot: plays by itself until any key or click, which stops it and does no more (`p` again as well). |
 | `space` | Explore: walks to what you have not seen yet, and stops at what it finds. |
 | `g` | To the stairs, or down them. |
 | `r` | Rest: search for secret doors and traps for five turns, then rest until healed or disturbed. |

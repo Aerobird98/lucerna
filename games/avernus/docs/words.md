@@ -58,7 +58,7 @@ The lines written are set apart:
 
 None of it shows where a program reads the lines, or with `NO_COLOR` set.
 
-A hero that plays by itself (`auto`) stops as soon as what was said has gone quiet, to be read.
+A hero that plays by itself (`pilot`) stops as soon as what was said has gone quiet, to be read.
 The empty line goes on with it.
 
 After a command only what is not as it was last told is written.
