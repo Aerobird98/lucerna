@@ -67,7 +67,7 @@ lucerna GAME --monkey SEED [--frames N]
 plays the game with nothing that knows it.
 About every fourth frame it gives one of three things:
 
-- a key games commonly read (letters, digits, arrows, the keypad, enter, escape, space, ...),
+- a key games commonly read (letters, digits, arrows, the keypad, enter, escape, space, a controller's buttons, ...),
 - the pointer on a cell of the grid,
 - now and then, a display of another size, density and kind (a window, a phone).
 
