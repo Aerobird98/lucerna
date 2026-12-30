@@ -359,6 +359,31 @@ var full = rl.dungeon(81, 41, rl.rng(2), [roomTries = 900, planned = 1, plans = 
 var uses = for i in range(3) { #(for room in full.rooms if room.plan == i { room }) };
 assert(math.min(..uses) > 9 and math.max(..uses) - math.min(..uses) < 6, "%(uses)");
 
+// A plan that is `sure` lies on every level, and once: before all others, in a quarter of
+// its group, in a cavern as well, and turned either way.
+var ways = [=];
+for seed in range(12) {
+  for quarters in [[[group = "hall"], [group = "den"]], [[group = "hall"], [cavern = [=], group = "den"]]] {
+    var made = rl.dungeon(81, 41, rl.rng(seed), [
+      roomTries = 60, planned = 0.3,
+      plans = [
+        [rows = [".............", ".##.......##.", ".............", ".............", "...x.........", ".............", "............."], group = "den", sure = true],
+        [rows = ["...", ".y.", "..."]]
+      ],
+      quarters = quarters
+    ]);
+    var lairs = for room in made.rooms if room.plan == 0 { room };
+    assert(#lairs == 1 and lairs[0].quarter == 1 and whole(made), "seed %(seed): %(#lairs) of them");
+    ways["%(lairs[0].marks[0][0] - lairs[0].x) %(lairs[0].marks[0][1] - lairs[0].y)"] = true;
+  }
+}
+assert(#ways > 4, "it always lies the same way: %(ways)");
+// (Where it fits nowhere there is none, and rooms as ever.)
+var row = for i in range(41) { "." };
+var broad = for i in range(25) { row->join("") };
+var cramped = rl.dungeon(31, 21, rl.rng(1), [plans = [[rows = broad, sure = true]]]);
+assert(#cramped.rooms > 0 and cramped.rooms->first(fun(room) { room.plan != nil }) == nil and whole(cramped));
+
 // A quarter that is a cavern has chambers for rooms, and those drawn for it,
 // which it grows on to; no corridor runs there. Ways lead on from it where
 // another begins: a tunnel, and doors for loops.

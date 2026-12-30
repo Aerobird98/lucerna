@@ -179,6 +179,7 @@ So the game can make a torch, water or a treasure of it.
 
 `weight` (1) says how often a plan is picked next to the others.
 Each time it has been, it is half as likely, so that the others come too.
+A plan that is `sure` is laid once, before all other rooms, and never picked again: none is there only where it fits nowhere.
 
 A plan has an odd width and height, from 3 to 63.
 Its floor must be of one piece, with the middle of the plan a part of it.
