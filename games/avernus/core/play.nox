@@ -1104,16 +1104,16 @@ class Game {
     self->shift(actor, ..to);
   }
 
-  // Turns a monster into another kind, by chance: what it carried it
-  // keeps if the new kind carries things, and drops if not. The hero's
-  // shape holds.
+  // Turns a monster into another kind, by chance, but none that keeps a lair:
+  // that is found there alone. What it carried it keeps if the new kind carries
+  // things, and drops if not. The hero's shape holds.
   fun change(self, monster) {
     if monster == self.hero {
       self->say("message.magic.waver");
       return;
     }
-    var keys = for key in monsters.FOES if monsters.BREEDS[key] != monster.breed { key };
-    var breed = monsters.BREEDS[self.dice->pick(keys)];
+    var breeds = for key in monsters.FOES if monsters.BREEDS[key] != monster.breed and monsters.BREEDS[key].stays != "lair" { monsters.BREEDS[key] };
+    var breed = self.dice->pick(breeds);
     // (What was in a wall stands before it, if it cannot be there.)
     var map = self.level;
     var at = [monster.x, monster.y];

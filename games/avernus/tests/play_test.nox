@@ -280,6 +280,20 @@ fun testWhoIsChangedInTheAirFalls() {
   assert(fell > 4, "%(fell) of 12 fell");
 }
 
+// A rat may become a troll, but nothing that keeps a lair: that is found there alone.
+fun testNoOneIsChangedIntoOneOfALair() {
+  var game = scene.alone(2);
+  var one = scene.put(game, "rat", game.hero.x + 1, game.hero.y);
+  var became = [=];
+  for i in range(400) {
+    game->change(one);
+    one = one.pack[-1];
+    became[one.breed.key] = true;
+    assert(one.breed.stays != "lair", "a %(one.breed.key) on the main way");
+  }
+  assert("lynx" in became and "troll" in became, "only %(became->keys())");
+}
+
 fun testTheWeightedAreNotHurled() {
   var game = scene.alone(3);
   var hero = game.hero;
