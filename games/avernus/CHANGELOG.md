@@ -4,6 +4,13 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.292.1 (2026-12-30)
+
+- A hundred and twenty Hungarian texts now say what they say in the words one would use, from the rat's card to the refusals of a step.
+- In Hungarian the electric eel is called "villámangolna", and a chasm, a caged altar, a nettle and a bear's den have better names.
+- In text mode Hungarian tells your state after "Állapotod", and a room by the number of its ways out.
+- In English the rat, the shaman, the piranhas and the electric eel are told more plainly.
+
 ## 0.292.0 (2026-12-30)
 
 - Every text of the game has been gone over, and nearly every description is written anew, as are many messages, in English and in Hungarian.

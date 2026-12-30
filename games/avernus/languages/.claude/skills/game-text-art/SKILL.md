@@ -106,6 +106,9 @@ A Hungarian text is not translated: both are written from the same facts, and ma
 - What the ending says already is left out: "téged", "ő", and many an "egy".
 - Short words tie it together: de, ezért, mert, hanem, amíg, mire.
 - It has turns of speech of its own, and they are better than any translated: "rád se hederít", "és már fut is", "lepottyan".
+- A turn nobody has ever said is a slip, however neat it is.
+  "Magában semmi, csakhogy sosincs magában" was one.
+- A noun has verbs and adjectives of its own: a wound "összeforr", water "nyaldossa" a stone, a chasm is "tátongó".
 - A name is an adjective and a noun, as "lassító pálca", and never "lassítás pálcája".
 - After a number the noun is in the singular, so what lies in a heap is spoken of as one.
 - The endings go on the last word of a name: "falba vájt karomnyomok", and not "karomnyomok a falban".
@@ -118,7 +121,7 @@ A Hungarian text is not translated: both are written from the same facts, and ma
 | It heals every wound. | All your wounds close. Most heroes drink it one turn too late. | It says when to drink it. |
 | Whoever breathes it cannot move while it lasts, friend or foe. It thins out fast. | Throw it from afar, let the cloud thin out, and then be quick. | The facts became something to do. |
 | You are no longer confused. | Your head clears. | It is felt. |
-| A patkány elvét téged. | Nem talál el a patkány. | It is what one would say. |
+| Magában semmi, csakhogy sosincs magában. | Könnyű elbánni vele, csakhogy sosem jár egyedül. | It is what one would say. |
 
 ## Learned from
 
