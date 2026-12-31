@@ -63,7 +63,7 @@
 - **What is only to be seen**: bones in a crypt and a nest, rubble in a ruin, and floor that burned or was mud.
   It is in no one's way, and no rule asks about it.
   In a cave a rock that stands free is a dripstone, or by grass a mossy boulder: a wall, but too thin for a centipede.
-  Claw marks in a wall tell that a bear's den is near, and a hole that a centipede came out there.
+  A hole in a wall tells that one who lives in the rock came out there.
   Blood stays where one of flesh was struck, as a darker floor, while it is in sight.
 - **Chests** in the corners of rooms, opened by walking into them, with a thing in each.
   Some have a trap in the lock, and one bound in iron wants a key from elsewhere on the level and keeps more.

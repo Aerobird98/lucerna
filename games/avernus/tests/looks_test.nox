@@ -24,6 +24,15 @@ fun testEveryTileHasALook() {
   matches("decor", level.DECOR->keys(), looks.DECOR);
 }
 
+// What is in a wall, as a torch or a hole, is on the wall's own ground.
+fun testWhatIsInAWallHasItsGround() {
+  var ground = looks.TILES.wall[2];
+  assert(ground != nil and looks.TILES.torch[2] == ground and looks.TILES.secretDoor[2] == ground);
+  for key, mark in level.DECOR if level.WALL in mark.on or level.TORCH in mark.on {
+    assert(looks.DECOR[key][2] == ground, "'%(key)' stands apart from the wall it is in");
+  }
+}
+
 // What stands over someone for a moment is the sign of nothing that is there.
 fun testNothingHasTheSignOfWhatHappens() {
   var over = for _, sign in sights.OVER { sign };

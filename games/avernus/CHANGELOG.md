@@ -4,6 +4,12 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.297.2 (2026-12-31)
+
+- A knocker, too, leaves a hole where it leaned out of the rock.
+- In Hungarian the knocker is a "kopogtató" now.
+- In the tile view a hole in the rock is the wall's own sign, open in the middle, as a torch is the wall with a fire in it.
+
 ## 0.297.1 (2026-12-31)
 
 - The dragon no longer sleeps on a heap of gold, for the sign of it looked like money to take, and there is none in Avernus.

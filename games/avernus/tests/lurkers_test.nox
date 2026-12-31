@@ -80,9 +80,9 @@ fun testASpiderFeelsItsWebsTear() {
   }
 }
 
-// The hero in a room of a cave, right by its wall, and a centipede in the rock
-// of that, so many steps along.
-fun face(steps) {
+// The hero in a room of a cave, right by its wall, and a centipede, or another that
+// lives there, in the rock of that, so many steps along.
+fun face(steps, breed = "centipede") {
   var game = scene.alone(5, true);
   var map = game.level;
   var hero = game.hero;
@@ -91,7 +91,7 @@ fun face(steps) {
   hero.maxHp = 1000;
   hero.hp = 1000;
   hero.x += 4;
-  var one = scene.put(game, "centipede", hero.x + 1, hero.y + steps);
+  var one = scene.put(game, breed, hero.x + 1, hero.y + steps);
   one.submerged = true;
   one.accuracy = 200;
   return [game, hero, one];
@@ -158,12 +158,14 @@ fun testWhoKeepsToATileGoesRoundInIt() {
   }
 }
 
-// Where one came out of the rock there is a hole.
-fun testACentipedeLeavesAHole() {
-  var [game, _, one] = face(0);
-  game->dive(one, false);
-  game->dive(one, true);
-  assert(game.level->mark(one.x, one.y) == level.DECOR.hole);
+// Where one came out of the rock a hole stays, whoever it was.
+fun testWhoComesOutOfTheRockLeavesAHole() {
+  for breed in ["centipede", "knocker"] {
+    var [game, _, one] = face(0, breed);
+    game->dive(one, false);
+    game->dive(one, true);
+    assert(game.level->mark(one.x, one.y) == level.DECOR.hole, breed);
+  }
 }
 
 // Out of the rock it is struck, shot and seen as anyone, and what it leaves lies
