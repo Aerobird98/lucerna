@@ -52,6 +52,7 @@ A new sign stands beside Hauberk's, so it is built as they are.
 
 - The drawing is 7 by 7 from the top left, and the last row and column stay empty, so that neighbours do not touch.
   Only a ground (a wall, water) fills the cell.
+- What is in a wall is the wall's own sign and ground with that cut into its middle, as a torch and a hole are.
 - A body is 2 pixels thick or solid, as the letters are.
   A line of 1 pixel is for what is thin: a string, a stem, a shaft.
 - A gap inside is at least 1 pixel wide and 2 tall, or it closes at this size.
