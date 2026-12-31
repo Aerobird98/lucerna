@@ -42,6 +42,27 @@ fun testAWayOutIsUsedAgainstAnyone() {
   }
 }
 
+// What it runs to is no trap, no pod and no cobwebs, for all it costs to step there.
+fun testItRunsOntoNoTrap() {
+  for tile in [level.TRAP, level.WEB, level.HERBS.hemlock.pod] {
+    var game = scene.alone(9, true);
+    var hero = game.hero;
+    [hero.hp, hero.backpack] = [5, []];
+    scene.put(game, "goblin", hero.x + 2, hero.y);
+    var at = [hero.x - 3, hero.y + 1];
+    game.level->setTile(..at, tile);
+    if tile == level.TRAP { game.level.traps[game.level->index(..at)] = "smoke"; }
+    game->look();
+    var fled = false;
+    for i in range(8) if hero->alive() {
+      game->playOn();
+      fled = fled or hero.pilot.doing == "fleeing";
+      assert(not hero->at(at), "it runs onto %(level.TILES[tile].key)");
+    }
+    assert(fled, "it does not run: %(hero.pilot.doing)");
+  }
+}
+
 fun testNoOneRunsFromTheFaster() {
   var auto = autopilot.Auto();
   auto->next(hunted("jackal"));
