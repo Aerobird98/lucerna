@@ -109,11 +109,10 @@ fun testACentipedeBitesOutOfTheRock() {
       for x in range(1, 5) { map->setTile(hero.x + x, hero.y, level.WALL); }
       map.marks[map->index(hero.x + 1, hero.y)] = "dripstone";
     }
-    one.target = [hero.x, hero.y];
     game->look();
     assert(not senses.sees(game, one), "%(by): it is seen in the rock");
-    for i in range(60) {
-      scene.rests(game, 1);
+    for i in range(30) {
+      scene.paces(game, 2);
       assert(map->tile(one.x, one.y) == level.WALL and (one.submerged or by == "wall"), "%(by): it is out of the rock");
     }
     var said = scene.said(game);
@@ -149,9 +148,9 @@ fun testWhoKeepsToATileGoesRoundInIt() {
       hero.x += half;
       one.submerged = true;
       one.accuracy = 200;
-      for i in range(60) {
+      for i in range(30) {
         one.target = [hero.x, hero.y];
-        scene.rests(game, 1);
+        scene.paces(game, 2);
       }
       assert((hero.hp < hero.maxHp) == round, "a way round for the %(breed) %(round): it is at %(one.x - hero.x),%(one.y - hero.y)");
       if not round { assert(rl.steps(one.x, one.y, hero.x, hero.y) == 2, "the %(breed) is %(rl.steps(one.x, one.y, hero.x, hero.y)) steps off"); }

@@ -24,9 +24,10 @@ import core.route;
 //   site it goes (PLACES): "any" free cell, the one "far"thest from the
 //   hero's start, a "patch" or a "trail" of cells, a "wall" that faces the
 //   site or the "face" of one, a "corner" of it, the "open", the "heart" of a lair, the
-//   places drawn for its "hoard", or "about" what was put there before it, within its
-//   `reach`. A pack with none lies anywhere on it. A tile that shines lights the site, and
-//   a chest may have a trap (`rigged`, the chance of one).
+//   "den" in it or the places drawn for its "hoard", "about" what was put there before
+//   it, within its `reach`, or in the "rock" beside its gate. A pack with none lies
+//   anywhere on it. A tile that shines lights the site, and a chest may have a trap
+//   (`rigged`, the chance of one).
 // - A blueprint may belong to a style of architect.STYLES, or be likelier
 //   in one: its `styles` has the chance that a site is taken for it, by
 //   the style the site is built in, and none where that is left out. One
@@ -66,15 +67,13 @@ def HOARDS = [
 // Who keeps the end of a side branch, a breed by its style. (Where there is none yet, a pack
 // sleeps there.) A sign of it is at the way in, which is told of as the hero stands there
 // (Game.arrive; the breed's `sign`).
-def KEEPERS = [ruin = "basilisk", crypt = "vampire"];
+def KEEPERS = [ruin = "basilisk", crypt = "vampire", cave = "dragon"];
 
 // What a side branch has at its end, in the lair of a style: its candle among its treasure,
 // three things, one to take, and who keeps it.
 fun treasure(style) {
-  var who = if KEEPERS[style] != nil { [breed = KEEPERS[style]] } else { [asleep = true] };
-  who.pack = true;
-  who.where = "about";
-  who.reach = 3;
+  var keeper = KEEPERS[style];
+  var who = [pack = true, breed = keeper, asleep = keeper == nil or monsters.BREEDS[keeper].asleep > 0, where = "den", reach = 3];
   return [
     name = "treasure", styles = [(style) = 1], site = "lair", away = true, open = true, claims = true, vault = true,
     count = fun(map, sites) { if route.ends(map.stop) { 1 } else { 0 } },
@@ -93,6 +92,12 @@ def BLUEPRINTS = [
     features = [[tile = level.CANDLE, where = "open"], [pack = true, asleep = true, where = "about", reach = 3]]
   ],
   treasure("ruin"), treasure("cave"), treasure("halls"), treasure("crypt"),
+  // Behind a door that no one sees, in the cave of a side branch; but one knocks beside it.
+  [
+    name = "knocker's nook", styles = [cave = 1], site = "nook", size = [4, 45], claims = true, gate = level.SECRET_DOOR,
+    count = fun(map, sites) { if map.stop.step > 0 { 1 } else { 0 } },
+    features = [[item = true, where = "spread", count = 1], [tile = level.CHEST, where = "corner"], [pack = true, breed = "knocker", where = "rock"]]
+  ],
   // Three things behind a locked door, one to take.
   [
     name = "vault", site = "nook", size = [9, 30], claims = true, gate = level.LOCKED, vault = true, key = "key",
@@ -303,10 +308,18 @@ def PLACES = [
   // (In a room that is no lair, the open.)
   heart = fun(plan, site, feature) { if site.room.heart != nil { [site.room.heart] } else { nooks(OPEN)(plan, site, feature) } },
   about = about,
+  // (Where none is drawn, about what was put there before it.)
+  den = fun(plan, site, feature) { if site.room.den != nil { [site.room.den] } else { about(plan, site, feature) } },
   // (About the heart, in a room that has no place drawn for it.)
   hoard = fun(plan, site, feature) {
     var drawn = site.room.hoard or [];
     return if #drawn == 0 { about(plan, site, feature) } else { plan.dice->shuffle(drawn[:])[:feature.count] };
+  },
+  // The rock right beside the gate, that looks out on the way there.
+  rock = fun(plan, site, feature) {
+    var map = plan.map;
+    var outside = fun(at) { map->passable(..at) and plan.away->get(..at) < plan.away->get(..site.gate) };
+    return for at in rl.around(..site.gate, 1) if map->tile(..at) == level.WALL and map->open(..at, "bore") and level.sides(..at)->first(outside) != nil { at };
   },
   // A few cells apart from the way in, in the open where there is some.
   spread = fun(plan, site, feature) {

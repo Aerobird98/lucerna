@@ -25,12 +25,6 @@ fun hall(steps) {
   return game;
 }
 
-// The hero steps to the east, and all else has its turn.
-fun walk(game) {
-  assert(game->obey("walk", [1, 0, false]), "the hero may not walk");
-  game->step(10, true);
-}
-
 // Every level has one, whatever it is like: one gets to it by no secret door, and all
 // round it, there is a way past it, and someone sleeps there.
 fun testEveryLevelHasOne() {
@@ -60,13 +54,13 @@ fun testLightingItShowsTheLevelAndWakes() {
   far.x += level.TILES[level.LIT_CANDLE].light + 1;
   var x = hero.x;
   assert(not game.level->known(..game.level.stairs), "the hero knows of the stairs before");
-  walk(game);
+  scene.walks(game, 1, 0);
   assert(hero.x == x and game.level->tile(x + 1, hero.y) == level.LIT_CANDLE, "it is not lit");
   assert("message.candle.lit" in scene.said(game), "nothing is said of it: %(scene.said(game))");
   assert(#game.level->reveal() == 0, "the level is not all known");
   assert(not near.asleep and near.target != nil, "who slept by it sleeps on, or does not come");
   assert(far.asleep, "who is out of its light wakes");
-  walk(game);
+  scene.walks(game, 1, 0);
   assert("message.walk.candle" in scene.said(game), "it is lit twice: %(scene.said(game))");
 }
 
@@ -85,7 +79,7 @@ fun testExploringGoesOnAfterTheMap() {
   scene.clear(game);
   game.level->setTile(game.hero.x + 1, game.hero.y, level.CANDLE);
   game->look();
-  walk(game);
+  scene.walks(game, 1, 0);
   assert(autopilot.Explore()->next(game) != nil, "nothing is left to explore: %(scene.said(game))");
 }
 

@@ -13,8 +13,9 @@ import outputs.wounds;
 import rl;
 
 def PACE = rules.pace;
-def OVER = 2;   // So many voxels over a head a sign stands,
-def FACE = -2;  // and so high the face of the water is.
+def OVER = 2;     // So many voxels over a head a sign stands,
+def FACE = -2;    // and so high the face of the water is.
+def BLOWN = 0.4;  // Seconds a jet of flame is blown for.
 
 fun seen(world, x, y) { world->layer("seen")->get(x, y) == 1 }
 
@@ -56,8 +57,13 @@ def HAPPENS = [
   flies = fun(world, about) {
     var from = about.from;
     var to = about.path[-1];
-    var what = about.item or [key = about.bolt];
     var takes = PACE.flight * #about.path;
+    if about.bolt == "flames" {
+      // (Whoever blows it draws back for a pose.)
+      passing.streams(forms.jet(to[0] - from[0], to[1] - from[1]), from, about.path, takes, BLOWN, moments.POSE);
+      return;
+    }
+    var what = about.item or [key = about.bolt];
     passing.flies(forms.flight(what, to[0] - from[0], to[1] - from[1]), from, to, takes);
     if about.item != nil { comes(world, ..to, takes); }
   },
@@ -79,10 +85,9 @@ def HAPPENS = [
       if seen(world, ..middle) { wounds.bursts("flask", ..middle, looks.flash(about), 0); }
     } else if about.bolt == "fireball" {
       burst(world, middle, about.cells);
-    } else if about.bolt == "flames" {
-      burns(world, about.cells[0], about.cells);
-    } else {
-      // Lightning runs over the ground as it does over water.
+    } else if about.bolt != "flames" {
+      // Lightning runs over the ground as it does over water. (A jet of flame has shown
+      // itself as it flew.)
       for i, cell in open(world, about.cells) { passing.plays(forms.air("current"), ..cell, 0, i, "lit", about.wait or 0); }
     }
   },

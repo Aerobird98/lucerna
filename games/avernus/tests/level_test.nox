@@ -244,7 +244,8 @@ fun testEveryTileIsKnown() {
 // In a cave the rocks that stand free have become dripstones, and boulders by
 // the grass: those with ground on three sides, and those that are free without
 // such a one. No door hangs from them; one that is hidden is not told by its
-// look. In any other style they stay as they are.
+// look. In any other style they stay as they are, and so does one in which
+// someone lives, wherever it stands.
 fun testRocksThatStandFreeHaveWeathered() {
   var rows = [
     "###############",
@@ -273,7 +274,7 @@ fun testRocksThatStandFreeHaveWeathered() {
   for style in architect.STYLES->keys() {
     var map = plan(rows, style);
     var before = drawn(map);
-    architect.weather(map);
+    architect.weather(map, fun(x, y) { false });
     assert(drawn(map) == before, "a rock is still a wall");
     for y, row in rows {
       var seen = (for x in range(#row) { if map->mark(x, y) == nil { row[x] } else { map->mark(x, y).key[0] } })->join("");
@@ -282,6 +283,10 @@ fun testRocksThatStandFreeHaveWeathered() {
     map->setTile(2, 2, level.FLOOR);
     assert(map->mark(2, 2) == nil, "a rock that is gone is seen");
   }
+  var lived = plan(rows, "cave");
+  architect.weather(lived, fun(x, y) { x == 2 });
+  assert(not lived->thin(2, 2) and not lived->thin(2, 8), "someone's rock has grown thin");
+  assert(lived->thin(5, 2), "no rock has weathered any more");
 }
 
 // Nothing is strewn where someone stands, a herb's pods as little as its

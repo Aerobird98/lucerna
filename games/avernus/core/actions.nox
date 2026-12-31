@@ -83,10 +83,7 @@ class Unlock is At {
 
 class Rest {
   fun command(self, actor) { ["rest"] }
-  fun perform(self, game, actor) {
-    if actor->heroic() { game.quiet = true; }
-    return turn.succeed();
-  }
+  fun perform(self, game, actor) { turn.succeed() }
 }
 
 // A step of one that is held (Actor.rooted): it is lost, and the turn goes by.
@@ -169,7 +166,6 @@ class Search {
   var strength;
   fun command(self, actor) { ["search", self.strength] }
   fun perform(self, game, actor) {
-    game.quiet = true;
     game->happen("search", actor);
     game->search(rules.senses.search.radius, self.strength);
     return turn.succeed();
@@ -228,7 +224,6 @@ class Walk {
   fun command(self, actor) { ["walk", self.dx, self.dy, self.careful] }
   fun perform(self, game, actor) {
     if self.dx == 0 and self.dy == 0 { return turn.instead(Rest()); }
-    if actor->heroic() { game.quiet = false; }
     if items.immobile(actor) { return turn.fail(texts.line("message.walk.burdened")); }
     // Confused, half the steps go anywhere; so do those of one that
     // flits (a bat).

@@ -43,7 +43,7 @@ def DEPTHS = rules.levels.depths;
 def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or armour is known.
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.295.0";                    // A game saved by another version is not
+def VERSION = "0.296.0";                    // A game saved by another version is not
 // played again, as the same actions may not do
 // the same there: it goes on from its last copy
 // (saver.carried).
@@ -102,12 +102,11 @@ class Game {
   var behind = [];  // and those on the stairs after it, each [monster, the round it comes in].
   var won = false;
   var over = false;
-  var lore;           // Which potions and scrolls are known, and their looks.
-  var items = [];     // The items on the floor of the level.
-  var quiet = false;  // Whether the hero's last turn was a rest or a search.
-  var ways;           // The ways of this level (ways.nox).
-  var deeds = [];     // The deeds done in this game (keys of deeds.DEEDS), and
-  var noted = [=];    // what is remembered for those to come (deeds.NOTES).
+  var lore;         // Which potions and scrolls are known, and their looks.
+  var items = [];   // The items on the floor of the level.
+  var ways;         // The ways of this level (ways.nox).
+  var deeds = [];   // The deeds done in this game (keys of deeds.DEEDS), and
+  var noted = [=];  // what is remembered for those to come (deeds.NOTES).
   // A game is its seed and the hero's actions: played again, they make the
   // same game (a saved game, a replay). How it is played again (at once
   // or to watch, how fast, to where) is not the game's: whoever plays it
@@ -408,16 +407,18 @@ class Game {
   }
 
   // One goes under the tile that hides it (its breed `hides`, under true) or
-  // comes up (false), which is told while it is to be seen.
+  // comes up (false), which is told while it is to be seen. One that does no harm
+  // does so without a sound, and leaves no mark.
   fun dive(self, actor, under) {
     var cover = level.TILES[actor.breed.hides];
-    self->happen(cover.stirs, actor);
+    var gentle = actor->shies();
+    if not gentle { self->happen(cover.stirs, actor); }
     if under { self->told(actor, "message.dive.%(cover.key).under"); }
     actor.submerged = under;
     if under { return; }
-    self->told(actor, "message.dive.%(cover.key).up");
+    self->told(actor, "message.dive.%(cover.key).%(if gentle { "leans" } else { "up" })");
     var map = self.level;
-    if cover.leaves != nil and map->mark(actor.x, actor.y) == nil { map->setMark(actor.x, actor.y, cover.leaves); }
+    if cover.leaves != nil and not gentle and map->mark(actor.x, actor.y) == nil { map->setMark(actor.x, actor.y, cover.leaves); }
   }
 
   // Says what an actor did, if the hero is there to see it: "You drink",
@@ -466,10 +467,12 @@ class Game {
     var item = self->itemAt(actor.x, actor.y);
     if item == nil { return; }
     var name = item->named(self.lore);
-    // What lies on an altar is taken by a step of one's own, never in
-    // passing by an autopilot or a monster.
-    if careful and self.level->tile(item.x, item.y) == level.ALTAR {
-      if actor == self.hero { self->mention("message.pickUp.altar", [= name]); }
+    // What was put where it lies is taken by a step of one's own, never in passing by an
+    // autopilot or a monster.
+    var placed = self->placed(item.x, item.y);
+    var owner = self->owner(item.x, item.y);
+    if careful and placed != nil {
+      if actor == self.hero { self->mention("message.pickUp.%(placed)", [= name, owner = if owner != nil { owner->named() }]); }
       return;
     }
     if not items.canCarry(actor, item) {
@@ -500,6 +503,19 @@ class Game {
     // What taking it sets off.
     if item.vault != nil { self->cage(item); }
     if item.trap != nil { machines.spring(self, actor, item); }
+    if owner != nil { owner->robbed(self, actor); }
+  }
+
+  // Where a thing was put that is on a cell, "altar" or, if it has an owner, "den"; nil for
+  // one that just lies about.
+  fun placed(self, x, y) { if self.level->tile(x, y) == level.ALTAR { "altar" } else if self->owner(x, y) != nil { "den" } }
+
+  // Whose it is what lies on a cell: of those that mind that (`hoards` of a breed) the
+  // one whose den is of the same machine, or nil.
+  fun owner(self, x, y) {
+    var claimed = self.level.claimed;
+    var own = claimed->get(x, y);
+    return if own != 0 { self.monsters->first(fun(one) { one.breed.hoards and one->alive() and claimed->get(..one.den) == own }) };
   }
 
   // One thing of a vault taken: cages shut over the others.
@@ -638,9 +654,13 @@ class Game {
 
   // A small noise at a cell, as of a thing thrown there: it wakes no one, but
   // a pack within reach that hunts no one goes to look what it was, as
-  // little on its guard as before, if it can get there.
+  // little on its guard as before, if it can get there. The blind leave
+  // whom they are after for it: that is what they hear now, and not who made it.
   fun lure(self, actor, cell) {
-    for monster in self->foes() if monster != actor and monster->state() == "wandering" and rl.steps(..cell, monster.x, monster.y) <= rules.senses.clatter {
+    actor.fought = -9;
+    for monster in self->foes() if monster != actor and rl.steps(..cell, monster.x, monster.y) <= rules.senses.clatter {
+      var blind = monster.breed.hearing != nil;
+      if monster->state() not in if blind { ["hunting", "listening", "wandering"] } else { ["wandering"] } { continue; }
       var leader = monster->leader();
       var before = leader.goal;
       if before == cell { continue; }
@@ -648,6 +668,10 @@ class Game {
       if self->waypoint(leader, leader)->get(leader.x, leader.y) == math.inf {
         leader.goal = before;
         continue;
+      }
+      if blind {
+        monster->forget();
+        monster.wary = false;
       }
       if senses.sees(self, monster) { self->say("message.lured", [monster = monster->named()]); }
     }
@@ -907,10 +931,10 @@ class Game {
   // `pierces` goes through everyone, and on past the cell to the end of its
   // reach; what `blinks` keeps to cells one can stand on.
   // known: by what the hero knows alone: what it has not seen stops
-  // nothing.
-  fun flight(self, actor, x, y, what = [=], known = false) {
+  // nothing. reach: another than that of the bolt.
+  fun flight(self, actor, x, y, what = [=], known = false, reach = nil) {
     var map = self.level;
-    var most = what.reach or THROW_RANGE;
+    var most = reach or what.reach or THROW_RANGE;
     var on = if what.pierces { math.ceil(most / math.max(1, rl.steps(actor.x, actor.y, x, y))) } else { 1 };
     var line = rl.line(actor.x, actor.y, actor.x + (x - actor.x) * on, actor.y + (y - actor.y) * on);
     var path = [];
@@ -1484,10 +1508,10 @@ class Game {
   }
 
   // The one in sight and awake that keeps the hero from going by itself. (One that
-  // leaves its own ground for no one does so only where it can bite, and one that
-  // flames keep off does not keep it from resting: `stays`.)
+  // leaves its own ground for no one does so only where it can bite, and to one who
+  // `stays` where it is some can do nothing: Monster.spares.)
   fun menace(self, stays = false) {
-    for monster in senses.visible(self) if not monster.asleep and not (stays and monster.kept) and (monster.breed.lives == nil or rl.steps(self.hero.x, self.hero.y, monster.x, monster.y) <= 1) {
+    for monster in senses.visible(self) if not monster.asleep and not (stays and monster->spares(self)) and (monster.breed.lives == nil or rl.steps(self.hero.x, self.hero.y, monster.x, monster.y) <= 1) {
       return monster;
     }
     return nil;
@@ -1678,6 +1702,8 @@ class Game {
   // After every turn of every actor: conditions wear off, if it is still there, and doors
   // shut behind whoever went through.
   fun acted(self, actor) {
+    actor.still = actor->at(actor.stood);
+    actor.stood = [actor.x, actor.y];
     if actor->alive() {
       for condition in stats.tick(self, actor) { self->recovered(actor, condition.kind); }
       self->ground(actor);

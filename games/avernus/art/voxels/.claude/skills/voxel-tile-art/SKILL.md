@@ -5,8 +5,8 @@ description: How the voxel tiles of Avernus are made. Use when making or changin
 
 # Voxel tiles
 
-Read [the creatures' rules](../voxel-creature-art/SKILL.md) first: the cell, the colours and the checks are the same.
-Tiles are in `tiles.py`, by the names the game has for them.
+Read [the creatures' rules](../voxel-creature-art/SKILL.md) first: cell, colours and checks are the same.
+Tiles are in `tiles.py`, by the game's names.
 Floors and walls have [rules of their own](../voxel-stone-art/SKILL.md).
 Fire is in `flames.py`, gases are in `air.py`, and bolts, bursts and blood in `effects.py`.
 
@@ -16,7 +16,7 @@ Fire is in `flames.py`, gases are in `air.py`, and bolts, bursts and blood in `e
 2. A tile is known at once from the height of the camera.
    On a phone a voxel is hardly more than a pixel.
    A few big masses tell it there, light on dark, and many small parts are noise.
-3. The level is a calm stage, dark and low in colour, and creatures and items stand out on it.
+3. The level is a calm stage, dark and low in colour, for creatures and items.
 4. It is rich but never noisy.
    A voxel that differs from its neighbours is part of a form with a cause.
    A surface with nothing on it is just as wrong.
@@ -27,10 +27,10 @@ Fire is in `flames.py`, gases are in `air.py`, and bolts, bursts and blood in `e
 
 - A tile reaches `G` voxels under the floor, whose top is at z = G - 1.
   What stands on it stands at z = G.
-- Nothing sticks out of its 32 by 32 voxels: a torch stands in a niche of the wall.
+- Nothing sticks out of its 32 by 32 voxels: a torch stands in a niche.
 - Every part is joined face to face (`tiles.seated` sees to it).
   What floats says so (`t.floats`), or it is dropped.
-- What stands on a ground is written without it: the game lays it on whatever is there.
+- What stands on a ground is written without it: the game lays it on any.
   What is let into the floor, such as a grate, is at z = G - 1, in its place.
 - Water is a voxel lower than the floor, and its shallows are laid over it.
 - It is made blue, and the game gives it the colour of its style (`WATERS`), in which all that is in it shows.
@@ -41,7 +41,7 @@ Fire is in `flames.py`, gases are in `air.py`, and bolts, bursts and blood in `e
 
 ## What goes on
 
-- What lies beside its like is one thing with it: a long table, a bench, one puddle, one meadow.
+- What lies beside its like is one thing with it: a long table, one puddle, one meadow.
 - What is spilled, burned or grown on a floor has a ragged rim (`spread`).
   It goes round corners too (`SPREAD`).
 - Uneven ground, as mud is, lies high or low about the points where four tiles meet (`heaves`).
@@ -110,6 +110,7 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
 - A gas is a few big clouds, flat below and whole within the cell: more gas is more and larger ones.
 - An effect is told by the shape of its head before its colour, and is brightest at its leading edge.
 - A halo lies behind its light: laid over it, it turns the white grey.
+- What joins two cells is one body, in slices along the true line (`jet.py`): balls in a row read as a bone.
 - A lightning is straight between its bends, thin, and forks: one that curves is a worm.
 - A burst is one, in the middle, with plain fire around it: on every cell it is popcorn.
 - The game turns a shape by quarters: it reads from every side.
@@ -133,4 +134,4 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
    Say in `TILES` of `outputs/forms.nox` what its name does not tell.
 2. Look at its silhouette first: one that is a plain box from the side fails.
 3. Make it: `python3 games/avernus/art/voxels/make.py tiles/chest`.
-4. Look at it with `look.nox`, then lit and moving in a room of the game, among creatures.
+4. Look at it with `look.nox`, then lit and moving in the game, among creatures.

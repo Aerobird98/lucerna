@@ -118,7 +118,7 @@ fun lay(world) {
       var [model, turn] = forms.blood(x, y);
       voxel.stain(model, x, y, turn);
     }
-    if fire->get(x, y) == 1 {
+    if fire->get(x, y) == 1 and not passing.hidden(x, y, "fire") {
       var burns = 0;
       for [dx, dy] in forms.SIDES { burns += fire->get(x + dx, y + dy) or 0; }
       var [model, turn] = if burns > 2 { forms.blaze(x, y) } else { forms.fire(x, y) };

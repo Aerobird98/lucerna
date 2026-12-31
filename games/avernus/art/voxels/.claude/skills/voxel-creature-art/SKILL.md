@@ -5,7 +5,7 @@ description: How the voxel creatures of Avernus are made. Use when making or cha
 
 # Voxel creatures
 
-Every model is made by a script and never by hand, so one change to a rule reaches all.
+Every model is made by a script, never by hand, so one change to a rule reaches all.
 The scripts are in `games/avernus/art/voxels/`, and `make.py` writes the models.
 
 What matters most, in this order:
@@ -36,7 +36,7 @@ A model seen elsewhere may be measured for its proportions, but never copied, no
   Where two colours meet, their voxels mix.
 - A coat (`breeds.COATS`) is the same body in another family, step for step, for those who come by the dozen.
   Its patches are of a second family (`kit.patched`): lighter steps of the first look like spots of light.
-- One accent is enough: the eyes, the tips of the ears, the end of a tail.
+- One accent is enough: the eyes, the tips of the ears or a tail.
   A second family may come as growth, rags or bone, in small patches.
 - Every top face is graded, lighter toward the front, and never a flat slab.
 - No light, shadow or outline is painted: the engine adds them.
@@ -55,8 +55,9 @@ A model seen elsewhere may be measured for its proportions, but never copied, no
 - A big creature needs a strong profile: a hump, a nose, a tail, slim hips.
 - A thing held goes in the far hand.
   The game turns a figure as in a mirror (`turned` in `outputs/forms.nox`), so it neither covers the face nor is behind the back.
-  A thin shaft with a small heavy end reads better than a thick club.
-- A wing or a cloak stands up and shows its face: level, it reads as a blanket.
+  A thin shaft with a heavy end reads better than a thick club.
+- A hand is a palm with unequal fingers fanned out against something dark: parallel ones are a fork.
+- A wing or a cloak stands up and shows its face: level, it is a blanket.
 - A part joins the body at a whole voxel of a face, never at a cut corner.
 - A small detailed part, such as a head, lies along the grid: on a slant its thin parts flicker.
 - An open mouth reads from above only when it opens both ways and is dark inside.
@@ -71,8 +72,7 @@ The difference shows from above and on the back, which the camera sees most.
 
 ## Motion
 
-- A pose is a short tuple of numbers, told from the trunk outward: lift, lean, the drop of the head, each foot, each hand.
-  A table of poses makes the frames of one figure.
+- A pose is a short tuple of numbers in a table, told from the trunk outward: lift, lean, drop of the head, feet, hands.
 - Every creature has an idle, a walk and a strike, by its line in `breeds.py`.
 - The idle breathes, by one voxel at most: the body lifts, the head dips, a hand or a tail sways, each after the other (`kit.standing`).
 - A walk has six poses, and the game shows three for a step.
@@ -84,13 +84,13 @@ The difference shows from above and on the back, which the camera sees most.
 - One pose to draw back is enough: with more, the wound is seen before the blow.
 - In the pose that hits, the body is stretched as far as it goes.
   The game throws the figure at its foe meanwhile (`LUNGE` in `outputs/poses.nox`), so no model leaves its cell.
-- The limb that strikes shows against the ground, not against the body.
+- The limb that strikes shows against the ground, not the body.
 - What glides leads with its head and hands, and its rags trail behind.
 - One with no limbs lies coiled at rest, and moves stretched out in a wave.
 - Many legs go in one slow wave, each a tenth of a round behind the last, or they are a tangle.
 - Eight go in two fours, by turns, knees higher than the head.
 - A flyer has a second figure for the ground, for flight can be taken from it.
-- A creature that dies tips over in whole voxels, to a clean quarter turn, and one with no legs spreads out flat (`MELTS`).
+- A creature that dies tips over in whole voxels to a quarter turn, and one with no legs spreads out flat (`MELTS`).
 - A sleeper lies folded, a step darker, and breathes by one voxel, belly down.
   On dark ground it is no darker, and pale parts tell it, as a boar's bristles do in mud.
   A big beast, a flat one and a flock have a figure of their own for it.
@@ -99,7 +99,7 @@ The difference shows from above and on the back, which the camera sees most.
 ## Conditions and gear
 
 - A condition is laid on any body by one rule (`states.py`), never by a second model.
-  It is told by its place first (the skin, the head, the feet), then by its form, then by its colour.
+  It is told by its place first (skin, head, feet), then by its form, then by its colour.
 - Two conditions that undo each other take the same place and do the opposite there.
 - What is worn is one model for every creature (`signs.py`), whatever its size.
 - A creature carries what the game gives it (`starts`).
@@ -123,7 +123,7 @@ The difference shows from above and on the back, which the camera sees most.
 ## Blows
 
 - Blood is thrown one way: a long pool, strings of unequal length, and drops, smaller the farther out.
-  A round stain with a highlight reads as a heart.
+  A round stain with a highlight is a heart.
 - The sprays of a breed are in `effects.SPRAYS`, by what it is made of.
 
 ## Making one

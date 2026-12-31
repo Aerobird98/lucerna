@@ -8,6 +8,7 @@
 - **Beasts** that are no one's enemy: bears in caves, boars in mud, vipers in tall grass, crayfish on shores, spiders in cobwebs.
   They keep to their place, and let everyone be who neither wakes them nor comes too near.
   Whoever does has them for an enemy, a monster as well as the hero.
+  A bear minds only who strikes it or takes what lies in its den.
 - **Fish** in deep water and **crows** in a ruin, which harm no one and flee from everyone, seen by the hero or not.
   Crows cry as they fly up, so all about there know that someone comes.
 - **Items** that are not known until tried: potions, scrolls, rings, staffs and wands.
@@ -38,6 +39,10 @@
   Shades, and whoever came back from the dead, do not step into the light of a flame: a torch's, a candle's or a fire's.
   They wait at its edge, and the hero may rest in it.
   The hero's lamp is no flame.
+- **Noise**: a step is heard from afar and a fight from farther still, but no one hears who stands still.
+  Crayfish and centipedes are blind and go by that alone.
+  Whom one of them hears no more it looks for where that was, listens for a while and goes back home.
+  A thing thrown turns it aside, even while it hunts.
 - **Doors** that shut by themselves behind whoever went through, unless something lies in them.
   Beasts, acid mounds and bloats cannot open one: a shut door keeps them out.
 - **Machines**: vaults with a key to find, altars, cages and traps, some of them only in one of the styles below.
@@ -48,31 +53,8 @@
 - **A candle** on every level, for those who stayed there: a machine as well, with a pack asleep about it.
   It stands in the open, not where the hero starts, and no secret door is before it.
   A hero who walks into it lights it and knows the whole level, but its light wakes who sleeps near.
-- **Side branches**: in every game two of four are open.
-  A ruin or a cave opens on level 2, 3 or 4, and halls or a crypt on level 5, 6 or 7.
-  The way in lies in a quarter of that style.
-
-  A branch is two levels of nothing but its style, each as hard as the level so far down is.
-  It comes out one level below where one went in.
-  So it is a longer way down, and no one ever comes back.
-
-  Each of its levels has a candle, and the second one stands in a treasure, in a lair drawn by hand.
-  That is three things on altars, and as one is taken, the others are shut in.
-  Halls keep weapons and armour, a ruin potions, a crypt scrolls, and a cave something of everything.
-
-  Some creatures live in a branch and nowhere else.
-  In a ruin a **lynx** lies in the tall grass and leaps at whoever comes by, and hurt it runs back there.
-  A **mandrake** looks like a plant in a pot until it wakes, and then its scream frightens whoever is near.
-  In a crypt **revenants** go about by twos and threes, slower than the hero, and shun the light of flames.
-  **Death's-head moths** sleep there by the swarm: the dust of their wings puts out a lamp, and any flame draws them in and burns them.
-
-  In a ruin a **basilisk** keeps the treasure, in a crypt a **vampire**, elsewhere a pack asleep.
-  Neither ever leaves its lair, and a sentence at the way into the branch tells who waits.
-
-  Whom the basilisk looks at from afar is slowed, and at the next look cannot move.
-  Walls, tall grass and the dark hide one from it, and beside it there is only its bite.
-  The vampire puts out the hero's lamp and comes in the dark.
-  The candle of its lair keeps it off once it burns, but the treasure lies beyond that light.
+- **Side branches**: in every game two of four are open, each a longer way down with a treasure at its end.
+  [A page of their own](branches.md) tells what lives there and nowhere else.
 - **Barrels** in the corners of rooms: in the way but seen over, broken open by walking into them, which is loud.
   Most are empty; some keep a thing, a gas or water.
   A bolt of repulsion rolls one away.

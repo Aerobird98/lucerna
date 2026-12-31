@@ -46,6 +46,15 @@ CAST = (
     (0, 3, 2, (3, 0), (-1, 0), 3, 95),
     (0, 0, 0, (1, 0), (0, 0), 0, 30),
 )
+# What one with a torch does to blow a jet of flame: it draws back, and leans out over its torch for as long as the jet lasts.
+BLOWS = ((0, 3, 2, (4, 0), (-1, 0), 2, 62), (0, 3, 1, (4, 0), (-1, 0), 2, 58))
+FLAMES = (
+    (2, -2, 0, (-1, 0), (0, 0), -2, 15),
+    (0, 2, 2, (3, 0), (0, 0), 1, 50),
+    *(BLOWS * 4)[:7],
+    (0, 1, 1, (2, 0), (0, 0), 0, 40),
+    (0, 0, 0, (1, 0), (0, 0), 0, 30),
+)
 ATTACK = {"bow": SHOOT, "orb": CAST, "staff": CAST}
 KIN = ("staff", "torch", "orb", "dagger", "bow")  # what those hold who are more than a goblin with a club
 

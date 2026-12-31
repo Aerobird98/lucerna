@@ -55,6 +55,9 @@ fun roar(game, actor, move, x, y) {
   return turn.succeed();
 }
 
+// What is told by its noise alone.
+fun signal(game, actor, move, x, y) { turn.succeed() }
+
 // A leap to the cell next to the target, and a blow that cannot miss.
 fun lunge(game, actor, move, x, y) {
   var target = game->actorAt(x, y);
@@ -66,13 +69,13 @@ fun lunge(game, actor, move, x, y) {
   return turn.instead(attack);
 }
 
-// A bolt cast without a scroll, the same as one read from it. (A move with
-// words of its own for that is told in those.)
+// A bolt cast without a scroll, the same as one read from it, but as far as the move
+// says. (A move with words of its own for that is told in those.)
 fun cast(game, actor, move, x, y) {
   var bolt = items.BOLTS[move.bolt];
   var verb = texts.line(if bolt.reach != nil { "verb.breathe" } else { "verb.cast" });
   game->told(actor, if move.made != nil { "move.%(move.key).made" } else { "message.move.bolt" }, [= verb, bolt = texts.name(bolt)]);
-  bolts.cast(game, actor, bolt, [x, y]);
+  bolts.cast(game, actor, bolt, [x, y], move.reach);
   return turn.succeed();
 }
 
@@ -148,6 +151,9 @@ def MOVES = [
   scream = [
     worth = 0, when = "sees", does = roar, noise = "screams", gives = "frightened", turns = 4, reach = 5, chance = 1, wait = 60
   ],
+  knock = [
+    worth = 0, when = "sees", does = signal, noise = "knocks", chance = 1, wait = 8
+  ],
   poison = [
     worth = 3, when = "hit", gives = "poisoned", turns = rules.turns.poisoned, chance = 0.2, learn = 4
   ],
@@ -162,6 +168,9 @@ def MOVES = [
   ],
   flames = [
     worth = 3, when = "sees", aim = "far", does = cast, bolt = "flames", reach = 4, chance = 0.4, wait = 12, learn = 3
+  ],
+  inferno = [
+    worth = 0, when = "sees", aim = "far", does = cast, bolt = "flames", noise = "roar", reach = 8, chance = 1, wait = 4
   ],
   slowness = [
     worth = 4, when = "sees", aim = "far", does = cast, bolt = "slowness", chance = 0.2, wait = 10, learn = 5

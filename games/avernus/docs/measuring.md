@@ -87,11 +87,15 @@ The `find` of a tile says so (`TILES` of `core/level.nox`).
 
 The pilot (`p`) plays: it fights, keeps out of gas and fire, rests well clear of them, gathers, uses the hero's things and goes down.
 It fights more than one enemy from a narrow place, if one is near, and lets those that run away run.
+
 It lights the candle of a level first of all, for much else may take it down before that.
 So it tries what it does not know only once the candle burns, and leaves altars for last: there the floor may fall in.
+The den of a beast comes as late, and once it has taken something there it runs.
+Where a knocker leans out of the rock it searches.
 When all is done it goes down, and into a side branch if it knows the way into one.
 
 Badly hurt, it runs from one that flames keep off into their light, and rests there.
+Hurt, it stands still before the blind, who lose it then, and rests until it is well.
 
 Neither goes where a fire will be within twenty turns (`rules.pilot.fire`), such as onto the rest of a burning meadow.
 One on fire keeps off the grass, which it would set alight.

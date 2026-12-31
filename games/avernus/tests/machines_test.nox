@@ -240,7 +240,8 @@ fun testABatColonyWakesToANoise() {
     var game = play.unwatched(seed, [depth = 4, mood = "plain"]);
     for i, machine in game.level.machines if machine.name == "bat colony" {
       colonies += 1;
-      var bats = for one in game.monsters if one.breed == monsters.BREEDS.bat and game.level.claimed->get(one.x, one.y) == i + 1 { one };
+      // (Some that go about may have come there as well, by threes.)
+      var bats = for one in game.monsters if one.breed == monsters.BREEDS.bat and #one.pack > 3 and game.level.claimed->get(one.x, one.y) == i + 1 { one };
       assert(#bats > 2 and #(for one in bats if not one.asleep { one }) == 0, "seed %(seed): %(#bats) bats");
       scene.clear(game);
       for one in bats {

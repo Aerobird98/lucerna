@@ -1,6 +1,7 @@
 // The side branches: where they open, what the way through one is, what is at its end,
 // and how all of it is told.
 import core.level;
+import core.machines;
 import core.play;
 import core.route;
 import core.rules;
@@ -87,7 +88,7 @@ fun testItComesOutALevelLower() {
 }
 
 // Each level has one candle. At the end of a branch it stands among three things on altars, of
-// which the hero may have one; in a crypt those lie farther off (keepers_test.nox).
+// which the hero may have one; in a lair those may lie farther off (keepers_test.nox).
 fun testATreasureIsAtItsEnd() {
   for style in STYLES {
     for step in range(rules.levels.branch + 1) {
@@ -101,7 +102,7 @@ fun testATreasureIsAtItsEnd() {
         continue;
       }
       assert(#things == 3, "%(style): %(#things) things");
-      for item in things { assert(map->tile(item.x, item.y) == level.ALTAR and (style == "crypt" or rl.steps(item.x, item.y, ..candles[0]) <= 2), "%(style): %(item.key) at %(item.x) %(item.y)"); }
+      for item in things { assert(map->tile(item.x, item.y) == level.ALTAR and (machines.KEEPERS[style] != nil or rl.steps(item.x, item.y, ..candles[0]) <= 2), "%(style): %(item.key) at %(item.x) %(item.y)"); }
       var kinds = [halls = ["weapon", "armour"], crypt = ["scroll"], ruin = ["potion"]][style];
       if kinds != nil { for item in things { assert(item.kind.category in kinds, "%(item.key) in the %(style)"); } }
       [game.hero.x, game.hero.y] = [things[0].x, things[0].y];
@@ -122,7 +123,6 @@ fun passage() {
   map.stairs = [40, 5];
   map->setTile(..map.branch, level.BRANCH);
   map->setTile(..map.stairs, level.STAIRS);
-  map.lights = [];
   [game.hero.x, game.hero.y] = [5, 5];
   return game;
 }

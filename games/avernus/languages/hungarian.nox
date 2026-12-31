@@ -277,7 +277,7 @@ def HU = [
     centipede = [
       name = "óriás százlábú",
       verb = "megmar",
-      about = "Úgy úszik a sziklában, mint angolna a vízben, és ott semmi sem éri el. Abba mar bele, aki a fal mellett megy, ezért maradj a barlang közepén."
+      about = "Úgy úszik a sziklában, mint angolna a vízben, és ott semmi sem éri el. Maradj a barlang közepén, vagy állj meg, mert csak a lépteidet hallja."
     ],
     scullion = [
       name = "manó kukta",
@@ -310,6 +310,22 @@ def HU = [
       verb = "megharap",
       about = "Sosem hagyja el a fészkét, és a láng fényébe nem lép be, ezért először gyújtsd meg a gyertyát. A kincse viszont a sötétben van. Csald az egyik oldalra, és fuss a másikra." ,
       sign = "A lámpád pislákolni kezd, pedig nincs huzat."
+    ],
+    newt = [
+      name = "vakgőte",
+      verb = "megharap",
+      about = "Szeme nincs, a füle vezeti. Ha megállsz, elveszít, ha pedig eldobsz valamit, a zaj után megy."
+    ],
+    knocker = [
+      name = "kopogó",
+      verb = "megkoppint",
+      about = "Szellem, a sziklában él, és nem bánt senkit. Csak rejtett ajtó mellett kopog, ezért ott keress, ahol hallod."
+    ],
+    dragon = [
+      name = "sárkány",
+      verb = "megharap",
+      about = "Az aranyán alszik, és felébred, ha elveszel onnan valamit. Lassú, de messzire okád tüzet, ezért a tavon át fuss, mert a vízben nem gyulladsz meg." ,
+      sign = "A hasadékból meleg levegő árad."
     ],
     lynx = [
       name = "hiúz",
@@ -363,7 +379,7 @@ def HU = [
     bear = [
       name = "barlangi medve",
       verb = "megmarcangol",
-      about = "Övé a barlang, és úgy is alszik benne. Ha három lépésre elkerülöd, rád se hederít. Ha felébred, fuss a kijárat felé, mert a barlangjából nem jön ki."
+      about = "Övé a barlang, és az is, ami a vackán hever. Ha nem veszel el onnan semmit, békén hagy. Ha mégis, fuss a kijárat felé, mert a barlangjából nem jön ki."
     ],
     boar = [
       name = "vaddisznó",
@@ -814,6 +830,17 @@ def HU = [
     venom = [name = "kígyóméreg", short = "kígyó", verb = "erős méreggel ütni", about = "Mérgező a marása, és a méreg sokáig dolgozik benned.", yours = "Az ütéseid gyakran megmérgezik, akit eltalálsz, és a méreg sokáig dolgozik benne."],
     lunge = [name = "roham", verb = "rohamozni", about = "Két lépésről rád ront, és az az ütése mindig talál.", yours = "Rárontasz valakire két lépésről, és az az ütésed mindig talál."],
     firebolt = [name = "tűzcsóva", short = "tűz", verb = "tűzcsóvát lőni", about = "Tűzcsóvákat lő.", yours = "Tűzcsóvát lősz, tekercs és bot nélkül."],
+    knock = [
+      name = "kopogás", short = "kopog",
+      verb = "kopogni a sziklán",
+      about = "Rejtett ajtó mellett kopog a sziklán."
+    ],
+    inferno = [
+      name = "tűzokádás", short = "tűz",
+      verb = "tüzet okádni",
+      about = "Akár nyolc lépésre is tüzet okád, mindenkin át, aki az útjában áll.",
+      made = [it = "{Actor} tüzet okád!", you = "Tüzet okádsz."]
+    ],
     flames = [
       name = "lánglehelet", short = "láng",
       verb = "lángot fújni",
@@ -979,6 +1006,7 @@ def HU = [
     hunting = "Rád vadászik.",
     kept = "A fénybe nem lép be, ott nem ér el.",
     after = "{onto Other} vadászik.",
+    listening = "Hallgatózik, a lépteidet lesi.",
     unaware = "Még nem vett észre.",
     calm = "Békén hagy.",
     key = "Kulcs van nála.",
@@ -1013,7 +1041,7 @@ def HU = [
     leave = "kilépés",
     replay = "visszajátszás",
     off = "ki",
-    mind = [asleep = "alszik", fleeing = "menekül", hunting = "rád vadászik", kept = "nem ér el", after = "mást üldöz", unaware = "gyanútlan", calm = "békén hagy"],
+    mind = [asleep = "alszik", fleeing = "menekül", hunting = "rád vadászik", kept = "nem ér el", after = "mást üldöz", listening = "hallgatózik", unaware = "gyanútlan", calm = "békén hagy"],
     load = "Teher {load}/{strength}",
     loadBurdened = "Teher {load}/{strength}, túlterhelt"
   ],
@@ -1028,6 +1056,7 @@ def HU = [
     torchstone = [name = "egy fáklya egy cseppkövön"],
     claws = [name = "falba vájt karomnyomok"],
     bed = [name = "egy nagyvad vacka"],
+    gold = [name = "egy halom arany, túl nehéz, hogy elvidd"],
     hole = [name = "egy sziklába rágott lyuk"],
     basin = [name = "a legalsó kőperemes medence"],
     midbasin = [name = "a középső kőperemes medence"],
@@ -1202,7 +1231,7 @@ def HU = [
     health = "Élet {hp}/{most}",
     armour = "Páncél {armour}. Az ütések {aside}%-át hárítja el.",
     strength = "Erő {strength}",
-    stealth = "Lopakodás {noise}. Ennyi lépésről hallanak meg az alvó szörnyek. Harcban messzebbről, pihenve közelebbről.",
+    stealth = "Lopakodás {noise}. Ennyi lépésről hallanak meg az alvó szörnyek. Harcban messzebbről, ha pedig nem mozdulsz, sehonnan." ,
     open = "Védtelen, ezért az első ütésed biztosan talál, és háromszor akkora. Nagyjából {turns} kör alatt végzel vele.",
     gives = "{chance}% eséllyel találod el, és nagyjából {turns} kör alatt végzel vele.",
     takes = "{chance}% eséllyel talál el, és nagyjából {turns} kör alatt végez veled.",
@@ -1364,6 +1393,7 @@ def HU = [
     hurt = "jajkiáltás",
     kill = "valaki összerogy",
     kindles = "gyertya lobban",
+    knocks = "kopogás a sziklában",
     learns = "derűs dallam",
     life = "erősödő csilingelés",
     miss = "suhintás",
@@ -1400,7 +1430,9 @@ def HU = [
     fire = "Ha lángolsz, ugorj vízbe vagy sárba.",
     crowd = "Ha ajtóban állsz, csak egyesével férnek hozzád.",
     flames = "A láng fényébe nem jön be, ott pihenhetsz.",
+    blind = "Vak, és elveszít, ha megállsz.",
     surprise = "Ha meglepsz valakit, az első ütésed háromszor akkora.",
+    den = "Csak akkor támad, ha elveszel valamit a vackáról.",
     calm = "Aki békén hagy, csak akkor támad, ha közel mész hozzá.",
     rest = "Harc után pihend ki magad, éhen halni itt nem lehet.",
     candle = "A gyertya megmutatja a szintet, de felébreszti, aki ott alszik.",
@@ -1675,6 +1707,7 @@ def HU = [
     mustBe = [its = "{Owner} {its kind} csak {item} lehet.", yours = "{the own Kind} csak {item} lehet."],
     pickUp = [
       altar = "Az oltáron hagysz {acc name}. Ha kell, lépj oda magad.",
+      den = "{the dat Owner} hagysz {acc name}. Ha kell, lépj oda magad.",
       burdened = "Túl sokat cipelsz.",
       heavy = "Otthagysz {acc name}, mert már nem bírod el.",
       it = "{Actor} felkap {acc name}.",
@@ -1759,6 +1792,7 @@ def HU = [
       ],
       wall = [
         under = [it = "{Actor} eltűnik a sziklában.", you = "Eltűnsz a sziklában."],
+        leans = [it = "{Actor} kihajol a sziklából.", you = "Kihajolsz a sziklából."],
         up = [it = "{Actor} kicsap a sziklából!", you = "Előbújsz a sziklából."]
       ]
     ],

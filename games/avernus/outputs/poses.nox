@@ -215,10 +215,10 @@ fun brings(world) {
   return false;
 }
 // The model of a figure, the tick it is held at (of what it does, or as it
-// stands, with none) and what that is.
+// stands, with none) and what that is. Some stand otherwise in one mind than in another.
 fun posed(one) {
   var act = doing[named(one)];
-  var what = if act != nil { act.what } else if one.mind == "asleep" { "asleep" } else { "idle" };
+  var what = if act != nil { act.what } else if one.mind == "asleep" or one.breed in (forms.ACTS[one.mind] or []) { one.mind } else { "idle" };
   var model = forms.figureOf(one, what);
   return [model, if act != nil { (act.first + act.pose) % voxel.ticks(model) }, what];
 }
