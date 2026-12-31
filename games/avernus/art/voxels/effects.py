@@ -1,4 +1,4 @@
-"""What passes through a cell for a moment: things in flight, the fifteen bolts of the game, bursts, blows, blood.
+"""What passes through a cell for a moment: things in flight, the bolts of the game (but for the jet of flame: jet.py), bursts, blows, blood.
 Overlays like fire and gas (air.py), strictly on the grid, moving by tiles.FRAME (0..3); a thing that flies goes from cell to cell.
 
 Every shape is a rule in the thing's own space, asked for each voxel, so one rule gives all eight ways and no slant has holes:
@@ -135,16 +135,6 @@ def bolt(kind, dx=1, dy=0, back=0):
     R = np.sqrt(lat**2 + dep**2)
     if kind == "firebolt":
         c.burn(_drop(c, 42, 4.4, f))
-    elif kind == "flames":  # a jet: tongues that leave one point and spread
-        c.burn(
-            np.max(
-                [
-                    _drop(c, 58 - abs(o) * 1.5, r, f, o, 1.2, ln)
-                    for o, r, ln in ((0, 4.6, 0), (7, 3.4, 2), (-7, 3.4, 4))
-                ],
-                axis=0,
-            )
-        )
     elif kind == "fireball":  # a ball twice as wide as a firebolt, with three tails
         v = np.max(
             [_drop(c, L, r, f, o, 2.4, ln) for o, r, L, ln in ((0, 6.0, 44, 0), (5, 3.6, 34, 2), (-5, 3.6, 38, 4))],
@@ -271,7 +261,6 @@ def bolt(kind, dx=1, dy=0, back=0):
 
 BOLTS = (
     "firebolt",
-    "flames",
     "fireball",
     "lightning",
     "jolt",

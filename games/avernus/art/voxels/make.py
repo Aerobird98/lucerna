@@ -22,6 +22,7 @@ import effects
 import grotto
 import hero
 import items
+import jet
 import kit
 import lairs
 import lamps
@@ -458,6 +459,8 @@ def sights(add):
                 )
         for name, (form, *look) in effects.MISSILES.items():
             add("flights/%s-%s" % (name, way), 1, lambda t, f=form, dy=dy, l=look: shape(effects.missile(f, 1, dy, *l)))
+    for way in jet.WAYS:
+        add("flights/jet-" + way, jet.TICKS, lambda t, w=way: shape(jet.jet(w, t)))
 
 
 MODELS = {}

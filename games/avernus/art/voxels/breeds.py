@@ -49,7 +49,7 @@ BREEDS = {
     "bat-down": (bat.grounded, bat.GROUND, bat.CRAWL, bat.SNAP),
     "goblin": kin("club", ("dusk", 0.9)),
     "shaman": kin("staff", ("plum", 1.2)),
-    "fireeater": kin("torch", ("rust", 1.6)),
+    "fireeater": (*kin("torch", ("rust", 1.6)), dict(flames=goblin.FLAMES)),
     "mage": kin("orb", ("plum", 2.6)),
     "archer": kin("bow", ("gold", 2.0)),
     "thief": kin("dagger", ("slate", 1.2)),

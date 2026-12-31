@@ -1075,11 +1075,12 @@ fun testTheVoxelsAreSeenNearer() {
   settings.set("zoom", nil);
 }
 
-// Whatever flies has a model for every way it can go, and a bolt its tail.
+// Whatever flies has a model for every way it can go, and a bolt its tail. (A jet of
+// flame is one thing from end to end: see below.)
 fun testAllThatFliesHasAModel() {
   for dy in range(-2, 3) {
     for dx in range(-2, 3) {
-      every("bolt", items.BOLTS->keys(), fun(key) { assert(forms.flight([= key], dx, dy).tail != nil); });
+      every("bolt", for key in items.BOLTS->keys() if key != "flames" { key }, fun(key) { assert(forms.flight([= key], dx, dy).tail != nil); });
       every("kind", items.KINDS->keys(), fun(key) {
         var one = thing(key, 1);
         var flight = forms.flight(one, dx, dy);
@@ -1349,7 +1350,8 @@ fun testWhatComesOfAStepWaitsForIt() {
 }
 
 // Where fire goes it burns, the farther the later, and lightning runs over the ground
-// as over water, but neither on a wall; of a flask only what was in it flies.
+// as over water, but neither on a wall; of a flask only what was in it flies. (A jet of
+// flame shows as it flies.)
 fun testWhatFlashesShowsWhereItCanBe() {
   var more = fun(tiles, about) {
     var made = row(tiles);
@@ -1366,12 +1368,44 @@ fun testWhatFlashesShowsWhereItCanBe() {
   };
   var item = [key = "healing", category = "potion", seems = "crimson"];
   for [name, open, walled, about] in [
-    ["a fireball", "2 4 4", "2 3 3", [bolt = "fireball"]], ["a jet", "1 2 3", "1 2 2", [bolt = "flames"]], ["a storm", "3 3 3", "2 2 2", [bolt = "lightning"]],
+    ["a fireball", "2 4 4", "2 3 3", [bolt = "fireball"]], ["a jet", "0 0 0", "0 0 0", [bolt = "flames"]], ["a storm", "3 3 3", "2 2 2", [bolt = "lightning"]],
     ["the current", "3 3 3", "2 2 2", [flash = "current", wait = 0]], ["a flask", "4 4 4", "4 4 4", [= item]]
   ] {
     var shown = [more(["floor", "floor", "floor"], about), more(["floor", "floor", "wall"], about)];
     assert(same(shown, [open, walled]), "%(name): %(shown)");
   }
+}
+
+// A jet of flame is one flame, however far and at whatever slant it goes: its slices lie
+// side by side, open from the mouth and close to its end. It runs out, and its end goes
+// after its front; what it sets on fire is seen as its end goes by.
+fun testAJetOfFlameIsOneFlame() {
+  for way in [[1, 0], [1, 1], [1, -1]] { assert(voxel.ticks(forms.jet(..way).model) == (forms.OPENS + 1 + forms.CLOSES) * forms.WAVE, "%(way)"); }
+  for dx in range(-8, 9) {
+    for dy in range(-8, 9) if dx != 0 or dy != 0 {
+      var many = forms.jet(dx, dy).many;
+      var on = for d in [dx, dy] { math.abs(d) * 32 / many };
+      var slant = on[0] + on[1] > 12 - 0.001 and math.abs(on[0] - on[1]) < 6;
+      assert(if slant { math.abs(on[0] + on[1] - 12) < 0.001 } else { math.max(..on) == 8 and math.min(..on) < 3.5 }, "%(dx),%(dy): %(on)");
+    }
+  }
+  for long in range(1, 60) {
+    var kinds = for i in range(long) { forms.slice(i, long - 1 - i, 0) \ forms.WAVE };
+    for i in range(1, long) { assert(kinds[i - 1] <= kinds[i], "%(long): %(kinds)"); }
+    assert(kinds[0] == 0 or long < 3, "%(long): %(kinds)");
+    assert(long < 2 or kinds[-1] == forms.OPENS + forms.CLOSES, "%(long): %(kinds)");
+  }
+  moments.forget();
+  moments.goes(60);
+  passing.streams(forms.jet(4, 0), [3, 3], [[4, 3], [5, 3], [6, 3], [7, 3]], 0.1, 0.4, 0.05);
+  var at = fun(time) {
+    moments.goes(60 + time);
+    voxel.clear(0);
+    passing.put(fun(x, y) { 0 });
+    return "%(voxel.count())%(if passing.hidden(5, 3, "fire") { " dark" } else { "" })";
+  };
+  var shown = for time in [0, 0.0999, 0.2, 0.44, 0.5, 0.6] { at(time) };
+  assert(same(shown, ["0 dark", "8 dark", "17 dark", "17 dark", "9", "0"]), "%(shown)");
 }
 
 // What is taken up goes up over the head of whoever comes for it in the time that takes,

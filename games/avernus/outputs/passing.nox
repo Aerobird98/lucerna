@@ -4,17 +4,19 @@
 
 import math;
 import voxel;
+import outputs.forms;
 import outputs.moments;
 import rl;
 
-var passing = [];  // What shows: `since` when, for how many `seconds`, after what `wait`, and what draws it, a fun(the seconds gone, over).
-var dark = [=];    // When what is kept from sight comes to be seen: by [what, x, y] as text.
-var last = false;  // Whether anything showed when the picture was last made.
-var stirred = [];  // The rings on the water that run once, as voxel.rings is told them,
-var falling = [];  // and those that what falls into it makes again and again.
-def RUNS = 16;     // So many ticks the strongest runs at the most,
-def AT_ONCE = 4;   // and those that begin with fewer between them are one.
-def FEET = 7;      // So many voxels out it begins about who makes it, and shows at once.
+var passing = [];   // What shows: `since` when, for how many `seconds`, after what `wait`, and what draws it, a fun(the seconds gone, over).
+var dark = [=];     // When what is kept from sight comes to be seen: by [what, x, y] as text.
+var last = false;   // Whether anything showed when the picture was last made.
+var stirred = [];   // The rings on the water that run once, as voxel.rings is told them,
+var falling = [];   // and those that what falls into it makes again and again.
+def RUNS = 16;      // So many ticks the strongest runs at the most,
+def AT_ONCE = 4;    // and those that begin with fewer between them are one.
+def FEET = 7;       // So many voxels out it begins about who makes it, and shows at once.
+def BEYOND = 1.75;  // So many slices a jet of flame ends beyond the middle of the last cell.
 
 // Something shows `wait` seconds from now, for so many seconds.
 fun shows(wait, seconds, draw) { passing->push([= since = nil, seconds, wait, draw]); }
@@ -55,10 +57,28 @@ fun flies(flight, [fromX, fromY], [toX, toY], seconds) {
     if flight.tail != nil and gone >= 1 { voxel.put(flight.tail, x - dx, y - dy, z, flight.turn, "lit", 0, tick); }
   });
 }
-// A cell stays dark for so many seconds, or no more than the `blood` on it does.
+// A cell stays dark for so many seconds, or no more than the `blood` or `fire` on it does.
 fun hides(x, y, seconds, what = "cell") {
   dark["%(what) %(x),%(y)"] = moments.now() + seconds;
   shows(0, seconds, fun(time, over) {});
+}
+// A jet of flame (forms.jet) goes along a path from a cell: `wait` seconds from now it begins
+// to be blown for so many seconds, and what is blown `takes` so many to the last cell. A fire
+// on the way is seen no sooner than the end of the jet goes by.
+fun streams(jet, [fromX, fromY], path, takes, blown, wait) {
+  var [toX, toY] = path[-1];
+  var all = math.floor(jet.many + BEYOND);
+  for cell in path { hides(..cell, wait + blown, "fire"); }
+  shows(wait, blown + takes * all / jet.many, fun(time, over) {
+    var first = math.max(0, math.floor((time - blown) / takes * jet.many));
+    var last = math.min(all, math.ceil(time / takes * jet.many));
+    var pose = math.floor(time / moments.POSE);
+    for i in range(first, last) {
+      var along = fun(one, other) { one + (other - one) * (i + 0.5) / jet.many };
+      var z = math.round(along(over(fromX, fromY), over(toX, toY)));
+      voxel.put(jet.model, along(fromX, toX), along(fromY, toY), z, jet.turn, "lit", 0, forms.slice(i - first, last - 1 - i, pose));
+    }
+  });
 }
 // How many are dark now.
 fun hiding() {
@@ -108,4 +128,4 @@ fun forget() {
 }
 moments.keeps(goes, forget);
 
-return [= plays, rises, flies, hides, hidden, hiding, stirs, falls, rings, put];
+return [= plays, rises, flies, streams, hides, hidden, hiding, stirs, falls, rings, put];
