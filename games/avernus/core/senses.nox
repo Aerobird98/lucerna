@@ -47,17 +47,23 @@ fun seesCell(game, watcher, x, y) {
   return if hero != nil and x == hero.x and y == hero.y { game.view->get(watcher.x, watcher.y) == 1 } else { inSight(game, watcher.x, watcher.y, x, y) };
 }
 
-// Whether a monster sees the hero: as it sees any cell (seesCell),
-// unless it is telepathic, which needs no eyes but must be awake.
-fun spots(game, monster, hero) { not monster.asleep and (monster->under("telepathic") or (seesCell(game, monster, hero.x, hero.y) and not covered(game, monster, hero))) }
+// How far one is heard, in steps: as it walks (tread), and as it is now, for a fight is
+// louder, and who stood still on its last turn makes no noise at all.
+fun tread(one) { math.max(1, math.round(rules.senses.noise * one.stealth)) }
+fun noise(game, one) { if fighting(game, one) { tread(one) * rules.senses.fighting } else if one.still { 0 } else { tread(one) } }
 
-// Whether one actor sees another: the hero's sight, a monster's of the hero
-// (spots), or of another, which hides from all but those that live under the
-// same (Monster.submerged).
+// Whether one actor knows where another is: the hero by its sight; a monster as it sees
+// any cell (seesCell), if nothing covers that one, or if its breed goes by its `hearing`,
+// as far as that reaches and the other is heard. None knows of one that hides, but those
+// that live under the same (Monster.submerged). The telepathic need only be awake to know
+// of a hero.
 fun beholds(game, watcher, other) {
   if watcher == game.hero { return sees(game, other); }
-  if other->heroic() { return spots(game, watcher, other); }
-  return (not other.submerged or watcher.breed.lives == other.breed.hides) and not covered(game, watcher, other) and seesCell(game, watcher, other.x, other.y);
+  if watcher.asleep or (other.submerged and watcher.breed.lives != other.breed.hides) { return false; }
+  if other->heroic() and watcher->under("telepathic") { return true; }
+  var ears = watcher.breed.hearing;
+  if ears != nil { return watcher->within(game, other, math.min(ears, noise(game, other))); }
+  return seesCell(game, watcher, other.x, other.y) and not covered(game, watcher, other);
 }
 
 // The enemies the hero sees.
@@ -75,12 +81,6 @@ fun witnessItem(game, user, item, x, y) {
     watcher.lore->learn(item.key);
   }
   return news;
-}
-
-// How far a sleeping monster hears the hero; a fight is louder.
-fun noise(game, hero) {
-  var noise = rules.senses.noise * (if fighting(game, hero) { rules.senses.fighting } else if game.quiet { rules.senses.resting } else { 1 });
-  return math.max(1, math.round(noise * hero.stealth));
 }
 
 // Whether the hero hears a noise made at a cell, seen or not.
@@ -167,5 +167,5 @@ fun look(game) {
 
 return [=
   inSight, sees, seesCell, beholds, visible, witnessItem,
-  fighting, noise, hears, smell, look
+  fighting, tread, noise, hears, smell, look
 ];

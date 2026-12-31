@@ -191,6 +191,7 @@ def EN = [
     mustBe = [its = "The {kind} of {owner} must be {item}.", yours = "Your {kind} must be {item}."],
     pickUp = [
       altar = "You leave {name} on the altar. Step there yourself if you want it.",
+      den = "You leave {name} to {owner}. Step there yourself if you want it.",
       burdened = "You carry too much.",
       heavy = "You leave {name}. {it Name} would be too much to carry.",
       it = "{Actor} picks up {name}.",
@@ -275,6 +276,7 @@ def EN = [
       ],
       wall = [
         under = [it = "{Actor} is gone in the rock.", you = "You go into the rock."],
+        leans = [it = "{Actor} leans out of the rock.", you = "You lean out of the rock."],
         up = [it = "{Actor} shoots out of the rock!", you = "You come out of the rock."]
       ]
     ],
@@ -484,7 +486,7 @@ def EN = [
     centipede = [
       name = "giant centipede",
       verb = "bites",
-      about = "It swims through rock as an eel swims through water, and no blow reaches it there. It bites those who walk along the wall, so keep to the middle of the cave."
+      about = "It swims through rock as an eel swims through water, and no blow reaches it there. Keep to the middle of the cave, or stand still, for it hears only your steps."
     ],
     scullion = [
       name = "goblin cook",
@@ -517,6 +519,22 @@ def EN = [
       verb = "bites",
       about = "It never leaves its lair, and never steps into the light of a flame, so light the candle first. Its treasure lies in the dark, though. Lure it to one side, and run to the other." ,
       sign = "Your lamp begins to flicker, and there is no draft."
+    ],
+    newt = [
+      name = "blind newt",
+      verb = "bites",
+      about = "It has no eyes and goes by its ears. Stand still and it loses you, or throw something and it goes after the noise."
+    ],
+    knocker = [
+      name = "knocker",
+      verb = "raps",
+      about = "A spirit that lives in the rock and harms no one. It knocks only beside a hidden door, so search where you hear it."
+    ],
+    dragon = [
+      name = "dragon",
+      verb = "bites",
+      about = "It sleeps on its gold, and wakes when you take what lies there. It is slow but breathes fire far, so run through the lake, for in water you do not catch fire." ,
+      sign = "Warm air rises from the crack."
     ],
     lynx = [
       name = "lynx",
@@ -578,7 +596,7 @@ def EN = [
     bear = [
       name = "cave bear",
       verb = "mauls",
-      about = "The cave belongs to it, and it sleeps like one who knows it. Keep three steps away and it pays you no mind. If it wakes, run for the way out, for it never leaves its cave."
+      about = "The cave belongs to it, and so does what lies in its den. Take nothing from there and it lets you be. If you do, run for the way out, for it never leaves its cave."
     ],
     boar = [
       name = "wild boar",
@@ -699,6 +717,17 @@ def EN = [
       verb = "cast a firebolt",
       about = "It casts bolts of fire.",
       yours = "You cast a bolt of fire, with neither scroll nor staff."
+    ],
+    knock = [
+      name = "knocking", short = "knock",
+      verb = "knock on the rock",
+      about = "It knocks on the rock beside a hidden door."
+    ],
+    inferno = [
+      name = "fire breath", short = "fire",
+      verb = "breathe fire",
+      about = "It breathes fire as far as eight steps, through everyone in its way.",
+      made = [it = "{Actor} breathes fire!", you = "You breathe fire."]
     ],
     flames = [
       name = "flame breath", short = "flames",
@@ -1075,6 +1104,7 @@ def EN = [
     torchstone = [name = "a torch on a dripstone"],
     claws = [name = "deep claw marks on the wall"],
     bed = [name = "a hollow some big beast sleeps in"],
+    gold = [name = "a heap of gold too heavy to carry"],
     hole = [name = "a hole something gnawed through the rock"],
     basin = [name = "a pool with a rim of stone, on the lowest step"],
     midbasin = [name = "a pool with a rim of stone, on the middle step"],
@@ -1201,7 +1231,7 @@ def EN = [
     health = "Health {hp}/{most}",
     armour = "Armor {armour}. It turns {aside}% of blows aside.",
     strength = "Strength {strength}",
-    stealth = "Stealth {noise}. Sleeping monsters hear you from that many steps away. A fight is heard from farther, and rest from nearer.",
+    stealth = "Stealth {noise}. Sleeping monsters hear you from that many steps away. A fight is heard from farther, and one who stands still is not heard at all." ,
     open = "It is off guard, so your first blow is sure to land, three times as hard. You kill it in about {turns} turns.",
     gives = "You hit it {chance}% of the time, and kill it in about {turns} turns.",
     takes = "It hits you {chance}% of the time, and kills you in about {turns} turns.",
@@ -1228,6 +1258,7 @@ def EN = [
     hunting = "It is hunting you.",
     kept = "It keeps out of the light, and cannot reach you there.",
     after = "It is hunting {other}.",
+    listening = "It is listening for your steps.",
     unaware = "It has not noticed you.",
     calm = "It lets you be.",
     key = "It has a key.",
@@ -1321,7 +1352,7 @@ def EN = [
     off = "off",
     // How a creature stands to the hero (Monster.mind), in no more letters than the
     // narrowest sidebar has room for (12).
-    mind = [asleep = "asleep", fleeing = "fleeing", hunting = "hunting you", kept = "kept at bay", after = "hunts others", unaware = "unaware", calm = "lets you be"],
+    mind = [asleep = "asleep", fleeing = "fleeing", hunting = "hunting you", kept = "kept at bay", after = "hunts others", listening = "listening", unaware = "unaware", calm = "lets you be"],
     load = "Load {load}/{strength}",
     loadBurdened = "Load {load}/{strength}, burdened"
   ],
@@ -1509,6 +1540,7 @@ def EN = [
     hurt = "a cry of pain",
     kill = "someone collapses",
     kindles = "a candle flares up",
+    knocks = "knocking in the rock",
     learns = "a bright tune",
     life = "a swelling chime",
     miss = "a swish",
@@ -1560,7 +1592,9 @@ def EN = [
     fire = "If you burn, run for water or mud.",
     crowd = "Stand in a doorway, and they can only come one by one.",
     flames = "It keeps out of the light of a flame, so there you can rest.",
+    blind = "It is blind, and loses you when you stand still.",
     surprise = "Catch one off guard, and your first blow counts for three.",
+    den = "It attacks only if you take something from its den.",
     calm = "One that lets you be attacks only if you come near.",
     rest = "Rest after every fight, for nobody starves down here.",
     candle = "A candle shows you the level, but wakes whoever sleeps near.",

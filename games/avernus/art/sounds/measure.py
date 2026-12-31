@@ -40,7 +40,7 @@ EFFECTS = {
     "death": ((1176, 3075), (692, 1132), (0, 3)),
 }
 KINDS = {
-    "miss": "throw", "shatter": "break", "explode": "explosion", "splash": "water", "squelch": "water", "rustle": "throw", "scratch": "break", "hiss": "door", "shoot": "throw", "zap": "magic", "heart": "hurt",
+    "miss": "throw", "shatter": "break", "explode": "explosion", "splash": "water", "squelch": "water", "rustle": "throw", "scratch": "break", "hiss": "door", "knock": "door", "shoot": "throw", "zap": "magic", "heart": "hurt",
     "unlock": "pickup", "notice": "alarm", "howl": "alarm", "scream": "alarm", "caw": "alarm", "roar": "kill", "stairs": "fall", "drink": "heal", "eat": "break", "read": "magic",
     "pod": "water", "found": "pickup", "life": "heal", "learn": "reward", "deed": "reward", "win": "reward",
 }  # fmt: skip

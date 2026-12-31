@@ -446,6 +446,20 @@ def cracked(seed=0):
     return t
 
 
+def gold(seed=0):
+    """What a dragon sleeps on: a heap of coins that goes on over all its tiles, with a ragged rim. A coin is two voxels long, and here and
+    there one shines."""
+    t = Tile(seed)
+    for x, y in np.ndindex(N, N):
+        deep = spread(x, y, seed, 5)
+        high = min(4, math.ceil(deep * 0.45 + 1.6 * h(x // 3, y // 3, seed + 5) + 0.8 * h(x // 2, y, seed + 9)))
+        for z in range(high):
+            coin = h((x + y % 2) // 2, y, 31 + z + seed)
+            tone = 2.9 + 1.5 * coin + 0.6 * (coin > 0.42) if z == high - 1 else 1.4 + 0.5 * coin
+            t.put(x, y, G + z, tone, "gold", 0)
+    return t
+
+
 def drop(seed=0):
     """Now and then a drop falls from the roof, faster and faster. It is in the water as its round begins, and the ring that it makes
     there is the water's own."""
@@ -2445,6 +2459,7 @@ TILES = {
     "vent": vent,
     "scorch": scorch,
     "cracked": cracked,
+    "gold": gold,
     "bones": bones,
     "dripstone": lambda s=0: stone.dripstones(Tile(s), stone.GROWN[s]),
     "torchstone": lambda s=0: stone.dripstones(Tile(s), stone.FLAT),
@@ -2481,8 +2496,9 @@ JOINED = {
     "web": 1,
     "scorch": 2,
     "cracked": 2,
+    "gold": 2,
 }  # what goes on where more of it lies beside it, and how many there are of each form
-SPREAD = ("puddle", "mud", "scorch", "cracked")  # and what of that has a ragged rim, as turf has
+SPREAD = ("puddle", "mud", "scorch", "cracked", "gold")  # and what of that has a ragged rim, as turf has
 MANY = {
     "statue": 3 + len(CARVED),
     "fungus": 3,
@@ -2498,4 +2514,5 @@ MANY = {
     "mud": 4,
     "scorch": 2,
     "cracked": 2,
+    "gold": 2,
 }  # how many there are of the others, if they vary

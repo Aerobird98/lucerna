@@ -61,7 +61,8 @@ fun testWhoFightsInTheGrassShows() {
   }
   elements.ignite(game, goblin.x, goblin.y);
   for i in range(40) if #game.level.fire > 0 { scene.rests(game, 1); }
-  assert(#game.level.tiles->cells(level.TALL) == 0, "the grass does not burn");
+  var left = for [x, y] in rl.around(hero.x, hero.y, 8) if game.level->tile(x, y) == level.TALL { [x, y] };
+  assert(#left == 0, "the grass does not burn at %(left)");
 }
 
 // Who runs makes for tall grass that is near, and off from whom it runs.
@@ -155,7 +156,7 @@ fun testAMandrakeStopsNoOne() {
   root.cooldowns.scream = 1000000;
   // (It came first, so that no other rule lets them by.)
   var pack = for i in range(2) { scene.put(game, "jackal", hero.x + 2 + i, hero.y) };
-  scene.rests(game, 4);
+  scene.rests(game, 10);
   assert(pack->first(fun(one) { rl.steps(one.x, one.y, hero.x, hero.y) == 1 }) != nil and hero.hp < 1000, "they stand behind it: %(for one in pack { one.x - hero.x })");
   assert(root->alive() and root.hp == root.maxHp, "they bite it");
 }

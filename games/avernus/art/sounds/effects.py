@@ -23,6 +23,11 @@ EFFECTS = {
     "rustle": [voice(noise, "A8*2@7>3 -*2 C9*3@11>3 -*1 A8*2@8>3 -*2 C9*5@10>0")],
     "scratch": [voice(noise, "E9*2@12>5 A8*1@6 -*1 D9*2@11>5 A8*1@6 -*1 E9*2@10>4 G8*2@6 -*1 A8*4@8>0")],
     "hiss": [voice(noise, "A8*3@3>8 D9*8@9>12 C9*3@12>9 D9*17@12>0")],
+    # Three times, bone on stone, as far apart as the hand of the one who knocks takes.
+    "knock": [
+        voice(HOLLOW, "E5~A4*4@14>4 -*11 E5~A4*4@14>4 -*11 E5~A4*7@15>0"),
+        voice(noise, "A9*1@14 E9*2@11>5 -*12 A9*1@14 E9*2@11>5 -*12 A9*1@15 E9*2@12>7 A8*4@6>0"),
+    ],
     # What flies.
     "throw": [voice(noise, "A8*2@4 C9*2@6 A9*2@8 E9*7@6>0")],
     "shoot": [voice(FULL, "E5~A4*3@14>9 A4*8@8>0"), voice(noise, "A9*2@13 E9*9@8>0")],

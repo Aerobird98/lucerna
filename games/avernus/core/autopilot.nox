@@ -90,11 +90,12 @@ def LAST = 1000;
 // A step toward the nearest cell not seen yet; nil when there is none.
 // gather: toward what is worth going for as well, as one who plays would:
 // an item seen lying about that would not slow the hero down, and what is
-// shut that it can open (actions.does). What lies on an altar is the
-// player's to take, and so is all of a vault; but a curious hero that
-// gathers takes what lies on an altar by itself last of all, and there a
-// key first, for under anything else the floor may fall in; and of a vault
-// it takes the thing it would have (choices.prize).
+// shut that it can open (actions.does). What was put where it is (Game.placed)
+// is the player's to take, and so is all of a vault. But a curious hero that
+// gathers takes what lies on an altar or in someone's den by itself, last of all,
+// and a key first, for under anything else the floor may fall in; and of a vault
+// it takes the thing it would have (choices.prize), last of all as well if that
+// has an owner.
 // cost: what the walking costs (the level's knownCost, or wary's).
 // The pilot goes straight on where that is as short, and not to and fro.
 fun explore(pilot, game, gather, cost) {
@@ -105,11 +106,10 @@ fun explore(pilot, game, gather, cost) {
   var prizes = [];
   if gather {
     for item in game.items if item.seen and not items.burdens(hero, item) {
-      if map->tile(item.x, item.y) != level.ALTAR {
+      if game->placed(item.x, item.y) == nil {
         goals->set(item.x, item.y, 0);
       } else if item.vault == nil and hero.curiosity > 0 and (item.kind.category != "key" or items.keyOf(hero) == nil) {
-        // An altar that stands alone: the curious take what is on it,
-        // whatever that sets off.
+        // The curious take it, whatever that sets off.
         goals->set(item.x, item.y, if item.kind.category == "key" { LAST } else { 2 * LAST });
         prizes->push(item);
       }
@@ -128,7 +128,7 @@ fun explore(pilot, game, gather, cost) {
       var offered = for item in game.items if item.vault == i + 1 and item.seen and items.canCarry(hero, item) { item };
       var prize = choices.prize(hero, offered);
       if prize != nil {
-        goals->set(prize.x, prize.y, 0);
+        goals->set(prize.x, prize.y, if game->owner(prize.x, prize.y) == nil { 0 } else { 2 * LAST });
         prizes->push(prize);
       }
     }
@@ -486,22 +486,22 @@ fun hunt(auto, game, cost) {
   return seek(auto, game, cost, if missing(game) and not game.level->mourned() { math.round(curiosity * rules.pilot.hunts) } else { 0 });
 }
 
-// The awake monsters in view that are its business. Those that run from
-// the fight are left to run: there is no catching them, and they come
-// back by themselves; and so do those that wait at the edge of a light for
-// it. Those it knows no way to (over a chasm, behind a
-// locked door) are left too, unless they are next to it with no corner
-// between: there a blow lands.
-fun foes(game, cost) {
+// Where someone is up that has something to tell (`tells` of a breed), the curious look for
+// what is hidden right beside, once.
+fun answer(auto, game, cost) {
   var hero = game.hero;
-  var awake = for monster in senses.visible(game) if not monster.asleep and (not (monster->retreating() or monster.kept) or rl.steps(hero.x, hero.y, monster.x, monster.y) <= 1) {
-    monster
-  };
-  if #awake == 0 { return awake; }
-  var reach = rl.dijkstra(cost, [[hero.x, hero.y]]);
-  return for monster in awake if reach->get(monster.x, monster.y) != math.inf or beside(game.level, hero, monster) {
-    monster
-  };
+  var here = auto.here;
+  if here.told and here.goal == nil and here.turns == 0 { here.told = false; }
+  if not here.told {
+    if hero.curiosity <= 0 { return nil; }
+    var one = game.monsters->first(fun(one) { one.breed.tells != nil and not one.submerged and senses.sees(game, one) and here.spots->first(fun(at) { rl.steps(..at, one.x, one.y) <= 1 }) == nil });
+    var goal = if one != nil { level.nearest(rl.dijkstra(cost, [[hero.x, hero.y]]), fun(x, y) { rl.steps(x, y, one.x, one.y) <= 1 }) };
+    if goal == nil { return nil; }
+    here.told = true;
+    here.goal = goal;
+    here.turns = 0;
+  }
+  return seek(auto, game, cost, 0);
 }
 
 // Whether it goes on resting: from a share of its health down, until it
@@ -510,6 +510,25 @@ fun unwell(auto, hero) {
   if hero.hp < hero.maxHp * rules.pilot.restBelow { auto.resting = true; }
   if hero.hp >= hero.maxHp { auto.resting = false; }
   return auto.resting;
+}
+
+// The awake monsters in view that are its business. Those that run from
+// the fight are left to run: there is no catching them, and they come
+// back by themselves; and so do those that wait at the edge of a light for
+// it. Once it is hurt it rests before the eyes of all that can do nothing to one
+// who does (Monster.spares). Those it knows no way to (over a chasm, behind a
+// locked door) are left too, unless they are next to it with no corner
+// between: there a blow lands.
+fun foes(auto, game, cost) {
+  var hero = game.hero;
+  var hurt = unwell(auto, hero);
+  var leaves = fun(one) { one.asleep or (hurt and one->spares(game)) or ((one->retreating() or one.kept) and rl.steps(hero.x, hero.y, one.x, one.y) > 1) };
+  var awake = for monster in senses.visible(game) if not leaves(monster) { monster };
+  if #awake == 0 { return awake; }
+  var reach = rl.dijkstra(cost, [[hero.x, hero.y]]);
+  return for monster in awake if reach->get(monster.x, monster.y) != math.inf or beside(game.level, hero, monster) {
+    monster
+  };
 }
 
 // Too loaded to move (weakened, or its armour grew heavy): it drops the
@@ -589,12 +608,13 @@ fun swap(auto, game, cost) {
   return if better != nil { moves.Slot(better) };
 }
 
-// Badly hurt or frightened it gets away with what it has for that, or
-// runs, unless one of them is faster.
+// Badly hurt or frightened, or from one whose own it has taken, it gets away with what
+// it has for that, or runs, unless one of them is faster.
 fun flee(auto, game, cost) {
   var hero = game.hero;
-  if not hero->under("frightened") and hero.hp * rules.pilot.fleeAt > hero.maxHp { return nil; }
-  var threats = foes(game, cost);
+  var robbed = senses.visible(game)->first(fun(one) { one.breed.hoards and not one.asleep }) != nil;
+  if not (robbed or hero->under("frightened") or hero.hp * rules.pilot.fleeAt <= hero.maxHp) { return nil; }
+  var threats = foes(auto, game, cost);
   if #threats == 0 { return nil; }
   auto.resting = false;
   var out = tactics.slip(game, hero, threats[0]);
@@ -653,7 +673,7 @@ fun hold(auto, game, threats, cost) {
 fun fight(auto, game, cost) {
   var hero = game.hero;
   var map = game.level;
-  var threats = foes(game, cost);
+  var threats = foes(auto, game, cost);
   if #threats == 0 {
     // (One it follows out of sight is still one it goes after.)
     if auto.here.quarry == nil { auto.chased = 0; }
@@ -811,6 +831,7 @@ def BEHAVIOURS = [
   "going past one that lets it be" = goOn,
   "following" = follow,
   "striking one asleep" = ambush,
+  "answering a knock" = answer,
   "looking a room over" = lookOver,
   "burning a barricade" = burn,
   "exploring" = wander,
@@ -832,6 +853,7 @@ class Here {
   var spots = [];       // Where it has searched for what is hidden,
   var goal = nil;       // where it goes to search next,
   var turns = 0;        // and the turns of that search it has left.
+  var told = false;     // That is where someone tells of it.
 }
 
 // Plays on its own, after Brogue's autopilots put together, and by the

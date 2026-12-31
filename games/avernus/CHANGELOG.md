@@ -4,6 +4,22 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.296.0 (2026-12-31)
+
+- A dragon now keeps the treasure at the end of a cave's side branch, asleep on a heap of gold between lakes.
+- It lets you walk about its lair, but once you take one of the three things it wakes, and hunts you until you are out.
+- It is slow, but its fire goes eight steps far, and only in the lakes do you not catch fire.
+- Each level of that branch has a knocker, a spirit of the rock that harms no one: when it hears you, it leans out and knocks beside a hidden door.
+- Behind that door are a chest and one thing more.
+- Big, pale, blind newts live in the lakes of that branch: they hear your steps from afar, and lose you when you stand still.
+- Blind crayfish and giant centipedes go by their ears alone as well, and a thing you throw turns each of the three aside.
+- No one hears you while you stand still, neither the blind nor those who sleep, so you can also rest before one that is blind.
+- A cave bear no longer minds who comes near or wakes it, only who strikes it or takes what lies in its den.
+- At the way into a cave a sign tells who waits at its end.
+- In the voxel view a fire-eater, a dragon and a staff now blow one jet of flame from its beginning to its end.
+- Two new hints tell what to do about the blind and about dens.
+- The pilot searches where it sees a knocker, stands still before the blind when it is hurt, and runs from whom it robbed.
+
 ## 0.295.0 (2026-12-31)
 
 - A vampire now keeps the treasure at the end of a crypt's side branch: it puts out your lamp and comes for you in the dark.

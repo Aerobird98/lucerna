@@ -112,7 +112,7 @@ def CONDITIONS = [
   weighted = [
     good = false, mods = [speed = ["times", 0.75]], against = ["floating"]
   ],
-  // Knows where every mind of the level is (see senses.spots): the
+  // Knows where every mind of the level is (see senses.beholds): the
   // blind have it taken from them, and it opens their eyes.
   telepathic = [
     good = true, against = ["blinded"]
@@ -155,9 +155,11 @@ class Actor is turn.Actor {
   var watched = [=];    // How often each move was seen made.
   var cooldowns = [=];  // Turn by turn of its own, when each move is ready again.
   var turns = 0;
-  var killer;             // Who or what brought its health to nothing.
-  var fought = -9;        // The round of the last blow it gave or got.
-  var submerged = false;  // Under what hides it (its breed `hides`): not seen, not reached (Game.dive).
+  var killer;              // Who or what brought its health to nothing.
+  var fought = -9;         // The round of the last blow it gave or got.
+  var stood = [nil, nil];  // Where its last turn left it, and whether that is where it was
+  var still = false;       // before: then no one hears it (senses.noise).
+  var submerged = false;   // Under what hides it (its breed `hides`): not seen, not reached (Game.dive).
 
   fun alive(self) { self.hp > 0 }
   // Whether it is at a cell, [x, y].

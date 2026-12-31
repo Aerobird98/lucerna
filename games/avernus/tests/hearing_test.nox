@@ -1,0 +1,197 @@
+// The blind, who go by their ears: the newt, the crayfish, the centipede and the knocker of
+// the caves. Who walks or fights is heard, and who stands still is not, by them or by one
+// that sleeps.
+import core.items;
+import core.level;
+import core.play;
+import core.senses;
+import math;
+import rl;
+import tests.scene;
+
+// The hero in a cave of its own, whom no one hurts, in the dark.
+fun cave(reach = 14) {
+  var game = scene.alone(reach, true);
+  game.level.quarters = for style in game.level.quarters { "cave" };
+  game.hero.maxHp = 1000;
+  game.hero.hp = 1000;
+  scene.rests(game, 2);
+  return [game, game.hero];
+}
+fun apart(one, other) { rl.steps(one.x, one.y, other.x, other.y) }
+
+// It hears a step in the dark and through tall grass, from as far as a step is heard, and then
+// it comes; who stands still it does not hear from right beside.
+fun testItHearsSteps() {
+  for ground in [level.FLOOR, level.TALL] {
+    var [game, hero] = cave();
+    for at in rl.around(hero.x, hero.y, 1) { game.level->setTile(..at, ground); }
+    var newt = scene.put(game, "newt", hero.x + 1, hero.y);
+    scene.rests(game, 3);
+    assert(newt->mind() == "unaware" and hero.hp == 1000, "it hears one who stands still: %(newt->mind())");
+    [newt.x, newt.y] = [hero.x + 12, hero.y];
+    newt.den = [newt.x, newt.y];
+    scene.walks(game, 0, 1);
+    assert(not senses.seesCell(game, newt, hero.x, hero.y), "it sees");
+    assert(newt->mind() == "hunting" and apart(newt, hero) == 11, "it is %(newt->mind()), %(apart(newt, hero)) steps away");
+    scene.walks(game, 0, -1);
+    assert(newt->mind() == "hunting" and apart(newt, hero) == 10, "it is %(newt->mind()), %(apart(newt, hero)) steps away");
+  }
+}
+
+// Whom it hears no more it looks for where it heard them last: it stops beside there, strikes no
+// one, listens for a while and goes back home, by no scent.
+fun testItLosesWhoStandsStill() {
+  var [game, hero] = cave();
+  var newt = scene.put(game, "newt", hero.x + 8, hero.y);
+  var home = [newt.x, newt.y];
+  scene.paces(game, 2);
+  assert(newt->mind() == "hunting", "it does not come");
+  var minds = [];
+  for i in range(60) {
+    scene.rests(game, 1);
+    if #minds == 0 or minds[-1] != newt->mind() { minds->push(newt->mind()); }
+    if newt->mind() == "listening" { assert(apart(newt, hero) == 1, "it listens %(apart(newt, hero)) steps away"); }
+  }
+  assert(same(minds, ["hunting", "listening", "unaware"]), "it was %(minds->join(", "))");
+  assert(hero.hp == 1000 and newt->at(home), "it struck, or stayed away from home");
+}
+
+// In a fight one is heard, though one stands still.
+fun testAFightIsHeard() {
+  var [game, hero] = cave();
+  var newt = scene.put(game, "newt", hero.x + 1, hero.y);
+  newt.maxHp = 1000;
+  newt.hp = 1000;
+  scene.walks(game, 1, 0);
+  scene.rests(game, 6);
+  assert(newt->mind() == "hunting" and hero.hp < 1000, "it is %(newt->mind()), the hero lost %(1000 - hero.hp)");
+}
+
+// A thing thrown turns it aside, out of a fight too, as long as the hero stands still then.
+fun testAThrownThingTurnsItAside() {
+  for near in [1, 4] {
+    var [game, hero] = cave();
+    var newt = scene.put(game, "newt", hero.x + near, hero.y);
+    scene.rests(game, 1);
+    newt.maxHp = 1000;
+    newt.hp = 1000;
+    if near == 1 { scene.walks(game, 1, 0); } else { scene.walks(game, 0, 1); }
+    assert(newt->mind() == "hunting", "%(near): it is %(newt->mind())");
+    var stone = items.Item("dagger");
+    game->give(hero, stone);
+    assert(game->obey("throw", [hero.backpack->find(stone), hero.x, hero.y - 6]), "nothing is thrown");
+    game->step(10, true);
+    assert(newt->mind() == "unaware", "%(near): it is %(newt->mind())");
+    var hp = hero.hp;
+    scene.rests(game, 4);
+    assert(newt->mind() == "unaware" and hero.hp >= hp and apart(newt, hero) >= 4, "%(near): it is %(newt->mind()), %(apart(newt, hero)) steps away");
+  }
+}
+
+// The others of its kind hear no farther than their breed says: the crayfish whoever comes
+// right up to it, and the centipede through the rock it is in.
+fun testHowFarTheOthersHear() {
+  var [game, hero] = cave();
+  var crayfish = scene.put(game, "crayfish", hero.x + 3, hero.y);
+  scene.paces(game, 2);
+  assert(crayfish->mind() == "calm", "the crayfish is %(crayfish->mind())");
+  [crayfish.x, crayfish.y] = [hero.x + 1, hero.y];
+  crayfish.den = [crayfish.x, crayfish.y];
+  scene.rests(game, 3);
+  assert(crayfish->mind() == "calm", "it minds one who stands still beside it: %(crayfish->mind())");
+  scene.paces(game, 2);
+  assert(crayfish->mind() == "hunting", "it lets one who walks by it be: %(crayfish->mind())");
+
+  var [other, he] = cave();
+  for at in rl.around(he.x + 6, he.y, 2) { other.level->setTile(..at, level.WALL); }
+  var centipede = scene.put(other, "centipede", he.x + 6, he.y);
+  scene.rests(other, 3);
+  assert(centipede->mind() == "unaware", "the centipede hears one who stands still: %(centipede->mind())");
+  scene.walks(other, 0, 1);
+  assert(centipede->mind() == "hunting", "it does not hear through the rock: %(centipede->mind())");
+}
+
+// Who rests wakes no one, and may rest beside the blind as long as they do not fight.
+fun testOneRestsUnheard() {
+  var [game, hero] = cave();
+  var rat = scene.put(game, "rat", hero.x + 1, hero.y, true);
+  scene.rests(game, 100);
+  assert(rat.asleep, "the rat woke");
+  scene.paces(game, 100);
+  assert(not rat.asleep, "steps do not wake it");
+
+  var [other, he] = cave();
+  var newt = scene.put(other, "newt", he.x + 1, he.y);
+  scene.rests(other, 1);
+  he.hp = 900;
+  other->obey("recover", []);
+  for i in range(20) { other->step(10, true); }
+  assert(he.pilot != nil, "it does not rest beside one that does not hear it");
+  newt->hurt(other, 1, he);
+  newt.accuracy = 1000;
+  other->obey("walk", [1, 0, false]);
+  other->step(10, true);
+  other->obey("recover", []);
+  assert(he.pilot == nil and "message.threat" in scene.said(other), "it rests in a fight");
+}
+
+// The hero in a cave with a door in its wall that no one sees, and a knocker in the rock two
+// cells from that.
+fun nook() {
+  var [game, hero] = cave(7);
+  var [x, y] = [hero.x + 7, hero.y + 1];
+  game.level->setTile(x, y, level.SECRET_DOOR);
+  for at in rl.around(x + 2, y, 1) { game.level->setTile(..at, level.FLOOR); }
+  var one = scene.put(game, "knocker", x, y - 2);
+  one.submerged = true;
+  return [game, hero, one];
+}
+fun knocks(game) { game.tally["makes/knocker/knock"] or 0 }
+
+// It leans out for whom it hears, knocks, and stops the one who explores; when all is still, it
+// goes back into the rock, and so it does before whoever comes right up to it.
+fun testOneKnocksBesideAHiddenDoor() {
+  var [game, hero, one] = nook();
+  scene.rests(game, 9);
+  assert(one.submerged and knocks(game) == 0, "it knocks though all is still");
+  scene.paces(game, 2);
+  assert(not one.submerged and knocks(game) == 1, "submerged %(one.submerged), it knocked %(knocks(game)) times");
+  assert(not one->hostile() and #game->foes() == 0 and one->mind() == "calm", "it is %(one->mind())");
+  scene.rests(game, 40);
+  assert(one.submerged and knocks(game) <= 2, "it goes on: %(knocks(game)) times");
+  scene.paces(game, 20);
+  assert(3 <= knocks(game) <= 5, "it knocks %(knocks(game)) times");
+  [hero.x, hero.y] = [one.x - 2, one.y];
+  scene.walks(game, 1, 0);
+  scene.rests(game, 1);
+  assert(one.submerged, "it stays out before one who stands right there");
+}
+
+// Once the door is found it has nothing more to tell.
+fun testItKnocksNoMoreOnceTheDoorIsFound() {
+  var [game, hero, one] = nook();
+  scene.paces(game, 2);
+  assert(not one.submerged, "it is not up");
+  game.level->setTile(hero.x + 7, one.y + 2, level.DOOR);
+  scene.paces(game, 20);
+  assert(one.submerged and knocks(game) == 1, "submerged %(one.submerged), it knocked %(knocks(game)) times");
+}
+
+// Each level of the side cave has one hidden nook with something in it and a knocker beside
+// its door, which is no way to anywhere else; the main way has none.
+fun testEachLevelOfTheSideCaveHasOne() {
+  for seed in range(5) {
+    for step in [0, 1, 2] {
+      var game = play.unwatched(seed, [= step, depth = 4, branch = if step > 0 { "cave" }]);
+      var map = game.level;
+      var ones = for one in game.monsters if one.breed.tells != nil { one };
+      var nooks = for machine in map.machines if machine.name == "knocker's nook" { machine };
+      assert(#ones == #nooks and #nooks == (if step > 0 { 1 } else { 0 }), "%(seed), %(step): %(#ones) in %(#nooks) nooks");
+      if step == 0 { continue; }
+      var [x, y] = nooks[0].gate;
+      assert(map->tile(x, y) == level.SECRET_DOOR and apart(ones[0], [= x, y]) <= 2, "%(seed), %(step): it is not beside the door");
+      assert(rl.dijkstra(level.priced(map.cost, [[x, y]], 0), [map.start])->get(..map.stairs) != math.inf, "%(seed), %(step): the way down leads through it");
+    }
+  }
+}

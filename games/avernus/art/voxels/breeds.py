@@ -11,15 +11,18 @@ import centipede
 import cook
 import crayfish
 import crows
+import dragon
 import eel
 import fish
 import gnoll
 import goblin
 import hero
 import jackal
+import knocker
 import lynx
 import mandrake
 import moth
+import newt
 import rat
 import revenant
 import shade
@@ -69,6 +72,9 @@ BREEDS = {
     "moth-down": (moth.moth, moth.GROUND, moth.CRAWL, moth.SNAP),
     "revenant": (revenant.revenant, revenant.IDLE, revenant.WALK, revenant.GRASP),
     "vampire": (vampire.vampire, vampire.IDLE, vampire.GLIDE, vampire.OPEN, dict(gloom=vampire.GLOOM)),
+    "newt": (newt.newt, newt.IDLE, newt.WALK, newt.STRIKE, dict(listening=newt.LISTENS)),
+    "knocker": (knocker.knocker, knocker.IDLE, knocker.IDLE, knocker.KNOCK, dict(knock=knocker.KNOCK)),
+    "dragon": (dragon.dragon, dragon.IDLE, dragon.WALK, dragon.BITE, dict(asleep=dragon.ASLEEP, inferno=dragon.FLAMES)),
     "crows": (crows.crows, crows.IDLE, crows.FLY, crows.FLY, dict(fall=crows.FALL, asleep=crows.ASLEEP)),
     "spider": (spider.spider, spider.IDLE, spider.MOVE, spider.STRIKE, dict(fall=spider.FALL, asleep=spider.ASLEEP)),
     "centipede": (centipede.centipede, centipede.IDLE, centipede.MOVE, centipede.STRIKE, dict(fall=centipede.FALL, asleep=centipede.ASLEEP)),

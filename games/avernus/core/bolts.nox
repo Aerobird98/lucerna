@@ -70,9 +70,9 @@ fun blink(game, actor, path) {
 
 // A bolt cast (see items.BOLTS) at a cell: it flies (Game.flight), leaves
 // what it leaves on its way, strikes whom it meets, and then bursts or
-// leaps on.
-fun cast(game, actor, bolt, [x, y]) {
-  var flight = game->flight(actor, x, y, bolt);
+// leaps on. reach: how far it goes, if not as far as others of its kind.
+fun cast(game, actor, bolt, [x, y], reach = nil) {
+  var flight = game->flight(actor, x, y, bolt, false, reach);
   game->happen("aims", actor, [= x, y]);
   if #flight.path > 0 { game->flies([from = [actor.x, actor.y], path = flight.path, bolt = bolt.key]); }
   trail(game, actor, bolt, flight.path);

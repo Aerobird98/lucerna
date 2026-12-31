@@ -16,6 +16,7 @@ import core.moves;
 import core.terrain;
 import core.texts;
 import tests.scene;
+import math;
 import rl;
 
 // A game with the hero badly hurt and one creature of a breed two steps away.
@@ -45,6 +46,84 @@ fun testNoOneRunsFromTheFaster() {
   var auto = autopilot.Auto();
   auto->next(hunted("jackal"));
   assert(auto.doing != "fleeing", "it runs from a jackal, which is faster");
+}
+
+// Hurt, it stands still before one that is blind till that has lost it, and rests until it is
+// well; hale, it fights it.
+fun testItRestsBeforeTheBlind() {
+  for share in [0.2, 0.6, 1] {
+    var game = scene.alone(12, true);
+    var hero = game.hero;
+    hero.backpack = [];
+    game.level.quarters = for style in game.level.quarters { "cave" };
+    var newt = scene.put(game, "newt", hero.x + 7, hero.y);
+    [newt.maxHp, newt.hp] = [1000, 1000];
+    scene.paces(game, 1);
+    assert(newt->mind() == "hunting", "it does not come: %(newt->mind())");
+    hero.hp = math.round(hero.maxHp * share);
+    var at = [hero.x, hero.y];
+    game->auto();
+    scene.played(game, 60);
+    var struck = newt.hp < 1000;
+    assert(struck == (share == 1), "%(share): it is %(hero.pilot.doing), the newt has %(newt.hp)");
+    if share < 1 { assert(hero->at(at) and hero.hp > hero.maxHp * share and newt->mind() == "unaware", "%(share): it has %(hero.hp) left, the newt is %(newt->mind())"); }
+  }
+}
+
+// Where a knocker leans out of the rock the curious search, and find the door there; those who
+// make haste do not.
+fun testItAnswersAKnock() {
+  for curious in [true, false] {
+    var game = scene.alone(9, true);
+    var hero = game.hero;
+    var map = game.level;
+    map.quarters = for style in map.quarters { "cave" };
+    var [x, y] = [hero.x + 9, hero.y];
+    map->setTile(x, y, level.SECRET_DOOR);
+    map->setTile(x + 1, y, level.FLOOR);
+    var one = scene.put(game, "knocker", x, y - 2);
+    one.submerged = true;
+    hero.x -= 6;
+    map->reveal();
+    if not curious { hero.curiosity = 0; }
+    game->auto();
+    var answered = false;
+    for i in range(40) {
+      game->playOn();
+      if hero.pilot.doing == "answering a knock" { answered = true; }
+    }
+    assert(answered == curious, "curious %(curious): it is %(hero.pilot.doing)");
+    if curious { assert(map->tile(x, y) != level.SECRET_DOOR, "it did not find the door"); }
+  }
+}
+
+// What lies in the den of a beast the curious take last of all, once they know the way down,
+// and then they run at once.
+fun testItRunsFromWhomItRobbed() {
+  var game = scene.alone(9, true);
+  var hero = game.hero;
+  var map = game.level;
+  map.quarters = for style in map.quarters { "cave" };
+  var bear = scene.put(game, "bear", hero.x + 5, hero.y, true);
+  bear.den = [bear.x, bear.y];
+  for at in rl.around(bear.x, bear.y, 2) { map.claimed->set(..at, 7); }
+  game->lay(items.Item("dagger"), bear.x - 1, bear.y + 1);
+  game->lay(items.Item("knives"), hero.x - 6, hero.y);
+  for one in game.items { one.seen = true; }
+  map->setTile(hero.x - 7, hero.y + 7, level.STAIRS);
+  map.stairs = [hero.x - 7, hero.y + 7];
+  map->reveal();
+  var from = map.depth;
+  var had = [];
+  game->listen(fun(game, what, actor, about) { if what == "pickup" and actor == hero { had->push(about.item.kind.key); } });
+  game->auto();
+  var ran = false;
+  for i in range(120) if map.depth == game.level.depth {
+    game->playOn();
+    if not bear.asleep { ran = ran or hero.pilot.doing == "fleeing"; }
+  }
+  assert(had[:2]->join() == "knivesdagger", "it took %(had)");
+  assert(ran and game.level.depth == from + 1 and hero->alive(), "it ran %(ran), and is on level %(game.level.depth)");
 }
 
 // From one that flames keep off it runs into their light, badly hurt, and rests there until
@@ -478,7 +557,6 @@ fun testOneAcrossTheDarkIsFought() {
     var map = game.level;
     var x = hero.x;
     var rat = scene.put(game, "rat", x + 4, hero.y, true);
-    map.lights = [];
     hero.base.light = 0;
     rat.base.light = 1;
     for one in [hero, rat] { stats.refresh(one); }
@@ -552,14 +630,14 @@ fun testAWalkKeepsOffOneThatIsCalm() {
       var game = scene.alone(6, true);
       var hero = game.hero;
       hero.x -= 5;
-      var bear = scene.put(game, "bear", hero.x + 5, hero.y, asleep);
-      for at in rl.around(bear.x, bear.y, 6) { game.level->remember(..at); }
-      bear.seenAt = if known != "never" { [bear.x, bear.y] };
-      game.seen->set(bear.x, bear.y, if known == "seen" { 1 } else { 0 });
-      var path = caution.way(game, hero, bear.x + 5, bear.y).path;
-      var near = for step in path if rl.steps(..step, bear.x, bear.y) <= bear.breed.neutral { step };
+      var boar = scene.put(game, "boar", hero.x + 5, hero.y, asleep);
+      for at in rl.around(boar.x, boar.y, 6) { game.level->remember(..at); }
+      boar.seenAt = if known != "never" { [boar.x, boar.y] };
+      game.seen->set(boar.x, boar.y, if known == "seen" { 1 } else { 0 });
+      var path = caution.way(game, hero, boar.x + 5, boar.y).path;
+      var near = for step in path if rl.steps(..step, boar.x, boar.y) <= boar.breed.neutral { step };
       assert((#near == 0) == (known != "never"), "asleep %(asleep), %(known): the way is %(path)");
-      if known == "seen" { assert(caution.way(game, hero, bear.x, bear.y).path != nil, "asleep %(asleep): no way to fight it"); }
+      if known == "seen" { assert(caution.way(game, hero, boar.x, boar.y).path != nil, "asleep %(asleep): no way to fight it"); }
     }
   }
 }
@@ -575,9 +653,9 @@ fun testTheOnlyWayPastOneThatIsCalm() {
       var hero = game.hero;
       hero.x = 20;
       for x in range(5, 45) { game.level->setTile(x, 6, level.FLOOR); }
-      // What it does not know yet begins nearer on the side of the bear.
+      // What it does not know yet begins nearer on the side of the boar.
       for x in range(10, 20) { for y in [5, 6] { game.level->remember(x, y); } }
-      scene.put(game, "bear", 30, 6, asleep);
+      scene.put(game, "boar", 30, 6, asleep);
       game.loop.actors = [hero];
       game.loop.current = 0;
       for turn in range(300) {
@@ -602,13 +680,13 @@ fun testItGoesOnPastOneThatIsCalm() {
   for x in range(5, 45) { map->setTile(x, 6, level.FLOOR); }
   map->setTile(44, 5, level.STAIRS);
   map.stairs = [44, 5];
-  // The way round, from the passage to right behind the bear.
+  // The way round, from the passage to right behind the boar.
   for x in range(25, 31) { map->setTile(x, 10, level.FLOOR); }
   for y in range(7, 10) { map->setTile(25, y, level.FLOOR); }
   for y in [8, 9] { map->setTile(30, y, level.FLOOR); }
   map->reveal();
   game->lay(items.Item("healing"), 30, 8);
-  scene.put(game, "bear", 30, 6, true).seenAt = [30, 6];
+  scene.put(game, "boar", 30, 6, true).seenAt = [30, 6];
   for one in game.items { one.seen = true; }
   game.loop.actors = [hero];
   game.loop.current = 0;
@@ -778,7 +856,6 @@ fun passage(cells) {
   scene.clear(game);
   for y in range(map.height) { for x in range(map.width) { map->setTile(x, y, if y == 5 and 5 <= x < 5 + cells { level.FLOOR } else { level.WALL }); } }
   map.stairs = [0, 0];
-  map.lights = [];
   game.hero.y = 5;
   forget(map);
   return game;
@@ -814,7 +891,6 @@ fun meadow(width, x) {
   hero.backpack = [];
   hero.x = x;
   hero.y = 8;
-  map.lights = [];
   for y in range(map.height) {
     for x in range(map.width) {
       map->setTile(x, y, if x < 5 or x >= 10 + width or y < 5 or y > 11 { level.WALL } else if x < 5 + width { level.GRASS } else { level.FLOOR });

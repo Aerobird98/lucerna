@@ -15,7 +15,7 @@ import rl;
 import tests.scene;
 
 // The end of a side branch from a level it may open on, and who keeps it.
-def FROM = [ruin = 3, crypt = 5];
+def FROM = [ruin = 3, crypt = 5, cave = 3];
 fun end(style, seed, step = 2) {
   var game = play.unwatched(seed, [depth = FROM[style], branch = style, step = step]);
   return [game, game.monsters->first(fun(one) { one.breed.key == machines.KEEPERS[style] })];
@@ -61,28 +61,36 @@ fun testALairIsAtTheEnd() {
   }
 }
 
-// One goes about its lair, and out of it never, whoever stands before the door.
+// One goes about its lair, and out of it never, whoever stands before the door; one that
+// sleeps there stays where it lies.
 fun testNoneLeavesItsLair() {
   for style, keeper in machines.KEEPERS {
     var [game, beast] = end(style, 2);
     var map = game.level;
     var lair = map.claimed->get(beast.x, beast.y);
+    var sleeps = beast.breed.asleep > 0;
     game.hero.hp = 1000;
     game.hero.maxHp = 1000;
     var places = [=];
     for i in range(300) {
       scene.rests(game, 1);
       places["%([beast.x, beast.y])"] = true;
-      assert(map.claimed->get(beast.x, beast.y) == lair and not beast.asleep, "the %(keeper) is out at %([beast.x, beast.y])");
+      assert(map.claimed->get(beast.x, beast.y) == lair and beast.asleep == sleeps, "the %(keeper) is out at %([beast.x, beast.y])");
     }
-    assert(#places > 20, "the %(keeper) stands about: %(#places) places");
-    // Just outside, in its sight, it lets one be; inside not.
+    assert(if sleeps { #places == 1 } else { #places > 20 }, "the %(keeper) stands about: %(#places) places");
+    // Just outside, in its sight, it lets one be; inside not, or not who takes what is its own.
     var [other, hero, one] = face(5, keeper);
     for at in rl.around(hero.x, hero.y, 2) { other.level.claimed->set(..at, 0); }
     scene.rests(other, 10);
     assert(one.target == nil and #hero.conditions == 0, "the %(keeper) minds one outside");
     hero.x += 3;
     other->look();
+    if one.breed.hoards {
+      scene.rests(other, 3);
+      assert(one.target == nil, "the %(keeper) minds one who took nothing");
+      other->lay(items.Item("dagger"), hero.x, hero.y);
+      other->pickUp(hero, false);
+    }
     scene.rests(other, 3);
     assert(one->stalks(), "the %(keeper) lets one be in its lair");
   }
@@ -177,5 +185,57 @@ fun testASignIsAtTheWayIn() {
     game->shift(game.hero, ..game.level.branch);
     var signs = for said in scene.said(game) if said->find(".sign") != nil { said };
     assert(same(signs, if keeper != nil { ["monster.%(keeper).sign"] } else { [] }), "%(style): %(signs)");
+  }
+}
+
+// The dragon sleeps on its gold while one walks about its lair, and wakes when one takes a
+// thing there; the others are caged then. It hunts that one, and once they are out of its
+// lair it goes back to its gold and sleeps on.
+fun testTheDragonMindsWhatIsItsOwn() {
+  for seed in range(4) {
+    var [game, dragon] = end("cave", seed);
+    var hero = game.hero;
+    var map = game.level;
+    var home = [dragon.x, dragon.y];
+    assert(map->mark(..home) == level.DECOR.gold and dragon.asleep, "%(seed): it does not sleep on its gold");
+    dragon.accuracy = 0;
+    hero.hp = 1000;
+    hero.maxHp = 1000;
+    var things = treasure(game);
+    [hero.x, hero.y] = [things[0].x, things[0].y];
+    game->arrive(hero, true);
+    scene.rests(game, 3);
+    assert(#treasure(game) == 3 and dragon.asleep, "%(seed): it wakes though nothing was taken");
+    game->arrive(hero, false);
+    assert(#treasure(game) == 0 and not dragon.asleep and dragon.prey == hero, "%(seed): it sleeps on");
+    scene.rests(game, 6);
+    assert(dragon->stalks(), "%(seed): it is %(dragon->state())");
+    [hero.x, hero.y] = map.start;
+    game->look();
+    for i in range(120) if not dragon.asleep { scene.rests(game, 1); }
+    assert(dragon.asleep and dragon->at(home), "%(seed): it is %(dragon->state()) at %([dragon.x, dragon.y])");
+  }
+}
+
+// Its fire goes eight steps far, and not oftener than each fourth turn. Who stands in water
+// does not burn.
+fun testTheDragonsFire() {
+  for wet in [false, true] {
+    var [game, hero, dragon] = face(7, "dragon", 9);
+    dragon.speed = 0.01;
+    if wet { for at in rl.around(hero.x, hero.y, 1) { game.level->setTile(..at, level.WATER); } }
+    scene.rests(game, 1);
+    var burned = false;
+    game->listen(fun(game, what, actor, about) { if what == "afflicted" and actor == hero and about.condition == "burning" { burned = true; } });
+    dragon->robbed(game, hero);
+    game->look();
+    var at = [];
+    for i in range(6) {
+      var before = game.tally["makes/dragon/inferno"] or 0;
+      dragon->nextAction(game)->perform(game, dragon);
+      if (game.tally["makes/dragon/inferno"] or 0) > before { at->push(i); }
+    }
+    assert(same(at, [0, 4]), "it breathes fire on turns %(at)");
+    assert(hero.hp < 1000 and burned != wet, "wet %(wet): burned %(burned)");
   }
 }

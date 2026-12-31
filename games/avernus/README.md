@@ -21,6 +21,7 @@ build/lucerna games/avernus/main.nox
 | [Playing](docs/playing.md) | The title screen, and the game by keys, mouse, finger and controller. |
 | [Playing in words](docs/words.md) | The same game on a console, read and typed. |
 | [What is in the dungeon](docs/dungeon.md) | The monsters, the things, the moves and the levels. |
+| [The side branches](docs/branches.md) | The longer ways down, what lives there and who keeps the treasures. |
 | [The files](docs/files.md) | Where each part of the game is, and how the folders depend on each other. |
 | [Colours and sounds](docs/looks.md) | The palette and the pictures, and the sounds. |
 | [Layouts and controllers](docs/layout.md) | The shapes of the screen, its parts and its boxes, and the buttons of a controller. |

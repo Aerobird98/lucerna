@@ -36,14 +36,6 @@ fun move(game, x, y) {
   game->look();
 }
 
-// The hero goes so many steps one way, and leaves its scent.
-fun walk(game, dx, dy, steps) {
-  for i in range(steps) {
-    assert(game->obey("walk", [dx, dy, false]), "the hero may not walk");
-    game->step(10, true);
-  }
-}
-
 // Whether one stands on a cell within so many turns, while the hero rests.
 fun comes(game, one, x, y, turns) {
   for i in range(turns) {
@@ -96,7 +88,7 @@ fun testAHunterGoesRoundTheWallAfterTheHero() {
   var [game, x, y] = square();
   wall(game, x, y, for i in range(-6, 3) { [i, 0] });
   move(game, x + 3, y - 1);
-  walk(game, -1, 0, 6);
+  scene.walks(game, -1, 0, 6);
   var goblin = scene.put(game, "goblin", x, y + 1);
   goblin.target = [x + 3, y - 1];
   assert(comes(game, goblin, x + 3, y, 8), "it is at %([goblin.x - x, goblin.y - y])");
@@ -106,7 +98,7 @@ fun testAHunterGoesRoundTheWallAfterTheHero() {
 fun testAHunterGivesUpWhereTheTrailEnds() {
   var [game, x, y] = square();
   move(game, x - 4, y);
-  walk(game, 1, 0, 6);
+  scene.walks(game, 1, 0, 6);
   move(game, x - 6, y - 6);
   var goblin = scene.put(game, "goblin", x - 5, y);
   goblin.target = [x - 4, y];
@@ -118,7 +110,7 @@ fun testAHunterGivesUpWhereTheTrailEnds() {
 fun testAHunterLeavesAnOldTrail() {
   var [game, x, y] = square();
   move(game, x - 2, y);
-  walk(game, -1, 0, 3);
+  scene.walks(game, -1, 0, 3);
   move(game, x + 5, y);
   scene.rests(game, 2);
   move(game, x - 6, y - 6);
@@ -190,33 +182,45 @@ fun deaf(one) {
   return one;
 }
 
-// A bear lets be who keeps away from it, the hero and a goblin alike; not who
-// comes near, wakes it or strikes it.
+// A boar lets be who keeps away from it, the hero and a goblin alike; not who comes near,
+// wakes it or strikes it. A bear does not mind the first two, but it does who takes a thing
+// that lies in its den.
 fun testANeutralOneIsDisturbed() {
+  var minds = [boar = ["near", "wakes", "strikes"], bear = ["strikes", "robs"]];
   var disturbs = [
-    near = fun(game, bear, one) {
-      one.x = bear.x + 2;
+    near = fun(game, beast, one) {
+      one.x = beast.x + 2;
       game->look();
     },
-    wakes = fun(game, bear, one) {
-      bear.asleep = true;
-      game->rouse(one, bear.x, bear.y, 1, nil);
+    wakes = fun(game, beast, one) {
+      beast.asleep = true;
+      game->rouse(one, beast.x, beast.y, 1, nil);
     },
-    strikes = fun(game, bear, one) { bear->hurt(game, 1, one); }
+    strikes = fun(game, beast, one) { beast->hurt(game, 1, one); },
+    robs = fun(game, beast, one) {
+      game->lay(items.Item("dagger"), one.x, one.y);
+      game->pickUp(one, false);
+    }
   ];
-  for name, disturb in disturbs {
-    for who in ["hero", "goblin"] {
-      var [game, x, y] = border();
-      move(game, if who == "hero" { x - 1 } else { x + 5 }, y);
-      var bear = scene.put(game, "bear", x - 5, y);
-      bear.darkvision = 7;  // (Whatever light there is.)
-      var one = if who == "hero" { game.hero } else { deaf(scene.put(game, "goblin", x - 1, y, true)) };
-      scene.rests(game, 5);
-      assert(bear.target == nil and bear.x == x - 5 and not bear->hostile() and #game->foes() == (if who == "hero" { 0 } else { 1 }), "the bear is %(bear->state()) at %(bear.x - x)");
-      bear.asleep = false;
-      disturb(game, bear, one);
-      scene.rests(game, 1);
-      assert(bear->state() == "hunting" and bear.prey == one and bear->hostile() == (who == "hero"), "%(name): the bear is %(bear->state())");
+  for breed, what in minds {
+    for name, disturb in disturbs {
+      for who in ["hero", "goblin"] {
+        var [game, x, y] = border();
+        game.level.quarters[0] = monsters.BREEDS[breed].styles->keys()[0];
+        move(game, if who == "hero" { x - 1 } else { x + 5 }, y);
+        var beast = scene.put(game, breed, x - 5, y);
+        beast.darkvision = 7;  // (Whatever light there is.)
+        beast.den = [beast.x, beast.y];
+        game.level.claimed->fill(9);
+        var one = if who == "hero" { game.hero } else { deaf(scene.put(game, "goblin", x - 1, y, true)) };
+        scene.rests(game, 5);
+        assert(beast.target == nil and beast.x == x - 5 and not beast->hostile() and #game->foes() == (if who == "hero" { 0 } else { 1 }), "the %(breed) is %(beast->state()) at %(beast.x - x)");
+        beast.asleep = false;
+        disturb(game, beast, one);
+        scene.rests(game, 1);
+        var after = beast->state() == "hunting" and beast.prey == one and beast->hostile() == (who == "hero");
+        assert(after == (name in what), "%(name), %(who): the %(breed) is %(beast->state())");
+      }
     }
   }
 }
@@ -228,11 +232,11 @@ fun testMonstersStrikeBackAtANeutralOne() {
   var [game, x, y] = square();
   move(game, x + 6, y - 6);
   game->afflict(game.hero, "darkened", 99);
-  var bear = scene.put(game, "bear", x - 3, y);
-  bear.breed = clone(bear.breed);
-  bear.breed.styles = nil;
-  bear.breed.stays = nil;
-  bear.slots = [];  // (Its roar would wake them.)
+  var boar = scene.put(game, "boar", x - 3, y);
+  boar.breed = clone(boar.breed);
+  boar.breed.styles = nil;
+  boar.breed.stays = nil;
+  boar.slots = [];  // (So that it only strikes.)
   var goblins = for i in range(2) { deaf(scene.put(game, "goblin", x - 1 + 3 * i, y, true)) };
   for one in goblins {
     one.pack = goblins;
@@ -240,15 +244,15 @@ fun testMonstersStrikeBackAtANeutralOne() {
     one.maxHp = 500;
     one.darkvision = 14;
   }
-  bear.darkvision = 14;
-  bear.accuracy = 200;
+  boar.darkvision = 14;
+  boar.accuracy = 200;
   for i in range(9) if goblins[0].hp == 500 { scene.rests(game, 1); }
-  assert(bear.prey == goblins[0] and "%(for one in goblins { one.prey == bear })" == "[true, true]", "the bear is %(bear->state())");
-  assert("goblin" in texts.say(bear->describe()) and not bear->stalks(), texts.say(bear->describe()));
-  for i in range(200) if bear->alive() { scene.rests(game, 1); }
-  assert(not bear->alive(), "the bear has %(bear.hp) left");
+  assert(boar.prey == goblins[0] and "%(for one in goblins { one.prey == boar })" == "[true, true]", "the boar is %(boar->state())");
+  assert("goblin" in texts.say(boar->describe()) and not boar->stalks(), texts.say(boar->describe()));
+  for i in range(200) if boar->alive() { scene.rests(game, 1); }
+  assert(not boar->alive(), "the boar has %(boar.hp) left");
   scene.rests(game, 1);
-  assert(goblins[0].prey != bear and goblins[1].prey != bear, "they are after a dead bear");
+  assert(goblins[0].prey != boar and goblins[1].prey != boar, "they are after a dead boar");
 }
 
 // A boar sleeps in the mud of a ruin, one to a level at the most; and there it
@@ -475,7 +479,7 @@ fun testHauntsAreKept() {
   var packs = [=];
   for seed in range(1, 49) {
     var aside = seed > 36;
-    var game = play.unwatched(seed, if aside { [depth = 4, branch = ["ruin", "crypt"][seed % 2], step = 2] });
+    var game = play.unwatched(seed, if aside { [depth = 4, branch = ["ruin", "crypt", "cave"][seed % 3], step = 2] });
     if not aside { game->enter(6); }
     var map = game.level;
     assert(map.depth == 6);

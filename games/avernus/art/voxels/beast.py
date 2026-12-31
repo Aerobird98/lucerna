@@ -33,8 +33,9 @@ def tube(b, path, tone, fam=None, power=3.0):
 
 
 def paint(b, x, y, z, told, fam=None):
-    """A voxel of a step, or of a step and a family."""
-    b.dot(x, y, z, *(told if isinstance(told, tuple) else (told, fam)))
+    """A voxel of a step, or of a step and a family; None leaves it out."""
+    if told is not None:
+        b.dot(x, y, z, *(told if isinstance(told, tuple) else (told, fam)))
 
 
 def leg(b, points, size, tone):

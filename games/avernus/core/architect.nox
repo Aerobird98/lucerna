@@ -164,7 +164,8 @@ fun moodFor(dice, stop, before) {
 
 // What the marks of a room drawn by hand (rooms.nox) are: the tile, what
 // lies there only to be seen (DECOR), and whether there is a thing to be
-// found, or it is the heart of a lair (rooms.LAIRS) or one of the places for its `hoard`.
+// found, or it is the heart of a lair (rooms.LAIRS), the `den` in it or one of the places
+// for its `hoard`.
 def MARKS = [
   ("T") = [tile = level.TORCH],
   ("\"") = [tile = level.GRASS],
@@ -188,7 +189,9 @@ def MARKS = [
   ("g") = [tile = level.DEEP, decor = "glowworms"],
   ("?") = [tile = level.FLOOR, cache = true],
   ("*") = [tile = level.FLOOR, heart = true],
-  ("$") = [tile = level.FLOOR, hoard = true]
+  ("$") = [tile = level.FLOOR, hoard = true],
+  ("c") = [tile = level.FLOOR, decor = "gold"],
+  ("D") = [tile = level.FLOOR, decor = "gold", den = true]
 ];
 
 // The styles of a level's quarters, each another one: of a branch only its own, and where
@@ -265,6 +268,7 @@ fun draw(map, plans) {
       }
       if meaning.cache { map.caches->push([x, y]); }
       if meaning.heart { room.heart = [x, y]; }
+      if meaning.den { room.den = [x, y]; }
       if meaning.hoard { room.hoard->push([x, y]); }
     }
   }
@@ -541,15 +545,16 @@ fun strew(map, dice, taken) {
 // What the rocks have become that stand free, in a style that has `rocks`:
 // those with ground on three sides at the least, and no door that hangs from
 // them on the fourth. The one beside such a rock may be free without it. They
-// are walls as before: it is only to be seen.
-fun weather(map) {
+// are walls as before: it is only to be seen. One in which someone lives
+// (`taken`: see strew) stays as it is, for these are too thin for that.
+fun weather(map, taken) {
   var free = [=];
   var todo = [];
   for tile in level.ROCK { todo ..= map.tiles->cells(tile); }
   for [x, y] in todo {
     var tile = map->tile(x, y);
     var rocks = STYLES[map->styleAt(x, y)].rocks;
-    if rocks == nil or map->mark(x, y) != nil { continue; }
+    if rocks == nil or map->mark(x, y) != nil or taken(x, y) { continue; }
     var holds = for one in level.sides(x, y) if level.opaque(map->tile(..one)) and free[map->index(..one)] == nil { one };
     if #holds > 1 or (#holds == 1 and map->tile(..holds[0]) not in level.ROCK) { continue; }
     for rock in rocks if tile in level.DECOR[rock.mark].on and not (rock.beside != nil and map.tiles->count(x, y, 1, rock.beside) == 0) {

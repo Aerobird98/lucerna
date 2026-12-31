@@ -16,13 +16,16 @@ import rl;
 import screen;
 import store;
 
-// Takes everyone but the hero, and everything, off a game's level.
+// Takes everyone but the hero, and everything, off a game's level, and the torches out of
+// its walls.
 fun clear(game) {
   // (Only left out of the list they would live on in the turn loop, unseen.)
   for monster in game.monsters { monster.hp = 0; }
   game.monsters = [];
   game.items = [];
   game.level.traps = [=];
+  game.level.lights = [];
+  game.level.flames = [];
 }
 
 // Floor about the hero, so many cells each way; `walled`, the last of them are
@@ -44,9 +47,6 @@ fun alone(reach, walled = false, seed = 3) {
   game.hero.backpack = game.hero.backpack[:#rules.hero.starts];
   game.hero.x = game.level.width \ 2;
   game.hero.y = game.level.height \ 2;
-  // (Nor does a torch shine that was in a wall there.)
-  game.level.lights = [];
-  game.level.flames = [];
   game.level.quarters = for style in game.level.quarters { "halls" };
   ground(game, reach, walled);
   game->look();
@@ -107,6 +107,17 @@ fun rests(game, turns) {
   }
 }
 
+// The hero takes so many steps one way; or it paces so many turns up and down, where it is heard.
+fun walks(game, dx, dy, steps = 1) {
+  for i in range(steps) {
+    assert(game->obey("walk", [dx, dy, false]), "the hero may not walk");
+    game->step(10, true);
+  }
+}
+fun paces(game, turns) {
+  for i in range(turns) { walks(game, 0, if i % 2 == 0 { 1 } else { -1 }); }
+}
+
 // How many steps one goes while the hero rests for so many turns.
 fun went(game, one, turns) {
   var steps = 0;
@@ -131,4 +142,4 @@ fun aged(version, was = [=]) {
   }
 }
 
-return [= clear, ground, alone, put, story, played, eye, seen, desk, settled, written, rests, went, said, aged];
+return [= clear, ground, alone, put, story, played, eye, seen, desk, settled, written, rests, walks, paces, went, said, aged];

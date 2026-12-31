@@ -1,4 +1,4 @@
-"""What passes through a cell for a moment: things in flight, the bolts of the game (but for the jet of flame: jet.py), bursts, blows, blood.
+"""What passes through a cell for a moment: things in flight, bolts (the jet of flame is in jet.py), bursts, blows, blood.
 Overlays like fire and gas (air.py), strictly on the grid, moving by tiles.FRAME (0..3); a thing that flies goes from cell to cell.
 
 Every shape is a rule in the thing's own space, asked for each voxel, so one rule gives all eight ways and no slant has holes:
@@ -476,6 +476,7 @@ SPRAYS = dict(
     moth=("bark", 1.9),
     revenant=("hoar", 2.2),
     vampire=("blood", 1.1),
+    knocker=("hoar", 2.8),
     flask=("bone", 3.0),
 )
 # What is made to be thrown or shot, as it flies.
