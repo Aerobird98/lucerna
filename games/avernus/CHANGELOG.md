@@ -9,6 +9,7 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 - The dragon no longer sleeps on a heap of gold, for the sign of it looked like money to take, and there is none in Avernus.
 - An iron trap leaves nothing behind once it has snapped shut and let go.
 - The bear's bed and the claw marks about its den are gone, for they were only to be seen.
+- In the tile view deep water under glowing worms has the sign of water, where it had that of a condition coming over someone.
 
 ## 0.297.0 (2026-12-31)
 

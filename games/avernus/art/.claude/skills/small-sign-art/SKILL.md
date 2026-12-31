@@ -35,8 +35,10 @@ A new sign stands beside Hauberk's, so it is built as they are.
 1. **The shape names the thing, and the colour only its kind.**
    Torchlight turns green to gold and violet to white, and what is remembered is grey.
    So two things a player treats otherwise need two shapes.
+   What is treated the same needs none of its own: deep water under glowing worms is water.
 2. **A sign stands for one thing**, and for what it does in other games of the kind.
    A cobweb for "explore" tells nothing, and `$` for gold that cannot be taken misleads.
+   Nor is it a sign that stands over someone when something happens (`OVER` in `outputs/sights.nox`).
 3. **Letters are creatures, and pictures are all else.**
    The statue's P is Hauberk's, and the one exception.
 4. **One mark carries it.**

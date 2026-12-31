@@ -2,6 +2,7 @@
 // the looks are of nothing else: a thing added to the content with no
 // line there fails here, and so does a line left behind.
 import outputs.looks;
+import outputs.sights;
 import core.level;
 import core.monsters;
 import core.items;
@@ -21,6 +22,14 @@ fun testEveryTileHasALook() {
   var keys = for tile, kind in level.TILES { kind.key };
   matches("tile", keys, looks.TILES);
   matches("decor", level.DECOR->keys(), looks.DECOR);
+}
+
+// What stands over someone for a moment is the sign of nothing that is there.
+fun testNothingHasTheSignOfWhatHappens() {
+  var over = for _, sign in sights.OVER { sign };
+  for shown in [looks.TILES, looks.DECOR, looks.TRAPS, looks.BREEDS, looks.ITEMS] {
+    for key, look in shown { assert(look[0] not in over, "'%(key)' has the sign '%(look[0])'"); }
+  }
 }
 
 fun testEveryBreedHasALook() { matches("breed", monsters.BREEDS->keys(), looks.BREEDS); }

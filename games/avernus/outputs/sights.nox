@@ -15,12 +15,14 @@ import outputs.looks;
 import outputs.views;
 
 def PACE = rules.pace.sight;
+// What stands over someone for a moment. Nothing on a level has one of these signs.
+def OVER = [cry = "!", notice = "!", condition = "‼", trap = "^"];
 
-// A cry: "!" above where it comes from, ">" and "<" beside.
+// A cry: its sign above where it comes from, ">" and "<" beside.
 fun cries(sights, about) {
   var who = about.who;
   if who == nil { return; }
-  sights->above(who, "!", palette.sky3);
+  sights->above(who, OVER.cry, palette.sky3);
   sights->rings(who.x, who.y, palette.sky3);
 }
 
@@ -42,14 +44,13 @@ def SIGHTS = [
     var color = looks.flash(about);
     for cell in about.cells if sights->seen(..cell) { sights->flash(..cell, color, about.wait); }
   },
-  // A monster notices the hero: "!" above it.
+  // A monster notices the hero.
   notices = fun(sights, about) {
-    if about.who != nil { sights->above(about.who, "!", palette.white); }
+    if about.who != nil { sights->above(about.who, OVER.notice, palette.white); }
   },
-  // A condition comes over someone: "‼" above it in its colour, the
-  // first turn only.
+  // A condition comes over someone: in its colour, the first turn only.
   afflicted = fun(sights, about) {
-    if about.fresh and about.who != nil { sights->above(about.who, "‼", looks.CONDITIONS[about.condition]); }
+    if about.fresh and about.who != nil { sights->above(about.who, OVER.condition, looks.CONDITIONS[about.condition]); }
   },
   // Someone takes something up: its sign rises from above it.
   pickup = fun(sights, about) {
@@ -71,7 +72,7 @@ def SIGHTS = [
     if about.x == nil or not sights->seen(about.x, about.y) { return; }
     var color = looks.TILES.trap[1];
     var at = about.at;
-    if at != nil and at.x == about.x and at.y == about.y { sights->above(at, "^", color); } else { sights->sign(about.x, about.y, "^", color); }
+    if at != nil and at.x == about.x and at.y == about.y { sights->above(at, OVER.trap, color); } else { sights->sign(about.x, about.y, OVER.trap, color); }
   },
   // A pod bursts: drops in its colour.
   pod = fun(sights, about) {
@@ -233,4 +234,4 @@ class Sights {
   }
 }
 
-return [= Sights, SIGHTS];
+return [= Sights, SIGHTS, OVER];
