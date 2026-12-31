@@ -1,0 +1,169 @@
+// The light of flames, a torch's, a candle's or a fire's: whom it draws (the moth), and whom it
+// keeps off (the revenant, the vampire and the shades).
+import core.items;
+import core.level;
+import core.stats;
+import rl;
+import tests.scene;
+
+// The hero in a walled room, whom no one hurts.
+fun room(reach = 9) {
+  var game = scene.alone(reach, true);
+  game.hero.maxHp = 1000;
+  game.hero.hp = 1000;
+  return [game, game.hero];
+}
+// A torch that burns on a cell.
+fun torch(game, x, y) {
+  var one = items.Item("torch");
+  game->lay(one, x, y);
+  game->look();
+  return one;
+}
+fun lit(game, x, y) { game.level.firelight->get(x, y) == 1 }
+
+// A torch shines four steps, on the floor and in the hand, a candle nine, and what is behind a
+// wall is dark. No lamp is a flame, and whose lamp is put out has the torch still.
+fun testWhereFlamesShine() {
+  var [game, hero] = room();
+  var x = hero.x;
+  var y = hero.y;
+  assert(#game.level.firelight->cells(1) == 0, "the lamp is a flame");
+  var one = torch(game, x, y);
+  assert(lit(game, x, y) and lit(game, x + 4, y) and not lit(game, x + 5, y), "the torch shines otherwise");
+  game.level->setTile(x + 2, y, level.WALL);
+  game->look();
+  assert(lit(game, x + 1, y) and not lit(game, x + 4, y), "it shines through a wall");
+  game->lift(one);
+  game->look();
+  assert(#game.level.firelight->cells(1) == 0, "it shines on when it is gone");
+  game->give(hero, one);
+  hero.weapon = one;
+  stats.refresh(hero);
+  game->look();
+  assert(lit(game, x, y - 4) and not lit(game, x, y - 5), "in the hand it does not shine");
+  stats.afflict(hero, "darkened", 100);
+  game->look();
+  assert(lit(game, x, y - 4), "it goes out with the lamp");
+  game->kindle(hero, x, y - 1);
+  game->look();
+  assert(lit(game, x, y + 8), "no candle is a flame");
+}
+
+// Whom flames ward off waits at the edge of their light, not where one steps out of the
+// dark, and strikes whoever comes near enough there.
+fun testItWaitsAtTheEdge() {
+  for breed in ["revenant", "vampire", "shade", "smokeshade"] {
+    var [game, hero] = room();
+    var one = scene.put(game, breed, hero.x + 8, hero.y);
+    one.slots = [];
+    torch(game, hero.x, hero.y);
+    for i in range(12) {
+      scene.rests(game, 1);
+      assert(not lit(game, one.x, one.y), "%(breed): it is in the light after %(i + 1) turns");
+    }
+    var edge = for at in rl.around(one.x, one.y, 1) if lit(game, ..at) { at };
+    assert(one->stalks() and one->mind() == "kept" and #edge > 0, "%(breed): it waits at %([one.x - hero.x, one.y - hero.y]), %(one->mind())");
+    assert(hero.hp == 1000, "%(breed): it strikes from there");
+    // The hero comes to the edge, right before it.
+    [hero.x, hero.y] = edge->least(fun(at) { rl.steps(..at, hero.x, hero.y) });
+    one.accuracy = 1000;
+    game->look();
+    scene.rests(game, 3);
+    assert(hero.hp < 1000, "%(breed): it does not strike at the edge");
+  }
+}
+
+// It goes round the light where there is a way, and comes in once that is gone.
+fun testItGoesRoundTheLight() {
+  var [game, hero] = room(12);
+  var one = scene.put(game, "revenant", hero.x + 11, hero.y);
+  torch(game, hero.x + 5, hero.y);
+  for i in range(30) {
+    scene.rests(game, 1);
+    assert(not lit(game, one.x, one.y), "it goes through the light");
+  }
+  assert(rl.steps(one.x, one.y, hero.x, hero.y) == 1, "it does not come: %([one.x - hero.x, one.y - hero.y])");
+}
+
+// One that a light comes upon leaves it before all else; with no way out it fights on.
+fun testItLeavesTheLight() {
+  var [game, hero] = room();
+  var one = scene.put(game, "revenant", hero.x + 1, hero.y);
+  one.speed = hero.speed;
+  torch(game, hero.x, hero.y);
+  scene.rests(game, 7);
+  assert(not lit(game, one.x, one.y) and hero.hp > 980, "it stays: %([one.x - hero.x, one.y - hero.y]), %(1000 - hero.hp) lost");
+  var [narrow, he] = room(3);
+  var held = scene.put(narrow, "revenant", he.x + 1, he.y);
+  held.accuracy = 1000;
+  torch(narrow, he.x, he.y);
+  scene.rests(narrow, 5);
+  assert(he.hp < 1000, "with no way out it does nothing");
+}
+
+// Struck from out of the light it runs, and turns when that one has left it.
+fun testItRunsFromOneInTheLight() {
+  var [game, hero] = room();
+  var one = scene.put(game, "revenant", hero.x + 6, hero.y);
+  torch(game, hero.x, hero.y);
+  scene.rests(game, 3);
+  one->hurt(game, 1, hero);
+  assert(one.fleeing, "it stands");
+  scene.rests(game, 1);
+  assert(one->mind() == "fleeing", "it is %(one->mind())");
+  game.items = [];
+  game->look();
+  scene.rests(game, 2);
+  assert(one->mind() == "hunting", "it runs from one in the dark: %(one->mind())");
+}
+
+// The hero rests in the light with those in sight that it keeps off, but does not set out to
+// explore; and once the light is gone, or one comes to where it can strike, the rest is over.
+fun testOneRestsInTheLight() {
+  for ends in ["the light goes", "one comes beside"] {
+    var [game, hero] = room();
+    var one = scene.put(game, "revenant", hero.x + 8, hero.y);
+    torch(game, hero.x, hero.y);
+    scene.rests(game, 6);
+    hero.hp = 500;
+    game->obey("explore", []);
+    assert(hero.pilot == nil and "message.threat" in scene.said(game), "%(ends): it explores");
+    game->obey("recover", []);
+    for i in range(20) { game->step(10, true); }
+    assert(hero.pilot != nil and one->mind() == "kept", "%(ends): it does not rest, the other is %(one->mind())");
+    if ends == "the light goes" { game.items = []; } else { [hero.x, hero.y] = [one.x - 1, one.y]; }
+    game->look();
+    for i in range(3) { game->step(10, true); }
+    assert(hero.pilot == nil and one->mind() == "hunting", "%(ends): it rests on, the other is %(one->mind())");
+  }
+}
+
+// Moths fly into the nearest flame that they see, and burn up: a torch that is thrown, a
+// candle, a fire or a torch in the hand, and round whoever stands before it. A lamp they only
+// fly at, and it goes dim.
+fun testMothsBurn() {
+  for flame in ["torch", "candle", "behind", "fire", "hand"] {
+    var [game, hero] = room();
+    var swarm = for y in [-1, 0, 1] { scene.put(game, "moth", hero.x + 7, hero.y + y) };
+    match flame {
+      "torch" { torch(game, hero.x, hero.y + 6); }
+      "candle" { game->kindle(hero, hero.x, hero.y + 6); }
+      "behind" { game->kindle(hero, hero.x - 1, hero.y); }
+      "fire" { game.level.fire[game.level->index(hero.x, hero.y + 6)] = 40; }
+      "hand" {
+        hero.weapon = game->give(hero, items.Item("torch"));
+        stats.refresh(hero);
+      }
+    } else {}
+    game->look();
+    scene.rests(game, 40);
+    assert(#(for moth in swarm if moth->alive() { moth }) == 0, "%(flame): they live on");
+    assert(hero.hp > 995, "%(flame): they fly at the hero");
+  }
+  var [game, hero] = room();
+  var moth = scene.put(game, "moth", hero.x + 7, hero.y);
+  moth.accuracy = 1000;
+  scene.rests(game, 40);
+  assert(moth->alive() and game.tally["afflicted/hero/darkened"] != nil, "it dims no lamp: %(game.tally)");
+}

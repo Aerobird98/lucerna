@@ -484,6 +484,9 @@ SPRAYS = dict(
     spore=("dusk", 2.8),
     smokeshade=("slate", 2.6),
     shade=("dusk", 1.2),
+    moth=("bark", 1.9),
+    revenant=("hoar", 2.2),
+    vampire=("blood", 1.1),
     flask=("bone", 3.0),
 )
 # What is made to be thrown or shot, as it flies.

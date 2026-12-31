@@ -164,7 +164,7 @@ fun moodFor(dice, stop, before) {
 
 // What the marks of a room drawn by hand (rooms.nox) are: the tile, what
 // lies there only to be seen (DECOR), and whether there is a thing to be
-// found, or it is the heart of a lair (rooms.LAIRS).
+// found, or it is the heart of a lair (rooms.LAIRS) or one of the places for its `hoard`.
 def MARKS = [
   ("T") = [tile = level.TORCH],
   ("\"") = [tile = level.GRASS],
@@ -187,7 +187,8 @@ def MARKS = [
   ("3") = [tile = level.WATER, decor = "topbasin"],
   ("g") = [tile = level.DEEP, decor = "glowworms"],
   ("?") = [tile = level.FLOOR, cache = true],
-  ("*") = [tile = level.FLOOR, heart = true]
+  ("*") = [tile = level.FLOOR, heart = true],
+  ("$") = [tile = level.FLOOR, hoard = true]
 ];
 
 // The styles of a level's quarters, each another one: of a branch only its own, and where
@@ -252,6 +253,7 @@ fun hang(map, dice) {
 fun draw(map, plans) {
   for room in map.rooms if room.shape == "plan" {
     room.name = plans[room.plan].name;
+    room.hoard = [];
     for [x, y, sign] in room.marks {
       var meaning = MARKS[sign];
       assert(meaning != nil, "the room \"" .. room.name .. "\" has a mark that architect.MARKS does not: " .. sign);
@@ -263,6 +265,7 @@ fun draw(map, plans) {
       }
       if meaning.cache { map.caches->push([x, y]); }
       if meaning.heart { room.heart = [x, y]; }
+      if meaning.hoard { room.hoard->push([x, y]); }
     }
   }
 }
@@ -282,7 +285,7 @@ fun join(map, dice) {
     var mouth = dice->pick(if #fitting > 0 { fitting } else { rooms });
     map.branch = level.middle(mouth);
     map->setTile(..map.branch, level.BRANCH);
-    map->shine(..map.branch, [key = "branch", light = STYLES[map.stop.opens].lit]);
+    map->shine(..map.branch, [key = "branch", light = STYLES[map.stop.opens].lit, flame = true]);
     rooms = for room in rooms if room != mouth { room };
   }
   var cost = map.cost;

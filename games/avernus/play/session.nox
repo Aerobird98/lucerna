@@ -281,7 +281,7 @@ class Session {
   fun foes(self) {
     var hero = self.game.hero;
     var lands = fun(one) { rl.steps(hero.x, hero.y, one.x, one.y) == 1 and self.game.level->clear(hero.x, hero.y, one.x, one.y, "float") };
-    return for one in self->now().things if one.seen and one.mind in ["hunting", "fleeing"] and lands(one) { one };
+    return for one in self->now().things if one.seen and one.mind in ["hunting", "kept", "fleeing"] and lands(one) { one };
   }
   // The ways to them as a player sees them, and whose each is: as they are now,
   // and in one breath with the hero's last action as they were before it, for one

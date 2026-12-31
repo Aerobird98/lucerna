@@ -473,9 +473,9 @@ fun testCrowsTellThatSomeoneComes() {
 // `aside` is on no level of the main way.
 fun testHauntsAreKept() {
   var packs = [=];
-  for seed in range(1, 43) {
+  for seed in range(1, 49) {
     var aside = seed > 36;
-    var game = play.unwatched(seed, if aside { [depth = 4, branch = "ruin", step = 2] });
+    var game = play.unwatched(seed, if aside { [depth = 4, branch = ["ruin", "crypt"][seed % 2], step = 2] });
     if not aside { game->enter(6); }
     var map = game.level;
     assert(map.depth == 6);

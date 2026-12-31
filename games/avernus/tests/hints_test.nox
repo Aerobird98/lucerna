@@ -23,6 +23,7 @@ fun clear() {
 def SCENES = [
   fire = [fun(game, hero) { stats.afflict(hero, "burning", 5); }, fun(game, hero) { stats.afflict(hero, "poisoned", 5); }],
   crowd = [fun(game, hero) { for dx in [3, -3] { hunted(game, hero, dx); } }, fun(game, hero) { hunted(game, hero); }],
+  flames = [fun(game, hero) { hunted(game, hero, 3, "shade").kept = true; }, fun(game, hero) { hunted(game, hero, 3, "shade"); }],
   surprise = [fun(game, hero) { scene.put(game, "goblin", hero.x + 3, hero.y); }, fun(game, hero) { scene.put(game, "bear", hero.x + 3, hero.y, true); }],
   calm = [fun(game, hero) { scene.put(game, "boar", hero.x + 5, hero.y); }, fun(game, hero) { scene.put(game, "crows", hero.x + 5, hero.y); }],
   rest = [fun(game, hero) { hero.hp = 12; }, fun(game, hero) { hero.hp = 13; }],
@@ -36,7 +37,11 @@ fun opens(game, at) {
   game.level.branch = at;
   if at != nil { game.level->setTile(..at, level.BRANCH); }
 }
-fun hunted(game, hero, dx = 3) { scene.put(game, "goblin", hero.x + dx, hero.y)->spot(game, hero); }
+fun hunted(game, hero, dx = 3, breed = "goblin") {
+  var one = scene.put(game, breed, hero.x + dx, hero.y);
+  one->spot(game, hero);
+  return one;
+}
 def LATER = ["rest", "candle", "branch", "cover", "potion", "move"];  // Those that wait for the end of a fight.
 
 fun testEachIsToldWhenItIsOfUse() {

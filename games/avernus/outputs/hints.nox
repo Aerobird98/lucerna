@@ -17,6 +17,7 @@ fun hunters(world) { #minded(world, "hunting") }
 def HINTS = [
   fire = fun(world) { world.facts.self.conditions->first(fun(one) { one.key == "burning" }) != nil },
   crowd = fun(world) { hunters(world) > 1 },
+  flames = fun(world) { #minded(world, "kept") > 0 },
   surprise = fun(world) { #(for one in minded(world, "asleep") .. minded(world, "unaware") if not one.neutral { one }) > 0 },
   // (One that does no harm runs.)
   calm = fun(world) { #(for one in minded(world, "calm") if one.takes != nil { one }) > 0 },

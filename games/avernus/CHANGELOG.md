@@ -6,6 +6,15 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
 ## 0.295.0 (2026-12-31)
 
+- A vampire now keeps the treasure at the end of a crypt's side branch: it puts out your lamp and comes for you in the dark.
+- It never steps into the light of a flame, so once you light the candle of its lair it stays off, but the treasure lies in the dark beyond.
+- Revenants go about that branch by twos and threes, slower than you, and wait at the edge of a flame's light too.
+- Shades of both kinds now keep out of the light of flames as well, of a torch, a candle or a fire, but not of your lamp.
+- In that light you can rest while they wait in sight, and the list of creatures says that they are kept at bay.
+- Death's-head moths sleep in the branch by the swarm: the dust of their wings puts out your lamp, and any flame draws them in and burns them.
+- At the way into a crypt a sign tells who waits at its end.
+- In text mode a look tells where the nearest torch and a burning candle are.
+- Badly hurt, the pilot runs into the light of a flame and rests there, out of reach of those it keeps off.
 - A plant no longer shuts the only open way, so that the way down never waits behind a secret door.
 
 ## 0.294.0 (2026-12-30)

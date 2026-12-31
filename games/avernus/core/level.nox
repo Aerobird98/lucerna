@@ -85,7 +85,8 @@ def SHUNNED = rules.levels.shunned;
 //     floats.
 //   run: open ground, which one who runs runs on over.
 //   awash: water runs over it, so blood does not stay on it.
-//   light: how far the light it gives shines (lights.nox has its colour).
+//   light: how far the light it gives shines (lights.nox has its colour); flame:
+//     that is the light of a fire (Level.firelight).
 //   ash: it burns, and this is the tile it leaves; stout: how much less
 //     readily it catches (1 if left out).
 //   refuses: what one who would step on it is told, if anything but that
@@ -109,7 +110,7 @@ def TILES = [
   (STAIRS) = [key = "stairs", run = true, find = "each", down = true],
   (BRANCH) = [key = "branch", run = true, find = "each", down = true],
   (SECRET_DOOR) = [key = "secretDoor", solid = true, opens = OPEN_DOOR],
-  (TORCH) = [key = "torch", solid = true, blocked = true, light = 7],
+  (TORCH) = [key = "torch", solid = true, blocked = true, light = 7, flame = true],
   (FUNGUS) = [key = "fungus", run = true, light = 2.5],
   (GRASS) = [key = "grass", run = true, ash = FLOOR],
   (TALL) = [key = "tallGrass", run = true, ash = FLOOR, covers = true],
@@ -136,7 +137,7 @@ def TILES = [
   (SHRUB) = [key = "shrub", refuses = "message.walk.shrub", blocked = true, ash = FLOOR],
   (MUD) = [key = "mud", price = 2, find = "first"],
   (CANDLE) = [key = "candle", blocked = true, find = "each"],
-  (LIT_CANDLE) = [key = "litCandle", refuses = "message.walk.candle", blocked = true, light = 9]
+  (LIT_CANDLE) = [key = "litCandle", refuses = "message.walk.candle", blocked = true, light = 9, flame = true]
 ];
 // Grass, low and tall: it catches fire at once.
 def MEADOW = [GRASS, TALL];
@@ -338,7 +339,12 @@ class Level {
   var inRoom;         // 1 in the rectangle of a room, 0 elsewhere.
   var dark;           // 1 where a darkness lies that swallows most of the
                       // light of whoever stands in it (machines.nox).
-  var lights = [];    // [x, y, radius, colour], for rl.light.
+  var lights = [];    // [x, y, radius, colour], for rl.light, and
+  var flames = [];    // those of them that a fire gives.
+  var burning;        // All the flames that shone at the last look (see burn), and
+  var firelight;      // 1 where any of them does, 0 elsewhere: some creatures
+                      // keep out of that (see wards).
+  var flared = 0;     // Goes up whenever it shines elsewhere.
   var gas = [=];      // By cell (see index): [kind, volume].
   var fire = [=];     // By cell index: turns left to burn.
   var seeps = [];     // Where swamp gas comes up, each a list of cells, one of
@@ -372,7 +378,7 @@ class Level {
     self.width = width;
     self.height = height;
     self.mood = mood;
-    for of in ["cost", "swum", "flown", "opaque", "remembered", "unknown", "scent", "claimed", "inRoom", "dark"] { self[of] = rl.field(width, height); }
+    for of in ["cost", "swum", "flown", "opaque", "remembered", "unknown", "scent", "claimed", "inRoom", "dark", "firelight"] { self[of] = rl.field(width, height); }
     // What is not seen yet is taken for floor, so that one may go to see it,
     // or at whom it sees there. (A walk to a cell keeps off it: caution.way.)
     self.knownCost = rl.field(width, height, 1);
@@ -443,7 +449,21 @@ class Level {
   // The light of a tile or a mark (an entry of TILES or DECOR), if it shines,
   // from a cell.
   fun shine(self, x, y, what) {
-    if what.light != nil { self.lights->push([x, y, what.light, lights.TILES[what.key]]); }
+    if what.light == nil { return; }
+    var light = [x, y, what.light, lights.TILES[what.key]];
+    self.lights->push(light);
+    if what.flame { self.flames->push(light); }
+  }
+
+  // Where the light of flames falls, now that these burn, each as one of `lights`:
+  // made anew when there are others, or something else is in their way.
+  fun burn(self, flames) {
+    var now = [= flames, version = self.version];
+    if same(now, self.burning) { return; }
+    self.burning = now;
+    self.flared += 1;
+    self.firelight->fill(1);
+    self.firelight->fill(0, rl.light(self.opaque, flames).brightness, 0);
   }
 
   fun setTile(self, x, y, tile) {
@@ -544,24 +564,34 @@ class Level {
   // there, but not once it was put out of it, until it is back.
   fun stays(self, actor) { actor.breed.stays != nil and self->ground(actor, actor.x, actor.y) }
 
-  // Whether an actor steps onto a cell of itself.
+  // Whether flames keep an actor out of a cell: their light is there, and its breed is
+  // one that they ward off.
+  fun wards(self, actor, x, y) { actor.breed.flames == "wards" and self.firelight->get(x, y) == 1 }
+
+  // Whether an actor steps onto a cell of itself. (From light into light it does, on
+  // its way out of that.)
   fun enters(self, actor, x, y) {
-    not actor->rooted() and self->open(x, y, actor->way()) and keeps(actor.breed, self->tile(x, y)) == nil and (not self->stays(actor) or self->ground(actor, x, y))
+    if actor->rooted() or not self->open(x, y, actor->way()) or keeps(actor.breed, self->tile(x, y)) != nil { return false; }
+    if self->stays(actor) and not self->ground(actor, x, y) { return false; }
+    return not self->wards(actor, x, y) or self->wards(actor, actor.x, actor.y);
   }
 
   // What a step costs an actor, by the way it goes (Actor.way): there is none
-  // to where its breed keeps from (see keeps).
-  fun costOf(self, actor) {
+  // to where its breed keeps from (see keeps), and into a light it keeps out of
+  // one at a price of its own (`lit`), if at all.
+  fun costOf(self, actor, lit = 0) {
     var way = actor->way();
     var cost = if actor.breed.lives != nil { self->only(actor.breed.lives) } else if way == "float" { self.flown } else if way == "swim" { self.swum } else { self.cost };
     if actor.breed.barred { cost = self->doorless(cost); }
+    if actor.breed.flames == "wards" { cost = priced(cost, for at in self.firelight->cells(1) if cost->get(..at) > 0 { at }, lit); }
     return if self->stays(actor) { self->homely(cost, actor) } else { cost };
   }
   // The same after someone: one that keeps to a tile goes as if it left it too, a
-  // step over other ground at so much a step more. So it goes round in its own,
-  // and lurks where whom it is after is nearest.
+  // step over other ground at so much a step more, and so does one through the light
+  // it keeps out of. So it goes round in its own, and lurks where whom it is after is
+  // nearest.
   fun costAfter(self, actor, price = 1) {
-    if actor.breed.lives == nil { self->costOf(actor) } else { self->lived(self.swum->copy()->times(price), actor.breed.lives) }
+    if actor.breed.lives == nil { self->costOf(actor, price) } else { self->lived(self.swum->copy()->times(price), actor.breed.lives) }
   }
   // What it costs one that keeps to a tile: nothing else is open to it.
   fun only(self, tile) { self->lived(rl.field(self.width, self.height), tile) }
