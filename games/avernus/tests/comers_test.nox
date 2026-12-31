@@ -1,0 +1,98 @@
+// The light that runs to whoever comes in sight (comers.nox).
+import core.level;
+import outputs.comers;
+import outputs.lately;
+import outputs.sights;
+import rl;
+import tests.scene;
+
+// The hero on open ground; how a goblin comes in sight at a place from there; and which cells
+// are lit so many seconds on, each by its place from the hero: [x, y, color].
+fun begun() {
+  comers.clear();
+  for time in [0, 0] { lately.begin(time); }  // (What was drawn before is forgotten.)
+  var game = scene.alone(8);
+  var hero = game.hero;
+  var eye = scene.eye(game);
+  var world = eye->update(game);
+  sights.Sights(world);
+  var comes = fun(dx, dy, one = nil) {
+    one = one or scene.put(game, "goblin", hero.x + dx, hero.y + dy);
+    game.loop.acts += 1;
+    eye->update(game);
+    world->tell("appears", [who = world->on(one.x, one.y)[-1]]);
+    world->deliver();
+    assert(not world->held(), "the turns wait for the light");
+    return one;
+  };
+  var lit = fun(time) {
+    var cells = [=];
+    lately.begin(time);
+    comers.draw(world, [mark = fun(world, x, y, color) { cells["%(x - hero.x), %(y - hero.y)"] = [x, y, color]; }]);
+    return cells;
+  };
+  return [= game, hero, comes, lit];
+}
+// In the middle of a step of the light.
+fun at(step) { (step + 0.5) * comers.STEP }
+
+// It goes from the hero to where they are, and out.
+fun testLightRunsToWhoeverComesInSight() {
+  for [dx, dy] in [[6, 0], [-4, 4], [2, -6]] {
+    var on = begun();
+    var one = on.comes(dx, dy);
+    on.lit(0);
+    for i, [far, wanted] in comers.LIGHT {
+      var cells = on.lit(at(i));
+      assert(#cells > 0, "step %(i) to %([dx, dy]) lights nothing");
+      for place, [x, y, color] in cells {
+        assert(color == wanted and rl.steps(x, y, one.x, one.y) == far, "step %(i) to %([dx, dy]) lights %(place)");
+        assert(rl.steps(x, y, on.hero.x, on.hero.y) + far == rl.steps(0, 0, dx, dy), "%(place) is not on the way to %([dx, dy])");
+      }
+    }
+    assert(#on.lit(at(#comers.LIGHT)) == 0, "it does not go out");
+  }
+}
+
+// It is on open ground, and under no one else.
+fun testItIsUnderNoOneElse() {
+  var on = begun();
+  on.game.level->setTile(on.hero.x + 3, on.hero.y + 1, level.WALL);
+  scene.put(on.game, "goblin", on.hero.x + 3, on.hero.y - 1);
+  on.comes(6, 0);
+  var lit = on.lit(0)->keys()->sort();
+  assert(same(lit, ["3, -2", "3, -3", "3, 0", "3, 2", "3, 3"]), "%(lit)");
+}
+
+// Those that come together have one light, which is not between them.
+fun testOneLightRunsToThoseThatComeTogether() {
+  var on = begun();
+  on.comes(6, -2);
+  on.comes(6, 2);
+  for i, wanted in [nil, nil, ["5, -1", "5, -2", "5, -3", "5, 1", "5, 2", "5, 3"], ["6, -2", "6, 2"]] {
+    var lit = on.lit(at(i))->keys()->sort();
+    assert(#lit > 0 and (wanted == nil or same(lit, wanted)), "step %(i) lights %(lit)");
+  }
+}
+
+// One that was out of sight for a few turns is not new; it is after more, or elsewhere.
+fun testWhoComesBackAtOnceIsNotNew() {
+  var on = begun();
+  var goblin = on.comes(6, 0);
+  on.lit(0);
+  var time = 0;
+  var again = fun(turns) {
+    time += 10;
+    on.lit(time);
+    on.game.hero.turns += turns;
+    on.comes(6, 0, goblin);
+    return #on.lit(time + at(0)) > 0;
+  };
+  assert(not again(comers.AGAIN), "it is new too soon");
+  assert(again(comers.AGAIN + 1), "it is not new after long");
+  comers.clear();
+  on.comes(6, 0, goblin);
+  assert(#on.lit(time) > 0, "it is not new on another level");
+  comers.clear();
+  assert(#on.lit(time) == 0, "its light is still there");
+}

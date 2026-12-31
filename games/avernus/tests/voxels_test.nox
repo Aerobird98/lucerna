@@ -1133,7 +1133,7 @@ fun happening() {
     ["aims", [= who = hero, x = x + 1, y]], ["flies", [from = [x, y], path = [[x + 1, y], [x + 2, y]], bolt = "firebolt"]], ["flies", [from = [x, y], path = [[x + 1, y]], item = [key = "sword", category = "weapon"]]],
     ["flies", [from = [x, y], path = [[x + 1, y], [x + 2, y]], bolt = "flames"]], ["flies", [from = [x, y], path = [[x + 1, y], [x + 2, y]], bolt = "lightning"]],
     ["flashes", [cells = around, bolt = "fireball"]], ["flashes", [cells = around, bolt = "flames"]], ["flashes", [cells = around, bolt = "lightning"]], ["flashes", [= cells = around, item]], ["flashes", [cells = around, flash = "current", wait = 0]],
-    ["flashes", [cells = [[x, y]], flash = "hurt", who = hero, by = [= x = x + 1, y]]], ["explode", [cells = around]], ["explode", [cells = []]], ["notices", [who = hero]], ["afflicted", [who = hero, condition = "wet", fresh = true]],
+    ["flashes", [cells = [[x, y]], flash = "hurt", who = hero, by = [= x = x + 1, y]]], ["explode", [cells = around]], ["explode", [cells = []]], ["appears", [who = hero .. [id = 1]]], ["notices", [who = hero]], ["afflicted", [who = hero, condition = "wet", fresh = true]],
     ["pickup", [= who = hero, at = [= x, y], item]], ["splashes", [at = [= x, y]]], ["trap", [= x, y]], ["pod", [at = [= x, y], pod = "pods"]], ["heals", [who = hero]],
     ["teleported", [who = hero, from = [x + 3, y]]], ["sinks", [who = hero]], ["mapped", [at = [= x, y], cells = around]], ["makes", [who = hero, move = "howl"]], ["howl", [who = hero]], ["bay", [who = hero]], ["roar", [who = hero]], ["screams", [who = hero]], ["alarm", [= x, y]], ["level", [depth = 2]]
   ]];
@@ -1606,8 +1606,9 @@ fun testEverySightShowsInSigns() {
     left = for name in left if name != event[0] { name };
     world->tell(..event);
     world->deliver();
-    // (A new level only clears, and no cells show nothing.)
-    var empty = event[0] == "level" or event[1].cells != nil and #event[1].cells == 0;
+    // (A new level only clears, no turn waits for a light on the floor, and no cells show
+    // nothing.)
+    var empty = event[0] in ["level", "appears"] or event[1].cells != nil and #event[1].cells == 0;
     assert(world->held() != empty, "%(event[0]) shows, or does not");
     for step in range(30) {
       shown->draw();

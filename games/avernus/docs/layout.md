@@ -56,6 +56,9 @@ The name of a thing just found out takes shape in its message, letter by letter 
 A screen opens from the top down as it comes, as a scroll does, and takes every press meanwhile (`roll` in `outputs/widgets.nox`).
 As it goes it rolls up again over what is there by then, and no press is for it any more.
 
+Light runs over the floor to whoever comes in sight, and flares up where it is (`outputs/comers.nox`).
+One that was out of sight for only a few turns is not new.
+
 ## Sizes
 
 No size of a layout is set by hand.

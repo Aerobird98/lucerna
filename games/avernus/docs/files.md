@@ -37,6 +37,7 @@ A folder is a layer (see below the table).
 | `outputs/tiles.nox` | The tile view: how a level shows in signs of the font. |
 | `outputs/views.nox`, `outputs/eye.nox` | The views a level can be shown in, and which one the player chose; where on the level it looks. |
 | `outputs/edge.nox` | The signs of those in sight but out of the picture, at its edge. |
+| `outputs/comers.nox` | The light that runs over the floor to whoever comes in sight. |
 | `outputs/captions.nox` | What is heard, written in the corner of the map. |
 | `outputs/voxels.nox`, `outputs/forms.nox`, `voxels/` | The voxel view of a level: how it shows, which model stands for a thing, the models. |
 | `outputs/beside.nox`, `outputs/figures.nox` | Which models lie on a cell, by what lies beside it; how whoever and whatever is on it shows. |

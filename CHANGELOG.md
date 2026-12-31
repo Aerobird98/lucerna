@@ -5,6 +5,14 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.298.0 (2026-12-31)
+
+### Lucerna since the release 0.266.0
+
+- `screen.dim` makes a rectangle of cells darker, with the voxels that show under them.
+- A room drawn by hand for `rl.dungeon` may be `sure`, and lies then on every level that has a place for it.
+- `--monkey` presses the buttons of a controller as well.
+
 ## 0.293.0 (2026-12-30)
 
 - A room drawn by hand for `rl.dungeon` may be `sure`: it is laid before all others, once, and lies on every level that has a place for it.

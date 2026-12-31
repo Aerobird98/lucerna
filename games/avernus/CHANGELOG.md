@@ -4,6 +4,29 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.298.0 (2026-12-31)
+
+### Avernus since the release 0.266.0
+
+- On every level stands a candle for those who fell there: lit, it shows you the whole level, and wakes whoever sleeps near.
+- Two levels of every game have a second way down, into a side branch of two levels: a ruin, a cave, halls or a crypt.
+- At its end a basilisk, a dragon, a vampire or Cerberus guards three things, of which you can take one.
+- Eight more creatures live in the branches, such as mandrakes, revenants and a storm scholar, and tall grass hides whoever stands in it.
+- Whoever hunts you comes down the stairs after you, and the deeper you are, the larger the packs.
+- Nobody hears you while you stand still, and meat thrown to a beast makes peace with it.
+- Exploring stops at every chest, barrel and danger, and a key held down stops as a creature comes in sight.
+- A creature that comes in sight is shown by a light on the floor, and one out of the picture by its letter at the edge.
+- Every sound is written in the corner of the map, with an arrow to where it is if you do not see that.
+- The game says how often a blow, a throw or a shot hits, and which cells a thrown potion or a ball of fire reaches.
+- The end of a game tells its story turn by turn, and a line of it shows the game again from that moment.
+- Every part of the screen has a frame, boxes open and close like scrolls, and your heart beats in the frames when little life is left.
+- Every text has been gone over, in English and in Hungarian, and hints tell a new player what is good to know.
+- A game left in 0.266.0 goes on where it was left.
+
+### Avernus in 0.298.0
+
+- Light now runs over the floor to a creature that comes in sight and flares up where it is, so you see at once where to look.
+
 ## 0.297.2 (2026-12-31)
 
 - A knocker, too, leaves a hole where it leaned out of the rock.
