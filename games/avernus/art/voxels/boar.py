@@ -4,6 +4,7 @@ two tusks stand out from the jaw. It roots about, sleeps on its belly in the mud
 
 import math
 
+from beast import meal
 from kit import N, ROUND, Body, colour, h, standing, trim
 
 TRUNK = ((2, 3, 10, 14), (4, 4, 9, 16), (9, 5, 8, 17), (13, 6, 7, 20), (16, 6, 8, 21), (18, 5, 9, 19))  # x: half as wide, from where up to where
@@ -190,4 +191,17 @@ STRIKE = (  # down, and up with all its neck
     (fours, 0, 0, 0, 0.3, 46, 0, True, (2, 0), (2, 0), (-1, 0), (-1, 0)),
     (fours, 0, 0, 0, 0, 44, 4, False, *STILL),
 )
+EATS = meal(*(  # it pushes the meat before its snout, and tosses it
+    (fours, 0, pitch, nape, tilt, mane, ears, tail, *STILL, pull)
+    for pitch, nape, tilt, mane, ears, tail, pull in (
+        (-0.08, -2, -0.35, 40, 4, False, (0, 0, 0)),
+        (-0.08, -2, -0.40, 41, 4, False, (0, 0, 0)),
+        (-0.06, -1, -0.30, 42, 5, True, (-1, 0, 1)),
+        (-0.04, -1, -0.20, 43, 5, True, (-1, 0, 2)),
+        (-0.04, -1, -0.20, 43, 5, True, (-1, 0, 2)),
+        (-0.06, -1, -0.30, 42, 5, False, (-1, 0, 1)),
+        (-0.08, -2, -0.35, 41, 4, False, (0, 0, 0)),
+        (-0.08, -2, -0.40, 40, 3, False, (0, 0, 0)),
+    )
+))
 ASLEEP = [(asleep, 5 <= t < 10) for t in range(ROUND)]

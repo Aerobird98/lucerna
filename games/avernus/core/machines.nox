@@ -64,16 +64,15 @@ def HOARDS = [
   ruin = [name = "apothecary", only = ["potion"]]
 ];
 
-// Who keeps the end of a side branch, a breed by its style. (Where there is none yet, a pack
-// sleeps there.) A sign of it is at the way in, which is told of as the hero stands there
-// (Game.arrive; the breed's `sign`).
-def KEEPERS = [ruin = "basilisk", crypt = "vampire", cave = "dragon"];
+// Who keeps the end of a side branch, a breed by its style. A sign of it is at the way in,
+// which is told of as the hero stands there (Game.arrive; the breed's `sign`).
+def KEEPERS = [ruin = "basilisk", crypt = "vampire", cave = "dragon", halls = "cerberus"];
 
 // What a side branch has at its end, in the lair of a style: its candle among its treasure,
 // three things, one to take, and who keeps it.
 fun treasure(style) {
   var keeper = KEEPERS[style];
-  var who = [pack = true, breed = keeper, asleep = keeper == nil or monsters.BREEDS[keeper].asleep > 0, where = "den", reach = 3];
+  var who = [pack = true, breed = keeper, asleep = monsters.BREEDS[keeper].asleep > 0, where = "den", reach = 3];
   return [
     name = "treasure", styles = [(style) = 1], site = "lair", away = true, open = true, claims = true, vault = true,
     count = fun(map, sites) { if route.ends(map.stop) { 1 } else { 0 } },
@@ -81,6 +80,9 @@ fun treasure(style) {
     features = [[tile = level.CANDLE, where = "heart"], [item = true, tile = level.ALTAR, where = "hoard", reach = 2, count = 3], who]
   ];
 }
+
+// How many a level of a side branch has of what only those have.
+fun aside(map, sites) { if map.stop.step > 0 { 1 } else { 0 } }
 
 // The Type Object pattern: a machine is data, build works for every one.
 def BLUEPRINTS = [
@@ -94,10 +96,26 @@ def BLUEPRINTS = [
   treasure("ruin"), treasure("cave"), treasure("halls"), treasure("crypt"),
   // Behind a door that no one sees, in the cave of a side branch; but one knocks beside it.
   [
-    name = "knocker's nook", styles = [cave = 1], site = "nook", size = [4, 45], claims = true, gate = level.SECRET_DOOR,
-    count = fun(map, sites) { if map.stop.step > 0 { 1 } else { 0 } },
+    name = "knocker's nook", styles = [cave = 1], site = "nook", size = [4, 45], claims = true, gate = level.SECRET_DOOR, count = aside,
     features = [[item = true, where = "spread", count = 1], [tile = level.CHEST, where = "corner"], [pack = true, breed = "knocker", where = "rock"]]
   ],
+  // In the halls of one: a scholar at his table, with what he reads about him,
+  [
+    name = "study", styles = [halls = 1], site = "room", size = [20, 120], aside = true, open = true, claims = true, only = ["scroll"], count = aside,
+    features = [
+      [tile = level.TABLE, where = "open"],
+      [item = true, where = "about", reach = 2, count = 3],
+      [pack = true, breed = "scholar", where = "about", reach = 2],
+      [tile = level.TORCH, where = "wall"]
+    ]
+  ],
+  // goblins who lie in wait, of whom one lays traps and the others shoot,
+  [
+    name = "ambush", styles = [halls = 1], site = "room", away = true, count = aside,
+    features = [[pack = true, breed = "archer", size = [1, 2]], [pack = true, breed = "trapper"]]
+  ],
+  // and their cook, who has meat for whom it is that keeps the end of them.
+  [name = "kitchen", styles = [halls = 1], site = "room", away = true, count = aside, features = [[pack = true, breed = "scullion"]]],
   // Three things behind a locked door, one to take.
   [
     name = "vault", site = "nook", size = [9, 30], claims = true, gate = level.LOCKED, vault = true, key = "key",
@@ -460,7 +478,7 @@ fun place(plan, site, feature, machine) {
       map->setTile(..at, feature.tile);
       // A trap in it, of those that need no floor to open.
       if feature.rigged != nil and plan.dice->chance(feature.rigged) {
-        var kinds = for key, trap in terrain.TRAPS if not trap.falls and (trap.depth == nil or map.depth >= trap.depth) { key };
+        var kinds = for key, trap in terrain.TRAPS if trap.frequency > 0 and not trap.falls and (trap.depth == nil or map.depth >= trap.depth) { key };
         map.traps[map->index(..at)] = plan.dice->pick(kinds);
       }
       // (What is in a wall shines from the cell before it.)

@@ -8,6 +8,7 @@ import bear
 import blobs
 import boar
 import centipede
+import cerberus
 import cook
 import crayfish
 import crows
@@ -25,11 +26,14 @@ import moth
 import newt
 import rat
 import revenant
+import scholar
 import shade
 import spider
+import trapper
 import troll
 import vampire
 import viper
+from beast import eater
 
 
 def kin(tool, cloth):
@@ -46,8 +50,8 @@ def swimmer(**colours):
 
 BREEDS = {
     "hero": (lambda p: hero.hero(p, weapon=None), hero.IDLE, hero.WALK, hero.SLASH),  # its gear is laid over it
-    "rat": (rat.rat, rat.IDLE, rat.MOVE, rat.BITE),
-    "jackal": (jackal.jackal, jackal.IDLE, jackal.RUN, jackal.BITE),
+    "rat": (eater(rat.rat), rat.IDLE, rat.MOVE, rat.BITE, dict(eating=rat.EATS)),
+    "jackal": (eater(jackal.jackal), jackal.IDLE, jackal.RUN, jackal.BITE, dict(eating=jackal.EATS)),
     "bat": (bat.bat, bat.FLY, bat.MOVE, bat.BITE, dict(asleep=bat.ASLEEP)),
     "bat-down": (bat.grounded, bat.GROUND, bat.CRAWL, bat.SNAP),
     "goblin": kin("club", ("dusk", 0.9)),
@@ -61,18 +65,21 @@ BREEDS = {
     "gnollquack": (lambda p: gnoll.gnoll(p, "hoar", "plum", True), gnoll.IDLE, gnoll.WALK, gnoll.SHAKE),
     "troll": (troll.troll, troll.IDLE, troll.WALK, troll.HIT),
     "marshtroll": (lambda p: troll.troll(p, "marsh", "plum"), troll.IDLE, troll.WALK, troll.HIT),
-    "bear": (bear.bear, bear.IDLE, bear.WALK, bear.STRIKE, dict(asleep=bear.ASLEEP, roar=bear.ROAR)),
-    "boar": (boar.boar, boar.IDLE, boar.WALK, boar.STRIKE, dict(asleep=boar.ASLEEP)),
+    "bear": (eater(bear.bear), bear.IDLE, bear.WALK, bear.STRIKE, dict(asleep=bear.ASLEEP, roar=bear.ROAR, eating=bear.EATS)),
+    "boar": (eater(boar.boar), boar.IDLE, boar.WALK, boar.STRIKE, dict(asleep=boar.ASLEEP, eating=boar.EATS)),
     "crayfish": (crayfish.crayfish, crayfish.IDLE, crayfish.WALK, crayfish.GRIP, dict(fall=crayfish.FALL, asleep=crayfish.ASLEEP)),
     "viper": (viper.viper, viper.IDLE, viper.MOVE, viper.STRIKE, dict(fall=viper.FALL, asleep=viper.ASLEEP)),
     "mandrake": (mandrake.mandrake, mandrake.IDLE, mandrake.HOP, mandrake.SCREAM, dict(asleep=mandrake.ASLEEP, scream=mandrake.SCREAM)),
-    "lynx": (lynx.lynx, lynx.IDLE, lynx.RUN, lynx.STRIKE, dict(asleep=lynx.ASLEEP)),
+    "lynx": (eater(lynx.lynx), lynx.IDLE, lynx.RUN, lynx.STRIKE, dict(asleep=lynx.ASLEEP, eating=lynx.EATS)),
     "basilisk": (basilisk.basilisk, basilisk.IDLE, basilisk.WALK, basilisk.STRIKE, dict(gaze=basilisk.GAZE)),
     "moth": (moth.moth, moth.FLY, moth.MOVE, moth.BITE, dict(fall=moth.FALL, asleep=moth.ASLEEP)),
     "moth-down": (moth.moth, moth.GROUND, moth.CRAWL, moth.SNAP),
     "revenant": (revenant.revenant, revenant.IDLE, revenant.WALK, revenant.GRASP),
     "vampire": (vampire.vampire, vampire.IDLE, vampire.GLIDE, vampire.OPEN, dict(gloom=vampire.GLOOM)),
     "newt": (newt.newt, newt.IDLE, newt.WALK, newt.STRIKE, dict(listening=newt.LISTENS)),
+    "trapper": (trapper.trapper, trapper.IDLE, trapper.WALK, trapper.HIT, dict(trap=trapper.LAY)),
+    "scholar": (scholar.scholar, scholar.IDLE, scholar.WALK, scholar.CAST, dict(storm=scholar.CAST)),
+    "cerberus": (eater(cerberus.cerberus), cerberus.IDLE, cerberus.WALK, cerberus.BITE, dict(bay=cerberus.BAY, eating=cerberus.EATS, calm=cerberus.SATED)),
     "knocker": (knocker.knocker, knocker.IDLE, knocker.IDLE, knocker.KNOCK, dict(knock=knocker.KNOCK)),
     "dragon": (dragon.dragon, dragon.IDLE, dragon.WALK, dragon.BITE, dict(asleep=dragon.ASLEEP, inferno=dragon.FLAMES)),
     "crows": (crows.crows, crows.IDLE, crows.FLY, crows.FLY, dict(fall=crows.FALL, asleep=crows.ASLEEP)),

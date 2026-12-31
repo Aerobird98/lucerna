@@ -19,6 +19,7 @@ def HINTS = [
   crowd = fun(world) { hunters(world) > 1 },
   flames = fun(world) { #minded(world, "kept") > 0 },
   blind = fun(world) { #(for one in minded(world, "hunting") if one.blind { one }) > 0 },
+  meat = fun(world) { #(for one in minded(world, "hunting") if one.eats { one }) > 0 and world.facts.pack->first(fun(item) { item.category == "food" }) != nil },
   // (No one takes a step that such a one does not hear.)
   surprise = fun(world) { #(for one in minded(world, "asleep") .. minded(world, "unaware") if not (one.neutral or one.blind) { one }) > 0 },
   den = fun(world) { #(for one in minded(world, "asleep") .. minded(world, "calm") if one.hoards { one }) > 0 },

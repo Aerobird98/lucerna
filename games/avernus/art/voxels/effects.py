@@ -120,14 +120,6 @@ def _drop(c, length, r, f, off=0.0, sway=1.6, lean=0.0):
     return np.where(inside, np.maximum(0.02, 1.15 - u * 0.95 - (abs(c.lat - mid) / (w + 0.6)) ** 1.6 * 0.55), -9)
 
 
-def _zig(c, f, seed, step, wide, length=96):
-    """The bent line of a lightning in this frame, as its offset at every s; it is new each frame. (It bends to the side and,
-    half a step later, in depth, so that it is bent from wherever it is seen.)"""
-    rng = np.random.RandomState(seed * 31 + f * 7)
-    k = np.arange(-1, length // step + 2)
-    return k * step, np.array([rng.uniform(0.45, 1) * wide * (1 if i % 2 else -1) for i in k])
-
-
 def bolt(kind, dx=1, dy=0, back=0):
     c = Space(dx, dy, back)
     s, lat, dep = c.s, c.lat, c.dep
@@ -142,27 +134,6 @@ def bolt(kind, dx=1, dy=0, back=0):
         )
         b = ball(c, 7.5, 0, 0, 7.6)
         c.burn(np.where(b, 1.12 - (abs(lat) / 8) ** 2 * 0.5 - np.clip(s - 7, 0, 9) * 0.045, v))
-    elif kind in ("lightning", "jolt"):
-        big = kind == "lightning"
-        fam = "dusk" if big else "gold"
-        ks, off = _zig(c, f, 3 if big else 8, 8 if big else 6, 6.5 if big else 3.6)
-        mid = np.interp(s + 24, ks, off)
-        deep = np.interp(s + 24 + (8 if big else 6) / 2, ks, off) * (0.5 if big else 1)
-        d = np.hypot((lat - mid) * 0.8, (dep - deep) * 0.8)
-        r = 1.25 - s * 0.01 if big else 0.85
-        if big:  # a halo behind the white core, never over it: from the eye it is a rim on both sides
-            c.paint((d < r + 1.6) & (dep < deep - 0.4), fam, 2.7, True, True)
-            for i in range(2, len(ks) - 2, 3):  # forks that die out
-                a = s + 24 - ks[i]
-                way = np.sign(off[i]) or 1
-                c.paint(
-                    (a <= 0) & (a > -9) & (np.hypot(lat - off[i] - way * -a * 0.8, dep - deep) < 1.15 + a * 0.06),
-                    fam,
-                    3.6 + a * 0.1,
-                )
-        c.paint(d < r, "bone" if big else fam, 4.0)
-        if not big:
-            c.paint((d < 1.7) & (np.floor(s + f * 3) % 12 < 2), fam, 3.2)
     elif kind == "slowness":  # heavy rings, one behind the other, that open as they go
         for i, s0 in enumerate((4, 13, 21, 28, 34)):
             r = 7.6 - i * 1.4 + (0.6 if (f + i) % 4 == 0 else 0)
@@ -262,8 +233,6 @@ def bolt(kind, dx=1, dy=0, back=0):
 BOLTS = (
     "firebolt",
     "fireball",
-    "lightning",
-    "jolt",
     "venom",
     "smoke",
     "slowness",

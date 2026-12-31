@@ -26,6 +26,7 @@ import jet
 import kit
 import lairs
 import lamps
+import lightning
 import mouths
 import signs
 import states
@@ -461,6 +462,8 @@ def sights(add):
             add("flights/%s-%s" % (name, way), 1, lambda t, f=form, dy=dy, l=look: shape(effects.missile(f, 1, dy, *l)))
     for way in jet.WAYS:
         add("flights/jet-" + way, jet.TICKS, lambda t, w=way: shape(jet.jet(w, t)))
+        for kind in lightning.KINDS:
+            add("flights/stroke-%s-%s" % (kind, way), lightning.TICKS, lambda t, k=kind, w=way: shape(lightning.stroke(k, w, t)))
 
 
 MODELS = {}

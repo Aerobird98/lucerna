@@ -65,6 +65,7 @@ FAMILIES["tawny"] = mixed("rust", "dun", 0.67)  # the coat of a lynx
 FAMILIES |= {"terra": mixed("rust", "umber", 0.3), "bark": mixed("umber", "slate", 0.3)}  # a flowerpot, and the root in it
 FAMILIES["leaf"] = mixed("moss", "teal", 0.12)
 FAMILIES |= {"dead": mixed("mould", "hoar", 0.22), "pale": mixed("slab", "clay", 0.4)}  # flesh long dead, and what never saw the light
+FAMILIES["squall"] = mixed("teal", "tomb", 0.45)  # a storm cloud
 TURF = {"turf0": mixed("moss", "teal", 0.14), "turf1": FAMILIES["moss"], "turf2": mixed("moss", "marsh", 0.45)}
 for hues in (*PAVING.values(), TURF):
     FAMILIES |= hues

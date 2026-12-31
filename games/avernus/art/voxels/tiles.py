@@ -1710,6 +1710,54 @@ def vent(seed=0):
     return t
 
 
+def jaws(seed=0, shut=False):
+    """A hunter's trap of iron: two bows with teeth, open about a plate, or shut on what trod on it. A chain pegs it to the floor."""
+    t = Tile(seed)
+    c, r = 15.5, 6.5
+    for x in range(6, 26):
+        for y in range(5, 27):
+            u, v = x - c, y - c
+            far = math.hypot(u, v)
+            if not shut and r - 1.0 < far <= r + 0.45:
+                t.put(x, y, G, 1.7 + 0.25 * (u < 0), "slate", 0.1)
+            elif max(abs(u), abs(v)) < 2 and not shut:
+                t.put(x, y, G, 2.9, "rust", 0.1)
+            elif abs(u) < 1 and abs(v) < r + 3 - 2 * shut:  # the bar, and a spring at either end
+                t.put(x, y, G, 2.5, "slate", 0.1)
+            elif abs(u) < 2 and r < abs(v) < r + 3:
+                t.put(x, y, G, 2.1, "slate", 0.1)
+                if abs(v) < r + 2:
+                    t.put(x, y, G + 1, 2.7, "slate", 0.1)
+    for k in range(5):
+        a = math.radians(26 + 32 * k)
+        for side in (1, -1):
+            if shut:
+                continue
+            x, y = round(c + side * r * math.sin(a) - 0.01 * side), round(c + r * math.cos(a))
+            for z in range(4):
+                t.put(x, y, G + z, 2.2 + 0.6 * z, "slate" if z < 2 else "hoar", 0)
+    if shut:
+        for y in range(7, 25):
+            for z in range(0, 9):
+                far = math.hypot(y - c, z * 0.95)
+                if r - 1.0 < far <= r + 0.5:
+                    for x in (14, 15, 16, 17):
+                        if x in (14, 17) and z == 0:
+                            continue
+                        tooth = (y + (x > 15)) % 2 == 0
+                        if x in (15, 16) and not tooth and z > 1:
+                            t.put(x, y, G + z, 3.8, "hoar", 0)
+                        else:
+                            t.put(x, y, G + z, 1.7 + 0.12 * z, "slate", 0.1)
+    for k, (x, y) in enumerate(((15, 25), (16, 25), (17, 26), (18, 26), (19, 27), (20, 27), (21, 28))):  # its chain
+        t.put(x, y, G, 2.8 if k % 2 else 1.5, "slate", 0)
+        t.put(x, y - 1, G, 2.0 if k % 2 else 1.5, "slate", 0)
+    for z in range(3):
+        t.put(22, 28, G + z, 1.3 + 0.4 * z, "slate", 0)
+        t.put(22, 27, G + z, 1.3 + 0.4 * z, "slate", 0)
+    return t
+
+
 def trap(seed=0, fam="rust", tone=2.2, holds="fire"):
     """A pressure plate: a square stone a voxel proud of the floor, with three slots sunk in it. One model for every trap; which one
     it is, is told by a breath of what it holds leaking from the slots, in the form that thing has in the air (see air.py): never by
@@ -2480,6 +2528,8 @@ TILES = {
     "trap-smoke": lambda s=0: trap(s, "slate", 1.2, "column"),
     "trap-spores": lambda s=0: trap(s, "plum", 3.5, "motes"),
     "trap-alarm": lambda s=0: trap(s, "gold", 2.6, "bell"),
+    "trap-jaws": jaws,
+    "jaws": lambda s=0: jaws(s, True),
     "trapdoor": trapdoor,
     **{herb: made[0] for herb, made in HERBS.items()},
     **{made[1]: shed(herb) for herb, made in HERBS.items()},

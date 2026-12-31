@@ -58,6 +58,7 @@ fun testTheHeroStartsInPeace() {
       var where = "seed %(seed), depth %(depth)";
       var first = for room in map.rooms if level.inside(room, ..map.start) { room };
       assert(map.dark->get(..map.start) == 0, "%(where): the hero starts in the dark");
+      for _, key in map.traps { assert(terrain.TRAPS[key].frequency > 0, "%(where): there is a trap that no one laid, %(key)"); }
       darks += #map.dark->cells(1);
       for at in map.tiles->cells(level.LOCKED_CHEST) {
         chests += 1;
@@ -110,9 +111,9 @@ fun testATrapGoesOffByTheDoor() {
 }
 
 // So does one of any kind in the floor, under whoever steps on it, and is
-// known from then on.
+// known from then on. (One that someone laid: halls_test.nox.)
 fun testATrapGoesOffUnderfoot() {
-  for key, trap in terrain.TRAPS {
+  for key, trap in terrain.TRAPS if trap.frequency > 0 {
     var game = scene.alone(3);
     var hero = game.hero;
     var map = game.level;

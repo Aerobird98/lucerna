@@ -1,0 +1,246 @@
+// Those of the halls, and their rules: meat for whoever eats it, the traps a goblin lays,
+// and the scholar who minds his books.
+import core.items;
+import core.level;
+import core.monsters;
+import core.moves;
+import core.rules;
+import core.texts;
+import math;
+import rl;
+import tests.scene;
+
+// The hero in a walled room, whom no one hurts.
+fun room(reach = 9) {
+  var game = scene.alone(reach, true);
+  game.hero.maxHp = 1000;
+  game.hero.hp = 1000;
+  return [game, game.hero];
+}
+fun apart(one, other) { rl.steps(one.x, one.y, other.x, other.y) }
+
+// Whoever eats leaves the hero for a piece of meat in its sight, is at it for some turns, and
+// lets the hero be from then on. Another who hunts goes by it.
+fun testMeatMakesPeace() {
+  for key, breed in monsters.BREEDS if breed.damage[1] > 0 and breed.hides == nil {
+    var [game, hero] = room();
+    game.level.quarters = for quarter in game.level.quarters { if breed.styles != nil { breed.styles->keys()[0] } else { "halls" } };
+    for at in rl.around(hero.x, hero.y, 9) { game.level.claimed->set(..at, 99); }
+    var beast = scene.put(game, key, hero.x + 4, hero.y);
+    beast.den = [hero.x, hero.y];
+    beast->spot(game, hero);
+    var meat = items.Item("meat");
+    game->lay(meat, hero.x + 4, hero.y + 3);
+    game->look();
+    var tells = fun() { texts.say(beast->describe())->find(texts.get("seen.eats")) != nil };
+    assert(tells() == (breed.eats == true), "what is told of a %(key) is wrong about meat");
+    assert((game->owner(..beast.den) == beast) == (breed.hoards == true), "whether a %(key) minds its den is wrong");
+    var minds = [=];
+    for i in range(30) {
+      scene.rests(game, 1);
+      minds[beast->mind()] = true;
+    }
+    assert((minds.eating == true) == (breed.eats == true), "the %(key) was %(minds->keys())");
+    if breed.eats {
+      assert(beast.fed and not beast->hostile() and beast->mind() in ["calm", "asleep"], "the %(key) is %(beast->mind())");
+      assert(meat not in game.items and not tells(), "the %(key) left the meat, or would have more");
+      assert(game->owner(..beast.den) == nil, "the %(key) minds its den still");
+      for word in ["message.eats", "message.fed"] {
+        assert(same(for line in game.log.lines if line.line.key == word { line.count }, [1]), "%(word) of the %(key) is not told once");
+      }
+      hero.hp = 1000;
+      scene.rests(game, 20);
+      assert(hero.hp == 1000, "the %(key) strikes one who fed it");
+    }
+  }
+}
+
+// What it does not see does not tempt it, nor does a piece that someone stands on.
+fun testOnlyMeatInSightTempts() {
+  var [game, hero] = room();
+  var beast = scene.put(game, "cerberus", hero.x + 4, hero.y);
+  for y in range(hero.y - 9, hero.y + 10) { game.level->setTile(hero.x + 6, y, level.WALL); }
+  game->lay(items.Item("meat"), hero.x + 7, hero.y);
+  assert(beast->bait(game) == nil, "it goes for meat behind a wall");
+  game->lay(items.Item("meat"), hero.x, hero.y);
+  assert(beast->bait(game) == nil, "it goes for meat that the hero stands on");
+  game->lay(items.Item("meat"), hero.x, hero.y + 1);
+  assert(beast->bait(game) != nil, "it leaves meat that it sees");
+}
+
+// Struck at its meat it turns on who did that, but after a while it goes back to it. Struck
+// when it has had some, it fights.
+fun testWhoIsStruckLeavesItsMeat() {
+  var [game, hero] = room();
+  var beast = scene.put(game, "cerberus", hero.x + 1, hero.y);
+  beast.maxHp = 1000;
+  beast.hp = 1000;
+  beast.regen = 0;
+  for at in rl.around(hero.x, hero.y, 9) { game.level.claimed->set(..at, 99); }
+  game->lay(items.Item("meat"), beast.x, beast.y);
+  scene.rests(game, 2);
+  assert(beast->mind() == "eating" and hero.hp == 1000, "it is %(beast->mind())");
+  beast->struck(game, hero);
+  scene.rests(game, 3);
+  assert(beast->mind() == "hunting" and hero.hp < 1000, "it is %(beast->mind())");
+  scene.rests(game, 20);
+  assert(beast.fed and beast->mind() == "calm", "it is %(beast->mind())");
+  beast->struck(game, hero);
+  assert(beast->hostile() and beast->mind() == "hunting", "it is %(beast->mind())");
+}
+
+// It lays a trap between itself and the hero, never comes near, and steps on none that was
+// laid: nor does any goblin.
+fun testATrapperLaysTraps() {
+  var [game, hero] = room();
+  var trapper = scene.put(game, "trapper", hero.x + 6, hero.y);
+  trapper->spot(game, hero);
+  var nearest = 99;
+  for i in range(60) {
+    scene.rests(game, 1);
+    nearest = math.min(nearest, apart(trapper, hero));
+  }
+  var traps = game.level.tiles->cells(level.TRAP);
+  assert(#traps > 0 and nearest >= 4, "%(#traps) traps, %(nearest) steps away");
+  assert(hero.hp == 1000, "it struck the hero");
+  var near = scene.put(game, "trapper", hero.x - 2, hero.y);
+  near->spot(game, hero);
+  scene.rests(game, 20);
+  assert(apart(near, hero) == near.breed.keeps, "it stays %(apart(near, hero)) steps from the hero");
+  for [x, y] in traps {
+    for key in ["goblin", "trapper", "archer"] {
+      var one = scene.put(game, key, x + 1, y);
+      assert(not game.level->enters(one, x, y), "a %(key) steps on it");
+      one.hp = 0;
+    }
+    var rat = scene.put(game, "rat", x + 1, y);
+    assert(game.level->enters(rat, x, y), "a rat does not step on it");
+    rat.hp = 0;
+  }
+}
+
+// Whoever steps on one is hurt and held for a while, and it is gone.
+fun testATrapHoldsOne() {
+  var [game, hero] = room();
+  var map = game.level;
+  var trapper = scene.put(game, "trapper", hero.x + 6, hero.y);
+  trapper->spot(game, hero);
+  for i in range(20) if #map.tiles->cells(level.TRAP) == 0 { scene.rests(game, 1); }
+  var [x, y] = map.tiles->cells(level.TRAP)[0];
+  trapper.hp = 0;
+  [hero.x, hero.y] = [x - 1, y];
+  game->look();
+  hero.hp = 1000;
+  scene.walks(game, 1, 0);
+  assert(995 <= hero.hp <= 998 and hero->under("caught"), "life %(hero.hp), caught %(hero->under("caught"))");
+  assert(map->tile(x, y) == level.FLOOR and map->mark(x, y) == level.DECOR.jaws, "it is still there");
+  scene.rests(game, rules.turns.jaws);
+  assert(not hero->under("caught"), "it holds on");
+  scene.walks(game, 1, 0);
+}
+
+// A hero who knows how lays one too. A goblin goes round it, and into it where there is no
+// other way.
+fun testTheHeroLaysOne() {
+  var [game, hero] = room();
+  hero.moves->push("trap");
+  hero.slots->push("trap");
+  for x in range(hero.x + 1, hero.x + 9) {
+    for y in [hero.y - 1, hero.y + 1] { game.level->setTile(x, y, level.WALL); }
+  }
+  var goblin = scene.put(game, "goblin", hero.x + 5, hero.y);
+  goblin->spot(game, hero);
+  game->look();
+  var lays = fun() { moves.Make("trap", goblin.x, goblin.y)->perform(game, hero).ok };
+  var arrow = items.Item("arrows");
+  game->lay(arrow, hero.x + 1, hero.y);
+  assert(not lays(), "it lays a trap on a thing");
+  game->lift(arrow);
+  game.level->setTile(hero.x + 1, hero.y, level.GRASS);
+  assert(not lays(), "it lays a trap in grass");
+  game.level->setTile(hero.x + 1, hero.y, level.FLOOR);
+  assert(lays(), "it may not lay a trap");
+  assert(game.level->tile(hero.x + 1, hero.y) == level.TRAP, "there is no trap");
+  scene.rests(game, 8);
+  assert(goblin->under("caught") and game.level->mark(hero.x + 1, hero.y) == level.DECOR.jaws, "the goblin is not caught");
+}
+
+// A scholar, with a thing of his on the floor a few steps away, where a torch shines.
+fun study() {
+  var [game, hero] = room();
+  for at in rl.around(hero.x, hero.y, 3) { game.level.claimed->set(..at, 99); }
+  var scholar = scene.put(game, "scholar", hero.x + 2, hero.y);
+  var book = items.Item("negation");
+  game->lay(book, hero.x + 3, hero.y + 3);
+  game.level->shine(book.x, book.y, level.TILES[level.TORCH]);
+  game->look();
+  return [game, hero, scholar, book];
+}
+
+// He lets everyone be, however near, until someone takes what is his; then he calls lightning
+// down, and is content again when he has lost sight of the thief.
+fun testAScholarMindsHisBooks() {
+  var [game, hero, scholar, book] = study();
+  [hero.x, hero.y] = [book.x, book.y];
+  game->look();
+  scene.rests(game, 10);
+  assert(scholar->mind() == "calm" and hero.hp == 1000, "he is %(scholar->mind()), life %(hero.hp)");
+  game->pickUp(hero, true);
+  assert(book in game.items, "an autopilot takes it in passing");
+  game->pickUp(hero, false);
+  assert(scholar->stalks(), "he lets a thief be");
+  [hero.x, hero.y] = [scholar.x - 5, scholar.y];
+  game->look();
+  scene.rests(game, 6);
+  assert((game.tally["makes/scholar/storm"] or 0) >= 2 and hero.hp < 1000, "%(game.tally["makes/scholar/storm"]) strokes, life %(hero.hp)");
+}
+
+// A goblin takes them too, and fares no better.
+fun testAScholarMindsGoblinsToo() {
+  var [game, hero, scholar, book] = study();
+  // (The hero is behind a wall meanwhile.)
+  for y in range(hero.y - 9, hero.y + 10) { game.level->setTile(hero.x - 4, y, level.WALL); }
+  [hero.x, hero.y] = [hero.x - 8, hero.y];
+  var goblin = scene.put(game, "goblin", book.x + 3, book.y);
+  goblin.maxHp = 1000;
+  goblin.hp = 1000;
+  for i in range(12) { scene.rests(game, 1); }
+  assert(book not in game.items, "it leaves the scroll");
+  assert(goblin.hp < 1000 and (game.tally["makes/scholar/storm"] or 0) > 0, "he lets it be");
+  assert(not scholar->stalks(), "he is after the hero");
+}
+
+// The pilot throws a piece to one whose blows are worth more than what it heals, and goes by
+// it from then on; to a rat it throws none. The last piece it keeps till it is badly hurt.
+fun testThePilotFeedsBeasts() {
+  for key in ["cerberus", "bear", "rat"] {
+    var [game, hero] = room();
+    [hero.maxHp, hero.hp] = [60, 45];
+    game->give(hero, items.Item("meat"));
+    for at in rl.around(hero.x, hero.y, 9) { game.level.claimed->set(..at, 99); }
+    var beast = scene.put(game, key, hero.x + 5, hero.y);
+    beast->spot(game, hero);
+    game->look();
+    scene.played(game, 3);
+    var meat = hero.backpack->first(fun(item) { item.key == "meat" });
+    if key == "rat" { assert(meat != nil, "it feeds a rat, or eats the last piece"); } else {
+      assert(meat == nil, "it keeps the meat from the %(key)");
+      scene.played(game, 20);
+      assert(beast.fed and beast->alive() and hero.hp > 20, "the %(key) is %(beast->mind()), life %(hero.hp)");
+    }
+  }
+}
+
+// Of several pieces it eats all but the last, and that one when it is badly hurt.
+fun testThePilotKeepsAPiece() {
+  var [game, hero] = room();
+  [hero.maxHp, hero.hp] = [60, 45];
+  var meat = items.Item("meat");
+  meat.count = 2;
+  game->give(hero, meat);
+  scene.played(game, 3);
+  assert(meat.count == 1, "it has %(meat.count) pieces left of two");
+  hero.hp = 10;
+  scene.played(game, 3);
+  assert(hero.backpack->first(fun(item) { item.key == "meat" }) == nil and hero.hp > 10, "it keeps the last piece, life %(hero.hp)");
+}

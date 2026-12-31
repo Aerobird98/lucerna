@@ -191,7 +191,8 @@ def MARKS = [
   ("*") = [tile = level.FLOOR, heart = true],
   ("$") = [tile = level.FLOOR, hoard = true],
   ("c") = [tile = level.FLOOR, decor = "gold"],
-  ("D") = [tile = level.FLOOR, decor = "gold", den = true]
+  ("D") = [tile = level.FLOOR, decor = "gold", den = true],
+  ("C") = [tile = level.FLOOR, decor = "bones", den = true]
 ];
 
 // The styles of a level's quarters, each another one: of a branch only its own, and where
@@ -281,7 +282,8 @@ fun lairs(map) { for room in map.rooms if room.heart != nil { room } }
 // middle of the room farthest from it. Where a side branch opens, the way
 // into it is in the middle of a room of its style (of any, should there be none
 // such), neither of those two. A lair is none of these, and on no way to them: the
-// hero starts where one gets to most rooms without it.
+// hero starts where one gets to most rooms without it, if it can among those farther off,
+// and where there is none such, in the farthest.
 fun join(map, dice) {
   var rooms = for room in map.rooms if room.heart == nil { room };
   if map.stop.opens != nil {
@@ -293,9 +295,15 @@ fun join(map, dice) {
     rooms = for room in rooms if room != mouth { room };
   }
   var cost = map.cost;
-  for lair in lairs(map) { cost = level.priced(cost, map->floorOf(lair), 0); }
   var middles = for room in rooms { level.middle(room) };
-  for start in dice->shuffle(middles) {
+  var starts = dice->shuffle(middles);
+  for lair in lairs(map) {
+    cost = level.priced(cost, map->floorOf(lair), 0);
+    var off = rl.dijkstra(map.cost, [lair.heart]);
+    var far = starts->sort(fun(one, other) { off->get(..one) > off->get(..other) });
+    starts = dice->shuffle(far[:#far \ 2]) .. far[#far \ 2:] .. far[:1];
+  }
+  for start in starts {
     map.start = start;
     var away = rl.dijkstra(cost, [start]);
     var reached = for at in middles if away->get(..at) != math.inf { at };

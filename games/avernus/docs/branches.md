@@ -12,8 +12,18 @@ Each of its levels has a candle, and the second one stands in a treasure, in a l
 That is three things on altars, and as one is taken, the others are shut in.
 Halls keep weapons and armour, a ruin potions, a crypt scrolls, and a cave something of everything.
 
-Who keeps the treasure never leaves its lair, and no one has to fight it.
-In halls that is a pack asleep, in all others one big beast.
+One big beast keeps the treasure and never leaves its lair, and no one has to fight it.
+
+## The halls
+
+- A **goblin trapper** is with the archers.
+  It keeps its distance and lays iron traps, which hold whoever steps there, and goblins shoot over them.
+  No goblin steps on one that another laid, but every other creature may.
+- A **storm scholar** reads in his study among his scrolls, and lets everyone be who leaves those alone.
+  A thief, be it the hero or a goblin, he answers with lightning, but he does not leave the room.
+- **Cerberus** sits before the door of the treasure and never sleeps.
+  When it sees the hero, its bark wakes everyone near.
+  A piece of meat makes peace with it for good, and the goblin cook on each of these levels has one.
 
 ## The ruin
 

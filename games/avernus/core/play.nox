@@ -43,7 +43,7 @@ def DEPTHS = rules.levels.depths;
 def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or armour is known.
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.296.3";                    // A game saved by another version is not
+def VERSION = "0.297.0";                    // A game saved by another version is not
 // played again, as the same actions may not do
 // the same there: it goes on from its last copy
 // (saver.carried).
@@ -75,7 +75,8 @@ fun holds(item) { item.kind.category == "potion" and (item.kind.gas != nil or it
 // go by (`goesBy`: the tiles, or those of them alone that one walks on).
 fun gait(map, actor) {
   var stays = if map->stays(actor) { if actor.breed.stays == "lair" { map.claimed->get(..actor.den) } else { actor.breed.key } };
-  return "%(actor->way()) %(actor.breed.barred) %(actor.breed.lives) %(actor.breed.flames) %(stays)";
+  var hands = #map.laid > 0 and actor.breed.carries;
+  return "%(actor->way()) %(actor.breed.barred) %(actor.breed.lives) %(actor.breed.flames) %(stays) %(hands)";
 }
 fun goesBy(map, actor, tiles) { "%(tiles) %(if actor.breed.flames == "wards" { map.flared })" }
 
@@ -468,10 +469,10 @@ class Game {
     if item == nil { return; }
     var name = item->named(self.lore);
     // What was put where it lies is taken by a step of one's own, never in passing by an
-    // autopilot or a monster.
+    // autopilot; and by a monster, if it is no altar's.
     var placed = self->placed(item.x, item.y);
     var owner = self->owner(item.x, item.y);
-    if careful and placed != nil {
+    if careful and placed != nil and (placed == "altar" or actor->heroic()) {
       if actor == self.hero { self->mention("message.pickUp.%(placed)", [= name, owner = if owner != nil { owner->named() }]); }
       return;
     }
@@ -515,7 +516,7 @@ class Game {
   fun owner(self, x, y) {
     var claimed = self.level.claimed;
     var own = claimed->get(x, y);
-    return if own != 0 { self.monsters->first(fun(one) { one.breed.hoards and one->alive() and claimed->get(..one.den) == own }) };
+    return if own != 0 { self.monsters->first(fun(one) { one.breed.hoards and not one.fed and one->alive() and claimed->get(..one.den) == own }) };
   }
 
   // One thing of a vault taken: cages shut over the others.
@@ -648,7 +649,7 @@ class Game {
     if actor != self.hero { self->alert(x, y); }
     for monster in self.monsters if monster != actor and monster->alive() and rl.steps(x, y, monster.x, monster.y) <= reach {
       if monster.asleep { monster->wake(self, actor); }
-      if whom != nil and monster.breed.neutral == nil { monster->spot(self, whom); }
+      if whom != nil and monster->peace() == nil { monster->spot(self, whom); }
     }
   }
 
@@ -873,7 +874,7 @@ class Game {
 
   // Whether two are of one side: the heroes, those that are neutral and all
   // other monsters.
-  fun fellows(self, one, other) { one->heroic() == other->heroic() and (one.breed.neutral == nil) == (other.breed.neutral == nil) }
+  fun fellows(self, one, other) { one->heroic() == other->heroic() and (one->peace() == nil) == (other->peace() == nil) }
 
   // Whether two are against each other: the heroes and the monsters, but for
   // those that are neutral (Monster.hostile), and of two monsters whom one is
@@ -894,7 +895,7 @@ class Game {
   // The nearest hero that lives, or nil; and whom a monster is against: who it
   // is after, or else, unless it is neutral, that hero.
   fun nearest(self, monster) { level.closest(monster, self.heroes, math.inf, fun(hero) { hero->alive() }) }
-  fun foe(self, monster) { monster.prey or (if monster.breed.neutral == nil { self->nearest(monster) }) }
+  fun foe(self, monster) { monster.prey or (if monster->peace() == nil { self->nearest(monster) }) }
 
   // Ends every condition of an actor.
   fun negate(self, victim) {

@@ -3,6 +3,7 @@
 # thick bare tail held up.
 import math
 
+from beast import meal
 from kit import Body, colour, h, patched, standing
 
 # lift, stretch (body longer and lower), head (dx, dz), fore feet dx, hind feet dx, the tail's wave in quarters of a turn
@@ -20,6 +21,19 @@ BITE = (
     (1, 1, (3, 1), 2, -1, 2),
     (0, 1, (3, 0), 2, -2, 3),
     (0, 0, (1, 0), 0, 0, 0),
+)
+
+
+# It gnaws, quick and small, tugs once, and looks up.
+EATS = meal(
+    (0, 0, (1, -1), 1, 0, 0, (0, 0, 0)),
+    (0, 0, (1, 0), 1, 0, 0.5, (0, 0, 0)),
+    (0, 0, (1, -1), 1, 0, 1, (0, 0, 0)),
+    (0, 1, (1, 0), 1, -1, 1.5, (-1, 0, 0)),
+    (0, 0, (1, -1), 1, 0, 2, (0, 0, 0)),
+    (0, 0, (1, 0), 1, 0, 2.5, (0, 0, 0)),
+    (0, 0, (1, -1), 1, 0, 3, (0, 0, 0)),
+    (1, 0, (0, 1), 1, 0, 3.5, (0, 0, 0)),
 )
 
 

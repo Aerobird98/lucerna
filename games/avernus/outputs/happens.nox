@@ -13,9 +13,15 @@ import outputs.wounds;
 import rl;
 
 def PACE = rules.pace;
-def OVER = 2;     // So many voxels over a head a sign stands,
-def FACE = -2;    // and so high the face of the water is.
-def BLOWN = 0.4;  // Seconds a jet of flame is blown for.
+def OVER = 2;   // So many voxels over a head a sign stands,
+def FACE = -2;  // and so high the face of the water is.
+// The bolts that go in one body, each with its name among the models (forms.stream) and how it
+// goes (passing.streams). (Whoever blows a flame draws back for a pose.)
+def STROKE = [wait = 0, blown = 0.25, beyond = 0, tick = forms.stroke];
+def STREAMS = [
+  flames = ["jet", [wait = moments.POSE, blown = 0.4, beyond = 1.75, tick = forms.jet]],
+  lightning = ["stroke-lightning", STROKE], jolt = ["stroke-jolt", STROKE]
+];
 
 fun seen(world, x, y) { world->layer("seen")->get(x, y) == 1 }
 
@@ -58,9 +64,10 @@ def HAPPENS = [
     var from = about.from;
     var to = about.path[-1];
     var takes = PACE.flight * #about.path;
-    if about.bolt == "flames" {
-      // (Whoever blows it draws back for a pose.)
-      passing.streams(forms.jet(to[0] - from[0], to[1] - from[1]), from, about.path, takes, BLOWN, moments.POSE);
+    var stream = STREAMS[about.bolt];
+    if stream != nil {
+      var [name, how] = stream;
+      passing.streams(forms.stream(name, to[0] - from[0], to[1] - from[1]), from, about.path, takes, how);
       return;
     }
     var what = about.item or [key = about.bolt];
@@ -132,7 +139,7 @@ def HAPPENS = [
     }
   },
   makes = of(fun(world, about, who) { poses.makes(who, about.move); }),
-  howl = CRIES, roar = CRIES, screams = CRIES,
+  howl = CRIES, bay = CRIES, roar = CRIES, screams = CRIES,
   alarm = fun(world, about) { ring(world, "alarm", about.x, about.y); }
 ];
 
@@ -143,4 +150,4 @@ fun happens(world, name, about) {
   return true;
 }
 
-return [= happens, comes, HAPPENS];
+return [= happens, comes, HAPPENS, STREAMS];

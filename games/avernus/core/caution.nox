@@ -83,11 +83,11 @@ fun harms(map, actor, turns = 0) {
   return found;
 }
 
-// The ground of those that let the hero be while it keeps off (`neutral` of
-// monsters.BREEDS), as lists of [x, y]: around where the hero saw each last.
+// The ground of those that let the hero be while it keeps off (stats.Actor.peace), as
+// lists of [x, y]: around where the hero saw each last.
 fun grounds(game) {
   for one in game.monsters if one->alive() and not one->hostile() and not one->shies() and one.seenAt != nil {
-    rl.around(..one.seenAt, one.breed.neutral)
+    rl.around(..one.seenAt, one->peace())
   }
 }
 // Whether the hero is on it.

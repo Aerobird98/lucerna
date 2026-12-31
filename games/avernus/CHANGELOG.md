@@ -4,6 +4,20 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.297.0 (2026-12-31)
+
+- Cerberus now keeps the treasure at the end of a side branch in the halls: it sits before the door, never sleeps, and its bark wakes everyone near.
+- Meat thrown to a rat, jackal, lynx, boar, bear or Cerberus makes peace: it eats, and then lets you be for good.
+- The halls of a side branch have a goblin trapper, which keeps its distance and lays iron traps between you and the goblins that shoot.
+- An iron trap wounds and holds whoever steps on it, and you can learn to lay one too.
+- A storm scholar reads there among his scrolls: he lets everyone be, but calls lightning down on whoever takes one, goblins too.
+- Goblins now take what lies in the den of a bear as well, and it goes after them for it.
+- At the way into the halls a sign tells who waits at their end.
+- You now always come to the last level of a side branch far from the lair of its big monster.
+- In the voxel view every lightning is now one stroke that forks, from whoever lets it loose to whom it strikes.
+- A new hint tells what meat is good for, and two new sounds are heard and told in words: barking, and the click of a trap being laid.
+- The pilot throws meat to a beast that is worth it, and keeps its last piece until it is badly hurt.
+
 ## 0.296.3 (2026-12-31)
 
 - The deeper you are, the more monsters of a kind now come together: on the last levels two goblins or two trolls wait where one did.

@@ -608,6 +608,17 @@ fun swap(auto, game, cost) {
   return if better != nil { moves.Slot(better) };
 }
 
+// Meat for one that is after it and would have that (Monster.bait), if a blow of that one
+// may take more than the piece heals.
+fun feed(auto, game, cost) {
+  var hero = game.hero;
+  var meat = hero.backpack->first(fun(item) { item.key == "meat" });
+  if meat == nil { return nil; }
+  var wants = fun(one) { one.breed.eats and not one.fed and one.meal == 0 and one->bait(game) == nil and one.breed.damage[1] > rules.items.meat.heal };
+  var beast = foes(auto, game, cost)->first(fun(one) { wants(one) and game->clearShot(hero, one.x, one.y) });
+  return if beast != nil { actions.Throw(meat, beast.x, beast.y) };
+}
+
 // Badly hurt or frightened, or from one whose own it has taken, it gets away with what
 // it has for that, or runs, unless one of them is faster.
 fun flee(auto, game, cost) {
@@ -833,6 +844,7 @@ def BEHAVIOURS = [
   "swimming ashore" = swim,
   "changing its moves" = swap,
   "leaving the gas or the fire" = leave,
+  "feeding a beast" = feed,
   "fleeing" = flee,
   "fighting" = fight,
   "going for bloodwort" = heal,

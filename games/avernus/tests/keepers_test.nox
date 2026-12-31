@@ -15,7 +15,7 @@ import rl;
 import tests.scene;
 
 // The end of a side branch from a level it may open on, and who keeps it.
-def FROM = [ruin = 3, crypt = 5, cave = 3];
+def FROM = [ruin = 3, crypt = 5, cave = 3, halls = 5];
 fun end(style, seed, step = 2) {
   var game = play.unwatched(seed, [depth = FROM[style], branch = style, step = step]);
   return [game, game.monsters->first(fun(one) { one.breed.key == machines.KEEPERS[style] })];
@@ -39,7 +39,7 @@ fun gazes(game, beast) { (game.tally["makes/basilisk/gaze"] or 0) }
 
 // At the end of every branch that has a keeper lies a lair with the candle in its heart, the
 // treasure and the keeper in it. The way down never leads through it, nor does one come to be
-// there, and the way in is no secret.
+// there or anywhere near, and the way in is no secret.
 fun testALairIsAtTheEnd() {
   for style, keeper in machines.KEEPERS {
     for seed in range(8) {
@@ -55,6 +55,7 @@ fun testALairIsAtTheEnd() {
       assert(rl.path(shut, ..map.start, ..map.stairs) != nil, "%(style) %(seed): the way down leads through the lair");
       var known = rl.dijkstra(map->overt(), [map.start]);
       for one in [beast] .. things { assert(known->get(one.x, one.y) != math.inf, "%(style) %(seed): %([one.x, one.y]) is hidden"); }
+      assert(known->get(..lairs[0].heart) > 30, "%(style) %(seed): it is %(known->get(..lairs[0].heart)) steps from where one comes in");
     }
     var [before, early] = end(style, 1, 1);
     assert(before.level.rooms->first(fun(room) { room.heart != nil }) == nil and early == nil, "%(style): it is there a level too early");
@@ -62,7 +63,7 @@ fun testALairIsAtTheEnd() {
 }
 
 // One goes about its lair, and out of it never, whoever stands before the door; one that
-// sleeps there stays where it lies.
+// guards a place there keeps to that.
 fun testNoneLeavesItsLair() {
   for style, keeper in machines.KEEPERS {
     var [game, beast] = end(style, 2);
@@ -77,7 +78,7 @@ fun testNoneLeavesItsLair() {
       places["%([beast.x, beast.y])"] = true;
       assert(map.claimed->get(beast.x, beast.y) == lair and beast.asleep == sleeps, "the %(keeper) is out at %([beast.x, beast.y])");
     }
-    assert(if sleeps { #places == 1 } else { #places > 20 }, "the %(keeper) stands about: %(#places) places");
+    assert(if beast.breed.guards { #places == 1 } else { #places > 20 }, "the %(keeper) was at %(#places) places");
     // Just outside, in its sight, it lets one be; inside not, or not who takes what is its own.
     var [other, hero, one] = face(5, keeper);
     for at in rl.around(hero.x, hero.y, 2) { other.level.claimed->set(..at, 0); }
@@ -176,15 +177,13 @@ fun testTheCandleKeepsTheVampireOff() {
   }
 }
 
-// Who goes to the way into a branch finds a sign there of who waits at its end; no one yet
-// keeps that of the halls.
+// Who goes to the way into a branch finds a sign there of who waits at its end.
 fun testASignIsAtTheWayIn() {
-  for style, keeper in [ruin = "basilisk", crypt = "vampire", halls = nil] {
+  for style, keeper in machines.KEEPERS {
     var game = play.unwatched(1, [depth = 5, branch = style]);
-    assert(machines.KEEPERS[style] == keeper, "%(machines.KEEPERS[style]) keeps the %(style)");
     game->shift(game.hero, ..game.level.branch);
     var signs = for said in scene.said(game) if said->find(".sign") != nil { said };
-    assert(same(signs, if keeper != nil { ["monster.%(keeper).sign"] } else { [] }), "%(style): %(signs)");
+    assert(same(signs, ["monster.%(keeper).sign"]), "%(style): %(signs)");
   }
 }
 

@@ -41,7 +41,7 @@ EFFECTS = {
 }
 KINDS = {
     "miss": "throw", "shatter": "break", "explode": "explosion", "splash": "water", "squelch": "water", "rustle": "throw", "scratch": "break", "hiss": "door", "knock": "door", "shoot": "throw", "zap": "magic", "heart": "hurt",
-    "unlock": "pickup", "notice": "alarm", "howl": "alarm", "scream": "alarm", "caw": "alarm", "roar": "kill", "stairs": "fall", "drink": "heal", "eat": "break", "read": "magic",
+    "unlock": "pickup", "notice": "alarm", "howl": "alarm", "scream": "alarm", "caw": "alarm", "roar": "kill", "bay": "kill", "snare": "trap", "stairs": "fall", "drink": "heal", "eat": "break", "read": "magic",
     "pod": "water", "found": "pickup", "life": "heal", "learn": "reward", "deed": "reward", "win": "reward",
 }  # fmt: skip
 # And a tune of a kind: seconds, notes that begin a second, those of the melody, those of the bass, and tension: how much of the

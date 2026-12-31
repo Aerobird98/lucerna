@@ -8,7 +8,7 @@
 - **Beasts** that are no one's enemy: bears in caves, boars in mud, vipers in tall grass, crayfish on shores, spiders in cobwebs.
   They keep to their place, and let everyone be who neither wakes them nor comes too near.
   Whoever does has them for an enemy, a monster as well as the hero.
-  A bear minds only who strikes it or takes what lies in its den.
+  A bear minds only who strikes it or takes what lies in its den, and goblins do take that.
 - **Fish** in deep water and **crows** in a ruin, which harm no one and flee from everyone, seen by the hero or not.
   Crows cry as they fly up, so all about there know that someone comes.
 - **Items** that are not known until tried: potions, scrolls, rings, staffs and wands.
@@ -18,6 +18,7 @@
   A potion of life, found on every second level, raises the hero's health for good.
 - **Bloodwort**, whose pods heal whoever bursts one underfoot and those beside it, and grow again.
 - **Meat** that monsters of flesh may leave, eaten to close wounds; there is no hunger.
+  Rats, jackals, lynxes, boars, bears and Cerberus go for a piece they see, and mind no one once they had it.
 - **Moves**, which the hero learns by seeing monsters make them.
   Two are kept ready, and only those can be made; some work by themselves when a blow lands.
 - **Nothing stuck in its place**: a thing in use that is thrown or put down comes off first, and arrows used again leave the quiver.
@@ -32,8 +33,8 @@
 - **Mud** in caves and ruins, which slows whoever wades in it.
   Whoever it covers leaves no scent and does not burn, until it dries or water washes it off.
   Fire dries it where it touches it, and by and by at the rim it burns beside: cracked floor is left, which slows no one.
-- **What holds**: a cobweb and a crayfish's claw let one strike, but not step away.
-  The web lets go after a few turns, the claw when a blow lands on the crayfish.
+- **What holds**: a cobweb, an iron trap and a crayfish's claw let one strike, but not step away.
+  The web and the trap let go after a few turns, the claw when a blow lands on the crayfish.
   A spider feels its webs tear and comes for whoever is caught there.
 - **Light and dark**: torches, the hero's lamp, dark rooms, and monsters that see farther in the dark than the hero does.
   Shades, and whoever came back from the dead, do not step into the light of a flame: a torch's, a candle's or a fire's.
