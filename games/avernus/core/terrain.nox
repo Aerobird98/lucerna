@@ -140,7 +140,6 @@ fun trip(game, actor, key, how) {
     game->told(actor, "message.trap.fire.%(how)");
   } else if trap.bites != nil {
     lift(game, x, y);
-    game.level->setMark(x, y, "jaws");
     game->told(actor, "message.trap.jaws");
     actor->hurt(game, game.dice->int(..trap.bites), trap);
     if actor->alive() { game->afflict(actor, "caught", rules.turns.jaws); }

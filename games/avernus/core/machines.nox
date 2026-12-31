@@ -23,11 +23,11 @@ import core.route;
 // - A feature is a tile, a pack of monsters or an item, and where in the
 //   site it goes (PLACES): "any" free cell, the one "far"thest from the
 //   hero's start, a "patch" or a "trail" of cells, a "wall" that faces the
-//   site or the "face" of one, a "corner" of it, the "open", the "heart" of a lair, the
-//   "den" in it or the places drawn for its "hoard", "about" what was put there before
-//   it, within its `reach`, or in the "rock" beside its gate. A pack with none lies
-//   anywhere on it. A tile that shines lights the site, and a chest may have a trap
-//   (`rigged`, the chance of one).
+//   site, a "corner" of it, the "open", the "heart" of a lair, the "den" in it or the
+//   places drawn for its "hoard", "about" what was put there before it, within its
+//   `reach`, or in the "rock" beside its gate. A pack with none lies anywhere on it. A
+//   tile that shines lights the site, and a chest may have a trap (`rigged`, the chance
+//   of one).
 // - A blueprint may belong to a style of architect.STYLES, or be likelier
 //   in one: its `styles` has the chance that a site is taken for it, by
 //   the style the site is built in, and none where that is left out. One
@@ -163,12 +163,9 @@ def BLUEPRINTS = [
     name = "bear's den", styles = [cave = 1], depth = [monsters.BREEDS.bear.depth, 99], site = "room", size = [30, 120], aside = true, claims = true,
     count = fun(map, sites) { 0.5 },
     features = [
-      [mark = "claws", where = "face"],
-      [mark = "claws", where = "face"],
       [mark = "bones", where = "spread", count = 4],
-      [mark = "bed", where = "spread", count = 2],
       [item = true, where = "far", count = 2],
-      [pack = true, breed = "bear", asleep = true, mark = "bed", where = "far", count = 9]
+      [pack = true, breed = "bear", asleep = true, where = "far", count = 9]
     ]
   ],
   // A chamber of a cave full of bats, asleep: one goes through quietly, if
@@ -277,23 +274,14 @@ fun nooks(what) {
   }
 }
 
-// A wall cell on one of these `sides` of a cell of the site: its light shines
-// from there, so it lights the room and not what is behind the wall. It may
-// have to look on open ground at that side `alone`.
-fun walls(sides, alone = false) {
-  fun(plan, site, feature) {
-    var open = fun(x, y) { not level.solid(plan.map->tile(x, y)) };
-    var spots = [];
-    for [cx, cy] in site.cells if open(cx, cy) {
-      for [dx, dy] in sides {
-        var x = cx + dx;
-        var y = cy + dy;
-        if plan.map->tile(x, y) != level.WALL or plan.map->mark(x, y) != nil or (alone and #(for at in level.sides(x, y) if open(..at) { at }) > 1) { continue; }
-        spots->push([x, y, cx, cy]);
-      }
-    }
-    return if #spots == 0 { [] } else { [plan.dice->pick(spots)] };
+// A wall cell beside a cell of the site: its light shines from there, so it
+// lights the room and not what is behind the wall.
+fun walls(plan, site, feature) {
+  var spots = [];
+  for at in site.cells if not level.solid(plan.map->tile(..at)) {
+    for side in level.sides(..at) if plan.map->tile(..side) == level.WALL and plan.map->mark(..side) == nil { spots->push(side .. at); }
   }
+  return if #spots == 0 { [] } else { [plan.dice->pick(spots)] };
 }
 
 // The bare floor of a site.
@@ -371,10 +359,7 @@ def PLACES = [
     }
     return spots;
   },
-  wall = walls(level.SIDES),
-  // One that looks on open ground at one side alone, and that is its east or
-  // its south: of those every view shows the face.
-  face = walls([[-1, 0], [0, -1]], true)
+  wall = walls
 ];
 
 // The sites of a kind on the level: each is [cells, style, room, gate], the
@@ -461,7 +446,6 @@ fun place(plan, site, feature, machine) {
     var breed = monsters.BREEDS[if named { feature.breed } else { plan.dice->weighted(monsters.kinds(map.depth, map.mood, site.style)) }];
     var cells = if feature.where == nil { site.cells } else { PLACES[feature.where](plan, site, feature) };
     var pack = monsters.spawn(game, breed, cells, feature.asleep == true, feature.size or if not named { monsters.band(breed, map.depth) });
-    for one in pack if feature.mark != nil { map->setMark(one.x, one.y, feature.mark); }
     if feature.keeper {
       if #pack == 0 { return false; }
       game->give(pack[0], held(plan));

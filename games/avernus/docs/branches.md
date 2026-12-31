@@ -49,7 +49,7 @@ One big beast keeps the treasure and never leaves its lair, and no one has to fi
 - A **knocker** lives in the rock of each level, a spirit that harms no one.
   It sits beside a hidden door, and when it hears the hero it leans out and knocks.
   Behind that door are a chest and one thing more.
-- The **dragon** keeps the treasure, asleep on its gold between lakes.
+- The **dragon** keeps the treasure, asleep between lakes.
   One may walk about it, for it minds only who takes something there or strikes it.
   It is slow, but its fire goes far, and it hunts until its lair is left behind.
   Whoever stands in water does not catch fire.

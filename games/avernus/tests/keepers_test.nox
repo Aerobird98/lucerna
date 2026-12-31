@@ -22,6 +22,11 @@ fun end(style, seed, step = 2) {
 }
 // The things on the altars of a lair, of which one may be had.
 fun treasure(game) { for item in game.items if item.vault != nil and game.level.machines[item.vault - 1].gate == nil { item } }
+// Nobody is left on the level but the hero and this one.
+fun alone(game, beast) {
+  for one in game.monsters if one != beast { one.hp = 0; }
+  game.monsters = [beast];
+}
 // The hero in a walled room, and one that keeps all of it so many steps off, after the hero.
 fun face(steps, keeper = "basilisk", reach = 8) {
   var game = scene.alone(reach, true);
@@ -157,8 +162,7 @@ fun testTheCandleKeepsTheVampireOff() {
     var hero = game.hero;
     hero.maxHp = 1000;
     hero.hp = 1000;
-    for one in game.monsters if one != beast { one.hp = 0; }
-    game.monsters = [beast];
+    alone(game, beast);
     var heart = map.tiles->cells(level.CANDLE)[0];
     [hero.x, hero.y] = [heart[0], heart[1] + 1];
     game->look();
@@ -187,17 +191,19 @@ fun testASignIsAtTheWayIn() {
   }
 }
 
-// The dragon sleeps on its gold while one walks about its lair, and wakes when one takes a
+// The dragon sleeps in its place while one walks about its lair, and wakes when one takes a
 // thing there; the others are caged then. It hunts that one, and once they are out of its
-// lair it goes back to its gold and sleeps on.
+// lair it goes back there and sleeps on.
 fun testTheDragonMindsWhatIsItsOwn() {
   for seed in range(4) {
     var [game, dragon] = end("cave", seed);
     var hero = game.hero;
     var map = game.level;
     var home = [dragon.x, dragon.y];
-    assert(map->mark(..home) == level.DECOR.gold and dragon.asleep, "%(seed): it does not sleep on its gold");
+    assert(dragon.asleep, "%(seed): it does not sleep");
     dragon.accuracy = 0;
+    // (The howl of a jackal would wake it.)
+    alone(game, dragon);
     hero.hp = 1000;
     hero.maxHp = 1000;
     var things = treasure(game);

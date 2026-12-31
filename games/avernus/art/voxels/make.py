@@ -254,8 +254,8 @@ def house(add, style):
         put(name, build, 0, {**all_round("wall"), "+x+y": "floor"})
     put("brink", lambda s: stone.brink(tiles.Tile(s), tiles.CTX))
     for (name, (many, open_)), low in itertools.product(FORMS.items() if style == "cave" else (), (False, True)):
-        for what in (lairs.claws, lairs.hole) if open_ and (many or low) else ():  # (Always in rock.)
-            put("%s%s-%s1" % ("low" * low, what.__name__, name), lambda s, w=what, low=low: w(s, low), 0, parted(open_, "floor", "wall"))
+        if open_ and (many or low):  # (Always in rock.)
+            put("%shole-%s1" % ("low" * low, name), lambda s, low=low: lairs.hole(s, low), 0, parted(open_, "floor", "wall"))
     for name in IN_WALLS:  # in a wall that runs along x, and is full at the back where nothing is known behind it
         put(name, tiles.TILES[name], 0, parted("+y-y" if name.endswith("passage") else "+y", "floor", "wall"))
     for cut, low in (("", False), ("low", True)):
@@ -324,8 +324,6 @@ def ground(add):
             if about != "all" and all(at[one[:2]] == at[one[2:]] == "more" for one in corners):
                 pools = {**at, **dict.fromkeys(corners, "pool")}
                 add("tiles/mud-%s-%s%d" % (name, about, i + 1), 1, lambda t, s=i, at=pools: built(tiles.TILES["mud"], s, at))
-    for hue, i in np.ndindex(len(PAVING["cave"]), 2):
-        add("tiles/bed%d-%d" % (hue + 1, i + 1), 1, lambda t, s=SEEDS[i], h=hue: built(lambda s: lairs.bed(s, h), s))
     for cut, low in (("", False), ("low", True)):
         add("tiles/%slocked" % cut, 1, lambda t, low=low: built(doors.BARRED(False, low)))
     for step, name in enumerate(grotto.BASINS):

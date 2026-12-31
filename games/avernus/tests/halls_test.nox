@@ -133,7 +133,7 @@ fun testATrapHoldsOne() {
   hero.hp = 1000;
   scene.walks(game, 1, 0);
   assert(995 <= hero.hp <= 998 and hero->under("caught"), "life %(hero.hp), caught %(hero->under("caught"))");
-  assert(map->tile(x, y) == level.FLOOR and map->mark(x, y) == level.DECOR.jaws, "it is still there");
+  assert(map->tile(x, y) == level.FLOOR and map->mark(x, y) == nil, "it is still there");
   scene.rests(game, rules.turns.jaws);
   assert(not hero->under("caught"), "it holds on");
   scene.walks(game, 1, 0);
@@ -162,7 +162,7 @@ fun testTheHeroLaysOne() {
   assert(lays(), "it may not lay a trap");
   assert(game.level->tile(hero.x + 1, hero.y) == level.TRAP, "there is no trap");
   scene.rests(game, 8);
-  assert(goblin->under("caught") and game.level->mark(hero.x + 1, hero.y) == level.DECOR.jaws, "the goblin is not caught");
+  assert(goblin->under("caught") and game.level->tile(hero.x + 1, hero.y) == level.FLOOR, "the goblin is not caught");
 }
 
 // A scholar, with a thing of his on the floor a few steps away, where a torch shines.

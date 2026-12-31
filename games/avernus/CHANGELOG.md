@@ -4,6 +4,12 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.297.1 (2026-12-31)
+
+- The dragon no longer sleeps on a heap of gold, for the sign of it looked like money to take, and there is none in Avernus.
+- An iron trap leaves nothing behind once it has snapped shut and let go.
+- The bear's bed and the claw marks about its den are gone, for they were only to be seen.
+
 ## 0.297.0 (2026-12-31)
 
 - Cerberus now keeps the treasure at the end of a side branch in the halls: it sits before the door, never sleeps, and its bark wakes everyone near.

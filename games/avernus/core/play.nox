@@ -43,7 +43,7 @@ def DEPTHS = rules.levels.depths;
 def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or armour is known.
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.297.0";                    // A game saved by another version is not
+def VERSION = "0.297.1";                    // A game saved by another version is not
 // played again, as the same actions may not do
 // the same there: it goes on from its last copy
 // (saver.carried).
@@ -418,8 +418,7 @@ class Game {
     actor.submerged = under;
     if under { return; }
     self->told(actor, "message.dive.%(cover.key).%(if gentle { "leans" } else { "up" })");
-    var map = self.level;
-    if cover.leaves != nil and not gentle and map->mark(actor.x, actor.y) == nil { map->setMark(actor.x, actor.y, cover.leaves); }
+    if cover.leaves != nil and not gentle { self.level->setMark(actor.x, actor.y, cover.leaves); }
   }
 
   // Says what an actor did, if the hero is there to see it: "You drink",

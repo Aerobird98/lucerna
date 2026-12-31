@@ -59,7 +59,7 @@ import voxel;
 //           for a splash, or from what falls into it as often as its model does
 //   grows   it bends in a gust, which crosses the level
 //   casts   it stands or lies there in the light: a lamp casts its shade
-def WALLS = ["wall", "secretDoor", "torch", "claws", "hole"];
+def WALLS = ["wall", "secretDoor", "torch", "hole"];
 // The styles that have light enough for what grows on a water and along it.
 def GREEN = ["halls", "ruin"];
 def HERB = [on = "sward", ways = 4, grows = true];
@@ -78,8 +78,6 @@ def TILES = [
   // (A torch stands in a niche of a wall, a door hangs in a doorway, the bricks
   // fell from it, and a sill lies between floors of two styles: see edge.)
   niche = [built = true], torch = [built = true, kin = "wall"], lowtorch = [built = true, atop = true], doorway = [built = true], passage = [built = true], lowdoorway = [built = true], lowpassage = [built = true], bricks = [built = true], sill = [built = true, kin = "sill"],
-  // (Of a big beast: what its claws did to the rock, and the bed it lies in.)
-  claws = [built = true, only = ["cave"], kin = "wall"], lowclaws = [built = true, only = ["cave"]], bed = [ground = true, runs = 6, many = 2, ways = 8],
   // (Where one that lives in the rock came out of it.)
   hole = [built = true, only = ["cave"], kin = "wall"], lowhole = [built = true, only = ["cave"]],
   // (Rocks that stand free: a dripstone in the dark, a boulder where grass has
@@ -94,8 +92,6 @@ def TILES = [
   // (The shallows of these, laid over them: beside.nox.)
   shore = BANK, shorecorner = BANK, shelf = BANK, shelfcorner = BANK,
   mud = [on = "floor", soft = 2, kin = "mud", joins = ["mud"], nooks = true, heaves = "clod", dries = "cracked", many = 4, ways = 8, rings = 0.65], clod = [many = 2, ways = 8], cracked = [joins = ["cracked", "mud"], nooks = true, many = 2, ways = 8],
-  // (What a dragon lies on: a heap as broad as its tiles.)
-  gold = [joins = ["gold"], nooks = true, firm = true, soft = 2, many = 2, ways = 8],
   puddle = [on = "floor", kin = "puddle", joins = ["puddle"], nooks = true, ways = 8, bears = [drop = 3]], drop = [atop = true, rings = 0.55],
   sward = [on = "floor", joins = ["sward"], nooks = true, runs = 3, many = 2, ways = 8, kin = "grass"], grass = [on = "sward", runs = 3, many = 5, ways = 2, kin = "grass", low = "lowgrass", grows = true, bears = [flowers = 8]], lowgrass = [on = "sward", runs = 3, many = 5, ways = 2, kin = "grass", grows = true], shrub = [on = "sward", ways = 4, kin = "grass", grows = true],
   tallGrass = [on = "sward", runs = 3, many = 5, ways = 2, kin = "grass", low = "trodden", grows = true], trodden = [on = "sward", runs = 3, many = 5, ways = 2, kin = "grass", grows = true],
@@ -107,7 +103,7 @@ def TILES = [
   chest = [casts = true, faces = "eye"], lockedChest = [casts = true, faces = "eye"], openChest = [casts = true, faces = "eye"], statue = [casts = true, many = 8, apart = 2, faces = "eye"],
   candle = [casts = true], litCandle = [casts = true],
   altar = [casts = true, firm = true], cage = [casts = true, firm = true, low = "lowcage", shuts = true], lowcage = [casts = true, firm = true],
-  web = [joins = WALLS, ways = 8], fungus = [many = 3, ways = 8], bones = [casts = true, many = 3, ways = 8], jaws = [casts = true, ways = 8], rubble = [casts = true, many = 3, ways = 8, low = "lowrubble"], lowrubble = [casts = true, firm = true, ways = 8], scorch = [joins = ["scorch", "sward"], nooks = true, many = 2, ways = 8],
+  web = [joins = WALLS, ways = 8], fungus = [many = 3, ways = 8], bones = [casts = true, many = 3, ways = 8], rubble = [casts = true, many = 3, ways = 8, low = "lowrubble"], lowrubble = [casts = true, firm = true, ways = 8], scorch = [joins = ["scorch", "sward"], nooks = true, many = 2, ways = 8],
   floatcap = [casts = true], puffball = [casts = true], glowcap = [casts = true], sleepcap = [casts = true],
   bloodwort = HERB, gillwort = HERB, hemlock = HERB, shadewort = HERB, nettle = HERB, swiftroot = HERB, leadroot = HERB,
   pods = SHED, gillpods = SHED, hempods = SHED, shadepods = SHED, nettlepods = SHED, swiftpods = SHED, leadpods = SHED,
