@@ -65,6 +65,13 @@ def WANTS = [
   }
 ];
 
+// Whether an actor has no use for a thing: arms or armour no better than its own, unless
+// they are made to be thrown.
+fun useless(actor, item) {
+  var wants = if item.kind.category in ["weapon", "armour"] and item.kind.thrown == nil { WANTS[item.kind.category] };
+  return wants != nil and not items.inUse(actor, item) and not wants(actor, item);
+}
+
 // What a sensible actor does with its backpack, if anything: it drinks a
 // potion it knows heals when badly hurt, takes up a better weapon or
 // armour, readies what it can shoot with and something to shoot, puts on
@@ -164,6 +171,6 @@ fun gamble(actor, danger, calm, dice) {
 }
 
 return [=
-  target, choose, prize, getaways, timely, booster,
+  target, choose, useless, prize, getaways, timely, booster,
   kindler, untried, harmful, missile, staff, gamble
 ];

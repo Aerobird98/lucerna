@@ -92,10 +92,10 @@ def LAST = 1000;
 // an item seen lying about that would not slow the hero down, and what is
 // shut that it can open (actions.does). What was put where it is (Game.placed)
 // is the player's to take, and so is all of a vault. But a curious hero that
-// gathers takes what lies on an altar or in someone's den by itself, last of all,
-// and a key first, for under anything else the floor may fall in; and of a vault
-// it takes the thing it would have (choices.prize), last of all as well if that
-// has an owner.
+// gathers leaves what it has no use for (choices.useless), and takes what lies on an
+// altar or in someone's den by itself, last of all, and a key first, for under anything
+// else the floor may fall in; and of a vault it takes the thing it would have
+// (choices.prize), last of all as well if that has an owner.
 // cost: what the walking costs (the level's knownCost, or wary's).
 // The pilot goes straight on where that is as short, and not to and fro.
 fun explore(pilot, game, gather, cost) {
@@ -105,7 +105,7 @@ fun explore(pilot, game, gather, cost) {
   var opened = [];
   var prizes = [];
   if gather {
-    for item in game.items if item.seen and not items.burdens(hero, item) {
+    for item in game.items if item.seen and not items.burdens(hero, item) and not (hero.curiosity > 0 and choices.useless(hero, item)) {
       if game->placed(item.x, item.y) == nil {
         goals->set(item.x, item.y, 0);
       } else if item.vault == nil and hero.curiosity > 0 and (item.kind.category != "key" or items.keyOf(hero) == nil) {
@@ -760,6 +760,16 @@ fun burn(auto, game, cost) {
   return nil;
 }
 
+// With a full pack, what it has no use for goes for what it sees that it has a use for.
+fun makeRoom(auto, game, cost) {
+  var hero = game.hero;
+  var better = game.items->first(fun(item) {
+    return item.seen and items.burdens(hero, item) and not choices.useless(hero, item) and game->placed(item.x, item.y) == nil;
+  });
+  var heaviest = if better != nil { (for item in items.loose(hero) if choices.useless(hero, item) { item })->most(items.weightOf) };
+  return if heaviest != nil { actions.Drop(heaviest) };
+}
+
 fun wander(auto, game, cost) { explore(auto, game, true, cost) }
 
 // Down: the curious by a side branch, where they know of one, for what there is to light
@@ -834,6 +844,7 @@ def BEHAVIOURS = [
   "answering a knock" = answer,
   "looking a room over" = lookOver,
   "burning a barricade" = burn,
+  "making room" = makeRoom,
   "exploring" = wander,
   "looking for what is hidden" = hunt,
   "going to the stairs" = descend,

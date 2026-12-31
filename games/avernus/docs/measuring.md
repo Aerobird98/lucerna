@@ -87,6 +87,7 @@ The `find` of a tile says so (`TILES` of `core/level.nox`).
 
 The pilot (`p`) plays: it fights, keeps out of gas and fire, rests well clear of them, gathers, uses the hero's things and goes down.
 It fights more than one enemy from a narrow place, if one is near, and lets those that run away run.
+It leaves arms and armour no better than its own, and drops its spare ones when the pack is too full for something useful.
 
 It lights the candle of a level first of all, for much else may take it down before that.
 So it tries what it does not know only once the candle burns, and leaves altars for last: there the floor may fall in.
