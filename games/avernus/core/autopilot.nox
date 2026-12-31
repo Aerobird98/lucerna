@@ -713,7 +713,7 @@ fun fight(auto, game, cost) {
 fun heal(auto, game, cost) {
   var hero = game.hero;
   if not unwell(auto, hero) { return nil; }
-  var pod = game.level->pod(hero.x, hero.y, game.level->knownWay(hero), true);
+  var pod = game.level->pod(hero.x, hero.y, cost, true);
   return if pod != nil and game->actorAt(..pod) == nil { stepTo(hero, ..pod) };
 }
 

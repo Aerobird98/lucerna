@@ -880,6 +880,31 @@ fun testOneInGasGetsWellClearOfIt() {
   }
 }
 
+// Hurt it goes for a pod that heals, but not into a cloud that the pod is in: not to and fro
+// at its edge.
+fun testAPodInACloudIsLeft() {
+  for foul in [false, true] {
+    var game = passage(30);
+    var hero = game.hero;
+    hero.x = 10;
+    hero.hp = 8;
+    var wort = level.TILES->keys()->first(fun(tile) { level.stalkOf(tile) != nil and level.stalkOf(tile).heal != nil });
+    game.level->setTile(16, 5, wort);
+    game.level->setTile(15, 5, level.stalkOf(wort).pod);
+    game.level.worts = [[16, 5, 0]];
+    for x in range(5, 35) { game.level->remember(x, 5); }
+    game->look();
+    if foul { elements.release(game, "caustic", 15, 5, rules.terrain.spill); }
+    var breaths = 0;
+    for turn in range(12) {
+      plays(game, 1);
+      if caution.harmful(game.level, hero, hero.x, hero.y) { breaths += 1; }
+    }
+    assert(foul or hero.hp > 12, "it does not go for the pod: it has %(hero.hp) health at %(hero.x)");
+    assert(breaths <= 2, "it goes into the cloud for %(breaths) turns, and has %(hero.hp) health");
+  }
+}
+
 // A game with the hero alone in a room it knows, a strip of bare floor and
 // left of that a meadow so many cells wide, from wall to wall; the stairs, and what it
 // has not seen beyond a gap in the wall, lie at the meadow's far end.

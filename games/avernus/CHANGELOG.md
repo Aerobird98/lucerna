@@ -19,6 +19,7 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 - In the voxel view a fire-eater, a dragon and a staff now blow one jet of flame from its beginning to its end.
 - Two new hints tell what to do about the blind and about dens.
 - The pilot searches where it sees a knocker, stands still before the blind when it is hurt, and runs from whom it robbed.
+- Hurt, the pilot no longer walks into a poisonous cloud again and again to get at bloodwort.
 
 ## 0.295.0 (2026-12-31)
 
