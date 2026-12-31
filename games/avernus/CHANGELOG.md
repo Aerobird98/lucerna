@@ -4,6 +4,11 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.296.2 (2026-12-31)
+
+- The pilot now leaves arms and armour that are no better than its own.
+- With a full pack it drops its spare ones when it sees something useful, such as a potion or meat.
+
 ## 0.296.1 (2026-12-31)
 
 - Whoever runs away, a creature or the pilot, no longer makes for a trap, a pod or a cobweb it knows of.

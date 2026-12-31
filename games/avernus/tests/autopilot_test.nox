@@ -128,7 +128,7 @@ fun testItRunsFromWhomItRobbed() {
   var bear = scene.put(game, "bear", hero.x + 5, hero.y, true);
   bear.den = [bear.x, bear.y];
   for at in rl.around(bear.x, bear.y, 2) { map.claimed->set(..at, 7); }
-  game->lay(items.Item("dagger"), bear.x - 1, bear.y + 1);
+  game->lay(items.Item("healing"), bear.x - 1, bear.y + 1);
   game->lay(items.Item("knives"), hero.x - 6, hero.y);
   for one in game.items { one.seen = true; }
   map->setTile(hero.x - 7, hero.y + 7, level.STAIRS);
@@ -143,7 +143,7 @@ fun testItRunsFromWhomItRobbed() {
     game->playOn();
     if not bear.asleep { ran = ran or hero.pilot.doing == "fleeing"; }
   }
-  assert(had[:2]->join() == "knivesdagger", "it took %(had)");
+  assert(had[:2]->join() == "kniveshealing", "it took %(had)");
   assert(ran and game.level.depth == from + 1 and hero->alive(), "it ran %(ran), and is on level %(game.level.depth)");
 }
 
@@ -334,6 +334,23 @@ fun testItLeavesAPlaceItCannotSearch() {
     assert(action is actions.Rest and auto.here.goal == nil, "it goes on to search there: %(auto.doing)");
     assert(goal in auto.here.spots, "it does not remember the place as searched");
   }
+}
+
+// With a full pack it lets go of arms no better than its own for a thing that it has a
+// use for, and does not come back for them.
+fun testAFullPackMakesRoom() {
+  var game = scene.alone(5, true);
+  var hero = game.hero;
+  hero.curiosity = 1;
+  hero.backpack = [];
+  hero.weapon = game->give(hero, items.Item("sword"));
+  for key in ["dagger", "mace"] { game->give(hero, items.Item(key)); }
+  hero.strength = hero.load;
+  game->lay(items.Item("healing"), hero.x + 4, hero.y);
+  game->look();
+  for i in range(30) { game->playOn(); }
+  var has = for item in hero.backpack { item.key };
+  assert(same(has, ["sword", "dagger", "healing"]) and hero.weapon.key == "sword", "it has %(has)");
 }
 
 // What lies on an altar by itself it takes when nothing else is left, and there a key
