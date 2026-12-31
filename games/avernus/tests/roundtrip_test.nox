@@ -163,8 +163,9 @@ fun testTheRulesCatchABrokenGame() {
   hero.hp = hero.maxHp + 1;
   game.items->push(game.items[0]);
   game.level->setTile(game.items[1].x, game.items[1].y, level.CHASM);
+  game.monsters[0].pack = [];
   var found = invariants.faults(game);
-  assert(#found == 3, "found %(found)");
+  assert(#found == 4, "found %(found)");
 }
 
 // Games the monkey found broken (tools/monkey.sh): the creature of a

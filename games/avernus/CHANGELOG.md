@@ -17,6 +17,8 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 - A creature that flees from all no longer stops a whole pack in a corridor.
 - The pilot no longer walks into a burning meadow when the stairs lie beyond it.
 - What a wand turns into another creature over a chasm falls down it, unless the new one floats as well.
+- Who sends you down with a wand stays up there: before, it could turn up two levels deeper, and the game stopped with an error after that.
+- A potion of descent that shatters beside you takes you and whoever stands there to the same level.
 - In the voxel view the blood of a blow is on the ground when the blow lands and no sooner, and a bolt that does no harm draws none.
 
 ## 0.292.1 (2026-12-30)

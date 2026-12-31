@@ -945,9 +945,9 @@ class Game {
   }
 
   // Does something to everyone alive within `reach` steps of a cell, the
-  // heroes first: act(other).
+  // heroes last, as with them the level is left: act(other).
   fun near(self, x, y, reach, act) {
-    for other in self.heroes .. self.monsters if other->alive() and rl.steps(x, y, other.x, other.y) <= reach { act(other); }
+    for other in self.monsters .. self.heroes if other->alive() and rl.steps(x, y, other.x, other.y) <= reach { act(other); }
   }
 
   // Whether a creature gets past another in its way, and changes places with
@@ -1503,9 +1503,13 @@ class Game {
     }
     // A key stays on its level.
     for item in self.hero.backpack if item.kind.category == "key" { self->take(self.hero, item); }
-    // (Whoever stays up here is of no pack any more.)
+    // (Everyone else is gone from where the hero is, and whoever stays up here is of no
+    // pack any more.)
     var going = for [one, _] in behind { one };
-    for one in self.monsters if one->alive() and one not in going { one.pack->remove(one.pack->find(one)); }
+    for one in self.monsters if one->alive() {
+      one.away = true;
+      if one not in going { one.pack->remove(one.pack->find(one)); }
+    }
     self->enter(..route.after(self.level.stop, aside));
     self.behind = behind;
     self->happen("stairs");
@@ -1668,13 +1672,13 @@ class Game {
   // The senses of everyone in it, made anew (see senses.look).
   fun look(self) { senses.look(self); }
 
-  // After every turn of every actor: conditions wear off, and doors shut
-  // behind whoever went through.
+  // After every turn of every actor: conditions wear off, if it is still there, and doors
+  // shut behind whoever went through.
   fun acted(self, actor) {
-    for condition in stats.tick(self, actor) {
-      self->recovered(actor, condition.kind);
+    if actor->alive() {
+      for condition in stats.tick(self, actor) { self->recovered(actor, condition.kind); }
+      self->ground(actor);
     }
-    self->ground(actor);
     self->shut();
     if actor == self.hero { self->heroActed(); }
   }

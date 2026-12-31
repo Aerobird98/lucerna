@@ -1,6 +1,7 @@
 // What creatures go for of themselves: what they saw to pick up, the hero they
 // lost sight of, how they get past one another on the way, and where they live.
 import core.architect;
+import core.bolts;
 import core.items;
 import core.level;
 import core.monsters;
@@ -376,6 +377,27 @@ fun testWhoDoesNotHuntStaysOnItsLevel() {
   assert(#game->chase() == 1, "a goblin does not come down");
   game->sink(game.hero);
   assert(game.level.depth == 2 and #game.behind == 0, "%(#game.behind) come down a chasm");
+}
+
+// Who sends the hero down by magic stays up there, with the end of its turn: it falls down no
+// chasm of the level below, and is on none after.
+fun testWhoSendsTheHeroDownStays() {
+  var [game, hunter] = stairway();
+  var mage = hunter("goblin", 3, 0);
+  bolts.cast(game, mage, items.BOLTS.banish, [game.hero.x, game.hero.y]);
+  assert(game.level.depth == 2, "the hero is not sent down");
+  game.level->setTile(mage.x, mage.y, level.CHASM);
+  game->acted(mage);
+  assert(#game.exiles == 0 and mage not in game.monsters, "it comes after the hero");
+}
+
+// What shatters between the hero and another sends both down, to the same level.
+fun testAShatteredPotionSendsAllDown() {
+  var [game, hunter] = stairway();
+  var goblin = hunter("goblin", 2, 0);
+  game->shatter(game.hero, items.Item("descent"), game.hero.x + 1, game.hero.y);
+  assert(game.level.depth == 2 and goblin in game.monsters and #game.exiles == 0, "the goblin is not with the hero");
+  assert(same(goblin.pack, [goblin]), "it is not of its own pack");
 }
 
 // A cook throws its knives, calls everyone near, and runs once it is hurt; what

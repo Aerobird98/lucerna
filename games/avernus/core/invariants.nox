@@ -38,10 +38,12 @@ fun faults(game) {
     if at[key] != nil { found->push("%(placed(actor)) shares its cell with %(called(at[key]))"); }
     at[key] = actor;
   }
-  // Every monster is in the list once.
+  // Every monster is listed once, here or among those that wait below, and is one of its
+  // pack.
   var listed = [=];
-  for monster in game.monsters {
+  for monster in game.monsters .. game.exiles {
     if listed[monster] != nil { found->push("%(called(monster)) is listed twice"); }
+    if monster not in monster.pack { found->push("%(called(monster)) is not of its own pack"); }
     listed[monster] = true;
   }
   // Every item is in one place: on the floor of the level, in no shut
