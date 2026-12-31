@@ -35,8 +35,8 @@ A new sign stands beside Hauberk's, so it is built as they are.
 1. **The shape names the thing, and the colour only its kind.**
    Torchlight turns green to gold and violet to white, and what is remembered is grey.
    So two things a player treats otherwise need two shapes.
-2. **A sign stands for one thing.**
-   A cobweb for "explore" tells nothing.
+2. **A sign stands for one thing**, and for what it does in other games of the kind.
+   A cobweb for "explore" tells nothing, and `$` for gold that cannot be taken misleads.
 3. **Letters are creatures, and pictures are all else.**
    The statue's P is Hauberk's, and the one exception.
 4. **One mark carries it.**
@@ -139,7 +139,7 @@ python3 games/avernus/art/signs.py near
 4. Put them into a copy of the game and take a picture before and after.
 5. Show it without its name to somebody who has not seen it, if there is anybody, and ask what it is.
 6. The user picks, from the picture.
-   No sign of the game changes before that.
+   No sign changes before that, and nothing new comes with one the user has not seen, not even a mark on the floor.
 7. What is picked goes into `SIGNS` of `tiles.py`, and its character into `looks.nox`.
    Its cell is an empty one of the font, or that of a sign that the game does not use (`UNUSED`).
    It is none of the lines of the frames, 179 to 218.
