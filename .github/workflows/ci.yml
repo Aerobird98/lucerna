@@ -181,7 +181,8 @@ jobs:
         with:
           python-version: '3.x'
       - run: pip install numpy
-      - run: python3 games/avernus/art/voxels/make.py
+      # The folder is made anew, so a model that no script makes any more shows as deleted.
+      - run: rm -r games/avernus/voxels && python3 games/avernus/art/voxels/make.py
       - name: What came out otherwise
         run: |
           git status --short games/avernus/voxels
