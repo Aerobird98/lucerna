@@ -50,7 +50,8 @@ fun testAGameOfAnOlderVersionGoesOn() {
   var game = played(3, 60);
   var hung = game.items[0];
   game.level->setTile(hung.x, hung.y, level.CHASM);
-  leftIn(saver.SINCE, game, [seeps = "vents", den = "lair", lamps = "candles", branches = "roads"]);
+  var glows = #game.level.lights - #game.level.flames;
+  leftIn(saver.SINCE, game, [seeps = "vents", den = "lair", lamps = "candles", branches = "roads", flames = "blazes", firelight = "warmth"]);
   var saved = saver.saved();
   assert(saved and saved.version == play.VERSION and #saved.actions == 0, "it is of no use: %(saved)");
   assert(same(saved.tally, game.tally) and saved.depth == game.level.depth, "it does not count as it did");
@@ -59,6 +60,7 @@ fun testAGameOfAnOlderVersionGoesOn() {
   assert(on.next == 0 and on.entered[-1].next == 0, "it has actions of the older version: %(on.next), %(on.entered)");
   assert(#scene.said(on) == 0, "what was said in the older version's words is there: %(scene.said(on))");
   assert(on.light.lamps != nil, "the light is not of this version");
+  assert(#on.level.flames > 0 and #on.level.lights - #on.level.flames == glows and #on.level.firelight->cells(1) > 0, "no flame is known for one");
   assert(#on.branches == 2 and #on.entered == 1 and same(on.level.stop, route.stop([=], 1)), "no side branches are to come: %(on.branches), %(on.entered)");
   for one in on.monsters { assert(one.den != nil, "a monster has no den"); }
   for item in on.items { assert(on.level->tile(item.x, item.y) != level.CHASM, "%(item.key) hangs over a chasm"); }

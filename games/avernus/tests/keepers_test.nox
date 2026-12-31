@@ -1,0 +1,181 @@
+// Those that keep the treasures at the ends of the side branches: their lairs, what the
+// basilisk's look does and what helps against that, and the vampire and the light.
+import core.items;
+import core.level;
+import core.machines;
+import core.monsters;
+import core.moves;
+import core.play;
+import core.player;
+import core.runics;
+import core.senses;
+import core.stats;
+import math;
+import rl;
+import tests.scene;
+
+// The end of a side branch from a level it may open on, and who keeps it.
+def FROM = [ruin = 3, crypt = 5];
+fun end(style, seed, step = 2) {
+  var game = play.unwatched(seed, [depth = FROM[style], branch = style, step = step]);
+  return [game, game.monsters->first(fun(one) { one.breed.key == machines.KEEPERS[style] })];
+}
+// The things on the altars of a lair, of which one may be had.
+fun treasure(game) { for item in game.items if item.vault != nil and game.level.machines[item.vault - 1].gate == nil { item } }
+// The hero in a walled room, and one that keeps all of it so many steps off, after the hero.
+fun face(steps, keeper = "basilisk", reach = 8) {
+  var game = scene.alone(reach, true);
+  var map = game.level;
+  var hero = game.hero;
+  map.quarters = for quarter in map.quarters { monsters.BREEDS[keeper].styles->keys()[0] };
+  for at in rl.around(hero.x, hero.y, reach) { map.claimed->set(..at, 99); }
+  hero.maxHp = 1000;
+  hero.hp = 1000;
+  var beast = scene.put(game, keeper, hero.x + steps, hero.y);
+  beast.accuracy = 0;
+  return [game, hero, beast];
+}
+fun gazes(game, beast) { (game.tally["makes/basilisk/gaze"] or 0) }
+
+// At the end of every branch that has a keeper lies a lair with the candle in its heart, the
+// treasure and the keeper in it. The way down never leads through it, nor does one come to be
+// there, and the way in is no secret.
+fun testALairIsAtTheEnd() {
+  for style, keeper in machines.KEEPERS {
+    for seed in range(8) {
+      var [game, beast] = end(style, seed);
+      var map = game.level;
+      var lairs = for room in map.rooms if room.heart != nil { room };
+      assert(#lairs == 1 and beast != nil, "%(style) %(seed): %(#lairs) lairs, and the %(keeper) is %(beast)");
+      var inside = map->floorOf(lairs[0]);
+      assert(map->tile(..lairs[0].heart) == level.CANDLE and level.inside(lairs[0], beast.x, beast.y), "%(style) %(seed): there is no treasure");
+      var things = treasure(game);
+      assert(#(for item in things if level.inside(lairs[0], item.x, item.y) { item }) == 3, "%(style) %(seed): there are not three things");
+      var shut = level.priced(map.cost, inside, 0);
+      assert(rl.path(shut, ..map.start, ..map.stairs) != nil, "%(style) %(seed): the way down leads through the lair");
+      var known = rl.dijkstra(map->overt(), [map.start]);
+      for one in [beast] .. things { assert(known->get(one.x, one.y) != math.inf, "%(style) %(seed): %([one.x, one.y]) is hidden"); }
+    }
+    var [before, early] = end(style, 1, 1);
+    assert(before.level.rooms->first(fun(room) { room.heart != nil }) == nil and early == nil, "%(style): it is there a level too early");
+  }
+}
+
+// One goes about its lair, and out of it never, whoever stands before the door.
+fun testNoneLeavesItsLair() {
+  for style, keeper in machines.KEEPERS {
+    var [game, beast] = end(style, 2);
+    var map = game.level;
+    var lair = map.claimed->get(beast.x, beast.y);
+    game.hero.hp = 1000;
+    game.hero.maxHp = 1000;
+    var places = [=];
+    for i in range(300) {
+      scene.rests(game, 1);
+      places["%([beast.x, beast.y])"] = true;
+      assert(map.claimed->get(beast.x, beast.y) == lair and not beast.asleep, "the %(keeper) is out at %([beast.x, beast.y])");
+    }
+    assert(#places > 20, "the %(keeper) stands about: %(#places) places");
+    // Just outside, in its sight, it lets one be; inside not.
+    var [other, hero, one] = face(5, keeper);
+    for at in rl.around(hero.x, hero.y, 2) { other.level.claimed->set(..at, 0); }
+    scene.rests(other, 10);
+    assert(one.target == nil and #hero.conditions == 0, "the %(keeper) minds one outside");
+    hero.x += 3;
+    other->look();
+    scene.rests(other, 3);
+    assert(one->stalks(), "the %(keeper) lets one be in its lair");
+  }
+}
+
+// Whom the basilisk looks at from afar is slowed, and at a second look frozen for a while; by the
+// third all begins anew. Beside it, it only bites.
+fun testItsLookSlowsAndThenFreezes() {
+  var [game, hero, beast] = face(6);
+  hero.speed = hero.base.speed;
+  beast.speed = 0.01;
+  var felt = [];
+  game->listen(fun(game, what, actor, about) { if what == "afflicted" and actor == hero { felt->push(about.condition); } });
+  for i in range(3) { moves.Make("gaze", hero.x, hero.y)->perform(game, beast); beast.cooldowns = [=]; }
+  assert(same(felt, ["slowed", "paralysed", "slowed"]), "it gives %(felt)");
+  assert(hero.hp == hero.maxHp, "a look wounds");
+  assert(moves.refusal(game, beast, moves.MOVES.gaze, hero.x, hero.y) == nil);
+  beast.x = hero.x + 1;
+  assert(moves.refusal(game, beast, moves.MOVES.gaze, hero.x, hero.y) != nil, "it looks at one beside it");
+  // No one learns it.
+  assert("gaze" not in player.KINDS.hero.learns.moves and not moves.learns(hero, "gaze"));
+}
+
+// A wall hides one from it, and so does tall grass, and so does the dark, until it has come
+// near with its own faint light.
+fun testAWallGrassAndDarknessHideOne() {
+  for by in ["nothing", "wall", "grass", "dark"] {
+    var [game, hero, beast] = face(6);
+    var map = game.level;
+    match by {
+      "wall" { for y in range(-7, 8) { map->setTile(hero.x + 3, hero.y + y, level.WALL); } }
+      "grass" { map->setTile(hero.x, hero.y, level.TALL); }
+      "dark" { stats.afflict(hero, "darkened", 1000); }
+    } else {}
+    game->look();
+    assert(senses.beholds(game, beast, hero) == (by == "nothing"), "%(by): it sees the hero: %(senses.beholds(game, beast, hero))");
+    scene.rests(game, 4);
+    assert((gazes(game, beast) > 0) == (by == "nothing"), "%(by): it looks %(gazes(game, beast)) times");
+  }
+}
+
+// What turns bolts back turns its look on itself.
+fun testItsLookIsTurnedOnItself() {
+  var [game, hero, beast] = face(6);
+  var mail = items.Item("scale");
+  mail.suffix = "reflection";
+  mail.enchant = 1000;
+  hero.armour = mail;
+  hero.backpack->push(mail);
+  assert(runics.reflects(game, hero), "nothing is turned back");
+  for i in range(2) { moves.Make("gaze", hero.x, hero.y)->perform(game, beast); beast.cooldowns = [=]; }
+  assert(beast->under("paralysed") and not hero->under("slowed") and not hero->under("paralysed"), "it freezes the hero");
+  assert(beast->unguarded(), "frozen, it is on its guard");
+}
+
+// The vampire puts out the lamp of whoever comes, and bites in the dark. The light of the
+// candle in its lair drives it off; but what it keeps lies in the dark, each thing where one
+// gets to it.
+fun testTheCandleKeepsTheVampireOff() {
+  for seed in [1, 2, 3, 8] {
+    var [game, beast] = end("crypt", seed);
+    var map = game.level;
+    var hero = game.hero;
+    hero.maxHp = 1000;
+    hero.hp = 1000;
+    for one in game.monsters if one != beast { one.hp = 0; }
+    game.monsters = [beast];
+    var heart = map.tiles->cells(level.CANDLE)[0];
+    [hero.x, hero.y] = [heart[0], heart[1] + 1];
+    game->look();
+    scene.rests(game, 60);
+    assert(game.tally["afflicted/hero/darkened"] != nil and hero.hp < 1000, "%(seed): it lets the hero be: %(1000 - hero.hp) lost");
+    game->kindle(hero, ..heart);
+    game->look();
+    scene.rests(game, 15);
+    var left = hero.hp;
+    for i in range(60) {
+      scene.rests(game, 1);
+      assert(map.firelight->get(beast.x, beast.y) == 0, "%(seed): it stands in the light");
+    }
+    assert(hero.hp >= left, "%(seed): it reaches the hero by the candle");
+    for item in treasure(game) { assert(map.firelight->get(item.x, item.y) == 0, "%(seed): %(item.key) lies in the light"); }
+  }
+}
+
+// Who goes to the way into a branch finds a sign there of who waits at its end; no one yet
+// keeps that of the halls.
+fun testASignIsAtTheWayIn() {
+  for style, keeper in [ruin = "basilisk", crypt = "vampire", halls = nil] {
+    var game = play.unwatched(1, [depth = 5, branch = style]);
+    assert(machines.KEEPERS[style] == keeper, "%(machines.KEEPERS[style]) keeps the %(style)");
+    game->shift(game.hero, ..game.level.branch);
+    var signs = for said in scene.said(game) if said->find(".sign") != nil { said };
+    assert(same(signs, if keeper != nil { ["monster.%(keeper).sign"] } else { [] }), "%(style): %(signs)");
+  }
+}

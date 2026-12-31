@@ -47,6 +47,27 @@ fun testNoOneRunsFromTheFaster() {
   assert(auto.doing != "fleeing", "it runs from a jackal, which is faster");
 }
 
+// From one that flames keep off it runs into their light, badly hurt, and rests there until
+// it is well; there is no such place from any other.
+fun testItRestsWhereTheLightKeepsThemOff() {
+  for breed in ["revenant", "goblin"] {
+    var game = scene.alone(12, true);
+    var hero = game.hero;
+    hero.backpack = [];
+    game->lay(items.Item("torch"), hero.x - 8, hero.y);
+    var one = scene.put(game, breed, hero.x + 4, hero.y);
+    [one.maxHp, one.hp] = [1000, 1000];
+    hero.hp = hero.maxHp \ rules.pilot.fleeAt - 1;
+    plays(game, 12);
+    var lit = game.level.firelight->get(hero.x, hero.y) == 1;
+    assert(lit == (breed == "revenant"), "from a %(breed) it runs to %([hero.x, hero.y]), %(hero.pilot.doing)");
+    if breed == "goblin" { continue; }
+    var hp = hero.hp;
+    plays(game, 100);
+    assert(one->mind() == "kept" and hero.hp > hp, "it does not rest: %(hero.pilot.doing), from %(hp) to %(hero.hp) of its health");
+  }
+}
+
 fun testWhatMakesOneStrongerIsForAFight() {
   var game = hunted("goblin");
   var hero = game.hero;

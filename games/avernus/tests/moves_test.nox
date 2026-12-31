@@ -211,17 +211,20 @@ fun testTheLaterHoldCounts() {
   assert(hero->holder() == two[1] and #hero.conditions == 1, "the later hold went with the first");
 }
 
-// One that the hero has hold of does not run, and strikes at it.
-fun testOneThatIsHeldDoesNotRun() {
+// One that would run strikes at the hero that has hold of it, and runs once a blow has
+// freed it.
+fun testOneThatIsHeldStrikesItselfFree() {
   var g = scene.alone(6, true);
   var hero = g.hero;
   var rat = scene.put(g, "rat", hero.x + 1, hero.y);
-  rat.fleeing = true;
+  rat.hp = 1;
   g->befall(rat, moves.MOVES.grip, hero);
   var health = hero.hp;
   hero.defense = -1000;
-  scene.rests(g, 3);
+  scene.rests(g, 1);
   assert(rat.x == hero.x + 1 and hero.hp < health, "the rat is at %([rat.x - hero.x, rat.y - hero.y]), the hero has %(hero.hp) of %(health)");
+  scene.rests(g, 1);
+  assert(rat.x > hero.x + 1, "it does not run");
 }
 
 // A roar takes the heart out of all near but its own, and wakes who hears it.
@@ -255,6 +258,11 @@ fun testAThiefTakesWhatIsNotInUse() {
   g->give(hero, items.Item("healing"));
   for blow in range(100) if not thief.loot { moves.hit(g, thief, hero); }
   assert(thief.loot and #hero.backpack == 1 and hero.backpack[0] == sword, "not the loose thing was stolen");
+  // Hurt on its way it drinks what it stole, and runs on.
+  scene.rests(g, 1);
+  thief.hp = 1;
+  scene.rests(g, 1);
+  assert(#thief.backpack == 0 and thief.fleeing, "it has %(#thief.backpack) things, and is %(thief->state())");
 }
 
 // A move that helps goes to the nearest friend in sight that lacks what it

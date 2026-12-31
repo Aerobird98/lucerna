@@ -40,6 +40,9 @@ What is asked for faster than one can see what a blow did is never a step after 
 
 The sidebar lists the nearest creatures in sight, and says of each how it stands to you.
 It is asleep, unaware of you, fleeing or after others, or it lets you be; one of which it says nothing hunts you.
+One that is kept at bay hunts you too, but does not come into the light of a flame.
+In that light you can rest from it.
+
 A creature in sight but out of the picture has its letter at the edge, with an arrow.
 A click on that is one on the creature.
 

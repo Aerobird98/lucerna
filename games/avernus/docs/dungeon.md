@@ -35,6 +35,9 @@
   The web lets go after a few turns, the claw when a blow lands on the crayfish.
   A spider feels its webs tear and comes for whoever is caught there.
 - **Light and dark**: torches, the hero's lamp, dark rooms, and monsters that see farther in the dark than the hero does.
+  Shades, and whoever came back from the dead, do not step into the light of a flame: a torch's, a candle's or a fire's.
+  They wait at its edge, and the hero may rest in it.
+  The hero's lamp is no flame.
 - **Doors** that shut by themselves behind whoever went through, unless something lies in them.
   Beasts, acid mounds and bloats cannot open one: a shut door keeps them out.
 - **Machines**: vaults with a key to find, altars, cages and traps, some of them only in one of the styles below.
@@ -60,11 +63,16 @@
   Some creatures live in a branch and nowhere else.
   In a ruin a **lynx** lies in the tall grass and leaps at whoever comes by, and hurt it runs back there.
   A **mandrake** looks like a plant in a pot until it wakes, and then its scream frightens whoever is near.
+  In a crypt **revenants** go about by twos and threes, slower than the hero, and shun the light of flames.
+  **Death's-head moths** sleep there by the swarm: the dust of their wings puts out a lamp, and any flame draws them in and burns them.
 
-  In a ruin a **basilisk** keeps the treasure, elsewhere a pack asleep.
-  Whom it looks at from afar is slowed, and at the next look cannot move.
+  In a ruin a **basilisk** keeps the treasure, in a crypt a **vampire**, elsewhere a pack asleep.
+  Neither ever leaves its lair, and a sentence at the way into the branch tells who waits.
+
+  Whom the basilisk looks at from afar is slowed, and at the next look cannot move.
   Walls, tall grass and the dark hide one from it, and beside it there is only its bite.
-  It is slow, and never leaves its lair.
+  The vampire puts out the hero's lamp and comes in the dark.
+  The candle of its lair keeps it off once it burns, but the treasure lies beyond that light.
 - **Barrels** in the corners of rooms: in the way but seen over, broken open by walking into them, which is loud.
   Most are empty; some keep a thing, a gas or water.
   A bolt of repulsion rolls one away.

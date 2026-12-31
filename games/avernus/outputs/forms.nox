@@ -113,11 +113,13 @@ def TILES = [
 ];
 // How many coats there are of those met by the dozen, the first of them without
 // a number: each has one of its own.
-def COATS = [rat = 4, jackal = 4, bat = 4, goblin = 4, gnoll = 4];
+def COATS = [rat = 4, jackal = 4, bat = 4, goblin = 4, gnoll = 4, revenant = 4];
+// Those that fly with another figure for when they are held to the floor, and crawl.
+def GROUNDED = ["bat", "moth"];
 // Who is too broad to stand on a seat or in a barrel.
 def BROAD = ["lynx", "basilisk", "jackal", "troll", "marshtroll", "bear", "boar", "acidmound", "eel", "electriceel", "crayfish", "viper", "crows", "spider", "centipede"];
 // The moves some have poses of their own for as they make them, and who.
-def ACTS = [roar = ["bear"], scream = ["mandrake"], gaze = ["basilisk"]];
+def ACTS = [roar = ["bear"], scream = ["mandrake"], gaze = ["basilisk"], gloom = ["vampire"]];
 // Who lives in deep water: it is made as it shows there. All others swim, and
 // so much of them is out of it.
 def DEEPLINGS = ["eel", "electriceel", "piranha", "fish"];
@@ -134,8 +136,8 @@ def HEADS = [
   hero = [0, 21, 25], rat = [4, 4, 13], jackal = [11, 20, 26], bat = [0, 18, 25], goblin = [3, 15, 18], shaman = [3, 15, 22], fireeater = [3, 15, 18], mage = [2, 16, 20], archer = [3, 15, 18], thief = [2, 16, 20], scullion = [3, 16, 20],
   gnoll = [8, 20, 25], gnollquack = [8, 20, 24], troll = [0, 19, 23], marshtroll = [0, 19, 23], bear = [9, 15, 23], boar = [7, 14, 24], crayfish = [-1, 3, 6], viper = [8, 3, 6], crows = [8, 7, 11], spider = [6, 9, 18], centipede = [9, 13, 15], fireelemental = [-2, 25, 30], acidmound = [-1, 4, 8], eel = [3, 20, 24], electriceel = [3, 20, 25], piranha = [1, 13, 19], fish = [0, 5, 6],
   bloat = [-1, 17, 21], giddy = [-1, 17, 20], marsh = [-1, 17, 25], spore = [-2, 22, 25], smokeshade = [-1, 23, 30], shade = [-1, 23, 30],
-  mandrake = [-3, 13, 18], lynx = [9, 12, 18], basilisk = [6, 23, 31],
-  "bat-down" = [2, 3, 10]
+  mandrake = [-3, 13, 18], lynx = [9, 12, 18], basilisk = [6, 23, 31], moth = [2, 9, 13], revenant = [2, 24, 27], vampire = [-1, 28, 31],
+  "bat-down" = [2, 3, 10], "moth-down" = [2, 3, 7]
 ];
 // The conditions that are worn, as a model of the same name: about the
 // "head", along the "body" or at the "feet". And those that colour the skin.
@@ -405,14 +407,13 @@ fun has(one, key) {
   for condition in one.conditions or [] if condition.key == key { return true; }
   return false;
 }
-// Whose figure someone has: that of its breed, or another for a bat that is
-// held to the floor and crawls there.
+// Whose figure someone has: that of its breed, or its other one (GROUNDED).
 fun looksOf(one) {
   if one.kind == "hero" { return "hero"; }
-  return if one.breed == "bat" and one.mind != "asleep" and one.conditions != nil and not has(one, "floating") { "bat-down" } else { one.breed };
+  return if one.breed in GROUNDED and one.mind != "asleep" and one.conditions != nil and not has(one, "floating") { "%(one.breed)-down" } else { one.breed };
 }
-// The figure of someone, in its own coat, as it does `what`. (A bat that is held
-// to the floor falls as any other.)
+// The figure of someone, in its own coat, as it does `what`. (One that is held to
+// the floor falls as any other of its breed.)
 fun figureOf(one, what) {
   var coat = (one.coat or 0) % (COATS[one.breed] or 1);
   return figure("%(if what == "fall" { one.breed or "hero" } else { looksOf(one) })%(if coat == 0 { "" } else { coat + 1 })", what);

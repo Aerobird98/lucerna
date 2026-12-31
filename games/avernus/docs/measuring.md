@@ -91,6 +91,8 @@ It lights the candle of a level first of all, for much else may take it down bef
 So it tries what it does not know only once the candle burns, and leaves altars for last: there the floor may fall in.
 When all is done it goes down, and into a side branch if it knows the way into one.
 
+Badly hurt, it runs from one that flames keep off into their light, and rests there.
+
 Neither goes where a fire will be within twenty turns (`rules.pilot.fire`), such as onto the rest of a burning meadow.
 One on fire keeps off the grass, which it would set alight.
 Nor does either come too near a creature that lets the hero be, but the pilot does where nothing else is left.

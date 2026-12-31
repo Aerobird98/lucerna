@@ -70,10 +70,7 @@ fun testWhoFleesHidesInTheGrass() {
     var [game, hero] = meadow(4);
     var one = scene.put(game, breed, hero.x + 1, hero.y);
     one->spot(game, hero);
-    one.fleeing = true;
-    one.hp = 1;
-    one.base.regen = 1000;
-    stats.refresh(one);
+    stats.afflict(one, "frightened", 100);
     for i in range(8) { scene.rests(game, 1); }
     assert(one->alive() and game.level->tile(one.x, one.y) == level.TALL and not senses.sees(game, one), "the %(breed) is at %(one.x - hero.x), %(one.y - hero.y)");
   }

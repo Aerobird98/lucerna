@@ -16,6 +16,7 @@ import core.stats;
 import core.moves;
 import core.tactics;
 import core.terrain;
+import core.elements;
 import core.rules;
 import core.texts;
 
@@ -32,6 +33,8 @@ import core.texts;
 // hides: the tile it goes under, where it is not seen and nothing reaches it; it
 // comes up to strike, and goes under again (Game.dive).
 // wades: neither mud nor cobwebs hold it up, nor do these tear.
+// flames: what the light of a flame (Level.firelight) does to it: it "draws" it, into the
+// flame itself, or "wards" it off (Monster.heeds).
 // neutral: it is no one's enemy, and lets everyone be who keeps farther from it
 // than so many steps. Whoever comes nearer, strikes it, wakes it or is felt
 // (terrain.felt), hero or monster, it goes for; or runs from, if it can do no
@@ -114,6 +117,33 @@ def BREEDS = [
     keeps = 4, flees = true, starts = [["knives", 3], ["meat", 1]],
     carries = true, throws = true, knows = ["healing"], learns = [items = true, moves = []], curiosity = 0.2,
     moves = ["howl"]
+  ],
+  // It sleeps on the walls of a crypt by the swarm. Any flame draws it in; the lamp of a
+  // hero does not burn it, but goes dim with the dust of its wings.
+  moth = [
+    flesh = false,
+    hp = 4, strength = 3, accuracy = 70, defense = 20, damage = [1, 2], speed = 16,
+    depth = 5, group = [3, 4], asleep = 1, sight = 10, darkvision = 6,
+    innate = ["floating"], flits = true, barred = true, flames = "draws", styles = [crypt = 0],
+    haunts = [tile = level.FLOOR, every = 500, most = 2, aside = true],
+    moves = ["dust"]
+  ],
+  // The dead of a crypt, who go about by twos and threes. The light of flames they do
+  // not enter: they wait at its edge.
+  revenant = [
+    flesh = false,
+    hp = 18, strength = 12, accuracy = 80, defense = 4, damage = [3, 6], speed = 10,
+    depth = 5, group = [2, 3], asleep = 0, sight = 14, darkvision = 14, light = 1.6,
+    flames = "wards", styles = [crypt = 0], haunts = [tile = level.FLOOR, every = 500, most = 2, aside = true]
+  ],
+  // It keeps what lies at the end of a crypt. It puts out the lamp of whoever comes, and
+  // is at home in the dark; into the light of flames it does not go.
+  vampire = [
+    flesh = false,
+    hp = 60, strength = 16, accuracy = 85, defense = 20, damage = [4, 8], speed = turn.NORMAL,
+    depth = 7, asleep = 0, sight = 14, darkvision = 14, light = 1,
+    regen = 4, flames = "wards", styles = [crypt = 0], stays = "lair",
+    moves = ["gloom", "sap"]
   ],
   // A flock on the ground, as harmless as fish and as shy, but not as quiet: it
   // flies up from whoever comes near, and tells of the one to the other.
@@ -281,14 +311,14 @@ def BREEDS = [
     flesh = false,
     hp = 20, strength = 10, accuracy = 80, defense = 6, damage = [3, 6], speed = turn.NORMAL,
     depth = 6, asleep = 0.2, sight = 12, darkvision = 12,
-    regen = 8, breathes = true,
+    regen = 8, breathes = true, flames = "wards",
     moves = ["pall"]
   ],
   shade = [
     flesh = false,
     hp = 30, strength = 12, accuracy = 80, defense = 8, damage = [4, 7], speed = turn.NORMAL,
     depth = 7, asleep = 0.35, sight = 12, darkvision = 12,
-    regen = 8,
+    regen = 8, flames = "wards",
     moves = ["gloom", "sap"]
   ]
 ];
@@ -374,6 +404,10 @@ def FLEE_AT = rules.monsters.fleeAt;
 //   (Level.ground). It lets go of whoever does; struck from out there, it runs.
 //   With nothing to do it goes back to its den, or as near as it gets, and
 //   sleeps if it is of a kind that does; or it goes about its lair.
+// - One whose breed minds `flames` heeds them before all else: one they draw flies into
+//   the nearest that it sees, and burns; one they ward off does not step into their light
+//   (Level.wards), and out of it when it comes upon it. It waits at its edge for whom it
+//   is after (Level.costAfter), and runs from one who strikes it out of there.
 // - Each makes the moves of its breed (moves.nox), and learns those its
 //   breed lists in learns.moves by seeing them made, as the hero does.
 class Monster is stats.Actor {
@@ -391,6 +425,7 @@ class Monster is stats.Actor {
   var den;              // Where it came to be, and one that stays goes back to.
   var errand;           // Where it saw something to pick up, and goes for it.
   var wary = false;     // Someone startled it, and it has not settled yet.
+  var kept = false;     // Flames keep it from whom it is after.
   var guise;            // The breed it seems to be to a hero who sees
                         // things (a key of BREEDS), or nil.
 
@@ -467,7 +502,7 @@ class Monster is stats.Actor {
   fun struck(self, game, by) {
     self->wake(game, by);
     if by is not stats.Actor { return; }
-    if self->beyond(game, by.x, by.y) {
+    if self->beyond(game, by.x, by.y) or self->warded(game, by) {
       self.prey = by;
       self.fleeing = true;
     }
@@ -513,6 +548,9 @@ class Monster is stats.Actor {
     return map->stays(self) and not map->ground(self, x, y) and rl.steps(self.x, self.y, x, y) > 1;
   }
 
+  // Whether flames keep it from another, who stands in their light out of its reach.
+  fun warded(self, game, other) { game.level->wards(self, other.x, other.y) and rl.steps(self.x, self.y, other.x, other.y) > 1 }
+
   // The whole pack is after someone from now on, who is where it learns that, or
   // `at` a cell. One of its own side is none of its business, nor who is out of
   // the ground it stays on.
@@ -531,11 +569,11 @@ class Monster is stats.Actor {
   // below): asleep, fleeing, hunting the hero it knows of, or wandering.
   fun state(self) { if self.asleep { "asleep" } else if self.fleeing { "fleeing" } else if self.target != nil { "hunting" } else { "wandering" } }
 
-  // The same as a hero sees it: one that hunts may be "after" another, and one that
-  // wanders lets it be ("calm") or is "unaware" of it.
+  // The same as a hero sees it: one that hunts may be "after" another, or "kept" off by
+  // flames, and one that wanders lets it be ("calm") or is "unaware" of it.
   fun mind(self) {
     match self->state() {
-      "hunting" { if self->stalks() { "hunting" } else { "after" } }
+      "hunting" { if not self->stalks() { "after" } else if self.kept { "kept" } else { "hunting" } }
       "wandering" { if self.breed.neutral != nil { "calm" } else { "unaware" } }
     } else { self->state() }
   }
@@ -557,6 +595,8 @@ class Monster is stats.Actor {
     // Who cannot move stands: paralysed, or loaded beyond its strength.
     if stats.held(self) or items.immobile(self) { return actions.Rest(); }
     if self.asleep { return self->doze(game, hero); }
+    var heeds = self->heeds(game);
+    if heeds != nil { return heeds; }
     // Hurled into deep water, one that goes on foot only makes for the
     // shore.
     if self->way() == "walk" and game.level->tile(self.x, self.y) == level.DEEP {
@@ -580,9 +620,16 @@ class Monster is stats.Actor {
     var sees = foe != nil and senses.beholds(game, self, foe);
     if sees or (foe != nil and foe->heroic() and senses.fighting(game, foe) and self->within(game, foe, senses.noise(game, foe))) { self->spot(game, foe); }
     var close = foe != nil and self->within(game, foe, 1);
-    if self.breed.stays {
-      // It lets go of whoever leaves its ground, and is brave on it.
-      if foe != nil and self->beyond(game, foe.x, foe.y) { self.target = nil; } else if not self.breed.flees { self.fleeing = false; }
+    var kept = foe != nil and self->warded(game, foe);
+    // (Once nothing keeps it any more, no one goes on resting in its sight.)
+    if self.kept and not kept and senses.sees(game, self) { game->disturb(); }
+    self.kept = kept;
+    if foe != nil and self->beyond(game, foe.x, foe.y) {
+      // It lets go of whoever leaves the ground it stays on,
+      self.target = nil;
+    } else if not (self.breed.flees or self.loot or self.kept) {
+      // and is brave where it can get at them.
+      self.fleeing = false;
     }
     // One that is up goes under what hides it again when no one is near to bite,
     // and now and then after a bite.
@@ -611,6 +658,27 @@ class Monster is stats.Actor {
     if self.target != nil { return self->hunt(game, foe, sees); }
     self->forget();
     return self->wander(game);
+  }
+
+  // What flames make it do before all else (its breed's `flames`), or nil: into one that
+  // it sees, or out of the light of one, as long as there is a way.
+  fun heeds(self, game) {
+    var map = game.level;
+    if self.breed.flames == "draws" {
+      if self->under("burning") { return actions.Rest(); }
+      var flame = level.closest(self, for [x, y, _, _] in map.burning.flames { [= x, y] }, math.inf, fun(one) { senses.seesCell(game, self, one.x, one.y) });
+      if flame == nil { return nil; }
+      var at = [flame.x, flame.y];
+      if not self->at(at) and (rl.steps(self.x, self.y, ..at) > 1 or game->vacant(..at, self->way())) {
+        return tactics.downhill(game, self, rl.dijkstra(level.priced(map->costOf(self), [at], 1), [at]), nil) or actions.Rest();
+      }
+      elements.catch(game, self);
+      return actions.Rest();
+    }
+    if not map->wards(self, self.x, self.y) { return nil; }
+    var dark = rl.field(map.width, map.height, math.inf);
+    dark->fill(0, map.firelight, 0);
+    return tactics.downhill(game, self, rl.dijkstra(map->costAfter(self), dark), nil);
   }
 
   // It is after no one any more.

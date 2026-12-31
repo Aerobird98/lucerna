@@ -43,7 +43,7 @@ def DEPTHS = rules.levels.depths;
 def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or armour is known.
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.294.0";                    // A game saved by another version is not
+def VERSION = "0.295.0";                    // A game saved by another version is not
 // played again, as the same actions may not do
 // the same there: it goes on from its last copy
 // (saver.carried).
@@ -71,11 +71,13 @@ def KNOWN = known([= actions, architect, effects, elements, events, items, level
 fun holds(item) { item.kind.category == "potion" and (item.kind.gas != nil or item.kind.fire != nil or item.kind.shocks == true) }
 
 // How an actor goes, a name that all share for whom a step costs the same
-// (Level.costOf): one way worked out serves them all.
+// (Level.costOf): one way worked out serves them all, until something changes that they
+// go by (`goesBy`: the tiles, or those of them alone that one walks on).
 fun gait(map, actor) {
   var stays = if map->stays(actor) { if actor.breed.stays == "lair" { map.claimed->get(..actor.den) } else { actor.breed.key } };
-  return "%(actor->way()) %(actor.breed.barred) %(actor.breed.lives) %(stays)";
+  return "%(actor->way()) %(actor.breed.barred) %(actor.breed.lives) %(actor.breed.flames) %(stays)";
 }
+fun goesBy(map, actor, tiles) { "%(tiles) %(if actor.breed.flames == "wards" { map.flared })" }
 
 // What every game does itself with what happens in it, in this order:
 // the count of it is kept, a wound leaves its blood, and the deeds look
@@ -1306,7 +1308,7 @@ class Game {
   // as near as they get: for a step nearer they go so many round.
   fun toward(self, actor, other) {
     var from = if other->heroic() { for hero in self.heroes if hero->alive() { [hero.x, hero.y] } } else { [[other.x, other.y]] };
-    return self.ways->get("to %(other->heroic()) %(gait(self.level, actor))", "%(from),%(self.level.version)", fun() {
+    return self.ways->get("to %(other->heroic()) %(gait(self.level, actor))", "%(from) %(goesBy(self.level, actor, self.level.version))", fun() {
       var cost = self.level->costAfter(actor, rules.monsters.round);
       for at in from if cost->get(..at) > 0 { return rl.dijkstra(cost, from); }
       var ways = rl.dijkstra(cost, rl.dijkstra(self.level.flown, from)->times(rules.monsters.round));
@@ -1365,7 +1367,7 @@ class Game {
   // again only when the pack has another goal or the cost of walking
   // changes.
   fun waypoint(self, leader, actor) {
-    self.ways->get(leader, "%(gait(self.level, actor)) %(leader.goal) %(self.level.walking)", fun() { rl.dijkstra(self.level->costOf(actor), [leader.goal]) })
+    self.ways->get(leader, "%(gait(self.level, actor)) %(leader.goal) %(goesBy(self.level, actor, self.level.walking))", fun() { rl.dijkstra(self.level->costOf(actor), [leader.goal]) })
   }
 
   // A message about a blow, if the hero is in it or sees it; one the hero
@@ -1475,16 +1477,17 @@ class Game {
     }
   }
 
-  // A reason not to start an autopilot, or nil.
-  fun threat(self) {
-    var monster = self->menace();
+  // A reason not to start an autopilot, or nil (see menace).
+  fun threat(self, stays = false) {
+    var monster = self->menace(stays);
     return if monster != nil { texts.line("message.threat", [monster = monster->named()]) };
   }
 
-  // The one in sight and awake that keeps the hero from going by itself.
-  // (One that leaves its own ground for no one does so only where it can bite.)
-  fun menace(self) {
-    for monster in senses.visible(self) if not monster.asleep and (monster.breed.lives == nil or rl.steps(self.hero.x, self.hero.y, monster.x, monster.y) <= 1) {
+  // The one in sight and awake that keeps the hero from going by itself. (One that
+  // leaves its own ground for no one does so only where it can bite, and one that
+  // flames keep off does not keep it from resting: `stays`.)
+  fun menace(self, stays = false) {
+    for monster in senses.visible(self) if not monster.asleep and not (stays and monster.kept) and (monster.breed.lives == nil or rl.steps(self.hero.x, self.hero.y, monster.x, monster.y) <= 1) {
       return monster;
     }
     return nil;
@@ -1661,8 +1664,8 @@ class Game {
   }
 
   fun autopilot(self, pilot) {
-    var why = self->threat();
-    if why != nil and pilot != nil {
+    var why = if pilot != nil { self->threat(pilot.stays) };
+    if why != nil {
       self->voice(why);
       return;
     }

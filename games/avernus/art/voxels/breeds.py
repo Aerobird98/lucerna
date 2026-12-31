@@ -19,10 +19,13 @@ import hero
 import jackal
 import lynx
 import mandrake
+import moth
 import rat
+import revenant
 import shade
 import spider
 import troll
+import vampire
 import viper
 
 
@@ -62,6 +65,10 @@ BREEDS = {
     "mandrake": (mandrake.mandrake, mandrake.IDLE, mandrake.HOP, mandrake.SCREAM, dict(asleep=mandrake.ASLEEP, scream=mandrake.SCREAM)),
     "lynx": (lynx.lynx, lynx.IDLE, lynx.RUN, lynx.STRIKE, dict(asleep=lynx.ASLEEP)),
     "basilisk": (basilisk.basilisk, basilisk.IDLE, basilisk.WALK, basilisk.STRIKE, dict(gaze=basilisk.GAZE)),
+    "moth": (moth.moth, moth.FLY, moth.MOVE, moth.BITE, dict(fall=moth.FALL, asleep=moth.ASLEEP)),
+    "moth-down": (moth.moth, moth.GROUND, moth.CRAWL, moth.SNAP),
+    "revenant": (revenant.revenant, revenant.IDLE, revenant.WALK, revenant.GRASP),
+    "vampire": (vampire.vampire, vampire.IDLE, vampire.GLIDE, vampire.OPEN, dict(gloom=vampire.GLOOM)),
     "crows": (crows.crows, crows.IDLE, crows.FLY, crows.FLY, dict(fall=crows.FALL, asleep=crows.ASLEEP)),
     "spider": (spider.spider, spider.IDLE, spider.MOVE, spider.STRIKE, dict(fall=spider.FALL, asleep=spider.ASLEEP)),
     "centipede": (centipede.centipede, centipede.IDLE, centipede.MOVE, centipede.STRIKE, dict(fall=centipede.FALL, asleep=centipede.ASLEEP)),
@@ -86,6 +93,7 @@ COATS = {
     "bat": ({}, dict(dusk="umber", plum="wine"), dict(dusk="ash", plum="lead"), dict(dusk="soot", patches="hoar")),
     "goblin": ({}, dict(moss="olive"), dict(moss="mould"), dict(patches="marsh")),
     "gnoll": ({}, dict(gold="umber"), dict(gold="ash"), dict(gold="dun", patches="umber")),
+    "revenant": ({}, dict(soot="umber"), dict(hoar="lead"), dict(soot="ash")),
 }
 # Those with no legs to fall off spread as they die.
 MELTS = ("fireelemental", "acidmound", "eel", "electriceel", "bloat", "giddy", "marsh", "spore", "smokeshade", "shade")

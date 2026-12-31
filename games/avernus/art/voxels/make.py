@@ -379,9 +379,10 @@ def figures(add):
         for what, poses in sets.items():
             put(what, len(poses), lambda t, f=figure, p=poses: shape(states.Worn(f(p[t]))))
         idle = idle[0]
-        if "fall" not in sets and name != "bat-down":
+        down = name.endswith("-down")  # one that flies, held to the ground: it falls and sleeps as itself
+        if "fall" not in sets and not down:
             put("fall", 4, lambda t, f=figure, p=idle, m=name in MELTS: fall(states.Worn(f(p)), t, None, m))
-        if "asleep" not in sets and name not in ("hero", "bat-down"):
+        if "asleep" not in sets and name != "hero" and not down:
             put("asleep", ROUND, lambda t, f=figure, p=idle: shape(states.asleep(f(p))))
     bare = lambda pose: hero.hero(pose, weapon=None)
     add("creatures/hero-shoot", len(hero.SHOT), lambda t: shape(states.Worn(bare(hero.SHOT[t]))))

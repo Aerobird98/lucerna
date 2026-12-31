@@ -23,10 +23,10 @@ import core.route;
 // - A feature is a tile, a pack of monsters or an item, and where in the
 //   site it goes (PLACES): "any" free cell, the one "far"thest from the
 //   hero's start, a "patch" or a "trail" of cells, a "wall" that faces the
-//   site or the "face" of one, a "corner" of it, the "open", the "heart" of a lair, or
-//   "about" what was put there before it, within its `reach`. A pack with none lies anywhere on it. A
-//   tile that shines lights the site, and a chest may have a trap (`rigged`, the
-//   chance of one).
+//   site or the "face" of one, a "corner" of it, the "open", the "heart" of a lair, the
+//   places drawn for its "hoard", or "about" what was put there before it, within its
+//   `reach`. A pack with none lies anywhere on it. A tile that shines lights the site, and
+//   a chest may have a trap (`rigged`, the chance of one).
 // - A blueprint may belong to a style of architect.STYLES, or be likelier
 //   in one: its `styles` has the chance that a site is taken for it, by
 //   the style the site is built in, and none where that is left out. One
@@ -66,7 +66,7 @@ def HOARDS = [
 // Who keeps the end of a side branch, a breed by its style. (Where there is none yet, a pack
 // sleeps there.) A sign of it is at the way in, which is told of as the hero stands there
 // (Game.arrive; the breed's `sign`).
-def KEEPERS = [ruin = "basilisk"];
+def KEEPERS = [ruin = "basilisk", crypt = "vampire"];
 
 // What a side branch has at its end, in the lair of a style: its candle among its treasure,
 // three things, one to take, and who keeps it.
@@ -79,7 +79,7 @@ fun treasure(style) {
     name = "treasure", styles = [(style) = 1], site = "lair", away = true, open = true, claims = true, vault = true,
     count = fun(map, sites) { if route.ends(map.stop) { 1 } else { 0 } },
     variants = HOARDS, styled = true,
-    features = [[tile = level.CANDLE, where = "heart"], [item = true, tile = level.ALTAR, where = "about", reach = 2, count = 3], who]
+    features = [[tile = level.CANDLE, where = "heart"], [item = true, tile = level.ALTAR, where = "hoard", reach = 2, count = 3], who]
   ];
 }
 
@@ -277,6 +277,12 @@ fun walls(sides, alone = false) {
 // The bare floor of a site.
 fun bare(plan, site) { for cell in site.cells if plan.map->tile(..cell) == level.FLOOR { cell } }
 
+// So many of them as a feature counts, or all, about what was put there before it.
+fun about(plan, site, feature) {
+  var near = for cell in bare(plan, site) if rl.steps(..site.last, ..cell) <= feature.reach { cell };
+  return if feature.count == nil { near } else { plan.dice->shuffle(near)[:feature.count] };
+}
+
 // Floor with floor on all its sides.
 def OPEN = [claimed = true];
 
@@ -296,9 +302,11 @@ def PLACES = [
   open = nooks(OPEN),
   // (In a room that is no lair, the open.)
   heart = fun(plan, site, feature) { if site.room.heart != nil { [site.room.heart] } else { nooks(OPEN)(plan, site, feature) } },
-  about = fun(plan, site, feature) {
-    var near = for cell in bare(plan, site) if rl.steps(..site.last, ..cell) <= feature.reach { cell };
-    return if feature.count == nil { near } else { plan.dice->shuffle(near)[:feature.count] };
+  about = about,
+  // (About the heart, in a room that has no place drawn for it.)
+  hoard = fun(plan, site, feature) {
+    var drawn = site.room.hoard or [];
+    return if #drawn == 0 { about(plan, site, feature) } else { plan.dice->shuffle(drawn[:])[:feature.count] };
   },
   // A few cells apart from the way in, in the open where there is some.
   spread = fun(plan, site, feature) {
@@ -395,7 +403,7 @@ fun sitesOf(plan, blueprint) {
   if blueprint.aside { for way in map->downs() { off ..= rl.path(map.cost, ..map.start, ..way); } }
   for at in off { sites = for site in sites if not level.inside(site.room, ..at) { site }; }
   if blueprint.open {
-    var reach = rl.dijkstra(level.priced(map.cost, map.tiles->cells(level.SECRET_DOOR), 0), [map.start]);
+    var reach = rl.dijkstra(map->overt(), [map.start]);
     sites = for site in sites if site.cells->first(fun(cell) { reach->get(..cell) != math.inf and architect.nook(map, ..cell, OPEN) }) != nil { site };
   }
   if blueprint.styles != nil { sites = for site in sites if plan.dice->chance(blueprint.styles[site.style] or 0) { site }; }

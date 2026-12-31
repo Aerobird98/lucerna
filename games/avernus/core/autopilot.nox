@@ -24,7 +24,8 @@ import core.texts;
 class Pilot {
   var steady = false;
   var plays = false;
-  var way = [0, 0];  // The step it last took to where it has not been (explore).
+  var stays = false;  // It goes nowhere: who cannot come to the hero does not keep it from that (Game.menace).
+  var way = [0, 0];   // The step it last took to where it has not been (explore).
   // Has a look at where its step has led, at the end of the turn.
   fun arrive(self, game) {}
 }
@@ -257,6 +258,7 @@ fun searching(left) {
 // the hero is well.
 class Rest is Pilot {
   var name = "resting";
+  stays = true;
   var turns = 0;
   fun next(self, game) {
     if self.turns < rules.senses.search.turns {
@@ -313,12 +315,29 @@ class Fight is Pilot {
   }
 }
 
-// A step away from enemies: toward the stairs if the hero has seen them
-// and the way there is free (on them, down), else down a safety map; nil
-// when cornered.
+// The nearest place where none of the enemies gets at the hero, if flames keep them all off
+// (or burn them): one it knows a way to, a step from the edge of that light. [x, y], or nil.
+fun haven(game, enemies) {
+  var hero = game.hero;
+  var map = game.level;
+  if enemies->first(fun(enemy) { enemy.breed.flames == nil }) != nil { return nil; }
+  var way = map->knownWay(hero);
+  var dark = fun(at) { map->passable(..at) and map.firelight->get(..at) == 0 };
+  return level.nearest(rl.dijkstra(way, [[hero.x, hero.y]]), fun(x, y) { map->known(x, y) and map.firelight->get(x, y) == 1 and rl.around(x, y, 1)->first(dark) == nil });
+}
+
+// A step away from enemies: into a light that keeps them off, or toward the stairs if the
+// hero has seen them and the way there is free (on them, down), else down a safety map;
+// nil when cornered.
 fun escape(game, enemies) {
   var hero = game.hero;
   var map = game.level;
+  var lit = haven(game, enemies);
+  if lit != nil {
+    if hero->at(lit) { return actions.Rest(); }
+    var step = tactics.next(game, hero, rl.path(map->knownWay(hero), hero.x, hero.y, ..lit));
+    if step != nil { return stepTo(hero, ..step); }
+  }
   if map->known(..map.stairs) {
     if hero->at(map.stairs) { return actions.Descend(); }
     var path = rl.path(map->knownWay(hero), hero.x, hero.y, ..map.stairs);
@@ -469,12 +488,13 @@ fun hunt(auto, game, cost) {
 
 // The awake monsters in view that are its business. Those that run from
 // the fight are left to run: there is no catching them, and they come
-// back by themselves. Those it knows no way to (over a chasm, behind a
+// back by themselves; and so do those that wait at the edge of a light for
+// it. Those it knows no way to (over a chasm, behind a
 // locked door) are left too, unless they are next to it with no corner
 // between: there a blow lands.
 fun foes(game, cost) {
   var hero = game.hero;
-  var awake = for monster in senses.visible(game) if not monster.asleep and (not monster->retreating() or rl.steps(hero.x, hero.y, monster.x, monster.y) <= 1) {
+  var awake = for monster in senses.visible(game) if not monster.asleep and (not (monster->retreating() or monster.kept) or rl.steps(hero.x, hero.y, monster.x, monster.y) <= 1) {
     monster
   };
   if #awake == 0 { return awake; }

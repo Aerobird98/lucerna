@@ -42,7 +42,7 @@ fun testEveryLevelHasOne() {
       var all = map.tiles->cells(level.CANDLE);
       assert(#all == 1, "%(where): %(#all) candles");
       var [x, y] = all[0];
-      var reach = rl.dijkstra(level.priced(map.cost, map.tiles->cells(level.SECRET_DOOR), 0), [map.start]);
+      var reach = rl.dijkstra(map->overt(), [map.start]);
       for [dx, dy] in level.SIDES { assert(reach->get(x + dx, y + dy) != math.inf, "%(where): no way to the %([dx, dy]) of it"); }
       for room in map.rooms if level.inside(room, x, y) { assert(not level.inside(room, ..map.start), "%(where): it is where the hero starts"); }
       assert(game.monsters->first(fun(one) { one.asleep and rl.steps(x, y, one.x, one.y) <= 3 }) != nil, "%(where): no one sleeps by it");
