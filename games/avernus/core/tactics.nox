@@ -67,9 +67,10 @@ fun downhill(game, actor, distances, enemy) {
 // scanned again, so that running down it leads to open space, not into a
 // corner, and from the middle of it (a cloud, a meadow on fire) out of it.
 // One of the `shelters` ([x, y] each) is as good as a few steps more, if it is not
-// right beside that.
+// right beside that. No one runs to what all shun: its price alone makes it far.
 fun safety(cost, distances, shelters = []) {
   var goals = distances->copy()->times(rules.monsters.safety);
+  goals->fill(math.inf, cost, level.SHUNNED);
   for at in shelters if distances->get(..at) > 2 { goals->set(..at, goals->get(..at) - rules.monsters.shelter); }
   goals->fill(math.inf, goals, 0);
   return rl.dijkstra(cost, goals);

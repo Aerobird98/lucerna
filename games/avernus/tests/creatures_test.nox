@@ -509,3 +509,24 @@ fun testHauntsAreKept() {
   }
   for key, many in packs { assert(many > 0, "no %(key) in all of them"); }
 }
+
+// Who runs from someone sees no way out in a trap that is found, in a pod or in cobwebs: what
+// it costs to step on one does not make it far away.
+fun testWhoRunsKeepsOffATrap() {
+  for tile in [level.TRAP, level.WEB, level.HERBS.hemlock.pod] {
+    for [dx, dy] in [[2, 0], [3, 2], [4, -3]] {
+      var game = scene.alone(9, true);
+      var rat = scene.put(game, "rat", game.hero.x + 2, game.hero.y);
+      var at = [rat.x + dx, rat.y + dy];
+      game.level->setTile(..at, tile);
+      if tile == level.TRAP { game.level.traps[game.level->index(..at)] = "smoke"; }
+      [rat.hp, rat.fleeing, rat.prey, rat.target] = [1, true, game.hero, [game.hero.x, game.hero.y]];
+      var least = math.inf;
+      for i in range(12) {
+        scene.rests(game, 1);
+        least = math.min(least, rl.steps(rat.x, rat.y, ..at));
+      }
+      assert(least > 0, "it runs onto %(level.TILES[tile].key) at %(dx) %(dy)");
+    }
+  }
+}
