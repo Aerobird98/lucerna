@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 
-from kit import colour
+from kit import Body, colour, h, trim
 
 
 def tube(b, path, tone, fam=None, power=3.0):
@@ -48,15 +48,51 @@ def leg(b, points, size, tone):
                 paint(b, x + dx, y + dy, z + dz, tone(x + dx, y + dy, z + dz))
 
 
-def foot(b, x, ys, z, long, tone, claw=("bone", 3.6), every=2):
+def foot(b, x, ys, z, long, tone, claw=("bone", 3.6), every=2, fam=None):
     """Flat on the ground, claws before it."""
     for y in ys:
         for k in range(long):
-            b.dot(x + k, y, z, tone)
+            b.dot(x + k, y, z, tone, fam)
             if k < long - 1:
-                b.dot(x + k, y, z + 1, tone + 0.25)
+                b.dot(x + k, y, z + 1, tone + 0.25, fam)
     for y in ys[::every]:
         b.put(x + long, y, z, colour(*claw))
+
+
+def haunch(b, x, y, z):
+    """The haunch that lay on the floor (items.meat), smaller, across before whoever eats it, with its bone to the camera: brown below,
+    and torn open above, red in a rim of fat."""
+    for u, r in enumerate((2.4, 2.8, 3.0, 3.0, 3.0, 2.8, 2.4, 2.0, 1.5, 0.9, 0.9), -5):
+        for v in range(-3, 4):
+            for w in range(-3, 4):
+                if v * v + w * w <= r * r + 0.3:
+                    torn = u < 4 and w + 0.5 * h(x + v, y + u, 3) >= 0.4
+                    told = (1.5 + 0.1 * w, "gold") if not torn else (3.5, "clay") if w < 2 else (2.3 + 0.2 * w, "blood")
+                    b.dot(x + v, y + u, z + 2 + w, *told)
+    for u, v, w in ((6, 0, 0), (7, 0, 0), (7, 1, 0), (7, -1, 0), (7, 0, 1), (8, 0, 0)):
+        b.dot(x + v, y + u, z + 2 + w, 3.8, "bone")
+
+
+def meal(*poses):
+    """The poses of one that eats, tick by tick: how it stands, and last how far the meat is pulled, (ahead, aside, up)."""
+    return tuple(("eats", pose[:-1], pose[-1]) for pose in poses)
+
+
+def eater(figure):
+    """A figure that eats as well (meal): its jaws close over the meat before it."""
+
+    def f(pose):
+        if pose[0] != "eats":
+            return figure(pose)
+        _, stands, (ahead, aside, up) = pose
+        b, meat = figure(stands), Body("blood", 0.16)
+        haunch(meat, 28 + ahead, 15 + aside, up)
+        free = meat.occ & ~b.occ
+        b.rgb[free] = meat.rgb[free]
+        b.occ |= meat.occ
+        return trim(b)
+
+    return f
 
 
 def inside(x, z, shape):

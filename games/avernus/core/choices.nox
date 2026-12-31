@@ -35,8 +35,9 @@ def WANTS = [
   potion = fun(actor, item) {
     item.kind.heals and not actor->under(item.kind.gives) and ready(actor, item) and actor.hp * rules.pilot.healAt <= actor.maxHp
   },
-  // Eaten when none of it would be wasted.
-  food = fun(actor, item) { actor.hp + rules.items.meat.heal <= actor.maxHp },
+  // Eaten when none of it would be wasted; but the last piece, which a beast may want
+  // (Monster.bait), only when it is needed as much as what heals.
+  food = fun(actor, item) { actor.hp + rules.items.meat.heal <= actor.maxHp and (item.count > 1 or actor.hp * rules.pilot.healAt <= actor.maxHp) },
   // What shoots has its own place, and the best goes there. (What is made
   // to be thrown stays in the pack.)
   weapon = fun(actor, item) {

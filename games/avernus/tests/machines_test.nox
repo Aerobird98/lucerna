@@ -58,6 +58,7 @@ fun testTheHeroStartsInPeace() {
       var where = "seed %(seed), depth %(depth)";
       var first = for room in map.rooms if level.inside(room, ..map.start) { room };
       assert(map.dark->get(..map.start) == 0, "%(where): the hero starts in the dark");
+      for _, key in map.traps { assert(terrain.TRAPS[key].frequency > 0, "%(where): there is a trap that no one laid, %(key)"); }
       darks += #map.dark->cells(1);
       for at in map.tiles->cells(level.LOCKED_CHEST) {
         chests += 1;
@@ -110,9 +111,9 @@ fun testATrapGoesOffByTheDoor() {
 }
 
 // So does one of any kind in the floor, under whoever steps on it, and is
-// known from then on.
+// known from then on. (One that someone laid: halls_test.nox.)
 fun testATrapGoesOffUnderfoot() {
-  for key, trap in terrain.TRAPS {
+  for key, trap in terrain.TRAPS if trap.frequency > 0 {
     var game = scene.alone(3);
     var hero = game.hero;
     var map = game.level;
@@ -210,11 +211,10 @@ fun testAFloorFallsIn() {
   }
 }
 
-// A bear sleeps in its bed before what its den holds, and has clawed a wall of
-// it. What is in the way there keeps no one from anywhere.
+// A bear sleeps before what its den holds. What is in the way there keeps no one
+// from anywhere.
 fun testABearSleepsInItsDen() {
   var dens = 0;
-  var clawed = 0;
   for seed in range(1, 91) {
     var game = play.unwatched(seed, [depth = 5, mood = "plain"]);
     var map = game.level;
@@ -222,13 +222,11 @@ fun testABearSleepsInItsDen() {
       dens += 1;
       var bears = for one in game.monsters if one.breed == monsters.BREEDS.bear { one };
       assert(#bears == 1 and bears[0].asleep and map.claimed->get(bears[0].x, bears[0].y) == i + 1, "seed %(seed): %(#bears) bears");
-      assert(map->mark(bears[0].x, bears[0].y) == level.DECOR.bed, "seed %(seed): the bear has no bed");
       var ways = rl.dijkstra(map.cost, [map.start]);
       for cell in machine.cells { assert(not map->passable(..cell) or ways->get(..cell) != math.inf, "seed %(seed): no way to %(cell)"); }
-      if #(for _, key in map.marks if key == "claws" { key }) > 0 { clawed += 1; }
     }
   }
-  assert(dens > 9 and clawed > dens \ 2, "%(dens) dens, %(clawed) of them clawed");
+  assert(dens > 9, "%(dens) dens");
 }
 
 // The bats of a colony sleep while the hero goes by, and not when a barrel is

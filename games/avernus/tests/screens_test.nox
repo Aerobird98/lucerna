@@ -423,11 +423,11 @@ fun testAMomentOfTheStoryIsWatchedAgain() {
           played->control("end");
           for i in range(20) { played->advance(0.1); }
         }
-        scene.story(played.game, 2);
+        scene.story(played.game, 1);
         over(played);
         assert(screens.front().mode == "ending" and played->state().watching == watched, "%(input): the end is not in front");
         var at = chosen();
-        assert(at == 20 and screens.front() == nil and played->state().watching, "%(input): the moment %(at) leads to %(screens.front())");
+        assert(at == 10 and screens.front() == nil and played->state().watching, "%(input): the moment %(at) leads to %(screens.front())");
         for i in range(20) { played->advance(0.016); }
         assert(0 < played->replaying().next <= at and not played->replaying().paused, "%(input): it is watched from %(played->replaying())");
       }

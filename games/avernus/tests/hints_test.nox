@@ -25,6 +25,7 @@ def SCENES = [
   crowd = [fun(game, hero) { for dx in [3, -3] { hunted(game, hero, dx); } }, fun(game, hero) { hunted(game, hero); }],
   flames = [fun(game, hero) { hunted(game, hero, 3, "shade").kept = true; }, fun(game, hero) { hunted(game, hero, 3, "shade"); }],
   blind = [fun(game, hero) { hunted(game, hero, 3, "newt"); }, fun(game, hero) { scene.put(game, "newt", hero.x + 3, hero.y); }],
+  meat = [fun(game, hero) { feeds(game, hero, "jackal"); }, fun(game, hero) { feeds(game, hero, "goblin"); }],
   surprise = [fun(game, hero) { scene.put(game, "goblin", hero.x + 3, hero.y); }, fun(game, hero) { scene.put(game, "boar", hero.x + 3, hero.y, true); }],
   den = [fun(game, hero) { scene.put(game, "bear", hero.x + 3, hero.y, true); }, fun(game, hero) { scene.put(game, "boar", hero.x + 3, hero.y, true); }],
   calm = [fun(game, hero) { scene.put(game, "boar", hero.x + 5, hero.y); }, fun(game, hero) { scene.put(game, "crows", hero.x + 5, hero.y); }],
@@ -38,6 +39,10 @@ def SCENES = [
 fun opens(game, at) {
   game.level.branch = at;
   if at != nil { game.level->setTile(..at, level.BRANCH); }
+}
+fun feeds(game, hero, breed) {
+  hero.backpack->push(items.Item("meat"));
+  hunted(game, hero, 3, breed);
 }
 fun hunted(game, hero, dx = 3, breed = "goblin") {
   var one = scene.put(game, breed, hero.x + dx, hero.y);

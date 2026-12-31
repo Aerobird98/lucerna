@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 
+from beast import meal
 from kit import colour, h, patched, solid, standing
 
 # lift, pitch, how much the head is up, fore foot (dx, up), hind foot (dx, up), the tail's wave in quarters of a turn, whether it streams,
@@ -30,6 +31,19 @@ BITE = (
     (1, -0.12, -3, (5, 0), (-4, 1), 0, True, False),  # the jaws shut, low
     (1, -0.10, -2, (4, 0), (-3, 0), 3, True, False),  # it tears
     (0, 0.00, 0, (1, 0), (0, 0), 0, False, False),
+)
+
+
+# Its nose to the ground it tears a piece off, and snaps at the next.
+EATS = meal(
+    (-1, -0.30, -10, (3, 0), (-1, 0), 0.0, False, False, (0, 0, 0)),
+    (-1, -0.30, -10, (3, 0), (-1, 0), 0.5, False, False, (0, 0, 0)),
+    (0, -0.24, -8, (4, 0), (-1, 0), 1.0, False, False, (-1, 0, 1)),
+    (0, -0.22, -7, (4, 0), (-2, 0), 1.5, False, False, (-2, 0, 2)),
+    (0, -0.22, -7, (4, 0), (-2, 0), 2.0, False, False, (-2, 0, 2)),
+    (0, -0.24, -8, (4, 0), (-1, 0), 2.5, False, True, (0, 0, 0)),
+    (-1, -0.28, -9, (3, 0), (-1, 0), 3.0, False, True, (0, 0, 0)),
+    (-1, -0.30, -10, (3, 0), (-1, 0), 3.5, False, False, (0, 0, 0)),
 )
 
 

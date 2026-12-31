@@ -229,6 +229,7 @@ def EN = [
         lock = [it = "Something clicks in the lock. A bell rings out!", you = "Something clicks in the lock. A bell rings out!"]
       ],
       fall = [it = "The floor opens under {actor}!", you = "The floor opens under your feet!"],
+      jaws = [it = "{Actor} steps on a trap. Iron teeth snap shut on its leg!", you = "Iron teeth snap shut on your leg!"],
       fire = [
         foot = [it = "{Actor} steps on a trap. Flames burst out!", you = "Something clicks under your foot. Flames burst out!"],
         lock = [it = "Something clicks in the lock. Flames burst out!", you = "Something clicks in the lock. Flames burst out!"]
@@ -245,13 +246,15 @@ def EN = [
       caws = [it = "{Actor} flies up from something you do not see.", you = ""],
       hisses = [it = "{Actor} hisses a warning.", you = ""]
     ],
+    eats = "{Monster} falls upon the meat.",
+    fed = "{Monster} has eaten its fill, and lets you be from now on.",
     wakes = "{Monster} wakes up.",
     sleeps = "{Monster} lies down to sleep.",
     walk = [
       barricade = "A barricade of dry wood is in the way. Burn it, or take a pickaxe to it.",
       burdened = "You carry so much that you cannot take a step.",
       candle = "The candle burns already.",
-      caught = "You are held fast. Strike the one who holds you. Cobwebs tear by themselves in the end.",
+      caught = "You are held fast. Strike the one who holds you. A cobweb or a trap lets go by itself in the end.",
       chasm = "A chasm is in the way.",
       chest = "An open chest is in the way.",
       corner = "You cannot squeeze past the corner.",
@@ -326,7 +329,7 @@ def EN = [
       about = "Dark smoke pours out of it. Those in it see little and are hard to see. Nothing is better for slipping away."
     ],
     incineration = [name = "incineration", about = "It bursts into flames as soon as air gets to it. Throw it, and mind the dry grass."],
-    storms = [name = "storms", about = "Lightning strikes all around where it breaks, and water carries it far. Throw it at those who stand in water, but do not stand in it yourself." ],
+    storms = [name = "storms", about = "Lightning strikes all around where it breaks, and water carries it far. Throw it at those who stand in water, but do not stand in it yourself."],
     darkness = [
       name = "darkness",
       about = "Your light goes out, and your eyes get used to it. You see only what is close, but you are hardly seen at all."
@@ -419,7 +422,7 @@ def EN = [
       name = "torch",
       about = "In your hand it lights your way, and a blow of it may set someone on fire. Thrown, it goes on burning where it falls, and lights dry grass."
     ],
-    meat = [name = "piece of meat", about = "It is best not to ask what it was. It closes a few wounds."],
+    meat = [name = "piece of meat", about = "It is best not to ask what it was. It closes a few wounds. Throw it to a hungry beast, and from then on that one lets you be."],
     knives = [name = "throwing knife", plural = "throwing knives", about = "Light, and balanced to be thrown."],
     spears = [name = "spear", about = "Too short to keep anyone off, and just right to throw."],
     javelins = [name = "javelin", about = "Thrown by a strong arm it hits almost as hard as a sword."],
@@ -467,7 +470,7 @@ def EN = [
   // The monsters (monsters.BREEDS): the name, the word for its blow, and
   // what looking at it says.
   monster = [
-    rat = [name = "rat", verb = "bites", about = "A single rat is no trouble, but no rat is ever alone. Hurt one and the whole pack runs with it, and once it has healed they all come back." ],
+    rat = [name = "rat", verb = "bites", about = "A single rat is no trouble, but no rat is ever alone. Hurt one and the whole pack runs with it, and once it has healed they all come back."],
     crayfish = [
       name = "blind crayfish",
       verb = "pinches",
@@ -501,7 +504,7 @@ def EN = [
     basilisk = [
       name = "basilisk",
       verb = "bites",
-      about = "It is slow, and never leaves its lair. A wall hides you from its eyes, and so does tall grass, and in the dark it sees no one but who stands beside it." ,
+      about = "It is slow, and never leaves its lair. A wall hides you from its eyes, and so does tall grass, and in the dark it sees no one but who stands beside it.",
       sign = "Down there sits a rat, turned to stone."
     ],
     moth = [
@@ -517,7 +520,7 @@ def EN = [
     vampire = [
       name = "vampire",
       verb = "bites",
-      about = "It never leaves its lair, and never steps into the light of a flame, so light the candle first. Its treasure lies in the dark, though. Lure it to one side, and run to the other." ,
+      about = "It never leaves its lair, and never steps into the light of a flame, so light the candle first. Its treasure lies in the dark, though. Lure it to one side, and run to the other.",
       sign = "Your lamp begins to flicker, and there is no draft."
     ],
     newt = [
@@ -533,8 +536,24 @@ def EN = [
     dragon = [
       name = "dragon",
       verb = "bites",
-      about = "It sleeps on its gold, and wakes when you take what lies there. It is slow but breathes fire far, so run through the lake, for in water you do not catch fire." ,
+      about = "It sleeps among its treasures, and wakes when you take one. It is slow but breathes fire far, so run through the lake, for in water you do not catch fire.",
       sign = "Warm air rises from the crack."
+    ],
+    trapper = [
+      name = "goblin trapper",
+      verb = "hits",
+      about = "It keeps its distance and lays traps between you, and the other goblins shoot from behind them. Watch how it does that, for you can learn it too."
+    ],
+    scholar = [
+      name = "storm scholar",
+      verb = "hits",
+      about = "He reads, and lets everyone be who leaves his scrolls alone. Goblins steal from him too, and you can make use of that. Up close he has only his fists."
+    ],
+    cerberus = [
+      name = "Cerberus",
+      verb = "bites",
+      about = "It never sleeps, and never goes far from the door it guards. Throw it meat, and from then on it lets you be. The goblin cook has some in its basket.",
+      sign = "Three dogs bark down there, but you hear the steps of only one."
     ],
     lynx = [
       name = "lynx",
@@ -547,7 +566,7 @@ def EN = [
       about = "They harm no one, but nothing gets past them. When they fly up, someone is coming, and all who hear them know it too."
     ],
     jackal = [name = "jackal", verb = "bites", about = "There is no running away from a jackal. Save your breath for the fight."],
-    bat = [name = "bat", verb = "bites", about = "It flits about so wildly that it hardly knows itself where it is going, which makes it hard to hit. Neither chasm nor deep water keeps it off." ],
+    bat = [name = "bat", verb = "bites", about = "It flits about so wildly that it hardly knows itself where it is going, which makes it hard to hit. Neither chasm nor deep water keeps it off."],
     goblin = [
       name = "goblin",
       verb = "hits",
@@ -722,6 +741,24 @@ def EN = [
       name = "knocking", short = "knock",
       verb = "knock on the rock",
       about = "It knocks on the rock beside a hidden door."
+    ],
+    storm = [
+      name = "storm call", short = "storm",
+      verb = "call lightning",
+      about = "It calls lightning down on whoever stole from it, and the bolt leaps on to others.",
+      made = [it = "{Actor} calls lightning!", you = "You call lightning."]
+    ],
+    trap = [
+      name = "trap laying", short = "trap",
+      verb = "lay a trap",
+      about = "It lays an iron trap before it, and whoever steps there cannot get away for a few turns.",
+      yours = "You lay an iron trap before you. Whoever steps there is hurt, and cannot get away for a few turns.", made = [it = "{Actor} lays a trap!", you = "You lay a trap."]
+    ],
+    bay = [
+      name = "baying", short = "bay",
+      verb = "bay",
+      about = "It bays when it sees you, and wakes all who hear it.",
+      made = [it = "{Actor} bays from all three throats!", you = "You bay."]
     ],
     inferno = [
       name = "fire breath", short = "fire",
@@ -1017,7 +1054,8 @@ def EN = [
     smoke = [name = "a smoke trap"],
     paralysis = [name = "a paralysis trap"],
     spores = [name = "a spore trap"],
-    trapdoor = [name = "a trapdoor"]
+    trapdoor = [name = "a trapdoor"],
+    jaws = [name = "an iron trap"]
   ],
 
   // A level of the main way down and one of a side branch (route.nox): what each is called,
@@ -1042,7 +1080,7 @@ def EN = [
     halls = [name = "halls", about = "Someone built these halls with great care, wide and straight, with statues in the corners. Now they belong to the goblins."],
     crypt = [name = "crypt", about = "Small cells on winding ways, and old bones everywhere. Shades like it here, and so do thieves."],
     cave = [name = "cave", about = "The cave winds on and on, and webs hang from its walls. Rats, jackals, bats and trolls have their dens here."],
-    ruin = [name = "ruin", about = "The walls have fallen, and the cave is taking the place back. Gnolls camp among the rubble, and much grows here that likes the damp." ]
+    ruin = [name = "ruin", about = "The walls have fallen, and the cave is taking the place back. Gnolls camp among the rubble, and much grows here that likes the damp."]
   ],
 
   // What a weapon or armour may be (magic.PREFIXES): the word before its
@@ -1102,9 +1140,6 @@ def EN = [
     dripstone = [name = "a dripstone"],
     boulder = [name = "a mossy boulder"],
     torchstone = [name = "a torch on a dripstone"],
-    claws = [name = "deep claw marks on the wall"],
-    bed = [name = "a hollow some big beast sleeps in"],
-    gold = [name = "a heap of gold too heavy to carry"],
     hole = [name = "a hole something gnawed through the rock"],
     basin = [name = "a pool with a rim of stone, on the lowest step"],
     midbasin = [name = "a pool with a rim of stone, on the middle step"],
@@ -1231,7 +1266,7 @@ def EN = [
     health = "Health {hp}/{most}",
     armour = "Armor {armour}. It turns {aside}% of blows aside.",
     strength = "Strength {strength}",
-    stealth = "Stealth {noise}. Sleeping monsters hear you from that many steps away. A fight is heard from farther, and one who stands still is not heard at all." ,
+    stealth = "Stealth {noise}. Sleeping monsters hear you from that many steps away. A fight is heard from farther, and one who stands still is not heard at all.",
     open = "It is off guard, so your first blow is sure to land, three times as hard. You kill it in about {turns} turns.",
     gives = "You hit it {chance}% of the time, and kill it in about {turns} turns.",
     takes = "It hits you {chance}% of the time, and kills you in about {turns} turns.",
@@ -1259,12 +1294,14 @@ def EN = [
     kept = "It keeps out of the light, and cannot reach you there.",
     after = "It is hunting {other}.",
     listening = "It is listening for your steps.",
+    eating = "It is eating, and minds nothing else.",
     unaware = "It has not noticed you.",
     calm = "It lets you be.",
     key = "It has a key.",
     item = "It carries an item.",
     items = "It carries {count} items.",
     barred = "It cannot open doors.",
+    eats = "It leaves everything for a piece of meat.",
     condition = "It is {name}."
   ],
 
@@ -1292,7 +1329,7 @@ def EN = [
     moves = [label = "moves", about = "the moves you know and keep ready."],
     move1 = [label = "first move", about = "makes the first move kept ready."],
     move2 = [label = "second move", about = "makes the second."],
-    act = [label = "act", about = "does what is at hand. It takes the stairs you stand on, fights the nearest monster, or opens, breaks or takes what is beside you." ],
+    act = [label = "act", about = "does what is at hand. It takes the stairs you stand on, fights the nearest monster, or opens, breaks or takes what is beside you."],
     look = [label = "look", about = "a cursor to look around, and to go where it stands."],
     next = [label = "next monster", about = "looks at the next monster in sight."],
     messages = [label = "messages", about = "all the messages so far."],
@@ -1327,7 +1364,7 @@ def EN = [
   help = [
     title = "How to play",
     keys = [
-      "Move with {north}, {west}, {south} and {east}, and aslant with {northwest}, {northeast}, {southwest} and {southeast}. Walk into a monster to attack it. {wait} waits a turn. Shift and a direction runs." ,
+      "Move with {north}, {west}, {south} and {east}, and aslant with {northwest}, {northeast}, {southwest} and {southeast}. Walk into a monster to attack it. {wait} waits a turn. Shift and a direction runs.",
       "A click walks there or attacks, and a long press looks. In a screen, {up} and {down} choose a line and {confirm} takes it.",
       "Drag the map with the mouse to move it. In voxels, the wheel brings the level nearer."
     ],
@@ -1352,7 +1389,7 @@ def EN = [
     off = "off",
     // How a creature stands to the hero (Monster.mind), in no more letters than the
     // narrowest sidebar has room for (12).
-    mind = [asleep = "asleep", fleeing = "fleeing", hunting = "hunting you", kept = "kept at bay", after = "hunts others", listening = "listening", unaware = "unaware", calm = "lets you be"],
+    mind = [asleep = "asleep", fleeing = "fleeing", hunting = "hunting you", kept = "kept at bay", after = "hunts others", listening = "listening", eating = "eating", unaware = "unaware", calm = "lets you be"],
     load = "Load {load}/{strength}",
     loadBurdened = "Load {load}/{strength}, burdened"
   ],
@@ -1521,6 +1558,7 @@ def EN = [
   // (sounds.SOUNDS), and of what goes on `near`. In the text view it is said which way it is.
   heard = [
     alarm = "a bell rings",
+    bay = "barking",
     beats = "your heart pounds",
     caws = "crows caw",
     death = "a mournful tune",
@@ -1557,6 +1595,7 @@ def EN = [
     shatter = "glass shatters",
     shoot = "a bowstring twangs",
     smash = "wood splinters",
+    snare = "iron clicks",
     splashes = "a splash",
     squelches = "mud squelches",
     stairs = "steps on the stairs",
@@ -1594,7 +1633,8 @@ def EN = [
     flames = "It keeps out of the light of a flame, so there you can rest.",
     blind = "It is blind, and loses you when you stand still.",
     surprise = "Catch one off guard, and your first blow counts for three.",
-    den = "It attacks only if you take something from its den.",
+    den = "It attacks only if you take something of its own.",
+    meat = "Throw it meat, and it lets you be.",
     calm = "One that lets you be attacks only if you come near.",
     rest = "Rest after every fight, for nobody starves down here.",
     candle = "A candle shows you the level, but wakes whoever sleeps near.",
@@ -1650,7 +1690,7 @@ def EN = [
     watched = "The replay is over. Say title to leave it.",
     noReplay = "There is no game to watch again.",
     counted = "{name}: {now} / {all}",
-    ended = "Say new for another game, or new and a number for the dungeon of that seed. To watch this one again from some turn of it, say replay and that turn." ,
+    ended = "Say new for another game, or new and a number for the dungeon of that seed. To watch this one again from some turn of it, say replay and that turn.",
     used = "Say {line} to do this with it: {use}.",
     nothing = "Say what to do.",
     unknown = "There is no such thing to do as {word}.",

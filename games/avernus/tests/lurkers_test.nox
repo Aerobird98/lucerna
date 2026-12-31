@@ -158,17 +158,12 @@ fun testWhoKeepsToATileGoesRoundInIt() {
   }
 }
 
-// Where one came out of the rock there is a hole, but no other mark is lost.
+// Where one came out of the rock there is a hole.
 fun testACentipedeLeavesAHole() {
-  for mark in [nil, "claws"] {
-    var [game, _, one] = face(0);
-    var map = game.level;
-    var i = map->index(one.x, one.y);
-    map.marks[i] = mark;
-    game->dive(one, false);
-    game->dive(one, true);
-    assert(map.marks[i] == (mark or "hole"), "%(mark): %(map.marks[i])");
-  }
+  var [game, _, one] = face(0);
+  game->dive(one, false);
+  game->dive(one, true);
+  assert(game.level->mark(one.x, one.y) == level.DECOR.hole);
 }
 
 // Out of the rock it is struck, shot and seen as anyone, and what it leaves lies

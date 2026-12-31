@@ -446,20 +446,6 @@ def cracked(seed=0):
     return t
 
 
-def gold(seed=0):
-    """What a dragon sleeps on: a heap of coins that goes on over all its tiles, with a ragged rim. A coin is two voxels long, and here and
-    there one shines."""
-    t = Tile(seed)
-    for x, y in np.ndindex(N, N):
-        deep = spread(x, y, seed, 5)
-        high = min(4, math.ceil(deep * 0.45 + 1.6 * h(x // 3, y // 3, seed + 5) + 0.8 * h(x // 2, y, seed + 9)))
-        for z in range(high):
-            coin = h((x + y % 2) // 2, y, 31 + z + seed)
-            tone = 2.9 + 1.5 * coin + 0.6 * (coin > 0.42) if z == high - 1 else 1.4 + 0.5 * coin
-            t.put(x, y, G + z, tone, "gold", 0)
-    return t
-
-
 def drop(seed=0):
     """Now and then a drop falls from the roof, faster and faster. It is in the water as its round begins, and the ring that it makes
     there is the water's own."""
@@ -1710,6 +1696,39 @@ def vent(seed=0):
     return t
 
 
+def jaws(seed=0):
+    """A hunter's trap of iron: two bows with teeth, open about a plate. A chain pegs it to the floor."""
+    t = Tile(seed)
+    c, r = 15.5, 6.5
+    for x in range(6, 26):
+        for y in range(5, 27):
+            u, v = x - c, y - c
+            far = math.hypot(u, v)
+            if r - 1.0 < far <= r + 0.45:
+                t.put(x, y, G, 1.7 + 0.25 * (u < 0), "slate", 0.1)
+            elif max(abs(u), abs(v)) < 2:
+                t.put(x, y, G, 2.9, "rust", 0.1)
+            elif abs(u) < 1 and abs(v) < r + 3:  # the bar, and a spring at either end
+                t.put(x, y, G, 2.5, "slate", 0.1)
+            elif abs(u) < 2 and r < abs(v) < r + 3:
+                t.put(x, y, G, 2.1, "slate", 0.1)
+                if abs(v) < r + 2:
+                    t.put(x, y, G + 1, 2.7, "slate", 0.1)
+    for k in range(5):
+        a = math.radians(26 + 32 * k)
+        for side in (1, -1):
+            x, y = round(c + side * r * math.sin(a) - 0.01 * side), round(c + r * math.cos(a))
+            for z in range(4):
+                t.put(x, y, G + z, 2.2 + 0.6 * z, "slate" if z < 2 else "hoar", 0)
+    for k, (x, y) in enumerate(((15, 25), (16, 25), (17, 26), (18, 26), (19, 27), (20, 27), (21, 28))):  # its chain
+        t.put(x, y, G, 2.8 if k % 2 else 1.5, "slate", 0)
+        t.put(x, y - 1, G, 2.0 if k % 2 else 1.5, "slate", 0)
+    for z in range(3):
+        t.put(22, 28, G + z, 1.3 + 0.4 * z, "slate", 0)
+        t.put(22, 27, G + z, 1.3 + 0.4 * z, "slate", 0)
+    return t
+
+
 def trap(seed=0, fam="rust", tone=2.2, holds="fire"):
     """A pressure plate: a square stone a voxel proud of the floor, with three slots sunk in it. One model for every trap; which one
     it is, is told by a breath of what it holds leaking from the slots, in the form that thing has in the air (see air.py): never by
@@ -2459,7 +2478,6 @@ TILES = {
     "vent": vent,
     "scorch": scorch,
     "cracked": cracked,
-    "gold": gold,
     "bones": bones,
     "dripstone": lambda s=0: stone.dripstones(Tile(s), stone.GROWN[s]),
     "torchstone": lambda s=0: stone.dripstones(Tile(s), stone.FLAT),
@@ -2480,6 +2498,7 @@ TILES = {
     "trap-smoke": lambda s=0: trap(s, "slate", 1.2, "column"),
     "trap-spores": lambda s=0: trap(s, "plum", 3.5, "motes"),
     "trap-alarm": lambda s=0: trap(s, "gold", 2.6, "bell"),
+    "trap-jaws": jaws,
     "trapdoor": trapdoor,
     **{herb: made[0] for herb, made in HERBS.items()},
     **{made[1]: shed(herb) for herb, made in HERBS.items()},
@@ -2496,9 +2515,8 @@ JOINED = {
     "web": 1,
     "scorch": 2,
     "cracked": 2,
-    "gold": 2,
 }  # what goes on where more of it lies beside it, and how many there are of each form
-SPREAD = ("puddle", "mud", "scorch", "cracked", "gold")  # and what of that has a ragged rim, as turf has
+SPREAD = ("puddle", "mud", "scorch", "cracked")  # and what of that has a ragged rim, as turf has
 MANY = {
     "statue": 3 + len(CARVED),
     "fungus": 3,
@@ -2514,5 +2532,4 @@ MANY = {
     "mud": 4,
     "scorch": 2,
     "cracked": 2,
-    "gold": 2,
 }  # how many there are of the others, if they vary

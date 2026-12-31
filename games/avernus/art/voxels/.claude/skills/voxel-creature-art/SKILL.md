@@ -79,7 +79,7 @@ The difference shows from above and on the back, which the camera sees most.
   The trunk leans and rises with it by about 3 voxels, and opposite limbs go together.
 - The foot in the air goes forward.
 - What waves or turns is told in quarters of a turn, and runs on without a jolt.
-- A strike has 4 to 6 poses: drawn back, on its way, there, and back again in one or two.
+- A strike has 4 to 6 poses: drawn back, on its way, there, and back.
   The third hits, and `make.py` holds it for two ticks.
 - One pose to draw back is enough: with more, the wound is seen before the blow.
 - In the pose that hits, the body is stretched as far as it goes.
@@ -89,12 +89,13 @@ The difference shows from above and on the back, which the camera sees most.
 - One with no limbs lies coiled at rest, and moves stretched out in a wave.
 - Many legs go in one slow wave, each a tenth of a round behind the last, or they are a tangle.
 - Eight go in two fours, by turns, knees higher than the head.
-- A flyer has a second figure for the ground, for flight can be taken from it.
+- A flyer has a second figure, for the ground.
 - A creature that dies tips over in whole voxels to a quarter turn, and one with no legs spreads out flat (`MELTS`).
 - A sleeper lies folded, a step darker, and breathes by one voxel, belly down.
-  On dark ground it is no darker, and pale parts tell it, as a boar's bristles do in mud.
+  On dark ground it is no darker, and pale parts tell it.
   A big beast, a flat one and a flock have a figure of their own for it.
-- A move with poses of its own, such as a roar, is a set in the breed's line, named in `ACTS` of `outputs/forms.nox`.
+- A move or a mind with poses of its own, as a roar or a meal, is a set named in `ACTS` of `outputs/forms.nox`.
+- Who eats has the floor's own piece at its jaws, torn open and red (`beast.eater`).
 
 ## Conditions and gear
 

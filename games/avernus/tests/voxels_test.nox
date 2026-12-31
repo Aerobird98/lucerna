@@ -195,7 +195,7 @@ fun own(those) { (for name, all in OWN if #all == #those and #(for one in all if
 // those.
 fun testEveryWallAndBridgeHasAModel() {
   // (What is in a wall is there at a side; but a torch burns before the unknown.)
-  for kind, from in [wall = 0, lowwall = 0, dampwall = 1, niche = 0, claws = 1, lowclaws = 1, hole = 1, lowhole = 1, bridge = 0] {
+  for kind, from in [wall = 0, lowwall = 0, dampwall = 1, niche = 0, hole = 1, lowhole = 1, bridge = 0] {
     var about = forms.about(kind);
     for style in about.only or architect.STYLES->keys() {
       every("%(kind) in the %(style)", for bits in range(from, 16) { some(bits) }, fun(open) {
@@ -942,10 +942,10 @@ fun testAMoveIsMadeInPosesOfItsOwn() {
       poses.sees([maker]);
       assert(poses.posed(maker)[2] == "idle", "the %(breed) goes on to %(move)");
     }
-    var other = one("rat");
+    var other = one("goblin");
     poses.sees([other]);
     poses.makes(other, move);
-    assert(poses.posed(other)[2] == "idle", "a rat has poses to %(move)");
+    assert(poses.posed(other)[2] == "idle", "a goblin has poses to %(move)");
   }
 }
 
@@ -1075,12 +1075,12 @@ fun testTheVoxelsAreSeenNearer() {
   settings.set("zoom", nil);
 }
 
-// Whatever flies has a model for every way it can go, and a bolt its tail. (A jet of
-// flame is one thing from end to end: see below.)
+// Whatever flies has a model for every way it can go, and a bolt its tail. (What goes in one
+// body has other models: see below.)
 fun testAllThatFliesHasAModel() {
   for dy in range(-2, 3) {
     for dx in range(-2, 3) {
-      every("bolt", for key in items.BOLTS->keys() if key != "flames" { key }, fun(key) { assert(forms.flight([= key], dx, dy).tail != nil); });
+      every("bolt", for key in items.BOLTS->keys() if happens.STREAMS[key] == nil { key }, fun(key) { assert(forms.flight([= key], dx, dy).tail != nil); });
       every("kind", items.KINDS->keys(), fun(key) {
         var one = thing(key, 1);
         var flight = forms.flight(one, dx, dy);
@@ -1131,10 +1131,11 @@ fun happening() {
   var around = rl.around(x, y, 1);
   return [world, hero, [
     ["aims", [= who = hero, x = x + 1, y]], ["flies", [from = [x, y], path = [[x + 1, y], [x + 2, y]], bolt = "firebolt"]], ["flies", [from = [x, y], path = [[x + 1, y]], item = [key = "sword", category = "weapon"]]],
+    ["flies", [from = [x, y], path = [[x + 1, y], [x + 2, y]], bolt = "flames"]], ["flies", [from = [x, y], path = [[x + 1, y], [x + 2, y]], bolt = "lightning"]],
     ["flashes", [cells = around, bolt = "fireball"]], ["flashes", [cells = around, bolt = "flames"]], ["flashes", [cells = around, bolt = "lightning"]], ["flashes", [= cells = around, item]], ["flashes", [cells = around, flash = "current", wait = 0]],
     ["flashes", [cells = [[x, y]], flash = "hurt", who = hero, by = [= x = x + 1, y]]], ["explode", [cells = around]], ["explode", [cells = []]], ["notices", [who = hero]], ["afflicted", [who = hero, condition = "wet", fresh = true]],
     ["pickup", [= who = hero, at = [= x, y], item]], ["splashes", [at = [= x, y]]], ["trap", [= x, y]], ["pod", [at = [= x, y], pod = "pods"]], ["heals", [who = hero]],
-    ["teleported", [who = hero, from = [x + 3, y]]], ["sinks", [who = hero]], ["mapped", [at = [= x, y], cells = around]], ["makes", [who = hero, move = "howl"]], ["howl", [who = hero]], ["roar", [who = hero]], ["screams", [who = hero]], ["alarm", [= x, y]], ["level", [depth = 2]]
+    ["teleported", [who = hero, from = [x + 3, y]]], ["sinks", [who = hero]], ["mapped", [at = [= x, y], cells = around]], ["makes", [who = hero, move = "howl"]], ["howl", [who = hero]], ["bay", [who = hero]], ["roar", [who = hero]], ["screams", [who = hero]], ["alarm", [= x, y]], ["level", [depth = 2]]
   ]];
 }
 
@@ -1237,7 +1238,7 @@ fun rests(world, x, y, high) {
 // Whoever and whatever is on a level is on the ground, high or low: on a seat, on
 // the steps of the stairs, on the bed of the water and not on its face. Someone broad
 // stands beside a chair, and on the staves of a barrel.
-def HIGH = [stairs = -7, bed = -4, water = -5, mud = -2, gold = 1, chair = 8, altar = 10, cage = 10, broken = 3, rubble = 2, midbasin = 4, topbasin = 10];
+def HIGH = [stairs = -7, water = -5, mud = -2, chair = 8, altar = 10, cage = 10, broken = 3, rubble = 2, midbasin = 4, topbasin = 10];
 def BROAD = [chair = 0, broken = 1];
 fun testAllIsOnTheGround() {
   var keys = (for tile, kind in level.TILES if not (level.blocked(tile) or level.solid(tile) or kind.key == "trap") { kind.key }) .. for key, kind in level.DECOR if not level.blocked(kind.on[0]) { key };
@@ -1380,24 +1381,24 @@ fun testWhatFlashesShowsWhereItCanBe() {
 // side by side, open from the mouth and close to its end. It runs out, and its end goes
 // after its front; what it sets on fire is seen as its end goes by.
 fun testAJetOfFlameIsOneFlame() {
-  for way in [[1, 0], [1, 1], [1, -1]] { assert(voxel.ticks(forms.jet(..way).model) == (forms.OPENS + 1 + forms.CLOSES) * forms.WAVE, "%(way)"); }
+  for way in [[1, 0], [1, 1], [1, -1]] { assert(voxel.ticks(forms.stream("jet", ..way).model) == (forms.OPENS + 1 + forms.CLOSES) * forms.WAVE, "%(way)"); }
   for dx in range(-8, 9) {
     for dy in range(-8, 9) if dx != 0 or dy != 0 {
-      var many = forms.jet(dx, dy).many;
+      var many = forms.stream("jet", dx, dy).many;
       var on = for d in [dx, dy] { math.abs(d) * 32 / many };
       var slant = on[0] + on[1] > 12 - 0.001 and math.abs(on[0] - on[1]) < 6;
       assert(if slant { math.abs(on[0] + on[1] - 12) < 0.001 } else { math.max(..on) == 8 and math.min(..on) < 3.5 }, "%(dx),%(dy): %(on)");
     }
   }
   for long in range(1, 60) {
-    var kinds = for i in range(long) { forms.slice(i, long - 1 - i, 0) \ forms.WAVE };
+    var kinds = for i in range(long) { forms.jet(i, 0, long, 0) \ forms.WAVE };
     for i in range(1, long) { assert(kinds[i - 1] <= kinds[i], "%(long): %(kinds)"); }
     assert(kinds[0] == 0 or long < 3, "%(long): %(kinds)");
     assert(long < 2 or kinds[-1] == forms.OPENS + forms.CLOSES, "%(long): %(kinds)");
   }
   moments.forget();
   moments.goes(60);
-  passing.streams(forms.jet(4, 0), [3, 3], [[4, 3], [5, 3], [6, 3], [7, 3]], 0.1, 0.4, 0.05);
+  passing.streams(forms.stream("jet", 4, 0), [3, 3], [[4, 3], [5, 3], [6, 3], [7, 3]], 0.1, happens.STREAMS.flames[1]);
   var at = fun(time) {
     moments.goes(60 + time);
     voxel.clear(0);
@@ -1406,6 +1407,22 @@ fun testAJetOfFlameIsOneFlame() {
   };
   var shown = for time in [0, 0.0999, 0.2, 0.44, 0.5, 0.6] { at(time) };
   assert(same(shown, ["0 dark", "8 dark", "17 dark", "17 dark", "9", "0"]), "%(shown)");
+}
+
+// A stroke of lightning is one as well: its slices follow each other in a form that comes
+// round again, and that is another one in each pose, so no two poses show the same.
+fun testAStrokeOfLightningIsOne() {
+  for bolt in ["lightning", "jolt"] {
+    var [name, how] = happens.STREAMS[bolt];
+    for way in [[1, 0], [1, 1], [1, -1]] { assert(voxel.ticks(forms.stream(name, ..way).model) == forms.ROUND * forms.FORKS, "%(bolt) %(way)"); }
+    var shown = [=];
+    for pose in range(forms.FORKS) {
+      var slices = for i in range(30) { how.tick(i, 0, 30, pose) };
+      for i in range(1, 30) { assert(slices[i] == slices[i - 1] + 1 or slices[i] == slices[0] and i % forms.ROUND == 0, "%(bolt): %(slices)"); }
+      shown[slices[0]] = true;
+    }
+    assert(#shown == forms.FORKS, "%(bolt) stands still");
+  }
 }
 
 // What is taken up goes up over the head of whoever comes for it in the time that takes,

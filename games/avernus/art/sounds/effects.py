@@ -38,6 +38,8 @@ EFFECTS = {
     "door": [voice(noise, "A9*2@13>6 -*2 A8*3@6 C9*3@7 E8*3@6>3 -*1 A8*2@13 A7*8@13>0"), voice(triangle, "-*14 A3~A2*6@12>0")],
     "unlock": [voice(metal, "A5*2@10>4 -*3 E6*2@12>5"), voice(FULL, "-*9 E6*4@10 A6*14@11>0")],
     "trap": [voice(metal, "Bb5*2@14>8"), voice(noise, "-*4 A9*3@13 E9*9@11>0")],
+    # Iron jaws are drawn apart, tooth by tooth, until the catch holds them.
+    "snare": [voice(metal, "E5*2@11>4 -*3 G5*2@12>4 -*3 A5*2@13>4 -*4 D6*4@15>4"), voice(noise, "A9*1@6 -*4 A9*1@7 -*4 A9*1@8 -*5 A9*2@10 E9*5@6>0")],
     "alarm": [voice(FULL, "E6*6@13 Bb5*6@13 E6*6@13 Bb5*6@13 E6*6@13 Bb5*6@13 E6*12@13>0"), voice(FULL, "A5*36@10 A5*12@10>0")],
     "notice": [voice(FULL, "E5*4@11 Bb5*12@13>0"), voice(FULL, "-*4 A5*12@11>0")],
     "howl": [voice(HOLLOW, "A4~D5*9@5>12 D5*16@12 D5~A4*15@11>0", wobble=0.012)],
@@ -45,6 +47,12 @@ EFFECTS = {
         voice(FULL, "A3~E4*7@8>15 E4~D4*20@15 D4~A3*27@14>0", wobble=0.03),
         voice(FULL, "Bb3~E4*7@6>12 E4~D4*20@12 D4~Bb3*27@12>0"),
         voice(noise, "A7~E8*7@6>14 E8~A7*20@14>12 A7~A6*27@12>0"),
+    ],
+    # Three dogs with one breath, each a bark, the last the deepest.
+    "bay": [
+        voice(FULL, "A3~E4*3@10>15 E4~A3*7@15>3 -*4 G3~D4*3@10>15 D4~G3*7@15>3 -*4 E3~A3*3@11>15 A3~D3*14@15>0", wobble=0.03),
+        voice(HOLLOW, "D4~A4*3@7>12 A4~D4*7@12>2 -*4 D4~G4*3@7>12 G4~D4*7@12>2 -*4 A3~E4*3@8>12 E4~G3*14@12>0", wobble=0.03),
+        voice(noise, "A8*3@8>14 A8~A7*7@13>3 -*4 A8*3@8>14 A8~A7*7@13>3 -*4 G8*3@8>14 G8~G7*14@13>0"),
     ],
     # Shrill, and rough all the way: up at once, held, and down as the breath gives out.
     "scream": [

@@ -204,10 +204,6 @@ def DECOR = [
   dripstone = [on = [WALL, SECRET_DOOR], thin = true],
   boulder = [on = [WALL, SECRET_DOOR], thin = true],
   torchstone = [on = [TORCH]],
-  // Of a big beast (machines.nox).
-  claws = [on = [WALL], find = "first"],
-  bed = [on = [FLOOR]],
-  gold = [on = [FLOOR]],
   // Of one that lives in the rock, where it came out.
   hole = [on = [WALL], find = "first"],
   // Pools behind rims of the stone that water lays down, by the step they lie
@@ -356,6 +352,8 @@ class Level {
                       // hero's turn it was shed in].
   var worts = [];     // [x, y, turns] of every stalk of a herb: how long its next
                       // pod has been growing.
+  var laid = [=];     // By cell index: a trap that a creature laid there, which none
+                      // that has hands steps on.
   var traps = [=];    // By cell index: the kind of the trap in the floor
                       // there (terrain.TRAPS), found or not; or of the
                       // one in the chest that stands there.
@@ -569,11 +567,14 @@ class Level {
   // one that they ward off.
   fun wards(self, actor, x, y) { actor.breed.flames == "wards" and self.firelight->get(x, y) == 1 }
 
+  // Whether a trap laid in a cell keeps an actor off: one that has hands knows of it.
+  fun minds(self, actor, x, y) { actor.breed.carries and self.laid[self->index(x, y)] == true }
+
   // Whether an actor steps onto a cell of itself. (From light into light it does, on
   // its way out of that.)
   fun enters(self, actor, x, y) {
     if actor->rooted() or not self->open(x, y, actor->way()) or keeps(actor.breed, self->tile(x, y)) != nil { return false; }
-    if self->stays(actor) and not self->ground(actor, x, y) { return false; }
+    if (self->stays(actor) and not self->ground(actor, x, y)) or self->minds(actor, x, y) { return false; }
     return not self->wards(actor, x, y) or self->wards(actor, actor.x, actor.y);
   }
 
@@ -585,6 +586,7 @@ class Level {
     var cost = if actor.breed.lives != nil { self->only(actor.breed.lives) } else if way == "float" { self.flown } else if way == "swim" { self.swum } else { self.cost };
     if actor.breed.barred { cost = self->doorless(cost); }
     if actor.breed.flames == "wards" { cost = priced(cost, for at in self.firelight->cells(1) if cost->get(..at) > 0 { at }, lit); }
+    if actor.breed.carries { cost = priced(cost, for i, _ in self.laid { self->cell(i) }, 0); }
     return if self->stays(actor) { self->homely(cost, actor) } else { cost };
   }
   // The same after someone: one that keeps to a tile goes as if it left it too, a

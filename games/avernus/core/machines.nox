@@ -23,11 +23,11 @@ import core.route;
 // - A feature is a tile, a pack of monsters or an item, and where in the
 //   site it goes (PLACES): "any" free cell, the one "far"thest from the
 //   hero's start, a "patch" or a "trail" of cells, a "wall" that faces the
-//   site or the "face" of one, a "corner" of it, the "open", the "heart" of a lair, the
-//   "den" in it or the places drawn for its "hoard", "about" what was put there before
-//   it, within its `reach`, or in the "rock" beside its gate. A pack with none lies
-//   anywhere on it. A tile that shines lights the site, and a chest may have a trap
-//   (`rigged`, the chance of one).
+//   site, a "corner" of it, the "open", the "heart" of a lair, the "den" in it or the
+//   places drawn for its "hoard", "about" what was put there before it, within its
+//   `reach`, or in the "rock" beside its gate. A pack with none lies anywhere on it. A
+//   tile that shines lights the site, and a chest may have a trap (`rigged`, the chance
+//   of one).
 // - A blueprint may belong to a style of architect.STYLES, or be likelier
 //   in one: its `styles` has the chance that a site is taken for it, by
 //   the style the site is built in, and none where that is left out. One
@@ -64,16 +64,15 @@ def HOARDS = [
   ruin = [name = "apothecary", only = ["potion"]]
 ];
 
-// Who keeps the end of a side branch, a breed by its style. (Where there is none yet, a pack
-// sleeps there.) A sign of it is at the way in, which is told of as the hero stands there
-// (Game.arrive; the breed's `sign`).
-def KEEPERS = [ruin = "basilisk", crypt = "vampire", cave = "dragon"];
+// Who keeps the end of a side branch, a breed by its style. A sign of it is at the way in,
+// which is told of as the hero stands there (Game.arrive; the breed's `sign`).
+def KEEPERS = [ruin = "basilisk", crypt = "vampire", cave = "dragon", halls = "cerberus"];
 
 // What a side branch has at its end, in the lair of a style: its candle among its treasure,
 // three things, one to take, and who keeps it.
 fun treasure(style) {
   var keeper = KEEPERS[style];
-  var who = [pack = true, breed = keeper, asleep = keeper == nil or monsters.BREEDS[keeper].asleep > 0, where = "den", reach = 3];
+  var who = [pack = true, breed = keeper, asleep = monsters.BREEDS[keeper].asleep > 0, where = "den", reach = 3];
   return [
     name = "treasure", styles = [(style) = 1], site = "lair", away = true, open = true, claims = true, vault = true,
     count = fun(map, sites) { if route.ends(map.stop) { 1 } else { 0 } },
@@ -81,6 +80,9 @@ fun treasure(style) {
     features = [[tile = level.CANDLE, where = "heart"], [item = true, tile = level.ALTAR, where = "hoard", reach = 2, count = 3], who]
   ];
 }
+
+// How many a level of a side branch has of what only those have.
+fun aside(map, sites) { if map.stop.step > 0 { 1 } else { 0 } }
 
 // The Type Object pattern: a machine is data, build works for every one.
 def BLUEPRINTS = [
@@ -94,10 +96,26 @@ def BLUEPRINTS = [
   treasure("ruin"), treasure("cave"), treasure("halls"), treasure("crypt"),
   // Behind a door that no one sees, in the cave of a side branch; but one knocks beside it.
   [
-    name = "knocker's nook", styles = [cave = 1], site = "nook", size = [4, 45], claims = true, gate = level.SECRET_DOOR,
-    count = fun(map, sites) { if map.stop.step > 0 { 1 } else { 0 } },
+    name = "knocker's nook", styles = [cave = 1], site = "nook", size = [4, 45], claims = true, gate = level.SECRET_DOOR, count = aside,
     features = [[item = true, where = "spread", count = 1], [tile = level.CHEST, where = "corner"], [pack = true, breed = "knocker", where = "rock"]]
   ],
+  // In the halls of one: a scholar at his table, with what he reads about him,
+  [
+    name = "study", styles = [halls = 1], site = "room", size = [20, 120], aside = true, open = true, claims = true, only = ["scroll"], count = aside,
+    features = [
+      [tile = level.TABLE, where = "open"],
+      [item = true, where = "about", reach = 2, count = 3],
+      [pack = true, breed = "scholar", where = "about", reach = 2],
+      [tile = level.TORCH, where = "wall"]
+    ]
+  ],
+  // goblins who lie in wait, of whom one lays traps and the others shoot,
+  [
+    name = "ambush", styles = [halls = 1], site = "room", away = true, count = aside,
+    features = [[pack = true, breed = "archer", size = [1, 2]], [pack = true, breed = "trapper"]]
+  ],
+  // and their cook, who has meat for whom it is that keeps the end of them.
+  [name = "kitchen", styles = [halls = 1], site = "room", away = true, count = aside, features = [[pack = true, breed = "scullion"]]],
   // Three things behind a locked door, one to take.
   [
     name = "vault", site = "nook", size = [9, 30], claims = true, gate = level.LOCKED, vault = true, key = "key",
@@ -145,12 +163,9 @@ def BLUEPRINTS = [
     name = "bear's den", styles = [cave = 1], depth = [monsters.BREEDS.bear.depth, 99], site = "room", size = [30, 120], aside = true, claims = true,
     count = fun(map, sites) { 0.5 },
     features = [
-      [mark = "claws", where = "face"],
-      [mark = "claws", where = "face"],
       [mark = "bones", where = "spread", count = 4],
-      [mark = "bed", where = "spread", count = 2],
       [item = true, where = "far", count = 2],
-      [pack = true, breed = "bear", asleep = true, mark = "bed", where = "far", count = 9]
+      [pack = true, breed = "bear", asleep = true, where = "far", count = 9]
     ]
   ],
   // A chamber of a cave full of bats, asleep: one goes through quietly, if
@@ -180,13 +195,12 @@ def BLUEPRINTS = [
     count = fun(map, sites) { sites * math.max(0.15, 0.6 - 0.06 * map.depth) },
     features = [[tile = level.TORCH, where = "wall"]]
   ],
-  // A room of deep darkness, with something in it: more the deeper, and
-  // most in a crypt. The light one carries reaches a few steps there; a
-  // torch thrown in, or one on its wall, shines as anywhere.
+  // A room of deep darkness: more the deeper, and most in a crypt. The
+  // light one carries reaches a few steps there; a torch thrown in, or one
+  // on its wall, shines as anywhere.
   [
     name = "dark room", styles = [crypt = 1, halls = 0.35, cave = 0.35, ruin = 0.35], site = "room", away = true, dark = true,
-    count = fun(map, sites) { sites * math.min(0.6, 0.08 * map.depth) },
-    features = [[item = true, where = "any"]]
+    count = fun(map, sites) { sites * math.min(0.6, 0.08 * map.depth) }, features = []
   ],
   // A crack in the floor of a cave that puffs out swamp gas, deeper down.
   [
@@ -260,23 +274,14 @@ fun nooks(what) {
   }
 }
 
-// A wall cell on one of these `sides` of a cell of the site: its light shines
-// from there, so it lights the room and not what is behind the wall. It may
-// have to look on open ground at that side `alone`.
-fun walls(sides, alone = false) {
-  fun(plan, site, feature) {
-    var open = fun(x, y) { not level.solid(plan.map->tile(x, y)) };
-    var spots = [];
-    for [cx, cy] in site.cells if open(cx, cy) {
-      for [dx, dy] in sides {
-        var x = cx + dx;
-        var y = cy + dy;
-        if plan.map->tile(x, y) != level.WALL or plan.map->mark(x, y) != nil or (alone and #(for at in level.sides(x, y) if open(..at) { at }) > 1) { continue; }
-        spots->push([x, y, cx, cy]);
-      }
-    }
-    return if #spots == 0 { [] } else { [plan.dice->pick(spots)] };
+// A wall cell beside a cell of the site: its light shines from there, so it
+// lights the room and not what is behind the wall.
+fun walls(plan, site, feature) {
+  var spots = [];
+  for at in site.cells if not level.solid(plan.map->tile(..at)) {
+    for side in level.sides(..at) if plan.map->tile(..side) == level.WALL and plan.map->mark(..side) == nil { spots->push(side .. at); }
   }
+  return if #spots == 0 { [] } else { [plan.dice->pick(spots)] };
 }
 
 // The bare floor of a site.
@@ -354,10 +359,7 @@ def PLACES = [
     }
     return spots;
   },
-  wall = walls(level.SIDES),
-  // One that looks on open ground at one side alone, and that is its east or
-  // its south: of those every view shows the face.
-  face = walls([[-1, 0], [0, -1]], true)
+  wall = walls
 ];
 
 // The sites of a kind on the level: each is [cells, style, room, gate], the
@@ -440,10 +442,10 @@ fun place(plan, site, feature, machine) {
   var map = plan.map;
   var game = plan.game;
   if feature.pack != nil {
-    var breed = if feature.breed != nil { monsters.BREEDS[feature.breed] } else { monsters.BREEDS[plan.dice->weighted(monsters.kinds(map.depth, map.mood, site.style))] };
+    var named = feature.breed != nil;
+    var breed = monsters.BREEDS[if named { feature.breed } else { plan.dice->weighted(monsters.kinds(map.depth, map.mood, site.style)) }];
     var cells = if feature.where == nil { site.cells } else { PLACES[feature.where](plan, site, feature) };
-    var pack = monsters.spawn(game, breed, cells, feature.asleep == true, feature.size);
-    for one in pack if feature.mark != nil { map->setMark(one.x, one.y, feature.mark); }
+    var pack = monsters.spawn(game, breed, cells, feature.asleep == true, feature.size or if not named { monsters.band(breed, map.depth) });
     if feature.keeper {
       if #pack == 0 { return false; }
       game->give(pack[0], held(plan));
@@ -460,7 +462,7 @@ fun place(plan, site, feature, machine) {
       map->setTile(..at, feature.tile);
       // A trap in it, of those that need no floor to open.
       if feature.rigged != nil and plan.dice->chance(feature.rigged) {
-        var kinds = for key, trap in terrain.TRAPS if not trap.falls and (trap.depth == nil or map.depth >= trap.depth) { key };
+        var kinds = for key, trap in terrain.TRAPS if trap.frequency > 0 and not trap.falls and (trap.depth == nil or map.depth >= trap.depth) { key };
         map.traps[map->index(..at)] = plan.dice->pick(kinds);
       }
       // (What is in a wall shines from the cell before it.)

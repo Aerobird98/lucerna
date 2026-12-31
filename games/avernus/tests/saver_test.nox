@@ -51,7 +51,7 @@ fun testAGameOfAnOlderVersionGoesOn() {
   var hung = game.items[0];
   game.level->setTile(hung.x, hung.y, level.CHASM);
   var glows = #game.level.lights - #game.level.flames;
-  leftIn(saver.SINCE, game, [seeps = "vents", den = "lair", lamps = "candles", branches = "roads", flames = "blazes", firelight = "warmth"]);
+  leftIn(saver.SINCE, game, [seeps = "vents", den = "lair", lamps = "candles", branches = "roads", flames = "blazes", firelight = "warmth", laid = "sown", fed = "sated"]);
   var saved = saver.saved();
   assert(saved and saved.version == play.VERSION and #saved.actions == 0, "it is of no use: %(saved)");
   assert(same(saved.tally, game.tally) and saved.depth == game.level.depth, "it does not count as it did");
@@ -62,7 +62,8 @@ fun testAGameOfAnOlderVersionGoesOn() {
   assert(on.light.lamps != nil, "the light is not of this version");
   assert(#on.level.flames > 0 and #on.level.lights - #on.level.flames == glows and #on.level.firelight->cells(1) > 0, "no flame is known for one");
   assert(#on.branches == 2 and #on.entered == 1 and same(on.level.stop, route.stop([=], 1)), "no side branches are to come: %(on.branches), %(on.entered)");
-  for one in on.monsters { assert(one.den != nil, "a monster has no den"); }
+  assert(#on.level.laid == 0, "someone laid traps: %(on.level.laid)");
+  for one in on.monsters { assert(one.den != nil and one.fed == false, "a monster has no den, or was fed: %(one.fed)"); }
   for item in on.items { assert(on.level->tile(item.x, item.y) != level.CHASM, "%(item.key) hangs over a chasm"); }
   // The next version takes it over too, and keeps no copy in the copy.
   leftIn(saver.SINCE, on);

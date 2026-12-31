@@ -30,7 +30,7 @@ Pads and reeds are met only in the styles that have light for them (`only`).
 - a chair alone looks at the table beside it, a chest and a statue at the open ground (`faces`);
 - what ran out of a barrel is a puddle that shows the floor, and every other water has a bed;
 - a wall has a face at open ground and at a wall cut low, and goes on around a corner of that (`nook`);
-- the niche of a torch, the strokes of claws and a hole are cut into every face of a wall;
+- the niche of a torch and a hole are cut into every face of a wall;
 - what is built into a crypt's wall takes two cells of its front, and before the wall between stand columns (`bay`);
 - where a door or such a bay ends at a lower wall, the pale line of the top is laid over it (`brink`);
 - it is built in the style of the ground behind it, or else of that before it (`style`);

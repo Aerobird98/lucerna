@@ -28,7 +28,10 @@ def TRAPS = [
   spores = [gas = "spores", frequency = 2],
   // falls: whoever steps on it goes down to the next level, as down a
   // chasm; the last level has none.
-  trapdoor = [falls = true, frequency = 2, depth = 2, last = false]
+  trapdoor = [falls = true, frequency = 2, depth = 2, last = false],
+  // bites: iron jaws that shut on whoever steps on them, and hold on, once. None is there
+  // of itself: someone lays it (set).
+  jaws = [bites = [2, 5], frequency = 0]
 ];
 // The words of these are texts ("trap" of texts.nox), put on them here
 // and again whenever the language changes.
@@ -47,7 +50,7 @@ fun lay(game) {
   var [least, most] = rules.levels.traps;
   var count = least + (most - least) * (map.depth - 1) \ math.max(1, rules.levels.depths - 1);
   var kinds = [=];
-  for key, trap in TRAPS if map.depth >= (trap.depth or 1) and not (map.stop.last and trap.last == false) {
+  for key, trap in TRAPS if trap.frequency > 0 and map.depth >= (trap.depth or 1) and not (map.stop.last and trap.last == false) {
     kinds[key] = trap;
   }
   for n in range(count) {
@@ -106,6 +109,20 @@ fun scented(game, x, y) {
   return nil;
 }
 
+// An actor lays a trap of a kind on bare floor, in sight of all; and one is gone again.
+fun set(game, actor, key, x, y) {
+  var i = game.level->index(x, y);
+  game.level.traps[i] = key;
+  if not actor->heroic() { game.level.laid[i] = true; }
+  game.level->setTile(x, y, level.TRAP);
+}
+fun lift(game, x, y) {
+  var i = game.level->index(x, y);
+  game.level.traps[i] = nil;
+  game.level.laid[i] = nil;
+  game.level->setTile(x, y, level.FLOOR);
+}
+
 // A trap of a kind goes off where an actor stands, whatever set it off:
 // `how` names how that is told ("foot" or "lock": the texts under
 // message.trap).
@@ -121,6 +138,11 @@ fun trip(game, actor, key, how) {
   } else if trap.fire {
     elements.burst(game, x, y);
     game->told(actor, "message.trap.fire.%(how)");
+  } else if trap.bites != nil {
+    lift(game, x, y);
+    game->told(actor, "message.trap.jaws");
+    actor->hurt(game, game.dice->int(..trap.bites), trap);
+    if actor->alive() { game->afflict(actor, "caught", rules.turns.jaws); }
   } else if trap.falls {
     game->told(actor, "message.trap.fall");
     game->tumble(actor);
@@ -218,4 +240,4 @@ fun update(game) {
   game->drift();
 }
 
-return [= TRAPS, CASKS, lay, spring, trip, scented, bled, update];
+return [= TRAPS, CASKS, lay, set, spring, trip, scented, bled, update];

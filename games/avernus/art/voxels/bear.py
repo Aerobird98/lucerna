@@ -5,7 +5,7 @@ and pale at the tips of the hair. It walks on all fours, rears to strike and to 
 
 import math
 
-from beast import foot, leg
+from beast import foot, leg, meal
 from kit import ROUND, Body, colour, h, slept, standing, trim
 
 DARK, LIGHT = 0.35, 1.3  # the coat along the back, and under the belly
@@ -251,4 +251,17 @@ ROAR = (
     (reared, 0, 0, 2, 3),
     (fours, 1, 0.12, 0, False, (3, 4), (2, 0), (0, 0), (0, 0)),
 )
+EATS = meal(*(  # a paw beside the meat, it lifts it and bites off what hangs
+    (fours, lift, pitch, nod, gapes, (3, 0), (2, 0), (0, 0), (0, 0), pull)
+    for lift, pitch, nod, gapes, pull in (
+        (0, -0.14, 5, False, (0, 0, 0)),
+        (0, -0.14, 5, False, (0, 0, 0)),
+        (0, -0.12, 4, False, (-1, 0, 1)),
+        (1, -0.10, 3, False, (-1, 0, 3)),
+        (1, -0.10, 3, False, (-1, 0, 3)),
+        (0, -0.12, 3, True, (0, 0, 0)),
+        (0, -0.14, 4, True, (0, 0, 0)),
+        (0, -0.14, 5, False, (0, 0, 0)),
+    )
+))
 ASLEEP = [(asleep, 5 <= t < 9) for t in range(ROUND)]

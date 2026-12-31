@@ -296,14 +296,13 @@ fun bay(world, x, y) {
   return forms.bay(style(world, x, y), side, thin, x, y);
 }
 // All that a wall is, cut low where it stands before open ground. What is cut
-// into it is at every side it has a face at (the niche of a torch, the strokes of
-// claws, a hole), so that it goes on around a corner as the walls beside it do;
-// a bay is in its front alone.
+// into it is at every side it has a face at (the niche of a torch, a hole), so that it
+// goes on around a corner as the walls beside it do; a bay is in its front alone.
 fun wall(world, key, x, y) {
   var lies = low(world, x, y);
   var faces = brinks(world, lies, x, y);
   var fronts = brinks(world, true, x, y);
-  // (What a beast did is in the rock of a cave, whatever is built before that.)
+  // (A hole is in the rock of a cave, whatever is built before that.)
   var gnawed = #fronts > 0 and forms.about(key).only != nil;
   var made = if gnawed { forms.about(key).only[0] } else { style(world, x, y) };
   var kind = if gnawed { key } else if key == "torch" and not lies { "niche" } else if not lies and #faces > 0 and was.damp->get(x, y) == 1 { "dampwall" } else { "wall" };

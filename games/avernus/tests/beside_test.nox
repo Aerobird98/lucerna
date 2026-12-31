@@ -14,12 +14,12 @@ import core.monsters;
 def MARKS = [
   ("#") = "wall", ("T") = "torch", (".") = "floor", ("+") = "door", ("t") = "table", ("h") = "chair", ("0") = "barrel", ("b") = "broken", ("%") = "web",
   ("~") = "water", ("W") = "deep", ("w") = "stones", (":") = "chasm", ("=") = "bridge", ("\"") = "grass", ("P") = "statue", ("s") = "secretDoor",
-  ("x") = "floor", ("d") = "wall", ("B") = "wall", ("!") = "torch", ("c") = "wall", ("e") = "floor", ("k") = "statue",
+  ("x") = "floor", ("d") = "wall", ("B") = "wall", ("!") = "torch", ("k") = "statue",
   ("1") = "water", ("2") = "water", ("3") = "water", ("g") = "deep", ("m") = "mud", ("r") = "floor", ("o") = "wall", ("u") = "water"
 ];
 // What some of them have become.
 def DECOR = [
-  x = "scorch", d = "dripstone", B = "boulder", ("!") = "torchstone", c = "claws", e = "bed",
+  x = "scorch", d = "dripstone", B = "boulder", ("!") = "torchstone",
   ("1") = "basin", ("2") = "midbasin", ("3") = "topbasin", g = "glowworms", r = "cracked", o = "hole", u = "puddle"
 ];
 // A world of which all is known, with these `things` on it.
@@ -107,22 +107,6 @@ fun testWhatGoesOnHasAModel() {
       for x in range(4) { assert(forms.sided(key, sides, x, 0) != nil, "%(key) at %(sides)"); }
     }
   }
-}
-
-// What claws did shows at every open side of a wall, in the rock of a cave
-// whatever that is built of, and on what is left of one cut low. A bed is a ground
-// of its own.
-fun testABeastLeavesItsMarks() {
-  var place = drawn([
-    "##c###",
-    "#..e.#",
-    "c....#",
-    "#...c#",
-    "##c###"
-  ]);
-  assert(goes(place, 2, 0, "tiles/cave/claws-one1") == "1" and goes(place, 0, 2, "tiles/cave/claws-one1") == "0", "on the faces the eye sees");
-  assert(goes(place, 2, 4, "tiles/cave/lowclaws-one1") == "3" and goes(place, 4, 3, "tiles/cave/lowclaws-two1", 2) == "2 3", "and on a low one");
-  assert(#beside.lies(place, 3, 1) == 1 and has(place, forms.tile("bed", nil, 3, 1), 3, 1));
 }
 
 // Where one came out of the rock there is a hole at every open side of it, in the
@@ -771,7 +755,7 @@ fun testTheTopsOfWallsMeet() {
   };
   var pairs = 0;
   for style in architect.STYLES->keys() {
-    for kind in ["#", "T", "+"] .. if style == "cave" { ["c", "o"] } else { [] } {
+    for kind in ["#", "T", "+"] .. if style == "cave" { ["o"] } else { [] } {
       for known in [true, false] {
         var rows = for y in range(WIDE) { (for x in range(WIDE) { laid(kind, known, x, y) })->join("") };
         var place = styled(rows, style);
@@ -781,7 +765,7 @@ fun testTheTopsOfWallsMeet() {
         }
         for at, own in tops {
           for side, next in [if at % WIDE + 1 < WIDE { tops[at + 1] }, tops[at + WIDE]] if next != nil and own[4] == next[4] {
-            assert(own[side] == next[side + 2], "%(kind) in the %(style): what is at %(at % WIDE) %(at \ WIDE) ends otherwise at its side %(side), %(own[4]) voxels up, than the next one" );
+            assert(own[side] == next[side + 2], "%(kind) in the %(style): what is at %(at % WIDE) %(at \ WIDE) ends otherwise at its side %(side), %(own[4]) voxels up, than the next one");
             pairs += 1;
           }
         }

@@ -111,9 +111,6 @@ SIGNS = {
     31: ["........", ".######.", ".######.", ".######.", "...##...", ".#.##.#.", ".######.", "........"],  # a locked chest: the font's chest (245) with a clasp over its front
     18: ["..###...", ".#####..", "###.###.", "##...##.", "##...##.", "##...##.", "##...##.", "........"],  # the way into a branch: an arch
     29: ["........", "...#....", "...##...", "...##...", "...##...", "...##...", "..####..", "........"],  # a candle, out: the font's burning one (242) without its flame
-    # The signs of a big beast: what it clawed, and where it lies.
-    158: ["....#...", "..#.#.#.", "..#.#.#.", ".#.#.#..", ".#.#.#..", "#.#.#...", "..#.....", "........"],  # claws
-    159: ["........", "........", "#.....#.", "##...##.", ".#####..", "..###...", "........", "........"],  # bed
     # The accented letters of Hungarian. A letter the code page has a cell
     # for is drawn into that cell, so a text draws it as itself (the signs
     # the font kept there move away first: MOVED); the others go into

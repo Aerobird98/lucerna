@@ -59,7 +59,7 @@ import voxel;
 //           for a splash, or from what falls into it as often as its model does
 //   grows   it bends in a gust, which crosses the level
 //   casts   it stands or lies there in the light: a lamp casts its shade
-def WALLS = ["wall", "secretDoor", "torch", "claws", "hole"];
+def WALLS = ["wall", "secretDoor", "torch", "hole"];
 // The styles that have light enough for what grows on a water and along it.
 def GREEN = ["halls", "ruin"];
 def HERB = [on = "sward", ways = 4, grows = true];
@@ -78,8 +78,6 @@ def TILES = [
   // (A torch stands in a niche of a wall, a door hangs in a doorway, the bricks
   // fell from it, and a sill lies between floors of two styles: see edge.)
   niche = [built = true], torch = [built = true, kin = "wall"], lowtorch = [built = true, atop = true], doorway = [built = true], passage = [built = true], lowdoorway = [built = true], lowpassage = [built = true], bricks = [built = true], sill = [built = true, kin = "sill"],
-  // (Of a big beast: what its claws did to the rock, and the bed it lies in.)
-  claws = [built = true, only = ["cave"], kin = "wall"], lowclaws = [built = true, only = ["cave"]], bed = [ground = true, runs = 6, many = 2, ways = 8],
   // (Where one that lives in the rock came out of it.)
   hole = [built = true, only = ["cave"], kin = "wall"], lowhole = [built = true, only = ["cave"]],
   // (Rocks that stand free: a dripstone in the dark, a boulder where grass has
@@ -94,8 +92,6 @@ def TILES = [
   // (The shallows of these, laid over them: beside.nox.)
   shore = BANK, shorecorner = BANK, shelf = BANK, shelfcorner = BANK,
   mud = [on = "floor", soft = 2, kin = "mud", joins = ["mud"], nooks = true, heaves = "clod", dries = "cracked", many = 4, ways = 8, rings = 0.65], clod = [many = 2, ways = 8], cracked = [joins = ["cracked", "mud"], nooks = true, many = 2, ways = 8],
-  // (What a dragon lies on: a heap as broad as its tiles.)
-  gold = [joins = ["gold"], nooks = true, firm = true, soft = 2, many = 2, ways = 8],
   puddle = [on = "floor", kin = "puddle", joins = ["puddle"], nooks = true, ways = 8, bears = [drop = 3]], drop = [atop = true, rings = 0.55],
   sward = [on = "floor", joins = ["sward"], nooks = true, runs = 3, many = 2, ways = 8, kin = "grass"], grass = [on = "sward", runs = 3, many = 5, ways = 2, kin = "grass", low = "lowgrass", grows = true, bears = [flowers = 8]], lowgrass = [on = "sward", runs = 3, many = 5, ways = 2, kin = "grass", grows = true], shrub = [on = "sward", ways = 4, kin = "grass", grows = true],
   tallGrass = [on = "sward", runs = 3, many = 5, ways = 2, kin = "grass", low = "trodden", grows = true], trodden = [on = "sward", runs = 3, many = 5, ways = 2, kin = "grass", grows = true],
@@ -119,10 +115,10 @@ def COATS = [rat = 4, jackal = 4, bat = 4, goblin = 4, gnoll = 4, revenant = 4];
 // Those that fly with another figure for when they are held to the floor, and crawl.
 def GROUNDED = ["bat", "moth"];
 // Who is too broad to stand on a seat or in a barrel.
-def BROAD = ["newt", "dragon", "lynx", "basilisk", "jackal", "troll", "marshtroll", "bear", "boar", "acidmound", "eel", "electriceel", "crayfish", "viper", "crows", "spider", "centipede"];
+def BROAD = ["newt", "dragon", "cerberus", "lynx", "basilisk", "jackal", "troll", "marshtroll", "bear", "boar", "acidmound", "eel", "electriceel", "crayfish", "viper", "crows", "spider", "centipede"];
 // The moves some have poses of their own for as they make them, or the minds they stand
 // so in, and who.
-def ACTS = [flames = ["fireeater"], inferno = ["dragon"], knock = ["knocker"], listening = ["newt"], roar = ["bear"], scream = ["mandrake"], gaze = ["basilisk"], gloom = ["vampire"]];
+def ACTS = [eating = ["rat", "jackal", "lynx", "boar", "bear", "cerberus"], calm = ["cerberus"], trap = ["trapper"], storm = ["scholar"], bay = ["cerberus"], flames = ["fireeater"], inferno = ["dragon"], knock = ["knocker"], listening = ["newt"], roar = ["bear"], scream = ["mandrake"], gaze = ["basilisk"], gloom = ["vampire"]];
 // Who lives in deep water: it is made as it shows there. All others swim, and
 // so much of them is out of it.
 def DEEPLINGS = ["eel", "electriceel", "piranha", "fish"];
@@ -133,20 +129,25 @@ def NECK = 8;
 // Anything else flies as it lies on the floor.
 def MISSILES = ["arrows", "firearrows", "poisonarrows", "slowarrows", "knives", "spears", "javelins", "stones"];
 def HAND = 8;  // How high anything else flies.
+// What goes in one body lies aslant from half way between one along the grid and one from
+// corner to corner on.
+def ASLANT = 0.41;
 // A jet of flame (art/voxels/jet.py): so many slices of it from the mouth on are its
-// opening, so many its end, and so many are a wave. It lies aslant from half way between
-// one along the grid and one from corner to corner on.
+// opening, so many its end, and so many are a wave.
 def OPENS = 8;
 def CLOSES = 8;
 def WAVE = 4;
-def ASLANT = 0.41;
+// A stroke of lightning (art/voxels/lightning.py): so many slices until a form comes round
+// again, and so many forms.
+def ROUND = 12;
+def FORKS = 4;
 // Where the head of a figure is as it stands: how many voxels before the
 // middle of its cell, how high, and how high it is at its highest.
 def HEADS = [
   hero = [0, 21, 25], rat = [4, 4, 13], jackal = [11, 20, 26], bat = [0, 18, 25], goblin = [3, 15, 18], shaman = [3, 15, 22], fireeater = [3, 15, 18], mage = [2, 16, 20], archer = [3, 15, 18], thief = [2, 16, 20], scullion = [3, 16, 20],
   gnoll = [8, 20, 25], gnollquack = [8, 20, 24], troll = [0, 19, 23], marshtroll = [0, 19, 23], bear = [9, 15, 23], boar = [7, 14, 24], crayfish = [-1, 3, 6], viper = [8, 3, 6], crows = [8, 7, 11], spider = [6, 9, 18], centipede = [9, 13, 15], fireelemental = [-2, 25, 30], acidmound = [-1, 4, 8], eel = [3, 20, 24], electriceel = [3, 20, 25], piranha = [1, 13, 19], fish = [0, 5, 6],
   bloat = [-1, 17, 21], giddy = [-1, 17, 20], marsh = [-1, 17, 25], spore = [-2, 22, 25], smokeshade = [-1, 23, 30], shade = [-1, 23, 30],
-  mandrake = [-3, 13, 18], lynx = [9, 12, 18], basilisk = [6, 23, 31], moth = [2, 9, 13], revenant = [2, 24, 27], vampire = [-1, 28, 31], newt = [10, 6, 11], knocker = [7, 13, 22], dragon = [12, 24, 31],
+  mandrake = [-3, 13, 18], lynx = [9, 12, 18], basilisk = [6, 23, 31], moth = [2, 9, 13], revenant = [2, 24, 27], vampire = [-1, 28, 31], newt = [10, 6, 11], knocker = [7, 13, 22], dragon = [12, 24, 31], trapper = [3, 16, 20], scholar = [1, 22, 25], cerberus = [12, 24, 31],
   "bat-down" = [2, 3, 10], "moth-down" = [2, 3, 7]
 ];
 // The conditions that are worn, as a model of the same name: about the
@@ -408,24 +409,30 @@ fun flight(item, dx, dy) {
   var name = "flights/%(item.key)-%(if slant { "slant" } else { "straight" })";
   return [= model = model(name), tail = if item.category == nil { model("%(name)-tail") }, turn, rise = 0];
 }
-// A jet of flame to a cell so far off, along any line: [the model whose ticks are its
-// slices, turn, how many of them it is from the middle of a cell to that of the other].
-fun jet(dx, dy) {
+// What goes in one body to a cell so far off, along any line: [the model of that name, whose
+// ticks are its slices, turn, how many of them it is from the middle of a cell to that of
+// the other].
+fun stream(name, dx, dy) {
   var far = math.max(math.abs(dx), math.abs(dy));
   var near = math.min(math.abs(dx), math.abs(dy));
   if near < far * ASLANT {
     var turn = if math.abs(dx) > math.abs(dy) { if dx > 0 { 0 } else { 5 } } else if dy > 0 { 4 } else { 3 };
-    return [= model = model("flights/jet-straight"), turn, many = far * 4];
+    return [= model = model("flights/%(name)-straight"), turn, many = far * 4];
   }
   var way = if dx * dy > 0 { "down" } else { "across" };
-  return [= model = model("flights/jet-%(way)"), turn = if dx > 0 { 0 } else if dy > 0 { 4 } else { 2 }, many = (far + near) * 8 / 3];
+  return [= model = model("flights/%(name)-%(way)"), turn = if dx > 0 { 0 } else if dy > 0 { 4 } else { 2 }, many = (far + near) * 8 / 3];
 }
-// Which tick of that model a slice is, with so many before it and so many after it, in a
-// pose of the wave that runs along the jet. (A short one closes before it is wide.)
-fun slice(before, after, pose) {
+// Which tick of its model the i-th slice of a jet is, of those from `first` to before `last`
+// that are there, in a pose of the wave that runs along it. (A short one closes before it
+// is wide.)
+fun jet(i, first, last, pose) {
+  var before = i - first;
+  var after = last - 1 - i;
   var kind = if after < CLOSES and 3 * after < 2 * (before + 1) { OPENS + CLOSES - after } else { math.min(before, OPENS) };
   return kind * WAVE + (before - pose) % WAVE;
 }
+// And that of a stroke, which is another form in each pose.
+fun stroke(i, first, last, pose) { pose % FORKS * ROUND + i % ROUND }
 // What shows for a moment on a cell: "burst", "current", "notice", or a ring
 // that runs out ("splash", "trap", "howl", "alarm").
 fun air(name) { model("air/%(name)") }
@@ -493,4 +500,4 @@ fun dark(facts) {
 // A gas is as many clouds as there is of it, and turned another way on every cell.
 fun gas(key, volume, x, y) { lay("air/%(key)%(if volume <= 3 { 1 } else if volume <= 6 { 2 } else { 3 })", nil, WAYS, x, y) }
 
-return [= ACTS, COATS, WALLS, BAYS, bay, SIDES, sideOf, cornerAt, turned, toward, about, kin, chance, pick, tile, edge, WATERS, cliff, sunk, borne, upon, heave, sided, figure, figureOf, quarters, nook, pieced, brink, fire, blaze, blood, spray, lift, size, low, gas, kind, flight, jet, slice, OPENS, CLOSES, WAVE, lies, air, top, worn, wears, skin, dark, has, looksOf, gear, swims, DEEPLINGS, NECK];
+return [= ACTS, COATS, WALLS, BAYS, bay, SIDES, sideOf, cornerAt, turned, toward, about, kin, chance, pick, tile, edge, WATERS, cliff, sunk, borne, upon, heave, sided, figure, figureOf, quarters, nook, pieced, brink, fire, blaze, blood, spray, lift, size, low, gas, kind, flight, stream, jet, stroke, OPENS, CLOSES, WAVE, ROUND, FORKS, lies, air, top, worn, wears, skin, dark, has, looksOf, gear, swims, DEEPLINGS, NECK];

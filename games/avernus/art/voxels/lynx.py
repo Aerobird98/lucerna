@@ -4,7 +4,7 @@ as a cat does that stalks."""
 
 import math
 
-from beast import foot, leg, tube
+from beast import foot, leg, meal, tube
 from kit import ROUND, Body, colour, h, slept, standing, trim
 
 COAT, PALE, MARK, DARK = "tawny", "hoar", "umber", "soot"
@@ -147,5 +147,15 @@ STRIKE = (
     (0, 6, 0.0, (0, -1, 3, 0), ((7, 10), (-5, 7)), ((7, 14), (-4, 5)), 1, False),  # with its claws and its teeth
     (0, 0, -0.1, (1, -2, 2, 1), ((6, 1), (-2, 0)), ((7, 3), (-1, 0)), 1, False),
     IDLE[0],
+)
+EATS = meal(  # lying, it pulls at the meat between its paws
+    (-2, -7, -0.1, (3, -5, 0, 0), *LOW, 0, False, (0, 0, 0)),
+    (-2, -7, -0.1, (3, -5, 0, 0), *LOW, 0, False, (0, 0, 0)),
+    (-2, -7, -0.1, (2, -4, 0, 1), *LOW, 1, False, (-1, 0, 1)),
+    (-2, -7, -0.08, (1, -3, 0, 1), *LOW, 1, False, (-2, 0, 2)),
+    (-2, -7, -0.08, (1, -3, 0, 1), *LOW, 1, False, (-2, 0, 2)),
+    (-2, -7, -0.1, (2, -4, 2, 0), *LOW, 1, False, (0, 0, 0)),
+    (-2, -7, -0.1, (3, -5, 1, 0), *LOW, 0, False, (0, 0, 0)),
+    (-2, -7, -0.1, (3, -5, 0, 0), *LOW, 0, False, (0, 0, 0)),
 )
 ASLEEP = [(-3, -9 + (5 <= t < 9), -0.06, (1, 0, 0, 1), ((5, 0), (5, 0)), ((6, 0), (5, 0)), -2, True) for t in range(ROUND)]

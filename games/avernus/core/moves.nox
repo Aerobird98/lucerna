@@ -14,6 +14,7 @@ import core.choices;
 import core.items;
 import core.level;
 import core.rules;
+import core.terrain;
 import core.texts;
 import rl;
 
@@ -31,6 +32,14 @@ fun lungeThrough(game, actor, x, y) {
   if not game->vacant(mx, my) { return nil; }
   if not game.level->clear(actor.x, actor.y, mx, my, "walk") or not game.level->clear(mx, my, x, y, "walk") { return nil; }
   return [mx, my];
+}
+
+// The cell right before an actor on the way to (x, y) where it may lay a trap, or nil: bare
+// floor, with no one and nothing on it.
+fun before(game, actor, x, y) {
+  var map = game.level;
+  var at = rl.line(actor.x, actor.y, x, y)[1];
+  return if game->vacant(..at) and map->tile(..at) == level.FLOOR and game->itemAt(..at) == nil { at };
 }
 
 // How the moves that are made are done (`does` in MOVES), by an actor at
@@ -52,6 +61,13 @@ fun roar(game, actor, move, x, y) {
   game->near(actor.x, actor.y, move.reach, fun(other) {
     if not game->fellows(actor, other) and senses.beholds(game, actor, other) { game->befall(other, move, actor); }
   });
+  return turn.succeed();
+}
+
+// A trap laid before it, open to see.
+fun snare(game, actor, move, x, y) {
+  game->told(actor, "move.%(move.key).made");
+  terrain.set(game, actor, move.trap, ..before(game, actor, x, y));
   return turn.succeed();
 }
 
@@ -117,7 +133,8 @@ fun afflict(game, actor, move, x, y) {
 //
 // when: "sees", made at an enemy in sight (aim: what it needs, "far" a
 // clear shot from two steps or more, "lunge" an enemy two steps away,
-// nil nothing); "hit", made by itself when the user's blow lands.
+// "before" bare floor right before the user, nil nothing); "hit", made by
+// itself when the user's blow lands.
 // reach: from no farther than so many steps.
 // noise: what is heard of it, an event (events.NOISES).
 // gives: the condition it puts on the enemy, for `turns` turns: at once
@@ -130,6 +147,7 @@ fun afflict(game, actor, move, x, y) {
 // steals: a "hit" move that takes something out of the pack of whom the
 // blow lands on, not what that one has in use, nor a key.
 // gas: the gas it lets out at the cell aimed at, this much (`volume`).
+// trap: the kind it lays (terrain.TRAPS).
 // bolt: what it casts (a key of items.BOLTS).
 // shoots: it needs something to shoot with and something to shoot, each
 // in its place (items.loaded). staff: it needs a staff (choices.staff).
@@ -177,6 +195,15 @@ def MOVES = [
   ],
   overcharge = [
     worth = 5, when = "sees", aim = "far", does = overcharge, staff = true, chance = 0.3, wait = 15, learn = 3
+  ],
+  storm = [
+    worth = 0, when = "sees", aim = "far", does = cast, bolt = "lightning", chance = 1, wait = 3
+  ],
+  trap = [
+    worth = 4, when = "sees", aim = "before", does = snare, noise = "snare", trap = "jaws", reach = 7, chance = 0.8, wait = 12, learn = 3
+  ],
+  bay = [
+    worth = 0, when = "sees", does = howl, noise = "bay", chance = 1, wait = 30
   ],
   gaze = [
     worth = 0, when = "sees", aim = "far", does = cast, bolt = "gaze", noise = "hisses", chance = 1, wait = 6
@@ -248,6 +275,7 @@ fun refusal(game, actor, move, x, y) {
   var there = steps <= (move.reach or steps) and match move.aim {
     "far" { steps >= 2 and game->clearShot(actor, x, y) }
     "lunge" { lungeThrough(game, actor, x, y) != nil }
+    "before" { steps > 2 and before(game, actor, x, y) != nil }
   } else { true };
   return if not there { texts.line("message.move.notThere", [verb = texts.word(move, "verb")]) };
 }

@@ -70,17 +70,18 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
 
 - A thing stands in the middle of its tile, leaves the groove free and casts a shade from its foot (`casts`).
 - Wood is built as joiners do: a frame a voxel proud, panels that lie back, straps of iron over them.
-- The part that names the thing is too big, as a chest's lock is.
+- The part that names the thing is too big, as a chest's lock.
 - A door is hung by one builder (`doors.hung`), and each style gives it a face: oak and iron, a slab, logs, boards.
-  Outline and stuff tell its style, never a colour alone.
-- A light is one fire in a holder of its style (`lamps.py`), as large and as high in all.
+  Outline and stuff tell its style, never colour alone.
+- A light is one fire in a holder of its style (`lamps.py`), as large and high in all.
   On a low wall it stands on top (`atop`).
 - A change of state is the same model with one part moved, as a chest's lid.
 - Nothing is drawn as its icon, such as crossed bones.
-- On a thing, age is what its material does: iron bleeds rust onto wood, wax runs from a candle.
-- A statue is one of the game's own creatures in a frame it really has (`statue`): a pose made for it looks wrong beside them.
+- Age is what a thing's material does: iron bleeds rust onto wood, wax runs from a candle.
+- A statue is one of the game's own creatures in a frame it really has (`statue`), not in one made for it.
 - What fell is what it was, as a pillar's drum, and low enough to walk over.
 - A trap is a plate of the floor's stone with slots, and what it holds leaks from them in its own form.
+  A laid one is jaws of iron, open on the floor.
 
 ## Plants
 
@@ -106,11 +107,11 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
   Its foot stays, its tongues bend and pinch off, and clean bands of heat go from white gold to dark red.
 - A fire amid others is a blaze whose foot fills its tile, so a burning field is one fire.
   What burns is trodden low.
-- What glows is not shaded, and it lights the floor.
-- A gas is a few big clouds, flat below and whole within the cell: more gas is more and larger ones.
+- What glows is not shaded, and lights the floor.
+- A gas is a few big clouds, flat below and whole within the cell: the more, the larger.
 - An effect is told by the shape of its head before its colour, and is brightest at its leading edge.
 - A halo lies behind its light: laid over it, it turns the white grey.
-- What joins two cells is one body, in slices along the true line (`jet.py`): balls in a row read as a bone.
+- What joins two cells is one body, in slices along the true line (`jet.py`, `lightning.py`): balls in a row read as a bone.
 - A lightning is straight between its bends, thin, and forks: one that curves is a worm.
 - A burst is one, in the middle, with plain fire around it: on every cell it is popcorn.
 - The game turns a shape by quarters: it reads from every side.
