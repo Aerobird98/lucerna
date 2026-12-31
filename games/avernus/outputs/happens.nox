@@ -65,7 +65,12 @@ def HAPPENS = [
     // Whoever is hit blazes itself, when the blow is there, and the ground
     // under it does not.
     if about.by != nil {
-      if about.who != nil { wounds.hurts(about.who, about.by, poses.hits(about.by)); }
+      if about.who == nil { return; }
+      var wait = poses.hits(about.by);
+      var harms = about.harms != false;
+      wounds.hurts(about.who, about.by, wait, harms);
+      // (New blood is on the ground no sooner than the blow is there.)
+      if harms and world->layer("blood")->get(about.who.x, about.who.y) != 1 { passing.hides(about.who.x, about.who.y, wait, "blood"); }
       return;
     }
     var middle = about.cells[#about.cells \ 2];
@@ -122,7 +127,7 @@ def HAPPENS = [
     }
   },
   makes = of(fun(world, about, who) { poses.makes(who, about.move); }),
-  howl = CRIES, roar = CRIES,
+  howl = CRIES, roar = CRIES, screams = CRIES,
   alarm = fun(world, about) { ring(world, "alarm", about.x, about.y); }
 ];
 

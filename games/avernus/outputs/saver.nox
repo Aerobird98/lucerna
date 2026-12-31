@@ -106,13 +106,16 @@ fun carried(kept) {
     game.next = 0;
     // What is made otherwise in this version: the way down, the words of what was
     // said, the light, where a thing lies whose bridge has burnt, and what a monster
-    // has from the start.
+    // has from the start and hides in.
     if game.branches == nil { branch(game); }
     for one in game.entered { one.next = 0; }
     game.log = log.Log();
     game->look();
     game->collapse();
-    for one in game.monsters .. game.exiles { one.den = one.den or [one.x, one.y]; }
+    for one in game.monsters .. game.exiles {
+      one.den = one.den or [one.x, one.y];
+      one.submerged = one.submerged and one.breed.hides != nil;
+    }
     game.start = [copy = serial.encode(game, play.KNOWN)];
     var tried = play.unwatched(game.seed, game.start);
     var shown = percept.Percept(rules.levels.width, rules.levels.height);

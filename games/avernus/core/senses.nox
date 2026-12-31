@@ -17,8 +17,18 @@ fun inSight(game, x1, y1, x2, y2) {
   return true;
 }
 
-// Whether the hero sees a monster: not one under the water.
-fun sees(game, monster) { game->shows(monster.x, monster.y) and not monster.submerged }
+// Whether one fought this round or the last.
+fun fighting(game, one) { game.rounds - one.fought <= 1 }
+
+// Whether tall grass keeps one out of a watcher's sight: from all who are not
+// right beside it, unless it fights, burns or floats over it.
+fun covered(game, watcher, other) {
+  return level.TILES[game.level->tile(other.x, other.y)].covers and rl.steps(watcher.x, watcher.y, other.x, other.y) > 1 and
+      not (fighting(game, other) or other->under("burning") or other->floats());
+}
+
+// Whether the hero sees a monster: not one under the water, or in tall grass.
+fun sees(game, monster) { game->shows(monster.x, monster.y) and not monster.submerged and not (game.hero != nil and covered(game, game.hero, monster)) }
 
 // Whether an actor sees a cell, by one rule for everyone: in its line of
 // sight, and either in its darkvision or lit, as far as its sight. The
@@ -39,7 +49,7 @@ fun seesCell(game, watcher, x, y) {
 
 // Whether a monster sees the hero: as it sees any cell (seesCell),
 // unless it is telepathic, which needs no eyes but must be awake.
-fun spots(game, monster, hero) { not monster.asleep and (monster->under("telepathic") or seesCell(game, monster, hero.x, hero.y)) }
+fun spots(game, monster, hero) { not monster.asleep and (monster->under("telepathic") or (seesCell(game, monster, hero.x, hero.y) and not covered(game, monster, hero))) }
 
 // Whether one actor sees another: the hero's sight, a monster's of the hero
 // (spots), or of another, which hides from all but those that live under the
@@ -47,7 +57,7 @@ fun spots(game, monster, hero) { not monster.asleep and (monster->under("telepat
 fun beholds(game, watcher, other) {
   if watcher == game.hero { return sees(game, other); }
   if other->heroic() { return spots(game, watcher, other); }
-  return (not other.submerged or watcher.breed.lives == other.breed.hides) and seesCell(game, watcher, other.x, other.y);
+  return (not other.submerged or watcher.breed.lives == other.breed.hides) and not covered(game, watcher, other) and seesCell(game, watcher, other.x, other.y);
 }
 
 // The enemies the hero sees.
@@ -67,12 +77,9 @@ fun witnessItem(game, user, item, x, y) {
   return news;
 }
 
-// Whether a hero fought this round or the last.
-fun fighting(game) { game.rounds - game.fought <= 1 }
-
 // How far a sleeping monster hears the hero; a fight is louder.
 fun noise(game, hero) {
-  var noise = rules.senses.noise * (if fighting(game) { rules.senses.fighting } else if game.quiet { rules.senses.resting } else { 1 });
+  var noise = rules.senses.noise * (if fighting(game, hero) { rules.senses.fighting } else if game.quiet { rules.senses.resting } else { 1 });
   return math.max(1, math.round(noise * hero.stealth));
 }
 

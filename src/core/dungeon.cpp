@@ -18,6 +18,9 @@ constexpr int kGrows = 2;
 constexpr int kStone = 200;
 constexpr std::size_t kPicks = 8;
 
+// How often a room that is sure to be is tried.
+constexpr int kSureTries = 200;
+
 // The cells of a map but for its rim, which stays rock.
 constexpr Area withinRim(int width, int height) { return {1, 1, width - 2, height - 2}; }
 
@@ -224,12 +227,15 @@ class Digger {
           regions_(width, height, -1),
           quarters_(width, height, options.quarters.empty() ? -1 : 0),
           kept_(width, height, kFree) {
-        for (const DungeonPlan &plan : options.plans) weights_.push_back(plan.weight);
+        for (const DungeonPlan &plan : options.plans) weights_.push_back(plan.sure ? 0 : plan.weight);
     }
 
     Dungeon dig() {
         if (options_.quarters.size() > 1) divide();
         if (width_ >= 5 && height_ >= 5) {
+            for (std::size_t i = 0; i < options_.plans.size(); i++) {
+                if (options_.plans[i].sure) sure(static_cast<int>(i));
+            }
             for (int i = 0; i < options_.roomTries; i++) room();
             caverns();
             mazes();
@@ -369,18 +375,20 @@ class Digger {
         return quarter.cavern ? quarter.cavern : options_.cavern;
     }
 
+    // Whether a plan may lie in a quarter.
+    bool fits(std::size_t plan, int index) const {
+        const std::string &group = options_.plans[plan].group;
+        const std::string &own = quarterOf(index).group;
+        return group == own || (!cavernOf(index) && (own.empty() || group.empty()));
+    }
+
     // A plan for a room, by the weights of those that fit the quarter; -1
     // for none. (No die is thrown where none could come of it.)
     int pickPlan(int index) {
-        const DungeonQuarter &quarter = quarterOf(index);
-        auto weightOf = [&](std::size_t i) {
-            const std::string &group = options_.plans[i].group;
-            bool fits = group == quarter.group || (!cavernOf(index) && (quarter.group.empty() || group.empty()));
-            return fits ? weights_[i] : 0;
-        };
+        auto weightOf = [&](std::size_t i) { return fits(i, index) ? weights_[i] : 0; };
         double fitting = 0;
         for (std::size_t i = 0; i < weights_.size(); i++) fitting += weightOf(i);
-        double planned = ownOr(quarter.planned, options_.planned);
+        double planned = ownOr(quarterOf(index).planned, options_.planned);
         if (fitting <= 0 || planned <= 0 || rng_.unit() >= planned) return -1;
         double pick = rng_.unit() * fitting;
         int last = -1;
@@ -392,14 +400,21 @@ class Digger {
         return last;
     }
 
-    Draft draft(int index) {
+    // A room by a plan, turned any way.
+    Draft drawn(int plan) {
         Draft made;
-        made.plan = pickPlan(index);
-        if (made.plan >= 0) {
-            made.rows = turned(options_.plans[static_cast<std::size_t>(made.plan)].rows, rng_.below(8));
-            made.width = static_cast<int>(made.rows[0].size());
-            made.height = static_cast<int>(made.rows.size());
-        } else if (!cavernOf(index)) {
+        made.plan = plan;
+        made.rows = turned(options_.plans[static_cast<std::size_t>(plan)].rows, rng_.below(8));
+        made.width = static_cast<int>(made.rows[0].size());
+        made.height = static_cast<int>(made.rows.size());
+        return made;
+    }
+
+    Draft draft(int index) {
+        int plan = pickPlan(index);
+        if (plan >= 0) return drawn(plan);
+        Draft made;
+        if (!cavernOf(index)) {
             int most = std::max(ownOr(quarterOf(index).roomSize, options_.roomSize), 0);
             int size = 3 + rng_.below(1 + most) * 2;
             int stretch = rng_.below(2 + size / 2) * 2;
@@ -430,16 +445,32 @@ class Digger {
                (!cavernOf(room.quarter) || (isOwn(room.x, room.y) && isOwn(right, room.y) && isOwn(room.x, bottom) && isOwn(right, bottom)));
     }
 
-    // Tries one room: of an odd size at an odd place, touching no other. Its
-    // quarter is that of a cell picked at random; what it takes of the next
-    // one is of its own from then on. In a cavern there are only rooms drawn
+    // The quarter of a cell picked at random; -1 where there are none.
+    int anyQuarter() { return options_.quarters.empty() ? -1 : quarters_.at(anywhere()); }
+
+    // Tries one room, in any quarter. In a cavern there are only rooms drawn
     // by hand.
     void room() {
-        int index = options_.quarters.empty() ? -1 : quarters_.at(anywhere());
-        Draft made = draft(index);
+        int index = anyQuarter();
+        lay(index, draft(index));
+    }
+
+    // The room of a plan that is sure to be: tried again and again until it lies
+    // somewhere.
+    void sure(int plan) {
+        for (int i = 0; i < kSureTries; i++) {
+            int index = anyQuarter();
+            if (fits(static_cast<std::size_t>(plan), index) && lay(index, drawn(plan))) return;
+        }
+    }
+
+    // Lays a room of an odd size at an odd place in its quarter, touching no
+    // other; false where that comes to nothing. What it takes of the next
+    // quarter is of its own from then on.
+    bool lay(int index, const Draft &made) {
         int farX = right_ - made.width + 1;
         int farY = bottom_ - made.height + 1;
-        if (made.width == 0 || farX < 1 || farY < 1) return;
+        if (made.width == 0 || farX < 1 || farY < 1) return false;
         Dungeon::Room room{0, 0, made.width, made.height, Dungeon::Shape::Rectangle, made.plan, index, {}};
         bool found = false;
         for (int i = 0; i < 10 && !found; i++) {
@@ -447,7 +478,7 @@ class Digger {
             room.y = oddBetween(1, farY);
             found = isAtHome(room);
         }
-        if (!found || !isApart(room.x, room.y, room.width, room.height)) return;
+        if (!found || !isApart(room.x, room.y, room.width, room.height)) return false;
         double caves = ownOr(quarterOf(index).caves, options_.caves);
         newRegion();
         const Area ground{room.x, room.y, room.width, room.height};
@@ -462,6 +493,7 @@ class Digger {
             for (Point at : roomCells(room, rng_)) carve(at);
         }
         out_.rooms.push_back(std::move(room));
+        return true;
     }
 
     void digPlan(Dungeon::Room &room, const std::vector<std::string> &rows) {

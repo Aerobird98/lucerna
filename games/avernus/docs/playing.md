@@ -43,6 +43,9 @@ It is asleep, unaware of you, fleeing or after others, or it lets you be; one of
 A creature in sight but out of the picture has its letter at the edge, with an arrow.
 A click on that is one on the creature.
 
+Tall grass hides whoever stands in it, you as well as those who wait for you there.
+Only from right beside is anyone seen in it, unless they strike, shoot or burn.
+
 A click on the level, the hero or a creature in the sidebar tells more of it, and one on the messages shows them all.
 Your own sheet says what your armour and your stealth do, and so does it of whatever is on you.
 That of a creature says how likely each of you is to hit the other, and in about how many turns the fight ends.

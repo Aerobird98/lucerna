@@ -25,6 +25,7 @@ A model seen elsewhere may be measured for its proportions, but never copied, no
   The camera sees the side of high y, so the near limbs are at high y.
 - Feet stand on z = 0, unless the creature flies.
 - A creature need not fill the cell: a goblin is 14 by 16 and 19 high, a jackal 30 long, the hero 26 high.
+  None is larger than its kin.
 
 ## Colour
 
@@ -33,14 +34,15 @@ A model seen elsewhere may be measured for its proportions, but never copied, no
 - One family makes a creature: a light core, belly and face, a dark back and brow, limbs that darken downward.
 - Colour runs along the body in small steps, with about 0.15 of a step of chance on each voxel.
   Where two colours meet, their voxels mix.
-- A coat (`breeds.COATS`) is the same body with one family changed for another, step for step, for those who come by the dozen.
+- A coat (`breeds.COATS`) is the same body in another family, step for step, for those who come by the dozen.
   Its patches are of a second family (`kit.patched`): lighter steps of the first look like spots of light.
 - One accent is enough: the eyes, the tips of the ears, the end of a tail.
   A second family may come as growth, rags or bone, in small patches.
-- Every top face is graded, lighter toward the front: no flat dark top, no big pale slab on the back.
+- Every top face is graded, lighter toward the front, and never a flat slab.
 - No light, shadow or outline is painted: the engine adds them.
-- The far leg is darker than the near one, so the two read apart.
+- The far leg is darker than the near one.
 - A creature has a hue or a lightness that no floor has: a grey gnoll was lost on stone.
+  A pale warm one is bare skin under a torch.
 
 ## Form
 
@@ -49,6 +51,7 @@ A model seen elsewhere may be measured for its proportions, but never copied, no
 - A limb is 2 voxels thick, 3 on a giant: a hip, a joint and a foot.
   It stands apart from the trunk, so the front shows gaps.
 - An eye is one bead of colour with no white about it: a voxel, or two by two on a long head.
+  A big face, tears or a child's proportions make a toy.
 - A big creature needs a strong profile: a hump, a nose, a tail, slim hips.
 - A thing held goes in the far hand.
   The game turns a figure as in a mirror (`turned` in `outputs/forms.nox`), so it neither covers the face nor is behind the back.
@@ -74,17 +77,17 @@ The difference shows from above and on the back, which the camera sees most.
 - The idle breathes, by one voxel at most: the body lifts, the head dips, a hand or a tail sways, each after the other (`kit.standing`).
 - A walk has six poses, and the game shows three for a step.
   The trunk leans and rises with it by about 3 voxels, and opposite limbs go together.
-- The foot that is in the air is the one that goes forward.
-- What waves or turns is told in quarters of a turn, so that it runs on without a jolt.
+- The foot in the air goes forward.
+- What waves or turns is told in quarters of a turn, and runs on without a jolt.
 - A strike has 4 to 6 poses: drawn back, on its way, there, and back again in one or two.
   The third hits, and `make.py` holds it for two ticks.
 - One pose to draw back is enough: with more, the wound is seen before the blow.
 - In the pose that hits, the body is stretched as far as it goes.
-  The game throws the figure at its foe meanwhile (`LUNGE` in `outputs/poses.nox`), so no model leaves its cell for it.
+  The game throws the figure at its foe meanwhile (`LUNGE` in `outputs/poses.nox`), so no model leaves its cell.
 - The limb that strikes shows against the ground, not against the body.
-- What glides leads with its head and hands, and its lower half and rags trail behind.
+- What glides leads with its head and hands, and its rags trail behind.
 - One with no limbs lies coiled at rest, and moves stretched out in a wave.
-- Many legs go in one slow wave, each a tenth of a round behind the last: neighbours that differ more read as a tangle.
+- Many legs go in one slow wave, each a tenth of a round behind the last, or they are a tangle.
 - Eight go in two fours, by turns, knees higher than the head.
 - A flyer has a second figure for the ground, for flight can be taken from it.
 - A creature that dies tips over in whole voxels, to a clean quarter turn, and one with no legs spreads out flat (`MELTS`).
@@ -100,7 +103,7 @@ The difference shows from above and on the back, which the camera sees most.
 - Two conditions that undo each other take the same place and do the opposite there.
 - What is worn is one model for every creature (`signs.py`), whatever its size.
 - A creature carries what the game gives it (`starts`).
-- A mark never covers the face, and nothing sits on the crown like a hat.
+- A mark never covers the face, nor sits on the crown like a hat.
 - A tint is only for a condition that no worn sign tells already, and it keeps how bright each voxel is.
 - Gear is the difference between the figure with the thing and the one without it (`hero.Gear`), in every pose.
 - Gear on the body has the colours of the same item on the floor.
@@ -125,11 +128,11 @@ The difference shows from above and on the back, which the camera sees most.
 
 ## Making one
 
-1. Write the parts and their numbers as a figure in a file of its own, or in the file of its kin.
+1. Write the parts and their numbers as a figure in a file of its own, or of its kin.
 2. Give it a line in `breeds.py`, and in `outputs/forms.nox` what the game must know of it.
    `python3 signs.py` prints where every head is, for `HEADS` there.
 3. Make its models: `python3 games/avernus/art/voxels/make.py goblin`.
-4. Look at them with `look.nox`, from all four sides, and then in the game (F6).
+4. Look at them with `look.nox`, from all four sides, then in the game (F6) beside their kin, under a torch and by the lamp.
 5. Name what is weak, mend it and look again.
 6. Run `voxels_test.nox`, and see with `git status` that no other model changed.
 
@@ -139,4 +142,4 @@ Every frame holds to three things:
 - it is inside the cell;
 - its colours are of the families.
 
-A lesson that holds for more than one model is written here, and applied to the older models too.
+A lesson that holds for more than one model is written here, and applied to older ones too.

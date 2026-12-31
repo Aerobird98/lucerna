@@ -5,6 +5,7 @@ and pale at the tips of the hair. It walks on all fours, rears to strike and to 
 
 import math
 
+from beast import foot, leg
 from kit import ROUND, Body, colour, h, slept, standing, trim
 
 DARK, LIGHT = 0.35, 1.3  # the coat along the back, and under the belly
@@ -77,27 +78,8 @@ def head(b, hx, hz, gape=0, shut=False, dy=0):
                     at(hx + 1, y, hz + 6 + z, *((2.3, "clay") if inner else (FACE - 0.35,)))
 
 
-def rod(b, points, size, tone):
-    """A limb through points in space, with a square brush."""
-    for p, q in zip(points, points[1:]):
-        steps = int(2 * max(abs(u - v) for u, v in zip(p, q))) + 1
-        for i in range(steps + 1):
-            x, y, z = (round(u + (v - u) * i / steps) for u, v in zip(p, q))
-            for dx in range(size[0]):
-                for dy in range(size[1]):
-                    for dz in range(size[2]):
-                        b.dot(x + dx, y + dy, z + dz, tone(x + dx, y + dy, z + dz))
-
-
 def paw(b, x, ys, z, long=5):
-    """Flat on the ground, the claws before it."""
-    for y in ys:
-        for k in range(long):
-            b.dot(x + k, y, z, FOOT)
-            if k < long - 1:
-                b.dot(x + k, y, z + 1, FOOT + 0.25)
-    for y in ys[::2]:
-        b.put(x + long, y, z, colour(*CLAW))
+    foot(b, x, ys, z, long, FOOT, CLAW)
 
 
 def fours(lift, pitch, nod, gapes, *feet):
@@ -117,7 +99,7 @@ def fours(lift, pitch, nod, gapes, *feet):
         tone = lambda x, y, z: LEG - dim + 0.09 * z
         ys = list(range(19, 23) if near else range(9, 13))
         x = 16 if near else 18
-        rod(b, ((x - 1, ys[0], 8 + rise(x)), (x + fore[0], ys[0], 1 + fore[1])), (4, 4, 2), tone)
+        leg(b, ((x - 1, ys[0], 8 + rise(x)), (x + fore[0], ys[0], 1 + fore[1])), (4, 4, 2), tone)
         paw(b, x + fore[0], ys, fore[1])
         ys = [y - 1 if near else y + 1 for y in ys]
         for tx in range(3, 10):  # the thigh
@@ -126,7 +108,7 @@ def fours(lift, pitch, nod, gapes, *feet):
                     for y in ys:
                         b.dot(tx, y, z + rise(5), LEG + 0.3 - dim + 0.06 * z)
         x = 4 if near else 3
-        rod(b, ((5, ys[0], 6 + rise(5)), (x + hind[0], ys[0], 1 + hind[1])), (4, 4, 2), tone)
+        leg(b, ((5, ys[0], 6 + rise(5)), (x + hind[0], ys[0], 1 + hind[1])), (4, 4, 2), tone)
         paw(b, x + hind[0], ys, hind[1])
     for z in range(10, 13):  # the stub of a tail
         for y in (15, 16):
@@ -141,7 +123,7 @@ def reared(lean, nod, gape, arms):
     for near, x in ((True, 8), (False, 9)):
         ys = list(range(18, 22) if near else range(10, 14))
         dim = 0 if near else 0.3
-        rod(b, ((x, ys[0], 8), (x + 1, ys[0], 1)), (5, 4, 2), lambda x, y, z: LEG - dim + 0.05 * z)
+        leg(b, ((x, ys[0], 8), (x + 1, ys[0], 1)), (5, 4, 2), lambda x, y, z: LEG - dim + 0.05 * z)
         paw(b, x, ys, 0, 7)
     for z in range(6, 24):  # the trunk, a slice at each height
         t = (z - 6) / 17
@@ -156,7 +138,7 @@ def reared(lean, nod, gape, arms):
     for near, way in ((True, 1), (False, -1)):  # the arms out and up, the claws spread and bent forward
         y0, dim = (20, 0) if near else (9, 0.3)
         up = 17 + arms
-        rod(
+        leg(
             b,
             ((10, y0, 17), (12 + lean, y0 + 5 * way, 18), (14 + lean, y0 + 6 * way, up)),
             (4, 3, 4),

@@ -756,6 +756,8 @@ fun passage(cells) {
   var map = game.level;
   scene.clear(game);
   for y in range(map.height) { for x in range(map.width) { map->setTile(x, y, if y == 5 and 5 <= x < 5 + cells { level.FLOOR } else { level.WALL }); } }
+  map.stairs = [0, 0];
+  map.lights = [];
   game.hero.y = 5;
   forget(map);
   return game;
@@ -781,8 +783,8 @@ fun testOneInGasGetsWellClearOfIt() {
 }
 
 // A game with the hero alone in a room it knows, a strip of bare floor and
-// left of that a meadow so many cells wide, from wall to wall; what it has
-// not seen lies beyond a gap in the wall at the meadow's far end.
+// left of that a meadow so many cells wide, from wall to wall; the stairs, and what it
+// has not seen beyond a gap in the wall, lie at the meadow's far end.
 fun meadow(width, x) {
   var game = play.unwatched(5, nil);
   var hero = game.hero;
@@ -799,6 +801,8 @@ fun meadow(width, x) {
     }
   }
   for y in [12, 13, 14] { map->setTile(5, y, level.FLOOR); }
+  map.stairs = [5, 5];
+  map->setTile(5, 5, level.STAIRS);
   game->look();
   return game;
 }
@@ -806,19 +810,21 @@ fun meadow(width, x) {
 // Fire eats its way through all of a meadow: one in it leaves it before the
 // fire is there, by the bare floor and not through the grass that will burn
 // next, one beside it rests on the floor, and neither goes back until it has
-// burned.
+// burned. Then who is well goes to the stairs behind it.
 fun testAFireIsLeftItsMeadow() {
   for x in [10, 19, 26] {
     for hp in [6, 25] {
       var game = meadow(20, x);
+      var map = game.level;
       var hero = game.hero;
       hero.hp = hp;
       for y in range(5, 12) { elements.ignite(game, 5, y); }
-      for turn in range(60) {
+      for turn in range(90) if game.level == map {
         plays(game, 1);
         assert(not hero->under("burning"), "from %(x) with %(hp) health it is on fire after %(turn) turns: %(hero.pilot.doing) at %(hero.x), %(hero.y)");
       }
-      assert(#game.level.tiles->cells(level.GRASS) < 20, "the meadow has not burned: %(#game.level.tiles->cells(level.GRASS))");
+      assert(#map.tiles->cells(level.GRASS) < 20, "the meadow has not burned: %(#map.tiles->cells(level.GRASS))");
+      assert((game.level != map) == (hp == 25), "from %(x) with %(hp) health it is at %(hero.x), %(hero.y), %(hero.pilot.doing)");
     }
   }
   // Nor does one that is told to explore go into it.
@@ -834,9 +840,10 @@ fun testAFireIsLeftItsMeadow() {
 fun testOneOnFireKeepsOffTheGrass() {
   for hp in [12, 25] {
     var game = meadow(20, 25);
+    var grass = #game.level.tiles->cells(level.GRASS);
     elements.catch(game, game.hero);
     plays(game, rules.turns.burning + 1);
-    assert(#game.level.fire == 0 and #game.level.tiles->cells(level.GRASS) == 140, "with %(hp) health it goes into the grass at %(game.hero.x), %(game.hero.y)");
+    assert(#game.level.fire == 0 and #game.level.tiles->cells(level.GRASS) == grass, "with %(hp) health it goes into the grass at %(game.hero.x), %(game.hero.y)");
   }
 }
 

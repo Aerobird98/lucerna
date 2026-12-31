@@ -73,6 +73,7 @@ DungeonOptions readOptions(NoxVM *vm, int arg) {
         DungeonPlan &plan = made.plans.emplace_back();
         map.number("weight", plan.weight, 0, 1e9);
         map.text("group", plan.group);
+        map.flag("sure", plan.sure);
         map.read("rows", "a list of strings", [&](int at) {
             return nox_is_list(vm, at) && readList(vm, at, [&](int, int row) {
                        plan.rows.emplace_back(textAt(vm, row));

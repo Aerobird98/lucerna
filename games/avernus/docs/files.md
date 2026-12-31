@@ -85,8 +85,8 @@ What there is in the dungeon is data of its module: a new monster, item or room 
 | `KINDS` | `core/items.nox` | A kind of item. |
 | `MOVES`, `CONDITIONS` | `core/moves.nox`, `core/stats.nox` | A move; a condition. |
 | `BOLTS`, `GASES`, `TRAPS`, `CASKS` | `core/items.nox`, `core/elements.nox`, `core/terrain.nox` | What a staff or wand shoots; a gas; a trap; what a barrel keeps. |
-| `BLUEPRINTS`, `HOLDERS`, `SPRINGS`, `HOARDS` | `core/machines.nox` | A machine, such as a vault or a chest; where its key is; what a trap of one does; the treasure of a style. |
-| `PLANS` | `core/rooms.nox` | A room drawn by hand. |
+| `BLUEPRINTS`, `HOLDERS`, `SPRINGS`, `HOARDS`, `KEEPERS` | `core/machines.nox` | A machine, such as a vault; where its key is; what its trap does; a style's treasure; who keeps the end of a branch. |
+| `PLANS`, `LAIRS` | `core/rooms.nox` | A room drawn by hand; the one a side branch ends in. |
 | `STYLES`, `MOODS`, `STREWN`; `DECOR` | `core/architect.nox`; `core/level.nox` | How a quarter is built, what a level's mood changes, what stands about and what is only to be seen. |
 | `COMMANDS`, `INPUTS` | `outputs/layout.nox` | A command of the map; how the screen is laid out for keys, touch or a controller. |
 | `DEFAULTS` | `inputs/bindings.nox` | What is pressed for a command, on each device and where the press comes. |

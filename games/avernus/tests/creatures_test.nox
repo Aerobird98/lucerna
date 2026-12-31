@@ -1,6 +1,7 @@
 // What creatures go for of themselves: what they saw to pick up, the hero they
 // lost sight of, how they get past one another on the way, and where they live.
 import core.architect;
+import core.bolts;
 import core.items;
 import core.level;
 import core.monsters;
@@ -378,6 +379,27 @@ fun testWhoDoesNotHuntStaysOnItsLevel() {
   assert(game.level.depth == 2 and #game.behind == 0, "%(#game.behind) come down a chasm");
 }
 
+// Who sends the hero down by magic stays up there, with the end of its turn: it falls down no
+// chasm of the level below, and is on none after.
+fun testWhoSendsTheHeroDownStays() {
+  var [game, hunter] = stairway();
+  var mage = hunter("goblin", 3, 0);
+  bolts.cast(game, mage, items.BOLTS.banish, [game.hero.x, game.hero.y]);
+  assert(game.level.depth == 2, "the hero is not sent down");
+  game.level->setTile(mage.x, mage.y, level.CHASM);
+  game->acted(mage);
+  assert(#game.exiles == 0 and mage not in game.monsters, "it comes after the hero");
+}
+
+// What shatters between the hero and another sends both down, to the same level.
+fun testAShatteredPotionSendsAllDown() {
+  var [game, hunter] = stairway();
+  var goblin = hunter("goblin", 2, 0);
+  game->shatter(game.hero, items.Item("descent"), game.hero.x + 1, game.hero.y);
+  assert(game.level.depth == 2 and goblin in game.monsters and #game.exiles == 0, "the goblin is not with the hero");
+  assert(same(goblin.pack, [goblin]), "it is not of its own pack");
+}
+
 // A cook throws its knives, calls everyone near, and runs once it is hurt; what
 // is in its basket it keeps till it dies.
 fun testACookCallsAndThrowsAndRuns() {
@@ -389,7 +411,8 @@ fun testACookCallsAndThrowsAndRuns() {
   cook.darkvision = 7;
   cook.accuracy = 0;
   game->outfit(cook, cook.breed.starts);
-  var goblin = scene.put(game, "goblin", x + 5, y, true);
+  // (Not in the way of the knives when it comes.)
+  var goblin = scene.put(game, "goblin", x - 4, y + 5, true);
   game.hero.maxHp = 1000;
   game.hero.hp = 1000;
   for i in range(60) {
@@ -446,13 +469,16 @@ fun testCrowsTellThatSomeoneComes() {
 // Where a breed haunts a tile there is a pack for every so many cells of it, in
 // the parts of the level it lives in: fish in the deep, crayfish in the shallows
 // of a cave, crows on the floor of a ruin, what is of a marsh in the mud, a spider
-// in its cobwebs. One that lives in no room besides is nowhere else.
+// in its cobwebs. One that lives in no room besides is nowhere else, and one that lives
+// `aside` is on no level of the main way.
 fun testHauntsAreKept() {
   var packs = [=];
-  for seed in range(1, 37) {
-    var game = play.unwatched(seed, nil);
-    game->enter(6);
+  for seed in range(1, 43) {
+    var aside = seed > 36;
+    var game = play.unwatched(seed, if aside { [depth = 4, branch = "ruin", step = 2] });
+    if not aside { game->enter(6); }
     var map = game.level;
+    assert(map.depth == 6);
     for key, breed in monsters.BREEDS {
       var haunts = breed.haunts;
       if haunts == nil { continue; }
@@ -467,6 +493,7 @@ fun testHauntsAreKept() {
       var there = for one in all if map->tile(one.x, one.y) == haunts.tile and map->home(breed, one.x, one.y) { one };
       var due = math.min(haunts.most, #free \ haunts.every);
       assert(if roams { #there >= due } else { #there == due and #all == due }, "%(seed): %(#there) of %(#all) %(key) in %(#free) cells");
+      assert(aside or not haunts.aside or #all == 0, "%(seed): %(key) on the main way");
       packs[key] = (packs[key] or 0) + due;
     }
     // Those that can do harm are among the packs that a level has.
@@ -476,5 +503,5 @@ fun testHauntsAreKept() {
     var most = #map.rooms \ rules.levels.packs.rooms + map.depth * rules.levels.packs.depth;
     assert(#foes <= most, "%(seed): %(#foes) packs, not %(most)");
   }
-  for key, many in packs { assert(many > 0, "no %(key) in 36 levels"); }
+  for key, many in packs { assert(many > 0, "no %(key) in all of them"); }
 }

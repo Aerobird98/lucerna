@@ -139,9 +139,12 @@ fun does(one, what, to = nil) {
   struck = true;
 }
 // It strikes at a cell, by hand or from afar. (The hero shoots in poses of its own; a
-// breed strikes the way it does.)
+// breed strikes the way it does, but from afar with a move it has poses for in those.)
 fun strikes(one, x, y, shot = false) {
-  does(one, if shot and one.kind == "hero" { "shoot" } else { "strike" }, if math.max(math.abs(x - one.x), math.abs(y - one.y)) == 1 { [x - one.x, y - one.y] });
+  var to = if math.max(math.abs(x - one.x), math.abs(y - one.y)) == 1 { [x - one.x, y - one.y] };
+  var now = doing[named(one)];
+  if now != nil and now.next != nil { now = now.next; }
+  if to != nil or now == nil or now.look != looks or forms.ACTS[now.what] == nil { does(one, if shot and one.kind == "hero" { "shoot" } else { "strike" }, to); }
   if x != one.x or y != one.y { ways[named(one)] = forms.toward(x - one.x, y - one.y); }
 }
 fun makes(one, move) {

@@ -41,6 +41,12 @@ EFFECTS = {
         voice(FULL, "Bb3~E4*7@6>12 E4~D4*20@12 D4~Bb3*27@12>0"),
         voice(noise, "A7~E8*7@6>14 E8~A7*20@14>12 A7~A6*27@12>0"),
     ],
+    # Shrill, and rough all the way: up at once, held, and down as the breath gives out.
+    "scream": [
+        voice(THIN, "E5~E6*4@9>15 E6*16@15 E6~A5*24@14>0", wobble=0.035),
+        voice(FULL, "D5~Bb5*4@8>13 Bb5*16@13 Bb5~E5*24@12>0", wobble=0.035),
+        voice(noise, "A8*4@2>5 A8*16@4 A8~A7*24@4>0"),
+    ],
     # Two hoarse voices by turns, and wings.
     "caw": [
         voice(THIN, "D5~E5*3@9>14 E5~A4*9@14>7 -*7 D5~E5*3@9>13 E5~A4*10@13>0", wobble=0.04),

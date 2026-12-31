@@ -5,6 +5,7 @@
 import core.chance;
 import core.level;
 import core.rooms;
+import core.route;
 import core.rules;
 import core.texts;
 import math;
@@ -13,6 +14,7 @@ import rl;
 def SECRET_CHANCE = rules.levels.secret;  // Of a door being secret, where it may be.
 def LOOP = rules.levels.loop;             // A door makes a loop where the way round is longer than this.
 def TUFT = rules.levels.tuft;
+def TALL = rules.levels.tall;
 def POOL_TRIES = rules.levels.poolTries;
 def ISLET = rules.levels.islet;
 def SPAN = rules.levels.span;
@@ -162,7 +164,7 @@ fun moodFor(dice, stop, before) {
 
 // What the marks of a room drawn by hand (rooms.nox) are: the tile, what
 // lies there only to be seen (DECOR), and whether there is a thing to be
-// found.
+// found, or it is the heart of a lair (rooms.LAIRS).
 def MARKS = [
   ("T") = [tile = level.TORCH],
   ("\"") = [tile = level.GRASS],
@@ -175,6 +177,7 @@ def MARKS = [
   ("0") = [tile = level.BARREL],
   ("&") = [tile = level.CHEST],
   ("P") = [tile = level.STATUE],
+  ("|") = [tile = level.TALL],
   ("t") = [tile = level.TABLE],
   ("h") = [tile = level.CHAIR],
   ("%") = [tile = level.WEB],
@@ -183,7 +186,8 @@ def MARKS = [
   ("2") = [tile = level.WATER, decor = "midbasin"],
   ("3") = [tile = level.WATER, decor = "topbasin"],
   ("g") = [tile = level.DEEP, decor = "glowworms"],
-  ("?") = [tile = level.FLOOR, cache = true]
+  ("?") = [tile = level.FLOOR, cache = true],
+  ("*") = [tile = level.FLOOR, heart = true]
 ];
 
 // The styles of a level's quarters, each another one: of a branch only its own, and where
@@ -258,16 +262,21 @@ fun draw(map, plans) {
         map->shine(x, y, level.DECOR[meaning.decor]);
       }
       if meaning.cache { map.caches->push([x, y]); }
+      if meaning.heart { room.heart = [x, y]; }
     }
   }
 }
 
+// The lairs there are (rooms.LAIRS).
+fun lairs(map) { for room in map.rooms if room.heart != nil { room } }
+
 // The hero starts in the middle of a room; the stairs are in the
 // middle of the room farthest from it. Where a side branch opens, the way
 // into it is in the middle of a room of its style (of any, should there be none
-// such), neither of those two.
+// such), neither of those two. A lair is none of these, and on no way to them: the
+// hero starts where one gets to most rooms without it.
 fun join(map, dice) {
-  var rooms = map.rooms;
+  var rooms = for room in map.rooms if room.heart == nil { room };
   if map.stop.opens != nil {
     var fitting = for room in rooms if room.style == map.stop.opens { room };
     var mouth = dice->pick(if #fitting > 0 { fitting } else { rooms });
@@ -276,28 +285,28 @@ fun join(map, dice) {
     map->shine(..map.branch, [key = "branch", light = STYLES[map.stop.opens].lit]);
     rooms = for room in rooms if room != mouth { room };
   }
-  map.start = level.middle(dice->pick(rooms));
-  var away = rl.dijkstra(map.cost, [map.start]);
-  var farthest = -1;
-  for room in rooms {
-    var middle = level.middle(room);
-    var distance = away->get(..middle);
-    if distance != math.inf and distance > farthest {
-      farthest = distance;
-      map.stairs = middle;
-    }
+  var cost = map.cost;
+  for lair in lairs(map) { cost = level.priced(cost, map->floorOf(lair), 0); }
+  var middles = for room in rooms { level.middle(room) };
+  for start in dice->shuffle(middles) {
+    map.start = start;
+    var away = rl.dijkstra(cost, [start]);
+    var reached = for at in middles if away->get(..at) != math.inf { at };
+    map.stairs = reached->most(fun(at) { away->get(..at) });
+    if #reached * 2 > #rooms { break; }
   }
   map->setTile(..map.stairs, level.STAIRS);
 }
 
-// Some doors are secret, but never one that a way down needs:
-// searching finds more of the level, and the autopilot never has to.
+// Some doors are secret, but never one that a way down needs, or that into a
+// lair: searching finds more of the level, and the autopilot never has to.
 fun hide(map, dice) {
   var hidden = map.cost->copy();  // The cost for one who knows no secret.
+  var open = map->downs() .. for lair in lairs(map) { lair.heart };
   for [x, y] in map.tiles->cells(level.DOOR) if dice->chance(SECRET_CHANCE) {
     hidden->set(x, y, 0);
     var reach = rl.dijkstra(hidden, [map.start]);
-    if map->downs()->first(fun(at) { reach->get(..at) == math.inf }) != nil {
+    if open->first(fun(at) { reach->get(..at) == math.inf }) != nil {
       hidden->set(x, y, 1);
     } else {
       map->setTile(x, y, level.SECRET_DOOR);
@@ -307,12 +316,15 @@ fun hide(map, dice) {
 
 // The cells a pool does not take, as a field of 1: where the hero starts, and all
 // that is no bare floor or rock (doorways, the stairs), with the cells
-// beside it; but it may lie right beside what it lies `by`.
+// beside it, and a lair with its walls; but it may lie right beside what it lies `by`.
 fun dry(map, pool) {
   var kept = rl.field(map.width, map.height, 1);
   kept->fill([(level.WALL) = 0, (level.FLOOR) = 0], map.tiles);
   for [x, y] in kept->cells(1) if map->tile(x, y) != pool.by { for at in level.sides(x, y) { kept->set(..at, 1); } }
   kept->set(..map.start, 1);
+  for lair in lairs(map) {
+    for y in range(lair.y - 1, lair.y + lair.height + 1) { for x in range(lair.x - 1, lair.x + lair.width + 1) { kept->set(x, y, 1); } }
+  }
   return kept;
 }
 
@@ -546,6 +558,15 @@ fun weather(map) {
   }
 }
 
+// Grass grows tall in clumps, here and there in a meadow: where enough of its
+// seeds fell about a cell. So it is low along every edge, and in a corridor.
+fun ripen(map, dice) {
+  var seeds = rl.field(map.width, map.height, 0);
+  var grass = map.tiles->cells(level.GRASS);
+  for at in grass if dice->chance(TALL.seeds) { seeds->set(..at, 1); }
+  for at in grass if seeds->count(..at, TALL.reach, 1) >= TALL.many { map->setTile(..at, level.TALL); }
+}
+
 // The level at a stop, of a mood (a key of MOODS), stage by stage.
 // The Builder pattern: what is left is a level.Level, which knows nothing
 // of how it was made.
@@ -553,6 +574,8 @@ fun build(stop, width, height, dice, mood) {
   var map = level.Level(stop, width, height, mood);
   var like = MOODS[mood];
   var plans = for plan in rooms.PLANS if suits(plan, stop) { plan };
+  var ends = for lair in rooms.LAIRS if route.ends(stop) and lair.group == stop.style { lair };
+  if #ends > 0 { plans->push(dice->pick(ends)); }
   dig(map, dice, like, plans);
   hang(map, dice);
   draw(map, plans);
@@ -562,4 +585,4 @@ fun build(stop, width, height, dice, mood) {
   return map;
 }
 
-return [= STYLES, MOODS, MARKS, suits, moodFor, nook, strew, weather, build];
+return [= STYLES, MOODS, MARKS, suits, moodFor, nook, strew, ripen, weather, build];

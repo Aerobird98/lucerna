@@ -23,6 +23,7 @@ def HINTS = [
   rest = fun(world) { hunters(world) == 0 and world.facts.self.hp <= world.facts.self.maxHp / 2 },
   candle = fun(world) { hunters(world) == 0 and world.facts.place.candle == "out" },
   branch = fun(world) { hunters(world) == 0 and world.facts.place.branch },
+  cover = fun(world) { hunters(world) == 0 and world.facts.covered },
   potion = fun(world) { hunters(world) == 0 and world.facts.pack->first(fun(item) { item.category == "potion" and not item.known }) != nil },
   move = fun(world) { hunters(world) == 0 and world.facts.moves.all->first(fun(one) { not one.known }) != nil }
 ];

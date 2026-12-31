@@ -5,10 +5,10 @@
   Some come in several roles: a goblin may be an archer, a shaman, a mage, a fire-eater or a thief.
   They sleep, hear and see, hunt in packs and after you down the stairs, run when hurt, pick up what they find and use it.
   In halls there are goblins of the kitchens, which howl for help, throw knives and carry meat.
-- **Beasts** that are no one's enemy: bears in caves, boars in mud, vipers in grass, crayfish on shores, spiders in cobwebs.
+- **Beasts** that are no one's enemy: bears in caves, boars in mud, vipers in tall grass, crayfish on shores, spiders in cobwebs.
   They keep to their place, and let everyone be who neither wakes them nor comes too near.
   Whoever does has them for an enemy, a monster as well as the hero.
-- **Fish** in deep water and **crows** in a ruin, which harm no one and flee from everyone, also from what the hero does not see.
+- **Fish** in deep water and **crows** in a ruin, which harm no one and flee from everyone, seen by the hero or not.
   Crows cry as they fly up, so all about there know that someone comes.
 - **Items** that are not known until tried: potions, scrolls, rings, staffs and wands.
   Weapons and armour have a strength they ask for, an enchantment, and magic of their own.
@@ -25,6 +25,9 @@
 - **Terrain** that spreads: gas that drifts and burns, fire that eats grass, water to swim in that sweeps things away, chasms to fall down.
   A lake or a chasm takes the corridors it lies over.
   Stepping stones or a bridge lead over it where there is no other way, and where the way round is long.
+- **Tall grass** in the middle of a meadow, with low grass about it.
+  Whoever stands in it is seen only from the next cell, the hero too, unless they strike or burn.
+  Vipers lie in wait there, and whoever flees runs into it.
 - **Mud** in caves and ruins, which slows whoever wades in it.
   Whoever it covers leaves no scent and does not burn, until it dries or water washes it off.
   Fire dries it where it touches it, and by and by at the rim it burns beside: cracked floor is left, which slows no one.
@@ -50,9 +53,18 @@
   It comes out one level below where one went in.
   So it is a longer way down, and no one ever comes back.
 
-  Each of its levels has a candle, and the second one stands in a treasure.
+  Each of its levels has a candle, and the second one stands in a treasure, in a lair drawn by hand.
   That is three things on altars, and as one is taken, the others are shut in.
   Halls keep weapons and armour, a ruin potions, a crypt scrolls, and a cave something of everything.
+
+  Some creatures live in a branch and nowhere else.
+  In a ruin a **lynx** lies in the tall grass and leaps at whoever comes by, and hurt it runs back there.
+  A **mandrake** looks like a plant in a pot until it wakes, and then its scream frightens whoever is near.
+
+  In a ruin a **basilisk** keeps the treasure, elsewhere a pack asleep.
+  Whom it looks at from afar is slowed, and at the next look cannot move.
+  Walls, tall grass and the dark hide one from it, and beside it there is only its bite.
+  It is slow, and never leaves its lair.
 - **Barrels** in the corners of rooms: in the way but seen over, broken open by walking into them, which is loud.
   Most are empty; some keep a thing, a gas or water.
   A bolt of repulsion rolls one away.

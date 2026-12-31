@@ -71,6 +71,7 @@ def CANDLE = 53;        // The great candle of a level, out: a hero who walks in
                         // lights it (Game.kindle).
 def LIT_CANDLE = 54;    // The same, burning.
 def BRANCH = 55;        // The way down into a side branch (route.nox).
+def TALL = 56;          // Grass so tall that it hides who stands in it (senses.nox).
 // What a step costs a path onto what no one treads on without need: all go
 // round it where there is a way round.
 def SHUNNED = rules.levels.shunned;
@@ -110,7 +111,8 @@ def TILES = [
   (SECRET_DOOR) = [key = "secretDoor", solid = true, opens = OPEN_DOOR],
   (TORCH) = [key = "torch", solid = true, blocked = true, light = 7],
   (FUNGUS) = [key = "fungus", run = true, light = 2.5],
-  (GRASS) = [key = "grass", run = true, ash = FLOOR, stirs = "rustles"],
+  (GRASS) = [key = "grass", run = true, ash = FLOOR],
+  (TALL) = [key = "tallGrass", run = true, ash = FLOOR, covers = true],
   (VENT) = [key = "vent", find = "first"],
   (LOCKED) = [key = "locked", solid = true, blocked = true, find = "each"],
   (ALTAR) = [key = "altar"],
@@ -136,6 +138,8 @@ def TILES = [
   (CANDLE) = [key = "candle", blocked = true, find = "each"],
   (LIT_CANDLE) = [key = "litCandle", refuses = "message.walk.candle", blocked = true, light = 9]
 ];
+// Grass, low and tall: it catches fire at once.
+def MEADOW = [GRASS, TALL];
 // What wants a key.
 def LOCKS = [LOCKED, LOCKED_CHEST];
 // What the hero takes for a wall and nothing else.
@@ -526,15 +530,23 @@ class Level {
     return priced(self.knownCost, safe, 1);
   }
 
+  // The cells that hide whoever is in them (senses.covered).
+  fun shelters(self) { self.tiles->cells(TALL) }
+
   // Whether a breed lives in the part of the level a cell is in (`styles`).
   fun home(self, breed, x, y) { breed.styles == nil or breed.styles[self->styleAt(x, y)] != nil }
-  // Whether an actor does not leave where its breed lives: one that `stays`
+  // Whether a cell is of the ground an actor lives on: as its breed does, or, for one that
+  // stays in its lair, all that the machine of its den keeps.
+  fun ground(self, actor, x, y) {
+    if actor.breed.stays == "lair" { self.claimed->get(x, y) == self.claimed->get(..actor.den) } else { self->home(actor.breed, x, y) }
+  }
+  // Whether an actor does not leave the ground it lives on: one that `stays`
   // there, but not once it was put out of it, until it is back.
-  fun stays(self, actor) { actor.breed.stays == true and self->home(actor.breed, actor.x, actor.y) }
+  fun stays(self, actor) { actor.breed.stays != nil and self->ground(actor, actor.x, actor.y) }
 
   // Whether an actor steps onto a cell of itself.
   fun enters(self, actor, x, y) {
-    not actor->rooted() and self->open(x, y, actor->way()) and keeps(actor.breed, self->tile(x, y)) == nil and (not self->stays(actor) or self->home(actor.breed, x, y))
+    not actor->rooted() and self->open(x, y, actor->way()) and keeps(actor.breed, self->tile(x, y)) == nil and (not self->stays(actor) or self->ground(actor, x, y))
   }
 
   // What a step costs an actor, by the way it goes (Actor.way): there is none
@@ -543,7 +555,7 @@ class Level {
     var way = actor->way();
     var cost = if actor.breed.lives != nil { self->only(actor.breed.lives) } else if way == "float" { self.flown } else if way == "swim" { self.swum } else { self.cost };
     if actor.breed.barred { cost = self->doorless(cost); }
-    return if self->stays(actor) { self->homely(cost, actor.breed) } else { cost };
+    return if self->stays(actor) { self->homely(cost, actor) } else { cost };
   }
   // The same after someone: one that keeps to a tile goes as if it left it too, a
   // step over other ground at so much a step more. So it goes round in its own,
@@ -569,10 +581,15 @@ class Level {
     return own;
   }
 
-  // A cost with no way out of the parts of the level a breed lives in: a copy.
-  fun homely(self, cost, breed) {
+  // A cost with no way off the ground an actor lives on (`ground`): a copy.
+  fun homely(self, cost, actor) {
     var own = cost->copy();
-    for i, style in self.quarters if breed.styles[style] == nil { own->fill(0, self.quarter, i); }
+    if actor.breed.stays == "lair" {
+      var lair = self.claimed->get(..actor.den);
+      for i in range(#self.machines + 1) if i != lair { own->fill(0, self.claimed, i); }
+      return own;
+    }
+    for i, style in self.quarters if actor.breed.styles[style] == nil { own->fill(0, self.quarter, i); }
     return own;
   }
 
@@ -614,6 +631,6 @@ return [=
   SIDES, STEPS, sides, inside, middle, priced, hollow, reach, nearest, closest,
   WALL, FLOOR, DOOR, OPEN_DOOR, STAIRS, BRANCH, SECRET_DOOR,
   BRIDGE, STONES, WEB, CHAIR, BLOODWORT, GILLWORT, FLOATCAP, PUFFBALL, PUFFPODS, HEMLOCK, SHADEWORT, GLOWCAP, NETTLE, SLEEPCAP, SWIFTROOT, LEADROOT,
-  TORCH, FUNGUS, GRASS, VENT, LOCKED, ALTAR, CAGE, BARRICADE, WATER, DEEP, CHASM, MUD, SHRUB, TRAP, BARREL, BROKEN, CHEST, LOCKED_CHEST, OPEN_CHEST, STATUE, TABLE, CANDLE, LIT_CANDLE,
-  solid, opaque, down, blocked, shut, takes, keeps, DECOR, TILES, LOCKS, ROCK, SHUNNED, HERBS, stalkOf, podOf, Level
+  TORCH, FUNGUS, GRASS, TALL, VENT, LOCKED, ALTAR, CAGE, BARRICADE, WATER, DEEP, CHASM, MUD, SHRUB, TRAP, BARREL, BROKEN, CHEST, LOCKED_CHEST, OPEN_CHEST, STATUE, TABLE, CANDLE, LIT_CANDLE,
+  solid, opaque, down, blocked, shut, takes, keeps, DECOR, TILES, MEADOW, LOCKS, ROCK, SHUNNED, HERBS, stalkOf, podOf, Level
 ];
