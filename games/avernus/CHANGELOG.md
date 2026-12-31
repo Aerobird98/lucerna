@@ -4,6 +4,11 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.296.3 (2026-12-31)
+
+- The deeper you are, the more monsters of a kind now come together: on the last levels two goblins or two trolls wait where one did.
+- Fewer things lie about: a dark room no longer has one of its own, so a level has about sixteen, where it had twenty-three.
+
 ## 0.296.2 (2026-12-31)
 
 - The pilot now leaves arms and armour that are no better than its own.

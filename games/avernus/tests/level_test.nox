@@ -184,6 +184,17 @@ fun testNoPackIsInAMachinesPlace() {
   assert(#ashore > 0 and 1 not in ashore, "%(#ashore) are there, some of them in a machine");
 }
 
+// The farther below its home a kind is met, the more of it come together.
+fun testPacksGrowWithTheDepth() {
+  var rat = monsters.BREEDS.rat;
+  var grows = rules.levels.packs.grows;
+  var near = monsters.band(rat, rat.depth + grows - 1);
+  var far = monsters.band(rat, rat.depth + 2 * grows);
+  assert(same(near, rat.group) and same(far, [rat.group[0] + 2, rat.group[1] + 2]), "%(near) rats come together near their home, %(far) far below");
+  var grown = for one in play.unwatched(1, [depth = 8]).monsters if one.breed.neutral == nil and #one.pack > one.breed.group[1] { one };
+  assert(#grown > 5, "on the last level only %(#grown) are in a pack that has grown");
+}
+
 // A level drawn in rows, all of one style.
 fun plan(rows, style = "cave") {
   var tiles = [

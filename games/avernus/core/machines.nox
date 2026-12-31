@@ -180,13 +180,12 @@ def BLUEPRINTS = [
     count = fun(map, sites) { sites * math.max(0.15, 0.6 - 0.06 * map.depth) },
     features = [[tile = level.TORCH, where = "wall"]]
   ],
-  // A room of deep darkness, with something in it: more the deeper, and
-  // most in a crypt. The light one carries reaches a few steps there; a
-  // torch thrown in, or one on its wall, shines as anywhere.
+  // A room of deep darkness: more the deeper, and most in a crypt. The
+  // light one carries reaches a few steps there; a torch thrown in, or one
+  // on its wall, shines as anywhere.
   [
     name = "dark room", styles = [crypt = 1, halls = 0.35, cave = 0.35, ruin = 0.35], site = "room", away = true, dark = true,
-    count = fun(map, sites) { sites * math.min(0.6, 0.08 * map.depth) },
-    features = [[item = true, where = "any"]]
+    count = fun(map, sites) { sites * math.min(0.6, 0.08 * map.depth) }, features = []
   ],
   // A crack in the floor of a cave that puffs out swamp gas, deeper down.
   [
@@ -440,9 +439,10 @@ fun place(plan, site, feature, machine) {
   var map = plan.map;
   var game = plan.game;
   if feature.pack != nil {
-    var breed = if feature.breed != nil { monsters.BREEDS[feature.breed] } else { monsters.BREEDS[plan.dice->weighted(monsters.kinds(map.depth, map.mood, site.style))] };
+    var named = feature.breed != nil;
+    var breed = monsters.BREEDS[if named { feature.breed } else { plan.dice->weighted(monsters.kinds(map.depth, map.mood, site.style)) }];
     var cells = if feature.where == nil { site.cells } else { PLACES[feature.where](plan, site, feature) };
-    var pack = monsters.spawn(game, breed, cells, feature.asleep == true, feature.size);
+    var pack = monsters.spawn(game, breed, cells, feature.asleep == true, feature.size or if not named { monsters.band(breed, map.depth) });
     for one in pack if feature.mark != nil { map->setMark(one.x, one.y, feature.mark); }
     if feature.keeper {
       if #pack == 0 { return false; }

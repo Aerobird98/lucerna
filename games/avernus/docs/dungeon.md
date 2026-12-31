@@ -3,7 +3,7 @@
 - **Monsters** of about a dozen kinds, from rats and bats to trolls and shades, with eels and piranhas in deep water.
   A centipede lives in the rock of a cave as an eel does in water, and bites whoever stands by the wall.
   Some come in several roles: a goblin may be an archer, a shaman, a mage, a fire-eater or a thief.
-  They sleep, hear and see, hunt in packs and after you down the stairs, run when hurt, pick up what they find and use it.
+  They sleep, listen, hunt in packs that grow with the depth, follow you down the stairs, run when hurt, and use what they find.
   In halls there are goblins of the kitchens, which howl for help, throw knives and carry meat.
 - **Beasts** that are no one's enemy: bears in caves, boars in mud, vipers in tall grass, crayfish on shores, spiders in cobwebs.
   They keep to their place, and let everyone be who neither wakes them nor comes too near.

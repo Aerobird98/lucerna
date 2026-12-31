@@ -979,6 +979,13 @@ fun spawn(game, breed, cells, asleep, size = nil) {
   return pack;
 }
 
+// How many of a breed come together at a depth, [least, most]: its `group`, and one more for
+// every so many levels below where its kind begins.
+fun band(breed, depth) {
+  var more = (depth - breed.depth) \ rules.levels.packs.grows;
+  return [breed.group[0] + more, breed.group[1] + more];
+}
+
 // Puts a pack of a breed of deep water in it (`deep`, its cells), about
 // one place there, by the ways through the water.
 fun stock(game, breed, deep) {
@@ -1020,7 +1027,7 @@ fun populate(game) {
     // A machine that keeps its place to itself has its own, if any; and no one
     // settles where they would not tread (cobwebs, pods, mud).
     var cells = for at in map->floorOf(room) if map->common(..at) and map.cost->get(..at) == 1 { at };
-    spawn(game, breed, cells, dice->chance(breed.asleep));
+    spawn(game, breed, cells, dice->chance(breed.asleep), band(breed, map.depth));
   }
   // In deep water that is wide enough there is, now and then, something that
   // hunts there.
@@ -1030,4 +1037,4 @@ fun populate(game) {
   if #hunters > 0 { stock(game, dice->pick(hunters), deep); }
 }
 
-return [= BREEDS, FOES, kinds, born, spawn, haunted, populate];
+return [= BREEDS, FOES, kinds, band, born, spawn, haunted, populate];
