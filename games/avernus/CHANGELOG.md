@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.298.0 (2026-12-31)
+
+- Light now runs over the floor to a creature that comes in sight and flares up where it is, so you see at once where to look.
+
 ## 0.297.2 (2026-12-31)
 
 - A knocker, too, leaves a hole where it leaned out of the rock.

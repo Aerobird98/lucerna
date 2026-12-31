@@ -1,0 +1,57 @@
+// Light runs over the floor to whoever comes in sight and flares up where it is, so one sees
+// at once where to look, in either view. It is only to be seen, for who came is told in words
+// too, and no turn waits for it.
+
+import math;
+import outputs.happens;
+import outputs.lately;
+import outputs.palette;
+import outputs.wording;
+import rl;
+
+// The light, step by step: how far from them it is, and its colour. (A sign of any colour is
+// read again as soon as it has flared up.)
+def LIGHT = [
+  [3, palette.gold0], [2, palette.gold1], [1, palette.gold2],
+  [0, palette.gold4], [0, palette.gold1], [0, palette.gold0], [0, palette.gold0]
+];
+def STEP = 0.11;  // Seconds each step stays.
+def AGAIN = 20;   // Turns out of sight that make one new again.
+
+var met = [=];     // The turn each was last in sight, by its number (Percept.number),
+var comers = [=];  // and the turn those came for whom the light still runs.
+
+// Someone comes in sight. (One that only stepped behind a corner is not new.)
+fun comes(world, who) {
+  var turn = world.facts.sheet.turns;
+  if turn - (met[who.id] or -math.inf) > AGAIN { comers[who.id] = turn; }
+}
+// The hero is elsewhere: whoever is there is new.
+fun clear() {
+  met = [=];
+  comers = [=];
+}
+
+// Draws it on the ground of a view.
+fun draw(world, view) {
+  var hero = world.facts.self;
+  var lit = [];
+  for one in wording.foes(world) {
+    met[one.id] = world.facts.sheet.turns;
+    if comers[one.id] != nil {
+      var step = math.floor(lately.there("light %(one.id) %(comers[one.id])") / STEP);
+      if step < #LIGHT { lit->push([one] .. LIGHT[step]); } else { comers[one.id] = nil; }
+    }
+  }
+  // It is on the shortest ways from the hero to them, one light for those that come together,
+  // and under no one else.
+  for [one, far, color] in lit {
+    var way = rl.steps(hero.x, hero.y, one.x, one.y);
+    for [x, y] in happens.open(world, rl.around(one.x, one.y, far)) {
+      var nearest = math.min(..for [other, _, _] in lit { rl.steps(x, y, other.x, other.y) });
+      if nearest == far and rl.steps(hero.x, hero.y, x, y) + far == way and (far == 0 or #world->on(x, y) == 0) { view.mark(world, x, y, color); }
+    }
+  }
+}
+
+return [= comes, clear, draw, LIGHT, STEP, AGAIN];

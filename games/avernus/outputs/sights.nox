@@ -8,6 +8,7 @@
 
 import stage;
 import rl;
+import outputs.comers;
 import outputs.palette;
 import core.rules;
 import math;
@@ -43,6 +44,10 @@ def SIGHTS = [
   flashes = fun(sights, about) {
     var color = looks.flash(about);
     for cell in about.cells if sights->seen(..cell) { sights->flash(..cell, color, about.wait); }
+  },
+  // Someone comes in sight: light runs to it. (No turn waits for that.)
+  appears = fun(sights, about) {
+    if about.who != nil { comers.comes(sights.world, about.who); }
   },
   // A monster notices the hero.
   notices = fun(sights, about) {
@@ -165,12 +170,14 @@ class Sights {
   // Draws the effects playing, where the view has their cells.
   fun draw(self) {
     var world = self.world;
+    comers.draw(world, views.now());
     self.acts->draw(fun(x, y) { views.now().shown(world, x, y) });
   }
   // Nothing plays any more: the game is elsewhere.
   fun clear(self) {
     self.acts->clear();
     self.hidden->clear();
+    comers.clear();
     self.world->release("sights");
   }
 

@@ -99,6 +99,8 @@ def HAPPENS = [
     }
   },
   explode = fun(world, about) { if #about.cells > 0 { burst(world, about.cells[0], about.cells); } },
+  // (Light runs to whoever comes in sight in this view as in the other: see comers.nox.)
+  appears = fun(world, about) {},
   // A light stands up over the head of one that has seen the hero.
   notices = of(fun(world, about, who) { passing.plays(forms.air("notice"), who.x, who.y, forms.top(who) + OVER, 0, "lit", 0); }),
   // (Whoever has a condition wears it: see voxels.nox.)
@@ -150,4 +152,4 @@ fun happens(world, name, about) {
   return true;
 }
 
-return [= happens, comes, HAPPENS, STREAMS];
+return [= happens, comes, open, HAPPENS, STREAMS];
