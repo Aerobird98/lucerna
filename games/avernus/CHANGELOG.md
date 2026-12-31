@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.295.0 (2026-12-31)
+
+- A plant no longer shuts the only open way, so that the way down never waits behind a secret door.
+
 ## 0.294.0 (2026-12-30)
 
 - A basilisk now keeps the treasure at the end of a ruin's side branch, in a lair that it never leaves.

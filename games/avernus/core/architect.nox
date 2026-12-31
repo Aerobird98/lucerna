@@ -445,8 +445,8 @@ fun flood(map, dice, like) {
   }
 }
 
-// Whether there is a way round a cell: all about it that can be walked on hangs
-// together without it. `cost`, what it costs to go anywhere, has it closed then.
+// Whether there is a way round a cell, and one that is no secret (Level.overt): all about
+// it that can be walked on hangs together without it. `cost` has it closed then.
 fun spare(cost, x, y) {
   cost->set(x, y, 0);
   var sides = for at in rl.around(x, y, 1, false) if cost->get(..at) > 0 { at };
@@ -481,13 +481,13 @@ fun nook(map, x, y, what) {
     open += beside;
   }
   // (That may be a brink, where no one goes.)
-  return open == 9 and (what.beside == nil or spare(map.cost->copy(), x, y));
+  return open == 9 and (what.beside == nil or spare(map->overt(), x, y));
 }
 
 // Takes away the cobwebs that hang in an only way: they hold whoever walks into
 // them (terrain.tear), so there has to be a way round.
 fun sweep(map) {
-  var cost = map.cost->copy();
+  var cost = map->overt();
   for [x, y] in map.tiles->cells(level.WEB) if not spare(cost, x, y) {
     cost->set(x, y, 1);
     map->setTile(x, y, level.FLOOR);

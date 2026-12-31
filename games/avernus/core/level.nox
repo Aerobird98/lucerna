@@ -574,6 +574,12 @@ class Level {
     }
     return cost;
   }
+  // The cost of walking for one who knows of no secret door: a copy.
+  fun overt(self) {
+    var own = self.cost->copy();
+    own->fill(0, self.tiles, SECRET_DOOR);
+    return own;
+  }
   // A cost with no way through a shut door: a copy.
   fun doorless(self, cost) {
     var own = cost->copy();

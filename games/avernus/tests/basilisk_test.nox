@@ -48,7 +48,7 @@ fun testItsLairIsAtTheEndOfEveryRuin() {
     assert(#(for item in game.items if item.vault != nil and level.inside(lairs[0], item.x, item.y) { item }) == 3, "seed %(seed): there are not three things");
     var shut = level.priced(map.cost, inside, 0);
     assert(rl.path(shut, ..map.start, ..map.stairs) != nil, "seed %(seed): the way down leads through the lair");
-    var known = level.priced(map.cost, map.tiles->cells(level.SECRET_DOOR), 0);
+    var known = map->overt();
     assert(rl.dijkstra(known, [map.start])->get(beast.x, beast.y) != math.inf, "seed %(seed): the lair is hidden");
   }
   var before = play.unwatched(1, [depth = 3, branch = "ruin", step = 1]);

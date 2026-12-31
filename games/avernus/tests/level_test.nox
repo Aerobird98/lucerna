@@ -184,18 +184,41 @@ fun testNoPackIsInAMachinesPlace() {
   assert(#ashore > 0 and 1 not in ashore, "%(#ashore) are there, some of them in a machine");
 }
 
+// A level drawn in rows, all of one style.
+fun plan(rows, style = "cave") {
+  var tiles = [
+    ("#") = level.WALL, (".") = level.FLOOR, T = level.TORCH, ("+") = level.DOOR, s = level.SECRET_DOOR, ("\"") = level.GRASS, (":") = level.CHASM
+  ];
+  var map = level.Level(route.stop([=], 1), #rows[0], #rows, "");
+  map->dug(rl.field(map.width, map.height, level.WALL), []);
+  map.quarters = [style];
+  map.quarter = rl.field(map.width, map.height);
+  for y, row in rows { for x in range(#row) { map->setTile(x, y, tiles[row[x]]); } }
+  return map;
+}
+
+// What is strewn beside a chasm or a pool never shuts an only way, not even where a secret
+// door leads round it.
+fun testNothingStrewnIsInAnOnlyWay() {
+  var rows = ["###########", "#..:::..#.#", "#.......+.#", "#..:::..#.#", "##+######.#", "#.........#", "###########"];
+  var map = plan(rows);
+  assert(architect.nook(map, 4, 2, [beside = level.CHASM]), "there is a way round it");
+  map->setTile(2, 4, level.SECRET_DOOR);
+  assert(not architect.nook(map, 4, 2, [beside = level.CHASM]), "only a secret door leads round it");
+}
+
 // No cobweb hangs in an only way: whoever goes round them all gets wherever one
 // who tears them does.
 fun testNoWebIsInAnOnlyWay() {
   var webs = 0;
   for seed in range(1, 11) {
     var map = play.unwatched(seed, [depth = 1 + seed % 6]).level;
-    var clear = map.cost->copy();
+    var clear = map->overt();
     for at in map.tiles->cells(level.WEB) {
       clear->set(..at, 0);
       webs += 1;
     }
-    var ways = [rl.dijkstra(map.cost, [map.start]), rl.dijkstra(clear, [map.start])];
+    var ways = [rl.dijkstra(map->overt(), [map.start]), rl.dijkstra(clear, [map.start])];
     for y in range(map.height) {
       for x in range(map.width) {
         var there = for way in ways { way->get(x, y) < math.inf };
@@ -247,15 +270,8 @@ fun testRocksThatStandFreeHaveWeathered() {
     "#.b...........#",
     "#####T#########"
   ];
-  var tiles = [("#") = level.WALL, (".") = level.FLOOR, T = level.TORCH, ("+") = level.DOOR, s = level.SECRET_DOOR, ("\"") = level.GRASS];
   for style in architect.STYLES->keys() {
-    var map = level.Level(route.stop([=], 1), #rows[0], #rows, "");
-    map->dug(rl.field(map.width, map.height, level.WALL), []);
-    map.quarters = [style];
-    map.quarter = rl.field(map.width, map.height);
-    for y, row in rows {
-      for x in range(#row) { map->setTile(x, y, tiles[row[x]]); }
-    }
+    var map = plan(rows, style);
     var before = drawn(map);
     architect.weather(map);
     assert(drawn(map) == before, "a rock is still a wall");

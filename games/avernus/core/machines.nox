@@ -395,7 +395,7 @@ fun sitesOf(plan, blueprint) {
   if blueprint.aside { for way in map->downs() { off ..= rl.path(map.cost, ..map.start, ..way); } }
   for at in off { sites = for site in sites if not level.inside(site.room, ..at) { site }; }
   if blueprint.open {
-    var reach = rl.dijkstra(level.priced(map.cost, map.tiles->cells(level.SECRET_DOOR), 0), [map.start]);
+    var reach = rl.dijkstra(map->overt(), [map.start]);
     sites = for site in sites if site.cells->first(fun(cell) { reach->get(..cell) != math.inf and architect.nook(map, ..cell, OPEN) }) != nil { site };
   }
   if blueprint.styles != nil { sites = for site in sites if plan.dice->chance(blueprint.styles[site.style] or 0) { site }; }

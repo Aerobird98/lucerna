@@ -56,7 +56,7 @@ fun testItIsOneDistrict() {
         continue;
       }
       assert(same(ways, [map.branch]) and map->styleAt(..map.branch) == style, "%(style): %(ways) in the %(map->styleAt(..map.branch))");
-      var known = rl.dijkstra(level.priced(map.cost, map.tiles->cells(level.SECRET_DOOR), 0), [map.start]);
+      var known = rl.dijkstra(map->overt(), [map.start]);
       assert(known->get(..map.branch) != math.inf, "%(style): the way in is hidden");
     }
   }
