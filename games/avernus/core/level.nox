@@ -640,10 +640,10 @@ class Level {
   // Whether its candle burns.
   fun mourned(self) { #self.tiles->cells(LIT_CANDLE) > 0 }
 
-  // Magic mapping: remembers every cell next to a floor, and gives those that
-  // were not known. (They are still to be seen: see explore of autopilot.nox.)
+  // Magic mapping: remembers every cell that is not within the rock, and gives those
+  // that were not known. (They are still to be seen: see explore of autopilot.nox.)
   fun reveal(self) {
-    var cells = for at in self.cost->changed(rl.field(self.width, self.height), 1) if not self->known(..at) { at };
+    var cells = for at in self.flown->changed(rl.field(self.width, self.height), 1) if not self->known(..at) { at };
     for at in cells {
       self->remember(..at);
       self.unknown->set(..at, 1);

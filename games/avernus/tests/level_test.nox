@@ -321,6 +321,21 @@ fun testNothingIsStrewnUnderAnyone() {
   assert(pods > 0, "no herbs to look at");
 }
 
+// A map shows all of a level but the rock: the middle of a lake or of a chasm
+// too, where nobody walks.
+fun testAMapShowsAllButTheRock() {
+  for depth in range(1, 9) {
+    var built = made(depth, depth);
+    built->reveal();
+    for y in range(built.height) {
+      for x in range(built.width) {
+        var tile = built->tile(x, y);
+        assert(level.solid(tile) or built->known(x, y), "depth %(depth): no %(level.TILES[tile].key) at %(x),%(y)");
+      }
+    }
+  }
+}
+
 // Of cells as near on foot the one straight ahead is the nearest, and one at
 // the very most is too far.
 fun testTheNearestIsStraightAhead() {
