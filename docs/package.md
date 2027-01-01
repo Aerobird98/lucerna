@@ -21,8 +21,8 @@ writes the game of the folder as one file, named after the folder if no name is 
 Everything under the folder goes in, with three exceptions:
 
 - What begins with a dot.
-- The folders `tools` and `art` at its top.
-  A game keeps there what it is made and measured with, and what its pictures and sounds are made with.
+- The folders `tools`, `art` and `extern` at its top.
+  A game keeps there what it is made and measured with, what its pictures and sounds are made with, and the work of others.
 - Its tests: the folder `tests`, with its [proofs](proofs.md) and saved games, and files named `*_test.nox` (see `lucerna --test`).
 
 The same folder gives the same file, byte for byte.
@@ -50,8 +50,24 @@ engine: 0.99.40
 | `name` | What the game's own files are kept under (letters, digits, `_`, `-`): the folder's name, unless the folder holds a `package.txt` that gives another. |
 | `title` | What the game is called where games are listed; only from the folder's own `package.txt`. |
 | `engine` | The version of the engine that packed it. An engine older than that does not run the package, and says which Lucerna it wants. |
+| `base` | The folder of another game that this one is built on, by the way there from its own (see below). |
 
 A package made by hand without the file is called after its own file, and any engine tries it.
+
+### A game built on another
+
+A game may take over another one, its rules, its pictures and its sounds, and change what it likes.
+Its `package.txt` says where that is:
+
+```
+name: candlelight
+title: Avernus by candlelight
+base: ../avernus
+```
+
+Whatever file this game has none of is then that of its base, and that one may have a base of its own.
+So `import core.rules;` reads the `core/rules.nox` of the base until the game has a `core/rules.nox` itself, and then every script reads that.
+`lucerna pack` puts the files of both into one package, which has no base any more.
 
 The game's own files (see [the store module](store.md)) are not in the package.
 They are kept in the user's folder for the game, by the package's name (`avernus.lucerna` keeps them where `games/avernus` does).

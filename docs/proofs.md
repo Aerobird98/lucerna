@@ -152,6 +152,6 @@ Then comes the tape, as the engine gave it to the game.
 
 `frame S` is a frame of S seconds (rounded, and given to the game as rounded), `xN` N such frames in a row.
 `error` is how the run ended, if it failed.
-`keys` (not on this one) tells of a keyboard that is not laid out as a US one.
-It gives the place of each such key and its name.
+`keys` (not on this one) tells of a keyboard that is not a US one: the place of each such key, and its name.
+`down K` and `up K` tell a game that asks (`screen.down`) which keys are held.
 A proof can be written by hand, as the engine's own tests do (`tests/typing/proofs/abc.proof`).

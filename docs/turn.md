@@ -6,6 +6,8 @@ It keeps the time of a game and draws nothing.
 It is the game loop of Bob Nystrom's roguelike Hauberk ([A Turn-Based Game Loop](https://journal.stuffwithstuff.com/2014/07/15/a-turn-based-game-loop/)), written in Nox ([lib/turn.nox](../lib/turn.nox)).
 `games/avernus` uses it.
 
+The same actors and actions go in real time as well (see [In real time](#in-real-time)).
+
 ```
 import turn;
 
@@ -60,7 +62,7 @@ An action is any object with `perform(game, actor)`, which gives back one of the
 | `loop->stop()` | Ends the loop after the action going on, for a new level. |
 | `loop->busy()` | Whether the loop is held (see [The hold](#the-hold)). |
 | `loop->waiting()` | Whether the loop waits for an actor's (the player's) next action, or has yet to begin. |
-| `loop->rest()` | For an action, in the midst of it: waits until nothing holds the loop (see [The hold](#the-hold)). |
+| `loop->rest(seconds?)` | For an action, in the midst of it: waits until nothing holds the loop (see [The hold](#the-hold)). In real time it waits for so many seconds. |
 | `loop->acting()` | The actor whose action rests so, or nil. |
 | `loop->led()` | Whether any actor in the loop takes orders. |
 | `loop.onFail` | A `fun(actor, why)`, called when an action fails. |
@@ -94,6 +96,31 @@ var shown = stage.Stage();
 loop.held = fun() { shown->busy() };
 loop.waited = fun(seconds) { shown->update(seconds); };
 ```
+
+## In real time
+
+```
+var loop = turn.Clock(game, 0.5);   // a round lasts half a second
+```
+
+A `turn.Clock` is the same loop by the clock, in which nobody waits for anybody.
+Every actor earns its energy bit by bit, as much in a round as in one of turns.
+It acts as soon as it has enough.
+So the same actors do the same things, each of which lasts as long as it costs, and none of them has to know.
+
+- An order is carried out at once, and the next not before that has taken its time.
+  Nobody saves up two actions by waiting.
+- An actor that has no action, `nil`, goes on earning until it has one.
+  With the energy of a second turn it lets the first go by, so what happens once a turn happens to it too.
+- What an action lets fly holds up that action alone: `rest(seconds)` goes on after so many seconds.
+- `onRound` is called as often as the clock has gone round.
+
+| Name | What it does |
+| --- | --- |
+| `turn.Clock(game, round)` | A loop in real time, of which a round lasts so many seconds. |
+| `loop->now(actor, action)` | An actor does an action at once, at no cost and whether it is its turn or not. Gives what came of it so far. |
+
+It is never held, and always `waiting()`: a player may do something at any moment.
 
 ## Snapshots
 

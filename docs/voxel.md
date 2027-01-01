@@ -2,6 +2,7 @@
 
 A picture of a level built of small cubes, under the grid.
 The script says which models stand on which cell and in what light; the engine paints them and moves what moves.
+It shows them from afar, or as an eye among them sees them.
 The grid stays on top: a cell with a glyph or a background colour hides the picture, one left clear shows it.
 
 ```
@@ -41,11 +42,15 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 | `voxel.water(kinds, colours, reach?)` | The colour that the water on each cell lets through: that which the map `colours` has for its number in a field. |
 | `voxel.rings(rings)` | These rings run out on the water, in place of those that did: each is `[x, y, strength, late?, every?, from?]`. |
 | `voxel.show(left, top, width, height, x, y, wide)` | Shows the picture in this part of the grid, with the cell `x`, `y` in its middle (or a voxel beside it, by a fraction). |
+| `voxel.look(left, top, width, height, x, y, z, turn, up, high?, grain?)` | Shows it there as an eye among the voxels sees it, near and far (see [An eye among the voxels](#an-eye-among-the-voxels)). |
 | `voxel.mark(x, y, colour)` | The ground of a cell takes a colour, or a pane of dark glass does where there is none, until `show` is called again. |
 | `voxel.shown(x, y)` | The `[column, row]` of the grid over the middle of a cell of the level, `nil` outside the picture. |
 | `voxel.under(column, row)` | The cell of the level under one of the grid, `nil` outside the picture. |
 | `voxel.seen(column, row)` | What shows in a cell of the grid, the most first, as `[x, y, before]`: its cell, and how many models were put before it. |
 | `voxel.cells(field)` | The cells that are not 0 in a [field](rl.md) of the level and of which anything can be in the picture, each as `[x, y]`. |
+| `voxel.settle()` | All that was put so far is in the way of a body from now on, and what comes after it is not (see [Bodies](#bodies)). |
+| `voxel.fits(x, y, z, wide, high)` | Whether a body so many voxels wide and high has room in the middle of a cell, or beside it, its foot `z` voxels up. |
+| `voxel.free(x, y, z, toX, toY, toZ)` | How much of the way from one place to another is free, until something settled is in it: 1 for all of it. |
 
 A cell is 32 voxels wide.
 A fraction of `x` or `y` stands a model so far beside its cell: at `5.25` it is 8 voxels on.
@@ -118,6 +123,51 @@ They are those of which something is in it once the eye has moved by a cell, too
 
 What moves can be put again alone.
 Put the ground first and keep `voxel.count()`: `voxel.clear` with that number takes away only what came after it.
+
+## An eye among the voxels
+
+`voxel.look` shows the same models, put the same way and in the same light, in perspective.
+The eye is at `x`, `y` of the level, by any fraction of a cell, and `z` voxels over the ground.
+It looks `turn` from x toward y, and `up`.
+From the top of the picture to its foot it sees an angle `high` (1 if left out), all three in radians.
+
+```
+// From behind the hero and over its head, in pixels three of the screen's wide:
+voxel.look(0, 0, screen.cols(), screen.rows(), ..behind, 50, hero.turn, -0.4, 1, 3);
+```
+
+A side of a voxel has one tone, however near it is, and it is the tone it has from afar.
+So the three grains of light are the same in both pictures.
+That tone is found once, and kept until something changes that it goes by.
+
+For every pixel a line goes out to the first voxel that it meets.
+So the time of a picture grows with its pixels, and hardly with what stands on the level.
+On four cores of 2.1 GHz, 640 by 360 pixels take about 6 milliseconds, and 1280 by 720 about 23.
+That is what a `grain` is for: with 3, a window of 1920 by 1080 pixels is painted as 640 by 360.
+
+The eye sees 32 cells far each way, and from a cell under the ground to three over it.
+Whoever builds a level for it puts what the other picture leaves out: all walls at their full height, and what is behind them.
+
+For now it shows neither the mirror, the rings and the colours of water, nor marks and stains.
+What stands on the ground has no lit upper edges and no film of shade there, and sight ends at the edge of a cell.
+No cell of the grid is over one of the level then: `voxel.shown` and `under` are `nil`, and `voxel.seen` is empty.
+
+## Bodies
+
+Whoever moves by voxels and not by cells asks what is in the way.
+That is all that was put before `voxel.settle`, but for what moves, such as grass and water.
+
+```
+voxel.clear();
+...                               // the floors, the walls, the furniture
+voxel.settle();
+...                               // the creatures
+if voxel.fits(x, y, voxel.ground(x, y), 12, 24) { ... }
+```
+
+A body is as deep as it is wide, and does not turn.
+`voxel.free` is for a line, such as that from a figure to the eye behind it: where it ends, the eye has to come nearer.
+All the cells of a level are from 0 on, and nothing is in the way outside of it.
 
 ## The models
 
