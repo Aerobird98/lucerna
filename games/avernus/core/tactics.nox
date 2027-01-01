@@ -106,7 +106,7 @@ fun tinder(game, actor) { rl.around(actor.x, actor.y, 1)->first(fun(at) { elemen
 // that far or would come back on the actor or on a friend.
 fun loose(game, actor, enemy, friends, item) {
   var gap = rl.steps(enemy.x, enemy.y, actor.x, actor.y);
-  var bolt = items.boltOf(item);
+  var bolt = if items.charged(item) { items.boltOf(item) };
   var flies = bolt or item.kind;
   if flies.reach != nil and gap > flies.reach { return nil; }
   // How far around the enemy it would catch a friend: a potion and what
@@ -121,6 +121,27 @@ fun loose(game, actor, enemy, friends, item) {
   }
   if bolt != nil { return actions.Use(item, [enemy.x, enemy.y]); }
   return actions.Throw(item, enemy.x, enemy.y);
+}
+
+// What an actor knows would serve it now against an enemy, used so, or nil: what ends
+// every condition, on one under a good one that it was not born with; and what makes
+// one see what is not there, on one with another enemy beside it.
+fun serves(game, actor, enemy, friends) {
+  for item in actor.backpack if choices.ready(actor, item) {
+    var bolt = items.boltOf(item);
+    if bolt != nil and bolt.negates {
+      var blest = fun(one) { one.conditions->first(fun(condition) { condition.kind.good and condition.turns != nil }) != nil };
+      if not blest(enemy) or (item.kind.around and blest(actor)) { continue; }
+      if item.kind.around { return actions.Use(item); }
+      if game->clearShot(actor, enemy.x, enemy.y) { return actions.Use(item, [enemy.x, enemy.y]); }
+    }
+    if item.kind.category == "potion" and item.kind.gives == "hallucinating" and not enemy->under("hallucinating") and game->clearShot(actor, enemy.x, enemy.y) {
+      var other = game->enemies(actor)->first(fun(one) { one != enemy and rl.steps(one.x, one.y, enemy.x, enemy.y) <= 2 });
+      var thrown = if other != nil { loose(game, actor, enemy, friends, item) };
+      if thrown != nil { return thrown; }
+    }
+  }
+  return nil;
 }
 
 // A shot at an enemy two or more steps away with nothing in the way: what
@@ -151,23 +172,28 @@ fun ashore(game, actor) {
 
 // How one such thing is used, or nil if it would be of no use: it blinks
 // the way that takes it farthest from the enemy, if that is a few steps
-// farther than it stands now; casts smoke over an enemy that still has
-// its light; turns back one that is not running yet. What only takes the
-// actor away is always of use.
+// farther than it stands now; puts out its own light or that of the enemy, if it is
+// still there and the other not at hand; turns back one that is not running yet; and
+// turns a mighty one into another. What only takes the actor away is always of use.
 fun usedToSlip(game, actor, enemy, item) {
-  if item.kind.around { return if not enemy->under(item.kind.gives) and senses.beholds(game, actor, enemy) { actions.Use(item) }; }
-  if item.kind.bolt == nil { return actions.Use(item); }
   var gap = fun(x, y) { rl.steps(enemy.x, enemy.y, x, y) };
-  if items.BOLTS[item.kind.bolt].blinks {
+  var near = gap(actor.x, actor.y);
+  if item.kind.around { return if not enemy->under(item.kind.gives) and senses.beholds(game, actor, enemy) { actions.Use(item) }; }
+  if item.kind.bolt == nil {
+    var darkens = item.kind.gives == "darkened" or item.kind.gas == "smoke";
+    return if not darkens or (near >= 2 and not actor->under("darkened")) { actions.Use(item) };
+  }
+  var bolt = items.BOLTS[item.kind.bolt];
+  if bolt.blinks {
     var far = rules.combat.throwRange;
     var to = (for [dx, dy] in level.STEPS { [actor.x + dx * far, actor.y + dy * far] })->most(fun(at) {
       var path = game->flight(actor, ..at, items.BOLTS.blink).path;
-      return if #path > 0 and gap(..path[-1]) >= gap(actor.x, actor.y) + rules.pilot.blink { gap(..path[-1]) };
+      return if #path > 0 and gap(..path[-1]) >= near + rules.pilot.blink { gap(..path[-1]) };
     });
     return if to != nil { actions.Use(item, to) };
   }
-  if enemy->under("darkened") or gap(actor.x, actor.y) < 2 or not game->clearShot(actor, enemy.x, enemy.y) { return nil; }
-  return actions.Use(item, [enemy.x, enemy.y]);
+  var of = if bolt.changes { game->mighty(enemy) } else { near >= 2 and not enemy->under("darkened") };
+  return if of and game->clearShot(actor, enemy.x, enemy.y) { actions.Use(item, [enemy.x, enemy.y]) };
 }
 
 // What one that runs from an enemy in sight does with what it has to get
@@ -182,10 +208,12 @@ fun slip(game, actor, enemy) {
 }
 
 // One action against an enemy in sight: something to be the stronger by,
-// if it is hurt, a move, a shot, or a step down toEnemy (the way to it from everywhere), which next to it is a blow.
+// if it is hurt, what serves against that one, a move, a shot, or a step down toEnemy (the way to it from everywhere), which next to it is a blow.
 fun attack(game, actor, enemy, toEnemy, friends, dice) {
-  var boost = if actor.hp * rules.pilot.boostAt <= actor.maxHp { choices.booster(actor) };
+  var boost = if actor.hp * rules.pilot.boostAt <= actor.maxHp { choices.booster(actor, enemy) };
   if boost != nil { return actions.Use(boost); }
+  var use = serves(game, actor, enemy, friends);
+  if use != nil { return use; }
   var move = moves.choose(game, actor, enemy, dice);
   if move != nil { return move; }
   var shot = shoot(game, actor, enemy, friends, dice);

@@ -4,6 +4,14 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.302.0 (2027-01-01)
+
+- The pilot uses what it only carried before: smoke, darkness, radiance, levitation, hallucination, negation and polymorph, each where it serves.
+- As it runs it flies over a chasm or deep water that its enemies have to go round, if it has a potion of levitation.
+- It wears the best two rings it knows, and leaves the others.
+- It throws spent wands and armour it can spare at its enemies, and so do monsters that throw.
+- It no longer runs round a pillar for ever after one that flees from it.
+
 ## 0.301.0 (2027-01-01)
 
 - Wands, staffs and armour wound whom they are thrown at, the heavier the harder, whoever throws them; aiming says how often they hit.

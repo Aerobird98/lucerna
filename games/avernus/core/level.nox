@@ -531,8 +531,8 @@ class Level {
   // now: one that floats goes over the chasms, the deep water, the mud, the
   // traps and the pods it knows as over the floor, but only where it gets to and
   // on to plain ground from before its floating ends.
-  fun knownWay(self, actor) {
-    var left = actor->left("floating");
+  // left: for so many turns from now.
+  fun knownWay(self, actor, left = actor->left("floating")) {
     if left <= 1 { return self.knownCost; }
     var over = [];
     var plain = [];
