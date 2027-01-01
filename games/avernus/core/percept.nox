@@ -8,6 +8,7 @@
 
 import core.senses;
 import core.actions;
+import core.choices;
 import core.level;
 import core.stats;
 import core.items;
@@ -40,6 +41,8 @@ fun packed(game, item) {
     one = if item.count > 1 { items.Item(item.key)->named(lore) } else { item->named(lore) },
     category = kind.category,
     using = items.using(hero, item),
+    // What it is to the hero, next to what it has in use (choices.standing).
+    standing = choices.standing(hero, item),
     known = item->known(lore),
     about = item->describe(lore, hero.strength),
     // (What is made to be thrown is no match for what is held.)

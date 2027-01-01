@@ -462,8 +462,9 @@ def SCREENS = [
         menu = nil;
       }
       "d" {
+        // (There may be more to put down: see settle.)
         send("drop", [menu.slot]);
-        menu = nil;
+        open("pack", [page = menu.page, cursor = menu.slot % widgets.perPage(), tidying = true]);
       }
       "t" { menu = pointing.aim(current, "throw", menu.slot); }
     }
@@ -947,12 +948,14 @@ fun show(next) { menu = next; }
 // What comes of the frame gone by: the aiming is over once it flies, or with the
 // turn it waited in (pointing.aim), and looking around with the game; and a screen
 // about a thing of the pack once that is stolen, burnt or lost, for in its
-// place is another then: menu.held is how many the pack held. The end of a
+// place is another then: menu.held is how many the pack held. Things are put down one
+// after the other, a turn each, but no longer with a hunter in sight. The end of a
 // game is a screen like the others: it comes up by itself.
 fun settle() {
   var state = current->state();
   if aims() and (state.ended or (menu.turn != nil and (state.acting or menu.turn != now().facts.sheet.turns))) { menu = nil; }
   if menu != nil and menu.held != nil and menu.held > #pack() { menu = nil; }
+  if menu != nil and menu.tidying and wording.foes(now())->first(fun(one) { one.mind == "hunting" }) != nil { menu = nil; }
   if state.ended and not state.restoring and menu == nil { open("ending"); }
 }
 // Whether a game is being played, with no screen over it.

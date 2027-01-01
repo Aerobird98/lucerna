@@ -808,6 +808,24 @@ fun testExploringStopsWhereAThingComesInSight() {
   assert(same(for one in at { one[1] }, ["You find a chest.", "You find a hemlock, its stem blotched.", "You see fire."]), "it stops at %(at)");
 }
 
+// Of a thing it finds and would not have, exploring says why it goes on past it.
+fun testExploringSaysWhyItLeavesAThing() {
+  var said = fun(key, laden = false) {
+    var game = passage(20);
+    var hero = game.hero;
+    hero.x = 5;
+    if laden { hero.strength = hero.load; }
+    game->lay(items.Item(key), 12, 5);
+    game->look();
+    game->obey("explore", []);
+    for i in range(20) if hero.pilot != nil { game->step(rules.pace.step, true); }
+    return texts.say(game.log.lines[-1].line);
+  };
+  assert(said("healing")->ends("potion."), said("healing"));
+  assert(said("healing", true)->ends("potion. It would slow you down."), said("healing", true));
+  assert(said("robe") == "You find a robe. It is no better than yours.", said("robe"));
+}
+
 // In a wide dark hall there is as much to see on one side as on the other: whoever
 // explores it goes on one way, and not to and fro between the two.
 fun testExploringGoesNotToAndFro() {

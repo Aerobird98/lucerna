@@ -12,6 +12,10 @@ import outputs.side;
 import outputs.wording;
 import outputs.descent;
 
+// The colour of a thing in the list of the pack by what it is to the hero
+// (choices.standing); its line says it in a word as well.
+def STANDING = [better = palette.green3, good = palette.green3, worse = palette.red3, harmful = palette.red3];
+
 // The pack's screens: its list, one item (menu.slot) with what can be
 // done with it, or the list of what a scroll (menu.scroll, a slot too)
 // can work on. All of it is what the world says of the pack.
@@ -33,7 +37,7 @@ fun pack(world, menu, at) {
   var weight = wording.burden(world);
   var under = [weight.line, if weight.burdened { palette.gold3 } else { palette.indigo2 }];
   // One to choose for another works with it (fits, of the world).
-  var entries = for slot in if menu.scroll == nil { range(#carried) } else { carried[menu.scroll].fits } { [wording.packLine(carried[slot]), true] };
+  var entries = for slot in if menu.scroll == nil { range(#carried) } else { carried[menu.scroll].fits } { [wording.packLine(carried[slot]), STANDING[carried[slot].standing or "same"] or true] };
   widgets.list(menu, at, title, under, entries, if menu.scroll == nil { texts.get("pack.empty") } else { texts.get("pack.none") });
 }
 
