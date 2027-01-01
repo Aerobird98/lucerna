@@ -32,6 +32,10 @@ class Tracer {
     // The layers of blocks that light comes down through, from the lowest ground on.
     static constexpr int kLayers = Volume::kStories * kCellBlocks;
     static constexpr int kTones = 18;  // So many bits has the number of a tone that is kept.
+    // How much light falls on a block of a cell, of 256: on each side of a voxel, and, after them,
+    // on one at an edge.
+    static constexpr std::size_t kEdge = 6;
+    using Falls = std::array<std::array<std::uint16_t, kFlat>, kEdge + 1>;
 
     // What stands in the light of a lamp, and the box in which its shade is.
     struct Before {
@@ -45,18 +49,17 @@ class Tracer {
         std::vector<Before> before;
         std::uint64_t key;
     };
-    // How much of the light on each block of a cell a lamp gives to each of the six sides
-    // of a voxel, of 256, and, after them, to an edge that looks to it.
+    // What a lamp gives of the light on a cell.
     struct Beam {
         double x, y;                 // Where that lamp is,
         std::vector<Before> before;  // and what stands in its light there.
-        std::array<std::array<std::uint16_t, kFlat>, 7> falls{};
+        Falls falls{};
     };
     // The light on a cell.
     struct Glow {
         std::array<std::array<std::uint16_t, 3>, kFlat> light{};  // 256 for a colour as it is.
         std::array<std::uint8_t, kLayers * kFlat> open{};         // 255 where nothing stands about.
-        std::array<std::array<std::uint16_t, kFlat>, 6> falls{};  // How much of the light gets to a side, if all lamps do,
+        Falls falls{};                                            // How much of it gets there, if all lamps do,
         std::vector<Beam> beams;                                  // and what of that is of each.
         std::uint64_t about = 0;                                  // What is there and about it, by which `open` is as it is,
         std::uint64_t key = 0;                                    // and with that the light, by which all of it is.

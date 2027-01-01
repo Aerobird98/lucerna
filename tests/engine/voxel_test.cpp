@@ -54,17 +54,6 @@ TEST(Air) {
     }
 }
 
-// The pixels of a picture, but for so many at every edge.
-static std::vector<std::uint32_t> inside(const Picture &picture, int margin) {
-    const std::vector<std::uint32_t> pixels = picture.pixels();
-    std::vector<std::uint32_t> all;
-    for (int y = margin; y < picture.height - margin; y++) {
-        auto from = pixels.begin() + static_cast<std::ptrdiff_t>(y) * picture.width;
-        all.insert(all.end(), from + margin, from + picture.width - margin);
-    }
-    return all;
-}
-
 // Models of voxels are read from .vox files, move by their ticks, and are
 // painted where the scene has them, in the light that falls there. (The
 // model is the one of scripts/voxel.nox: a cube of 4 voxels for one tick,

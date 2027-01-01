@@ -97,9 +97,11 @@ void Tracer::shine(const Scene &scene, const std::vector<Lit> &lamps, Point cell
             const bool under = std::max(std::abs(dx), std::abs(dy)) <= kCellVoxels / 2.0;
             const double far = std::sqrt(dx * dx + dy * dy + kHangs * kHangs);
             const double part = kDeep * bright[i][at] / sum[at];
-            const double shares[7] = {1, slant(dy, far, under), slant(dx, far, under), 0, slant(-dy, far, under), slant(-dx, far, under), kGlint};
-            for (std::size_t face = 0; face < 7; face++) beam.falls[face][at] = static_cast<std::uint16_t>(std::lround(part * shares[face]));
-            for (std::size_t face = 0; face < 6; face++) glow.falls[face][at] = static_cast<std::uint16_t>(glow.falls[face][at] + beam.falls[face][at] - beam.falls[0][at]);
+            const double shares[kEdge + 1] = {1, slant(dy, far, under), slant(dx, far, under), 0, slant(-dy, far, under), slant(-dx, far, under), kGlint};
+            for (std::size_t face = 0; face < std::size(shares); face++) {
+                beam.falls[face][at] = static_cast<std::uint16_t>(std::lround(part * shares[face]));
+                glow.falls[face][at] = static_cast<std::uint16_t>(glow.falls[face][at] + beam.falls[face][at] - beam.falls[0][at]);
+            }
         }
     }
 }
@@ -209,20 +211,15 @@ bool Tracer::dark(const Volume::Hit &hit, const Beam &beam, bool above) const {
 Tone Tracer::fallen(const Volume::Hit &hit, const Paint &paint) const {
     const Glow &glow = glows_[volume_.slot({hit.x >> 5, hit.y >> 5})];
     const std::size_t spot = place((hit.y >> 2 & 7) * kCellBlocks + (hit.x >> 2 & 7));
+    // (Into the ground light comes from right over it. All sides of a voxel at an edge glint,
+    // as does the bevel of a stone, whichever way the lamp is.)
     const bool above = !volume_.solid(hit.x, hit.y, hit.z + 1);
-    const std::size_t face = hit.z < Volume::kDown ? 0 : place(hit.face);
-    // The sides at which it ends, if its top shows: an edge, which glints toward a lamp.
-    std::array<bool, 6> ends{};
-    if (above && hit.z >= Volume::kDown && hit.face != kBottom) {
-        for (std::size_t i : {kToY, kToX, kFromY, kFromX}) ends[i] = !volume_.solid(hit.x + kWay[i][0], hit.y + kWay[i][1], hit.z);
-    }
+    const bool edge = above && hit.face != kBottom && !(volume_.solid(hit.x + 1, hit.y, hit.z) && volume_.solid(hit.x - 1, hit.y, hit.z) && volume_.solid(hit.x, hit.y + 1, hit.z) && volume_.solid(hit.x, hit.y - 1, hit.z));
+    const std::size_t face = hit.z < Volume::kDown ? 0 : edge ? kEdge
+                                                              : hit.face;
     int falls = glow.falls[face][spot];
     for (const Beam &beam : glow.beams) {
-        const double dx = beam.x - volume_.corner().x * kCellVoxels - hit.x - 0.5;
-        const double dy = beam.y - volume_.corner().y * kCellVoxels - hit.y - 0.5;
-        const bool glints = (ends[kToX] && dx > 0) || (ends[kFromX] && dx < 0) || (ends[kToY] && dy > 0) || (ends[kFromY] && dy < 0);
-        const int own = beam.falls[glints ? 6 : face][spot];
-        falls += own - beam.falls[face][spot];
+        const int own = beam.falls[face][spot];
         if (own > 0 && dark(hit, beam, above)) falls -= own;
     }
     return lit({paint.r, paint.g, paint.b}, paint.matter, hit.face, {glow.light[spot], falls, rounds(hit.z - Volume::kDown, kBlockVoxels), glow.open[place(hit.z / kBlockVoxels * kFlat) + spot]});

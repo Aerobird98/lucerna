@@ -60,6 +60,17 @@ Scene strewn(Dice &dice) {
     return scene;
 }
 
+// A box of 10 voxels each way with nothing in it.
+Model shell(bool glass) {
+    std::string error;
+    std::vector<std::uint32_t> voxels;
+    for (std::uint32_t i = 0; i < 1000; i++) {
+        const std::uint32_t x = i % 10, y = i / 10 % 10, z = i / 100;
+        if (x % 9 == 0 || y % 9 == 0 || z % 9 == 0) voxels.push_back(x | y << 8 | z << 16);
+    }
+    return Model::read(voxFile(kCellVoxels, voxels, 1, glass), error).value_or(Model::pane());
+}
+
 // The voxels of the first so many things of a scene.
 std::set<Spot> voxels(const Scene &scene, std::size_t many) {
     std::set<Spot> all;
@@ -207,14 +218,8 @@ TEST(Lines) {
 
     // What is closed in on all sides is as solid as those, and glass is not.
     Scene scene;
-    std::string error;
-    std::vector<std::uint32_t> shell;
-    for (std::uint32_t i = 0; i < 1000; i++) {
-        const std::uint32_t x = i % 10, y = i / 10 % 10, z = i / 100;
-        if (x % 9 == 0 || y % 9 == 0 || z % 9 == 0) shell.push_back(x | y << 8 | z << 16);
-    }
     for (const bool glass : {false, true}) {
-        scene.models = {Model::read(voxFile(kCellVoxels, shell, 1, glass), error).value_or(Model::pane())};
+        scene.models = {shell(glass)};
         scene.things = {{0, 0, 0}};
         scene.set += 100;
         volume.fill(scene, {0, 0}, 0, crew);
@@ -279,8 +284,30 @@ TEST(Eyes) {
     }
 }
 
-// The light is the same as in the picture from afar, on every voxel of the ground: as bright as
-// its cell, softer by what stands about, and in the shade of what is before a lamp.
+// What shows in a picture is what a wider one shows there. (But for a voxel now and then that a
+// line only grazes.)
+TEST(Framed) {
+    Dice dice;
+    const Scene level = strewn(dice);
+    Tracer tracer, other;
+    for (int margin = 1; margin < 10; margin++) {
+        Scene scene = level;
+        // (From far off, where its lines are well apart, and from among them.)
+        const double turn = dice.near(6), far = 50 * margin, z = 10 + dice.near(50);
+        scene.eye = Eye{5.5 * kCellVoxels - std::cos(turn) * far, 5.5 * kCellVoxels - std::sin(turn) * far, z, turn, -std::atan(z / far), 1};
+        const std::vector<std::uint32_t> seen = sight(tracer, scene).pixels;
+        const int high = Sight::kHigh + 2 * margin;
+        scene.eye->high = 2 * std::atan(std::tan(0.5) * high / Sight::kHigh);
+        other.paint(scene, Sight::kWide + 2 * margin, high, 0);
+        const std::vector<std::uint32_t> wider = inside(other.picture(), margin);
+        int others = 0;
+        for (std::size_t i = 0; i < seen.size(); i++) others += seen[i] != wider[i] ? 1 : 0;
+        CHECK(others < 4);
+    }
+}
+
+// The light is the same as in the picture from afar, on the top of every voxel: as bright as its
+// cell, softer by what stands about, in the shade of what is before a lamp, and glinting at edges.
 TEST(Alike) {
     Pool pool;
     Dice dice;
@@ -288,55 +315,78 @@ TEST(Alike) {
     pool.scene.light = {9, 9};
     for (auto &light : pool.scene.light.all()) light = {0.5F + static_cast<float>(dice.next(50)) / 100, 0.5F + static_cast<float>(dice.next(50)) / 100, 0.5F + static_cast<float>(dice.next(50)) / 100};
     pool.scene.models[Pool::kPost].casts = true;
-    for (const Point at : {Point{1, 4}, Point{6, 6}}) pool.scene.lamps.push_back(hung(pool.scene.opaque, {at, 7, {255, 220, 180}}));
-    const Point post{3, 4}, block{5, 3};
-    const Pool::Pixels afar = pool.shows({Pool::kFloor}, {{Pool::kPost, post.x, post.y}, {Pool::kBlock, block.x, block.y}});
+    pool.scene.models[Pool::kTable].casts = true;
+    // What stands there: on which cell, from which voxel of that on, how wide and how high.
+    struct Stands {
+        int model;
+        Point cell;
+        int from, wide, high;
+    };
+    const std::array<Stands, 3> all{{{Pool::kPost, {3, 4}, 14, 4, 24}, {Pool::kTable, {4, 6}, 10, 12, 12}, {Pool::kBlock, {5, 3}, 0, kCellVoxels, 24}}};
+    std::vector<Placed> things;
+    for (const Stands &one : all) things.push_back({one.model, one.cell.x, one.cell.y});
+    for (const Point at : {Point{1, 4}, Point{6, 6}, Point{3, 4}}) pool.scene.lamps.push_back(hung(pool.scene.opaque, {at, 7, {255, 220, 180}}));
+    const Pool::Pixels afar = pool.shows({Pool::kFloor}, things);
     // From right over the middle x goes up and y to the right.
     constexpr int kHeight = 300;
-    pool.scene.eye = Eye{4.5 * kCellVoxels, 4.5 * kCellVoxels, kHeight, 0, -kQuarter, 2 * std::atan(0.25)};
+    constexpr double kMiddle = 4.5 * kCellVoxels;
+    pool.scene.eye = Eye{kMiddle, kMiddle, kHeight, 0, -kQuarter, 2 * std::atan(0.25)};
     const Sight seen = anew(pool.scene);
     std::set<int> tones;
-    int many = 0;
+    std::array<int, 4> many{};
     for (int i = 0; i < Sight::kWide * Sight::kHigh; i++) {
         const int right = i % Sight::kWide - Sight::kWide / 2, down = i / Sight::kWide - Sight::kHigh / 2;
-        const double wide = kHeight / 2.0 / Sight::kHigh;
-        const int x = static_cast<int>(std::floor(4.5 * kCellVoxels - (down + 0.5) * wide));
-        const int y = static_cast<int>(std::floor(4.5 * kCellVoxels + (right + 0.5) * wide));
-        // (Not what one of the two stands on, or before: from right above, too, that is a little more.)
-        auto behind = [&](Point at, int aside) { return std::abs(x - y - (at.x - at.y) * kCellVoxels) < aside + 10 && x < at.x * kCellVoxels + 40 && y < at.y * kCellVoxels + 40; };
-        if (behind(post, 4) || behind(block, 32)) continue;
-        const Point at{2 * (x - y), x + y - 9 * kCellVoxels};
-        if (std::abs(at.x) >= Pool::kWide / 2 || std::abs(at.y) >= Pool::kMiddle) continue;
-        CHECK(Pool::red(afar, at) == seen.at(right, down)[0]);
+        // The voxel in which the line of this pixel is at a height.
+        auto at = [&](int z) {
+            const double wide = (kHeight - z) / 2.0 / Sight::kHigh;
+            return Point{static_cast<int>(std::floor(kMiddle - (down + 0.5) * wide)), static_cast<int>(std::floor(kMiddle + (right + 0.5) * wide))};
+        };
+        // The top of one of them, but for the upper edges, which shine there by themselves, and where
+        // it ends with its cell; or the ground, where none hides that from there or from here.
+        std::size_t which = 0;
+        bool hidden = false;
+        for (std::size_t j = 0; j < all.size(); j++) {
+            const Stands &one = all.at(j);
+            const Point top = at(one.high), ground = at(0);
+            const Point first{one.cell.x * kCellVoxels + one.from, one.cell.y * kCellVoxels + one.from};
+            if (Area{first.x + 1, first.y + 1, std::min(one.wide, kCellVoxels - 1) - 1, std::min(one.wide, kCellVoxels - 1) - 1}.has(top)) which = j + 1;
+            hidden = hidden || (std::abs(ground.x - ground.y - first.x + first.y) < one.wide + 8 && ground.x < first.x + one.wide + 8 && ground.y < first.y + one.wide + 8);
+        }
+        if (which == 0 && hidden) continue;
+        const int high = which == 0 ? 0 : all.at(which - 1).high;
+        const Point voxel = at(high);
+        const Point shows{2 * (voxel.x - voxel.y), voxel.x + voxel.y - 9 * kCellVoxels - 2 * high};
+        if (std::abs(shows.x) >= Pool::kWide / 2 || std::abs(shows.y) >= Pool::kMiddle) continue;
+        // (There whoever stands on a cell is lit as the middle of that is.)
+        CHECK(std::abs(Pool::red(afar, shows) - seen.at(right, down)[0]) < (which == 0 ? 1 : 3));
         tones.insert(seen.at(right, down)[0]);
-        many++;
+        many.at(which)++;
     }
-    CHECK(many > 6000 && tones.size() > 20);
+    CHECK(many[0] > 4000 && many[1] > 3 && many[2] > 50 && many[3] > 400 && tones.size() > 20);
 
-    // A side that looks to a lamp is brighter than the one that looks away.
+    // A side that looks to a lamp is brighter than the one that looks away, and right under
+    // one each is as bright as if there were none.
     pool.scene.light = {0, 0};
+    auto side = [&](int turn, const std::vector<Point> &lamps, int model = Pool::kBlock) {
+        pool.scene.lamps.clear();
+        for (const Point at : lamps) pool.scene.lamps.push_back(hung(pool.scene.opaque, {at, 7, {255, 255, 255}}));
+        pool.shows({Pool::kFloor}, {{model, 4, 4}});
+        pool.scene.eye = about(turn * kQuarter, 60, 12);
+        return anew(pool.scene).at(0, 0)[0];
+    };
     for (int quarter = 0; quarter < 4; quarter++) {
         const Point way = std::array{Point{1, 0}, Point{0, 1}, Point{-1, 0}, Point{0, -1}}[static_cast<std::size_t>(quarter)];
-        pool.scene.lamps = {hung(pool.scene.opaque, {Point{4, 4} - way - way, 7, {255, 255, 255}})};
-        pool.shows({Pool::kFloor}, {{Pool::kBlock, 4, 4}});
-        auto side = [&](int turn) {
-            pool.scene.eye = about(turn * kQuarter, 60, 12);
-            return anew(pool.scene).at(0, 0)[0];
-        };
-        CHECK(side(quarter) * 7 > side(quarter + 2) * 10);
+        const Point lamp = Point{4, 4} - way - way;
+        CHECK(side(quarter, {lamp}) * 7 > side(quarter + 2, {lamp}) * 10);
+        CHECK(side(quarter, {{4, 4}}, Pool::kPost) == side(quarter, {}, Pool::kPost));
     }
 }
 
 // Glass shows what is behind it, as much through a thick one as through a thin one.
 TEST(Glass) {
     Scene scene;
-    scene.models = {Pool::made({{0, 32, 0, 24}}, false, "\x20\xc0\x40\xff"), Pool::made({{0, 32, 0, 24}}, true), Pool::made({{0, 1, 0, 1}}, true)};
-    for (std::uint32_t y = 0; y < 32; y++) {
-        // (A thin one that is as high and as wide, all of it at the nearest side.)
-        scene.models[2] = y == 0 ? Pool::made({{0, 32, 0, 24}}, true) : scene.models[2];
-    }
-    Rows edge(static_cast<std::size_t>(kCellVoxels * kMostHigh), 1U);
-    scene.models[2] = scene.models[1].part(edge);
+    scene.models = {Pool::made({{0, 32, 0, 24}}, false, "\x20\xc0\x40\xff"), Pool::made({{0, 32, 0, 24}}, true)};
+    scene.models.push_back(scene.models[1].part(Rows(static_cast<std::size_t>(kCellVoxels * kMostHigh), 1U)));
     scene.eye = about(0, 80, 12);
     const Placed wall{0, 5, 4}, thick{1, 4, 4}, thin{2, 4, 4};
     auto with = [&](const std::vector<Placed> &things) {
@@ -360,6 +410,7 @@ TEST(Kept) {
     scene.models.push_back(Pool::made({{0, 32, 20, 21}}, true));
     scene.models.push_back(Pool::made({{0, 32, 0, 40}}));
     for (Model &model : scene.models) model.casts = true;
+    for (std::size_t i = 0; i < strewnThings; i += 5) scene.things[i].look = Look::kMemory;
     for (int i = 0; i < 400; i++) scene.things.push_back({12, 1 + i % 20, 1 + i / 20, -12});
     for (int i = 0; i < 20; i++) scene.things.push_back({i == 9 ? 14 : 15, 1 + i, 9, -12});
     scene.things.push_back({13, 4, 4});
@@ -454,11 +505,11 @@ TEST(Bodies) {
     // What moves is in nobody's way, and what is closed in on all sides is.
     std::string error;
     Scene scene;
-    scene.models = {Model::read(voxFile(kCellVoxels, {0}, 2), error).value_or(Model::pane()), Pool::made({{0, 12, 0, 12}})};
+    scene.models = {Model::read(voxFile(kCellVoxels, {0}, 2), error).value_or(Model::pane()), shell(false)};
     scene.things = {{0, 1, 1}, {1, 2, 2}};
     scene.settled = 2;
     scene.changes = 1;
     scene.set = 99;
     ground.lay(scene);
-    CHECK(ground.fits(32, 32, 0, 1, 1) && !ground.fits(64 + 5, 64 + 5, 5, 1, 1) && ground.fits(64 + 12, 64, 0, 1, 1));
+    CHECK(ground.fits(32, 32, 0, 1, 1) && !ground.fits(64 + 5, 64 + 5, 5, 1, 1) && ground.fits(64 + 10, 64, 0, 1, 1));
 }

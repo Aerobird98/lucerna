@@ -3,6 +3,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <string>
@@ -36,6 +37,17 @@ inline std::string voxFile(int side, const std::vector<std::uint32_t> &voxels, i
     const std::string kind = number(1) + number(1) + word("_type") + word("_glass");
     if (glass) all += "MATL" + number(kind.size()) + number(0) + kind;
     return "VOX " + number(150) + "MAIN" + number(0) + number(all.size()) + all;
+}
+
+// The pixels of a picture, but for so many at every edge.
+inline std::vector<std::uint32_t> inside(const Picture &picture, int margin) {
+    const std::vector<std::uint32_t> pixels = picture.pixels();
+    std::vector<std::uint32_t> all;
+    for (int y = margin; y < picture.height - margin; y++) {
+        auto from = pixels.begin() + static_cast<std::ptrdiff_t>(y) * picture.width;
+        all.insert(all.end(), from + margin, from + picture.width - margin);
+    }
+    return all;
 }
 
 // A pool of 5 by 5 cells in a floor of 9 by 9, its middle in the middle of the
