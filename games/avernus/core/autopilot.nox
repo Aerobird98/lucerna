@@ -411,12 +411,12 @@ fun missing(game) {
 }
 
 // The walls a hidden door must be in: those beside what a map shows and no way leads
-// to at all, from where the hero stands.
+// to at all, from where the hero stands. (No door opens onto deep water or a chasm.)
 fun veils(map, here) {
   var open = rl.field(map.width, map.height, 1);
   for tile in level.ROCK { for at in knownOf(map, tile) { open->set(..at, 0); } }
   var walls = [];
-  for at in level.reach(open, here)->cells(math.inf) if map->known(..at) { walls ..= for wall in level.sides(..at) if open->get(..wall) == 0 { wall }; }
+  for at in level.reach(open, here)->cells(math.inf) if map->known(..at) and not level.hollow(map->tile(..at)) { walls ..= for wall in level.sides(..at) if open->get(..wall) == 0 { wall }; }
   return walls;
 }
 

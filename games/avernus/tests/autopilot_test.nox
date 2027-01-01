@@ -533,6 +533,31 @@ fun testAMapSaysWhereADoorIsHidden() {
   }
 }
 
+// Behind a wall a map shows a room that no way leads to: there is a door to it. Water or a
+// chasm in the rock has none.
+fun testNoDoorIsSoughtToWaterInTheRock() {
+  for tile in [level.FLOOR, level.DEEP, level.CHASM] {
+    var game = passage(1);
+    var hero = game.hero;
+    var map = game.level;
+    map.rooms = [];
+    hero.x = 60;
+    hero.y = 30;
+    scene.ground(game, 4, true);
+    map->setTile(63, 30, level.STAIRS);
+    map.stairs = [63, 30];
+    for at in rl.around(67, 30, 2) { map->setTile(..at, tile); }
+    game->map(hero);
+    game->look();
+    var searched = 0;
+    for i in range(100) if game.level == map {
+      game->playOn();
+      if hero.pilot.doing == "looking for what is hidden" { searched += 1; }
+    }
+    assert((searched > 0) == (tile == level.FLOOR) and game.level != map, "%(level.TILES[tile].key): it searches %(searched) turns, and is %(hero.pilot.doing)");
+  }
+}
+
 // Shut in, it searches where it stands, and does not stop for good over a room at the
 // rim of the level that no way leads to: from beyond the rim there is no searching.
 fun testTheRimOfTheLevelHidesNothing() {
