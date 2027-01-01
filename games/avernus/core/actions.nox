@@ -220,7 +220,7 @@ fun way(game, hero, x, y) {
 class Walk {
   var dx, dy;
   var stumbled = false;
-  var careful = false;  // Leaves what would slow the walker down: the autopilot's steps.
+  var careful = false;  // Only on the way somewhere: nothing is taken up (Game.pickUp).
   fun command(self, actor) { ["walk", self.dx, self.dy, self.careful] }
   fun perform(self, game, actor) {
     if self.dx == 0 and self.dy == 0 { return turn.instead(Rest()); }
@@ -310,8 +310,14 @@ class Walk {
   }
 }
 
-// The step of an actor to a cell beside it.
+// The step of an actor to a cell beside it: where its way ends, and one on its way
+// somewhere else, or after someone.
 fun step(actor, x, y) { Walk(x - actor.x, y - actor.y) }
+fun pass(actor, x, y) {
+  var walk = step(actor, x, y);
+  walk.careful = true;
+  return walk;
+}
 
 // The action of a command written so (see the top), by its name: given
 // who is to do it and the command's values.
@@ -346,5 +352,5 @@ def READS = [
 
 return [=
   Walk, Attack, Search, Use, Throw, Drop,
-  Rest, Descend, READS, Dive, does, step, way
+  Rest, Descend, READS, Dive, does, step, pass, way
 ];

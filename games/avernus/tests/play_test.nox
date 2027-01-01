@@ -632,10 +632,10 @@ fun testMoreThanOneIsSpokenOfSo() {
   var said = fun(count) {
     arrow.count = count;
     var name = arrow->named(game.lore);
-    return "%(texts.say(texts.line("message.pickUp.slow", [= name]))) %(texts.say(texts.line("message.identified", [before = name, item = name])))";
+    return "%(texts.say(texts.line("message.pickUp.heavy", [= name]))) %(texts.say(texts.line("message.identified", [before = name, item = name])))";
   };
-  assert(said(1) == "You leave an arrow. It would slow you down. What you took for an arrow turns out to be an arrow.", said(1));
-  assert(said(12) == "You leave 12 arrows. They would slow you down. What you took for 12 arrows turns out to be 12 arrows.", said(12));
+  assert(said(1) == "You leave an arrow. It would be too much to carry. What you took for an arrow turns out to be an arrow.", said(1));
+  assert(said(12) == "You leave 12 arrows. They would be too much to carry. What you took for 12 arrows turns out to be 12 arrows.", said(12));
 }
 
 // Word of a dark place comes once on a level.
@@ -776,9 +776,70 @@ fun testWhatIsInUseStaysWithItsOwner() {
   assert(game->throw(hero, arrows, hero.x + 1, hero.y).ok and hero.quiver == arrows and arrows.count == 7, "the quiver is put away for one arrow");
 }
 
-// Whatever brings the hero to a cell, it takes what lies there: a step, a
-// blow that hurls it, a leap through the air, the way down. On an altar only
-// a step of its own does.
+// Only on its way, the hero leaves what lies there: a walk takes what lies where it
+// ends, a run what the hero would have, and explore goes for that by itself. What it
+// has put down is no one's goal but the player's.
+fun testAThingIsTakenWhereAWayEnds() {
+  var lies = fun(key, x, was = nil) {
+    var game = scene.alone(8, true);
+    var hero = game.hero;
+    var item = items.Item(key);
+    item.left = was == "left";
+    game->lay(item, hero.x + x, hero.y);
+    game->look();
+    return [game, item, hero.x];
+  };
+  var goes = fun(game, name, values) {
+    game->obey(name, values);
+    for i in range(60) if i == 0 or game.hero.pilot != nil { game->step(rules.pace.step, true); }
+  };
+  var has = fun(game, item) { game.hero.backpack->find(item) != nil };
+  for [far, taken] in [[3, true], [5, false]] {
+    var [game, item, x] = lies("healing", 3);
+    goes(game, "travel", [x + far, game.hero.y]);
+    assert(game.hero.x == x + far and has(game, item) == taken, "a walk of %(far) ends at %(game.hero.x - x), and it has %(has(game, item))");
+  }
+  // A robe is no better than what it wears.
+  for [key, was, far] in [["healing", nil, 3], ["healing", "left", 7], ["robe", nil, 7]] {
+    var [game, item, x] = lies(key, 3, was);
+    goes(game, "run", [1, 0]);
+    assert(game.hero.x == x + far and has(game, item) == (far == 3), "a run over %(key) (%(was)) ends at %(game.hero.x - x)");
+    var [other, thing, _] = lies(key, 3, was);
+    for i in range(8) { goes(other, "explore", []); }
+    assert(has(other, thing) == (far == 3), "explore and %(key) (%(was)): %(has(other, thing))");
+    // A step is the player's own.
+    var [last, piece, _] = lies(key, 1, was);
+    scene.walks(last, 1, 0);
+    assert(has(last, piece) and not piece.left, "a step leaves %(key) (%(was))");
+  }
+  // What someone put there ends a run before it.
+  var [game, item, x] = lies("healing", 3);
+  game.level->setTile(x + 3, game.hero.y, level.ALTAR);
+  goes(game, "run", [1, 0]);
+  assert(game.hero.x == x + 2 and not has(game, item), "a run to an altar ends at %(game.hero.x - x)");
+}
+
+// What is put down is so until it is taken up again, and so is a heap it comes to lie
+// on, if that was too.
+fun testWhatIsPutDownIsLeft() {
+  var game = scene.alone(3);
+  var hero = game.hero;
+  var spear = game->give(hero, items.Item("mace"));
+  assert(game->drop(hero, spear).ok and spear.left and game->itemAt(hero.x, hero.y) == spear, "it is not put down for good");
+  game->lift(spear);
+  assert(not spear.left, "taken up, it is still one put down");
+  for was in [false, true] {
+    var heap = items.Item("arrows");
+    heap.left = was;
+    game->lay(heap, hero.x, hero.y);
+    game->drop(hero, game->give(hero, items.Item("arrows")));
+    assert(game->itemAt(hero.x, hero.y).left == was, "a heap that was %(was) is not so now");
+    game->lift(heap);
+  }
+}
+
+// However the hero comes to a cell by itself, it takes what lies there: by a step, a
+// leap through the air, the way down. Hurled there by a blow it does not.
 fun testWhoComesToAThingTakesIt() {
   var game = play.unwatched(3, nil);
   var hero = game.hero;
@@ -794,12 +855,10 @@ fun testWhoComesToAThingTakesIt() {
     return game->itemAt(x, 5) == nil;
   };
   assert(takes(6, fun() { actions.Walk(1, 0)->perform(game, hero); }), "a step leaves it");
-  assert(takes(7, fun() { game->shift(hero, 7, 5); }), "a hurl leaves it");
+  assert(not takes(7, fun() { game->shift(hero, 7, 5); }), "a hurl takes it");
   var staff = game->give(hero, items.Item("blinkstaff"));
   staff.charges = 1;
   assert(takes(9, fun() { actions.Use(staff, [9, 5])->perform(game, hero); }), "a blink leaves it");
-  map->setTile(8, 5, level.ALTAR);
-  assert(not takes(8, fun() { game->shift(hero, 8, 5); }), "a hurl takes it from the altar");
   // Levels with something on every bare cell: what lies where the hero sets
   // out is taken, once the way down is said.
   var many = rules.levels.items.more;

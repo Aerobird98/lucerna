@@ -467,6 +467,37 @@ fun testAThingThatIsStolenIsNoLongerShown() {
   }
 }
 
+// One thing after the other is put down from the pack, until something hunts the hero.
+fun testThePackStaysOpenToPutMoreDown() {
+  grid = [80, 34];
+  arrange("keys", 1);
+  var played = table();
+  begun(played, false);
+  var hero = played.game.hero;
+  var rat = played.game.monsters[-1];
+  scene.clear(played.game);
+  var held = #hero.backpack;
+  // (The pack: its third thing: put down.)
+  press(["i", "c", "d"]);
+  played->obey();
+  played->advance(1);
+  screens.settle();
+  assert(#hero.backpack == held - 1 and screens.front() != nil and screens.front().mode == "pack" and screens.front().cursor == 2, "after one is put down: %(screens.front())");
+  press(["a", "d"]);
+  played->obey();
+  played->advance(1);
+  screens.settle();
+  assert(#hero.backpack == held - 2 and screens.front() != nil, "the second is not put down so");
+  // With one that hunts the hero it shuts.
+  played.game->add(rat);
+  rat.asleep = false;
+  rat.target = [hero.x, hero.y];
+  played.game->look();
+  played.game.loop.acts += 1;
+  screens.settle();
+  assert(screens.front() == nil, "it is open while one hunts the hero (%(rat->mind()))");
+}
+
 // A controller goes over the buttons with the focus: in the seed to its
 // digits, and on the map there, from one to the next, and back. It presses
 // the one it is on.

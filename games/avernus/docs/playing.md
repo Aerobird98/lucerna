@@ -20,12 +20,14 @@ The D-pad steps over them, A presses the one in focus and B leaves them.
 
 Move with `w`, `a`, `s` and `d`, aslant with `q`, `e`, `z` and `c` around them, and wait a turn with `x`.
 Move into a monster to attack it.
-Shift and a direction runs.
+Shift and a direction runs, as far as something the hero would have, and over what it would not.
 As a creature comes in sight, light runs to it over the floor.
 A key held down stops for a moment then, but not in a fight.
 
 A click walks there or attacks: it is for what shows there, not for the ground behind it.
-The walk ends with what a step there does: a chest opened, a thing taken off an altar.
+The walk ends with what a step there does: a chest opened, a thing taken up.
+What lies on the way there stays where it is.
+
 It goes round a known trap, a pod, gas, fire and whoever is in sight, or not at all.
 Of a creature that lets the hero be it keeps so far off that it still does.
 Where no known way goes, it walks as near as one does.
@@ -73,10 +75,10 @@ Every command is a key, a line of the sidebar to click, and a button of a contro
 | Key | Command |
 | --- | --- |
 | `p` | The pilot: plays by itself until any key or click, which stops it and does no more (`p` again as well). |
-| `space` | Explore: walks to what you have not seen yet, and stops at all that is worth a look or may harm you. |
+| `space` | Explore: walks to what you have not seen yet, fetches what is useful, and stops at all that is worth a look. |
 | `g` | To the stairs, or down them: always the main way. |
 | `r` | Rest: search for secret doors and traps for five turns, then rest until healed or disturbed. |
-| `i` | The pack: use, throw, drop. |
+| `i` | The pack: use, throw, drop one thing after the other. |
 | `t` | Throw something from the pack. |
 | `f` | The moves you know and those you have seen. `u` makes one, `r` keeps it ready, `1` and `2` make the two kept ready. |
 | `enter` | What is at hand: the stairs you stand on, the nearest monster, or the one chest, door, barrel or altar beside you. |

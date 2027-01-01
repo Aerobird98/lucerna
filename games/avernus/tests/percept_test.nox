@@ -394,6 +394,33 @@ fun testTheWorldSaysWhatThePackHolds() {
   assert(learned.known and texts.say(learned.about) == items.KINDS.enchanting.about and #texts.say(learned.name) > 0, "a kind learned is not known");
 }
 
+fun testAThingOfThePackStandsNextToOnesOwn() {
+  var game = scene.alone(2);
+  var hero = game.hero;
+  hero.backpack = [];
+  hero.armour = nil;
+  hero.ranged = nil;
+  var gets = fun(key, enchant, known = true) {
+    var item = game->give(hero, items.Item(key));
+    item.enchant = enchant;
+    if known { hero.lore->learn(item.key); }
+    return item;
+  };
+  hero.weapon = gets("sword", 1);
+  for [key, enchant] in [["sword", 1], ["sword", 0], ["sword", 2], ["sword", 1], ["javelins", 0], ["leather", 0], ["healing", 0]] if key != "sword" or enchant != 1 or hero.backpack[-1].enchant == 2 { gets(key, enchant); }
+  var said = for item in scene.seen(game).facts.pack { item.standing };
+  assert(same(said, [nil, "worse", "better", "same", nil, nil, nil]), "they stand so: %(said)");
+  // A ring is good or harmful once it is known.
+  hero.backpack = [];
+  var ring = gets("regeneration", 2, false);
+  assert(scene.seen(game).facts.pack[0].standing == nil, "a ring not known is judged");
+  hero.lore->learn(ring.key);
+  ring.revealed = true;
+  assert(scene.seen(game).facts.pack[0].standing == "good", "a good ring is not good");
+  ring.enchant = -1;
+  assert(scene.seen(game).facts.pack[0].standing == "harmful", "a harmful ring is not harmful");
+}
+
 fun testEveryUseOfAThingIsSaid() {
   var g = scene.alone(3);
   var hero = g.hero;

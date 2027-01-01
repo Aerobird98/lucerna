@@ -63,7 +63,7 @@ fun leaps(game, actor, bolt, struck) {
 fun blink(game, actor, path) {
   if #path == 0 { return; }
   var from = [actor.x, actor.y];
-  game->shift(actor, ..path[-1]);
+  game->shift(actor, ..path[-1], false);
   game->happen("teleported", actor, [= from]);
   game->told(actor, "message.magic.blinks");
 }

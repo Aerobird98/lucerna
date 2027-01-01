@@ -10,9 +10,14 @@ import core.uses;
 // in it to do it with.
 fun ready(actor, item) { actor.lore->knows(item.key) and items.charged(item) }
 
-// Whether a thing is better than an actor's own in its place, or there
-// is none there. worth: how good one is (items.worth, ...).
-fun better(actor, item, own, worth) { own == nil or worth(item, actor.strength) > worth(own, actor.strength) }
+// How much better a weapon or an armour is than an actor's own in its place, as it
+// would serve that one: less than 0 for a worse one, nil where there is none there.
+fun lead(actor, item) {
+  var own = actor[items.placeOf(item.kind)];
+  var worth = if item.kind.category == "armour" { items.armourOf } else if item.kind.shoots != nil { items.shotWorth } else { items.worth };
+  return if own != nil { worth(item, actor.strength) - worth(own, actor.strength) };
+}
+fun better(actor, item) { lead(actor, item) == nil or lead(actor, item) > 0 }
 
 // What a use of a thing by an actor works on: the weapon or armour to
 // enchant, or an item of the backpack to identify: a potion, scroll or
@@ -41,15 +46,14 @@ def WANTS = [
   // What shoots has its own place, and the best goes there. (What is made
   // to be thrown stays in the pack.)
   weapon = fun(actor, item) {
-    if item.kind.shoots != nil { return better(actor, item, actor.ranged, items.shotWorth); }
-    return item.kind.thrown == nil and better(actor, item, actor.weapon, items.worth);
+    item.kind.thrown == nil and better(actor, item)
   },
   // Something to shoot goes in the quiver when what is there is gone, or
   // does not fit what the actor shoots with.
   ammo = fun(actor, item) {
     actor.ranged != nil and items.fits(item, actor.ranged) and items.loaded(actor) == nil
   },
-  armour = fun(actor, item) { better(actor, item, actor.armour, items.armourOf) },
+  armour = better,
   // A cursed ring comes off; a good one goes on while a finger is free.
   ring = fun(actor, item) {
     if not item->known(actor.lore) { return false; }
@@ -71,6 +75,25 @@ def WANTS = [
 fun useless(actor, item) {
   var wants = if item.kind.category in ["weapon", "armour"] and item.kind.thrown == nil { WANTS[item.kind.category] };
   return wants != nil and not items.inUse(actor, item) and not wants(actor, item);
+}
+
+// Whether an autopilot goes for a thing that lies about: not for one that is of no use
+// to the hero or would slow it down, nor for one it has put down.
+fun wanted(actor, item) { not item.left and not items.burdens(actor, item) and not useless(actor, item) }
+
+// What a thing of the pack is to an actor, to be read at a glance: arms and armour next
+// to its own in their place ("better", "same", "worse"), a ring it knows "good" or
+// "harmful"; nil for what is in use, and where there is nothing to say.
+fun standing(actor, item) {
+  if items.inUse(actor, item) { return nil; }
+  match item.kind.category {
+    "ring" { return if item->known(actor.lore) { if item.enchant < 0 { "harmful" } else { "good" } }; }
+    "weapon", "armour" {
+      var by = if item.kind.thrown == nil { lead(actor, item) };
+      return if by != nil { if by > 0 { "better" } else if by < 0 { "worse" } else { "same" } };
+    }
+  }
+  return nil;
 }
 
 // What a sensible actor does with its backpack, if anything: it drinks a
@@ -172,6 +195,6 @@ fun gamble(actor, danger, calm, dice) {
 }
 
 return [=
-  target, choose, useless, prize, getaways, timely, booster,
+  target, choose, useless, wanted, standing, prize, getaways, timely, booster,
   kindler, untried, harmful, missile, staff, gamble
 ];

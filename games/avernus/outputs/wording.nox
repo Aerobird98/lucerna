@@ -37,9 +37,11 @@ fun burden(world) {
   return [= line = texts.fill(if burdened { "common.loadBurdened" } else { "common.load" }, [load = math.round(weight.load * 10) / 10, strength = weight.strength]), burdened];
 }
 
-// A thing of the pack in a line: its name and how it is in use.
+// A thing of the pack in a line: its name, and how it is in use, or what it is next to
+// the one that is.
 fun packLine(item) {
-  texts.sentences([item.name, if item.using != nil { texts.get("pack.using.%(item.using)") }])
+  var more = if item.using != nil { texts.get("pack.using.%(item.using)") } else if item.standing != nil { texts.get("pack.standing.%(item.standing)") };
+  return texts.sentences([item.name, more]);
 }
 
 // A move as a line of their list: its name, and whether it is kept

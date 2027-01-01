@@ -24,7 +24,7 @@ fun next(game, actor, path) {
 // that way, or there is none.
 fun stepOn(game, actor, cost, to) {
   var at = next(game, actor, rl.path(cost, actor.x, actor.y, ..to));
-  return if at != nil { actions.step(actor, ..at) };
+  return if at != nil { actions.pass(actor, ..at) };
 }
 
 // Whether an actor throws what it carries at its enemies: the hero does,
@@ -60,7 +60,7 @@ fun downhill(game, actor, distances, enemy) {
     best = value;
     step = [dx, dy];
   }
-  return if step != nil { actions.Walk(..step) };
+  return if step != nil { actions.pass(actor, actor.x + step[0], actor.y + step[1]) };
 }
 
 // Brogue's safety map: distances from what to run from, times -1.2,
@@ -146,9 +146,7 @@ fun reaches(game, actor, enemy) { (choices.missile(actor) or choices.untried(act
 fun ashore(game, actor) {
   var map = game.level;
   var dry = level.nearest(rl.dijkstra(map.swum, [[actor.x, actor.y]]), fun(x, y) { game->vacant(x, y) });
-  var step = if dry != nil { stepOn(game, actor, map.swum, dry) };
-  if step != nil { step.careful = true; }
-  return step;
+  return if dry != nil { stepOn(game, actor, map.swum, dry) };
 }
 
 // How one such thing is used, or nil if it would be of no use: it blinks
