@@ -4,6 +4,7 @@
 #include <cctype>
 #include <cstring>
 #include <fstream>
+#include <map>
 #include <string>
 #include <string_view>
 
@@ -65,6 +66,8 @@ PackageInfo parseInfo(const std::string &text) {
             info.title = value;
         } else if (key == "engine") {
             info.engine = value;
+        } else if (key == "base") {
+            info.base = value;
         }
     }
     return info;
@@ -193,15 +196,10 @@ bool packFiles(const std::vector<std::pair<std::string, std::string>> &files, st
     return true;
 }
 
-bool packFolder(const std::filesystem::path &folder, const std::string &engine, std::string &out,
-                std::string &error) {
+// Adds the files of a game's folder that a package of it holds, by name, but those
+// that are there already; package.txt goes into `info` instead.
+static bool collect(const std::filesystem::path &folder, std::map<std::string, std::string> &files, PackageInfo &info, std::string &error) {
     std::error_code failed;
-    if (!std::filesystem::is_regular_file(folder / "main.nox", failed)) {
-        error = folder.string() + " has no main.nox";
-        return false;
-    }
-    std::vector<std::pair<std::string, std::string>> files;
-    PackageInfo info;
     auto walk = std::filesystem::recursive_directory_iterator(folder, failed);
     for (auto it = std::filesystem::begin(walk); !failed && it != std::filesystem::end(walk); it.increment(failed)) {
         std::string leaf = it->path().filename().string();
@@ -209,30 +207,48 @@ bool packFolder(const std::filesystem::path &folder, const std::string &engine, 
         // and what its pictures and sounds are made with stay out of the
         // game.
         bool aside = it->is_directory() && it.depth() == 0 &&
-                     (leaf == "tools" || leaf == "tests" || leaf == "art");
+                     (leaf == "tools" || leaf == "tests" || leaf == "art" || leaf == "extern");
         if (leaf.starts_with('.') || aside) {
             if (it->is_directory()) it.disable_recursion_pending();
             continue;
         }
         if (!it->is_regular_file()) continue;
         if (isTest(it->path())) continue;
+        std::string name = it->path().lexically_relative(folder).generic_string();
+        if (files.contains(name)) continue;
         std::string bytes;
         if (!readWhole(it->path(), bytes)) {
             error = "cannot read " + it->path().string();
             return false;
         }
-        std::string name = it->path().lexically_relative(folder).generic_string();
         if (name == "package.txt") {
             info = parseInfo(bytes);
-            continue;
+        } else {
+            files.emplace(std::move(name), std::move(bytes));
         }
-        files.emplace_back(std::move(name), std::move(bytes));
     }
-    if (failed) {
-        error = "cannot read the folder " + folder.string();
+    if (failed) error = "cannot read the folder " + folder.string();
+    return !failed;
+}
+
+bool packFolder(const std::filesystem::path &folder, const std::string &engine, std::string &out,
+                std::string &error) {
+    std::error_code failed;
+    if (!std::filesystem::is_regular_file(folder / "main.nox", failed)) {
+        error = folder.string() + " has no main.nox";
         return false;
     }
-    std::sort(files.begin(), files.end());
+    std::map<std::string, std::string> all;
+    PackageInfo info;
+    if (!collect(folder, all, info, error)) return false;
+    PackageInfo own;
+    for (std::filesystem::path base = folder; !(own.base.empty() ? info.base : own.base).empty();) {
+        base /= own.base.empty() ? info.base : own.base;
+        own = {};
+        if (!collect(base, all, own, error)) return false;
+        if (own.base.empty()) break;
+    }
+    std::vector<std::pair<std::string, std::string>> files(all.begin(), all.end());
     // With no name of its own, the folder's (if that can be a name).
     if (info.name.empty()) {
         std::string named = std::filesystem::absolute(folder / "").parent_path().filename().string();

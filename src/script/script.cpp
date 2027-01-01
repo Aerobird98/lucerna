@@ -197,6 +197,7 @@ bool Script::open(const std::filesystem::path &main, std::string &source) {
     root_ = main.parent_path();
     error_.clear();
     quit_ = false;
+    takes_ = false;
     run_.clear();
     config_ = ScreenConfig{};
     animations_.clear();

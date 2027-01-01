@@ -24,6 +24,7 @@
 #include "../core/grid.hpp"
 #include "../core/overdraw.hpp"
 #include "../core/splitmix.hpp"
+#include "../voxel/ground.hpp"
 #include "../voxel/scene.hpp"
 
 struct NoxVM;
@@ -137,6 +138,20 @@ class Script {
     // The pixels a cell of the grid is wide and high in the font it is drawn
     // in, for screen.display().
     void setUnit(int unit) { unit_ = unit; }
+    // A key goes down, by its name alone with no other held, or comes up: for
+    // screen.down, which tells whether it is. Nobody has to say so to a script that
+    // has never asked.
+    void setDown(const std::string &name, bool down) {
+        if (down) {
+            down_.insert(name);
+        } else {
+            down_.erase(name);
+        }
+    }
+    bool asksDown() const { return asksDown_; }
+    // Whether the script has taken the pointer (screen.take): it is not to be seen, and
+    // wherever it is moved comes as a slide, its buttons as keys.
+    bool takes() const { return takes_; }
     // How the keyboard is laid out.
     void setKeys(const Keys &keys) { keys_ = keys; }
 
@@ -375,6 +390,9 @@ class Script {
     double time_ = 0;
     int unit_ = 8;
     Keys keys_;
+    std::set<std::string> down_;  // The keys that are held,
+    bool asksDown_ = false;       // and whether the script has ever asked for them.
+    bool takes_ = false;
     Animations animations_;
     std::unordered_map<char32_t, char32_t> letters_;
     std::filesystem::path storeDir_;
@@ -410,6 +428,7 @@ class Script {
     std::function<void(const char *)> printer_;
     LineEditor editor_;                  // How a line is typed at a terminal: see setLineEditor.
     Scene scene_;                        // What the voxel view shows,
+    Ground ground_;                      // what of it is in the way of a body,
     std::map<std::string, int> models_;  // and the numbers of its models by their files, or by what they are a part of.
     LineSource source_;                  // The lines of a run played again: see setLineSource.
     LineTap tap_;                        // Who is told the lines typed: see setLineTap.

@@ -24,6 +24,20 @@ Script::FileReader scriptReader(Reader read) {
     return [read](const std::filesystem::path &path, std::string &out) { return read(textOf(path.generic_u8string()), out); };
 }
 
+// Files of the folder of a game, or, where it has none of that name, of the one that it
+// says is its base (PackageInfo), and so on.
+static Reader folderReader(const std::filesystem::path &folder) {
+    Reader own = diskReader();
+    std::string text;
+    if (!own(textOf((folder / "package.txt").generic_u8string()), text) || parseInfo(text).base.empty()) return own;
+    const std::filesystem::path base = folder / pathOf(parseInfo(text).base);
+    return [folder, base, own, rest = folderReader(base)](const std::string &file, std::string &out) {
+        if (own(file, out)) return true;
+        const std::filesystem::path within = pathOf(file).lexically_relative(folder);
+        return !within.empty() && *within.begin() != ".." && rest(textOf((base / within).generic_u8string()), out);
+    };
+}
+
 // When a script of the game in [folder] (or a folder in it) last changed.
 std::filesystem::file_time_type newestScript(const std::filesystem::path &folder) {
     std::filesystem::file_time_type newest{};
@@ -160,7 +174,7 @@ bool lookForSource(const Options &options, bool named, Source &source, std::stri
         source = launcher();
         return true;
     }
-    source.read = diskReader();
+    source.read = folderReader(main.parent_path());
     source.main = main;
     source.name = std::filesystem::absolute(main).parent_path().filename().string();
     source.folder = std::filesystem::absolute(main).parent_path();

@@ -398,9 +398,82 @@ struct Script::Voxel {
         scene.eyeX = eye.cell.x + static_cast<double>(eye.beside.x) / kCellVoxels;
         scene.eyeY = eye.cell.y + static_cast<double>(eye.beside.y) / kCellVoxels;
         scene.zoom = zoom;
+        scene.eye.reset();
         scene.marks.clear();
         script.grid_.open(left, top, width, height);
         return 0;
+    }
+
+    // voxel.look(left, top, width, height, x, y, z, turn, up, high?, grain?): the same
+    // as an eye among the voxels sees it, near and far: at x, y of the level, by any part
+    // of a cell, z voxels over the ground. It looks `turn` from x to y and `up`, and sees
+    // an angle `high` from the top of the picture to its foot, all in radians; a pixel
+    // of that is `grain` pixels of the screen wide.
+    static int look(NoxVM *vm, int) {
+        int left = within(vm, 1, 1000);
+        int top = within(vm, 2, 1000);
+        int width = within(vm, 3, 1000);
+        int height = within(vm, 4, 1000);
+        auto number = [&](int arg, double least, double most) {
+            const double value = nox_check_number(vm, arg);
+            if (!(value >= least && value <= most)) nox_error_argument(vm, arg, "%.14g is out of range", value);
+            return value;
+        };
+        Eye eye;
+        eye.x = (number(5, -kFar, kFar) + 0.5) * kCellVoxels;
+        eye.y = (number(6, -kFar, kFar) + 0.5) * kCellVoxels;
+        eye.z = number(7, -kFar, kFar);
+        eye.turn = number(8, -kFar, kFar);
+        eye.up = number(9, -kFar, kFar);
+        if (given(vm, 10)) eye.high = number(10, 0.01, 3);
+        const int grain = given(vm, 11) ? within(vm, 11, 64) : 1;
+        if (nox_has_error(vm)) return 0;
+        Script &script = of(vm);
+        Scene &scene = script.scene_;
+        scene.left = left;
+        scene.top = top;
+        scene.width = std::max(0, width);
+        scene.height = std::max(0, height);
+        scene.eye = eye;
+        scene.grain = std::max(1, grain);
+        scene.marks.clear();
+        script.grid_.open(left, top, width, height);
+        return 0;
+    }
+
+    // voxel.fits(x, y, z, wide, high): whether a body so many voxels wide and high is all
+    // in the air that stands in the middle of a cell, or beside it, z voxels over the
+    // ground, or is in something firm of all that was put so far.
+    static int fits(NoxVM *vm, int) {
+        const Spot spot = spotArg(vm, 1);
+        const int z = within(vm, 3, kFar);
+        const int wide = within(vm, 4, kCellVoxels);
+        const int high = within(vm, 5, kMostHigh);
+        if (nox_has_error(vm)) return 0;
+        Script &script = of(vm);
+        script.ground_.lay(script.scene_);
+        const int first = (kCellVoxels - wide) / 2;
+        pushValue(vm, script.ground_.fits(spot.cell.x * kCellVoxels + spot.beside.x + first, spot.cell.y * kCellVoxels + spot.beside.y + first, z, wide, high));
+        return 1;
+    }
+
+    // voxel.free(x, y, z, toX, toY, toZ): how much of the way from one place of the level
+    // to another is free, until something firm of all that was put so far is in it: 1 for
+    // all of it.
+    static int free(NoxVM *vm, int) {
+        Place ends[2];
+        for (int end = 0; end < 2; end++) {
+            for (int i = 0; i < 3; i++) {
+                const double value = nox_check_number(vm, 1 + 3 * end + i);
+                if (!(value >= -kFar && value <= kFar)) nox_error_argument(vm, 1 + 3 * end + i, "%.14g is out of range", value);
+                ends[end][static_cast<std::size_t>(i)] = i < 2 ? (value + 0.5) * kCellVoxels : value;
+            }
+        }
+        if (nox_has_error(vm)) return 0;
+        Script &script = of(vm);
+        script.ground_.lay(script.scene_);
+        pushValue(vm, script.ground_.free(ends[0], ends[1]));
+        return 1;
     }
 
     // voxel.shown(x, y): the cell of the grid a cell of the level shows on, as
@@ -471,6 +544,9 @@ const NoxFunction Script::kVoxel[] = {
     {"water", Voxel::water, 2, 3},
     {"rings", Voxel::rings, 1, 1},
     {"show", Voxel::show, 7, 7},
+    {"look", Voxel::look, 9, 11},
+    {"fits", Voxel::fits, 5, 5},
+    {"free", Voxel::free, 6, 6},
     {"shown", Voxel::shown, 2, 2},
     {"under", Voxel::under, 2, 2},
     {"seen", Voxel::seen, 2, 2},

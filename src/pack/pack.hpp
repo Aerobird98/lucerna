@@ -30,10 +30,14 @@ bool isTest(const std::filesystem::path &file);
 // was packed with. `lucerna pack` writes the file; a game's folder may
 // hold one with a name and a title of its choosing. A package without it
 // is called after its file.
+//
+// That of a folder may name another game's as its `base`, by the way there from it:
+// whatever file it has none of is that one's, and a package of it holds them all.
 struct PackageInfo {
     std::string name;
     std::string title;
     std::string engine;
+    std::string base;
 };
 PackageInfo parseInfo(const std::string &text);
 std::string infoText(const PackageInfo &info);
