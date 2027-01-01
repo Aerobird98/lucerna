@@ -340,6 +340,23 @@ fun testTheEndOfAGameLeadsOn() {
   assert(screens.front() == nil and played->state().watching and #played.game.replay == 1, "the game gone by is not watched: %(screens.front())");
 }
 
+// One that goes by the clock cannot be watched again, neither from its start nor from a
+// moment of its story.
+fun testTheEndOfAGameByTheClockOffersNoReplay() {
+  grid = [80, 34];
+  arrange("keys", true);
+  var played = table();
+  begun(played, false);
+  played.game.start = [round = 0.5];
+  scene.story(played.game, 3);
+  over(played);
+  var keys = for one in widgets.targets() { one.key };
+  assert("n" in keys and "r" not in keys, "its end offers %(keys)");
+  press([(for key in keys if key->starts(ui.MOMENT) { key })[0]]);
+  screens.settle();
+  assert(screens.front().mode == "ending" and not played->state().watching, "it is watched again: %(screens.front())");
+}
+
 // What to do at the end of a game is chosen as the lines of a box are: by the
 // keys, and by the mouse as it moves. A click beside it does nothing: it may
 // have been one more blow.

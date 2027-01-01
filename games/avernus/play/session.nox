@@ -169,6 +169,9 @@ class Session {
     return self->take(restored, true);
   }
 
+  // Whether it can be played again from its actions: one that goes by the clock is more
+  // than those.
+  fun repeats(self) { self.game.start == nil or self.game.start.round == nil }
   // A game of the course played again from its start, to watch, at the
   // pace of the one watched so far.
   fun rewatch(self, seed, start, actions) {
@@ -182,6 +185,7 @@ class Session {
   // The game so far; or from a moment of it, after so many actions.
   fun watchReplay(self, at = nil) {
     var game = self.game;
+    if not self->repeats() { return game; }
     self->rewatch(game.seed, game.start, if self.replay != nil { game.replay } else { game.record });
     if at != nil { self->control("from", at); }
     return self.game;
