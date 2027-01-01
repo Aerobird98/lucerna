@@ -172,13 +172,25 @@ fun candle(map) {
   return if map.tiles->cells(level.CANDLE)->first(fun(at) { map->known(..at) }) != nil { "out" } else { "none" };
 }
 
-// The candles of the way, each whether the hero lit it: of the levels of the `main` way, and
-// of those of the side branches (`aside`) that it was on.
-fun candles(game) {
-  var lit = fun(at) { events.counted(game.tally, "kindles", [= at]) > 0 };
+// The way down as far as the hero knows it, each level of it whether the hero has `been` there,
+// is `here`, and `lit` its candle: those of the `main` way, in order, and those of each side
+// branch that the hero was in, or knows the way into from here (`aside`, each its `home`, its
+// `style`, a name, and its `levels`).
+fun descent(game) {
+  var [map, here] = [game.level, game.level.stop];
+  var entered = for one in game.entered { route.key(one.stop) };
+  var level = fun(home, step) {
+    var at = route.key([= home, step]);
+    var been = if step == 0 { home <= here.home } else { at in entered };
+    return [= been, here = at == route.key(here), lit = events.counted(game.tally, "kindles", [= who = "hero", at]) > 0];
+  };
+  var opens = fun(home) { here.step == 0 and here.home == home and map.branch != nil and map->known(..map.branch) };
+  var homes = range(1, game.depths + 1);
   return [
-    main = for depth in range(1, game.depths + 1) { lit("%(depth)") },
-    aside = for one in game.entered if one.stop.step > 0 { lit(route.key(one.stop)) }
+    main = for home in homes { level(home, 0) },
+    aside = for home in homes if "%(home).1" in entered or opens(home) {
+      [= home, style = route.named(game.branches[home]), levels = for step in range(1, rules.levels.branch + 1) { level(home, step) }]
+    }
   ];
 }
 
@@ -596,14 +608,8 @@ class Percept {
     // The deeds there are: which are done in this game, and how far those
     // of some number are ([count, of]).
     w.facts.deeds = for key in deeds.ORDER { [= key, name = texts.name(deeds.DEEDS[key]), about = texts.word(deeds.DEEDS[key], "about"), now = key in game.deeds, progress = deeds.progress(game, key)] };
-    // How the game ended, once it has, the candles of the levels on the way, and the story
-    // of it (log.nox).
-    w.facts.end = if game->ended() {
-      [
-        won = game.won == true, by = game->killedBy(), sum = numbers.brief(game.tally), lowest = game.noted.lowest, story = clone(game.log.story),
-        candles = candles(game)
-      ]
-    };
+    // How the game ended, once it has, and the story of it (log.nox).
+    w.facts.end = if game->ended() { [won = game.won == true, by = game->killedBy(), sum = numbers.brief(game.tally), lowest = game.noted.lowest, story = clone(game.log.story)] };
   }
 
   // Where this is, and how it is with the hero there.
@@ -624,6 +630,7 @@ class Percept {
       opens = route.named(map.stop.opens), branch = map.branch != nil and map->known(..map.branch),
       candle = candle(map)
     ];
+    w.facts.descent = descent(game);
     w.facts.near = if hero != nil { near(map, hero) };
     w.facts.dreaming = hero != nil and hero->under("hallucinating");
     w.facts.swimming = living and map->tile(hero.x, hero.y) == level.DEEP;

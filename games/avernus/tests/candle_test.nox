@@ -8,9 +8,7 @@ import core.level;
 import core.play;
 import core.route;
 import core.texts;
-import outputs.prose;
 import outputs.saver;
-import outputs.ui;
 import outputs.wording;
 import math;
 import play.session;
@@ -120,8 +118,7 @@ fun testItIsForOneWhoFellThere() {
   assert(saver.mourned(1) != nil, "no one is left of it for the next game");
 }
 
-// The sheet of a level says how it is with its candle, and the end of a game on which
-// levels one burns: in signs on the screen, and in words.
+// The sheet of a level says how it is with its candle.
 fun testItIsToldOf() {
   var game = scene.alone(6, true);
   var at = [game.hero.x + 3, game.hero.y];
@@ -135,12 +132,4 @@ fun testItIsToldOf() {
   says("out");
   game->kindle(game.hero, ..at);
   says("lit");
-  game->count("kindles/hero/3");
-  game.over = true;
-  var world = scene.seen(game);
-  var told = prose.Prose(world)->ending();
-  assert("Candles burn on these levels: 1, 3." in told, "the end is told so: %(told)");
-  scene.desk();
-  scene.settled(fun() { ui.ending(world, [=]); });
-  assert("Candles lit: ≥↔≥↔↔↔↔↔" in scene.written(), "the end shows %(scene.written())");
 }

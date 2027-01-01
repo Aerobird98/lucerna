@@ -128,6 +128,23 @@ fun testABoxRollsUpAsItGoes() {
   assert(boxed(0.01, nil, "one")[0] == 0, "it goes on a grid with no room for it");
 }
 
+// A row that draws itself comes in its turn, as a line of the box would.
+fun testARowOfAPictureOpensInItsTurn() {
+  scene.desk();
+  var shown = [];
+  for passed in [1, 0.02, 0.02, 0.02, 1] {
+    time += passed;
+    lately.begin(time);
+    widgets.begin(nil);
+    screen.clear();
+    widgets.box([top = 1, width = 24, title = "a picture"], for _ in range(20) { ["    ", fun(x, y, open) { if open { screen.print(x, y, "here"); } }] }, nil, false);
+    var rows = scene.written()->split("\n");
+    shown->push(#(for row in rows if "│here" in row { row }));
+    assert(#(for row in rows if "│" in row or "here" in row { row }) == shown[-1], "with %(shown[-1]) rows it is\n%(scene.written())");
+  }
+  assert(shown[0] == 0 and 0 < shown[1] < shown[2] < shown[3] < 20 and shown[4] == 20, "its rows come as %(shown)");
+}
+
 // The digits of a seed, which are no lines of its box, come with it as they do. Each can be
 // pressed at once.
 fun testTheDigitsOfASeedComeWithItsBox() {
@@ -143,6 +160,32 @@ fun testTheDigitsOfASeedComeWithItsBox() {
     shown->push("1 2 3" in scene.written());
   }
   assert(same(shown, [false, false, true]), "the digits show %(shown)");
+}
+
+// Each stands in the middle of what is pressed for it, as tall as a line to choose, and where
+// they do not all fit beside each other they go in rows, inside the box, with one row of air
+// under them. Above them stands what is typed.
+fun testADigitStandsWhereItIsPressed() {
+  for [input, cols, rows, places] in [["keys", 80, 34, [1, 11]], ["finger", 33, 53, [2, 7]], ["finger", 73, 33, [1, 11]]] {
+    var frame = layout.lay(input, cols, rows);
+    screen.open([cols = frame.cols, rows = frame.rows]);
+    for text in ["", "12"] {
+      scene.settled(fun() { ui.seed([= text], layout.room(true)); });
+      var digits = for one in widgets.targets() if one.key in "1234567890" or one.key == "backspace" { one };
+      assert(same(for one in digits { one.key }, (for digit in "1234567890" { digit }) .. ["backspace"]), "with %(input) they are %(digits)");
+      for one in digits {
+        assert(one.bottom - one.top + 1 == layout.arranged().tall, "with %(input) one is %(one)");
+        assert(screen.get(one.x, (one.top + one.bottom) \ 2) == if one.key == "backspace" { "←" } else { one.key }, "with %(input) %(one.key) is not at %(one)");
+        assert("│" in (for x in range(one.x + one.width, frame.cols) { screen.get(x, one.top) or " " }), "with %(input) %(one) is not in the box");
+      }
+      var begin = widgets.targets()->first(fun(one) { one.key == widgets.does("confirm") });
+      assert(begin.top == digits[-1].bottom + 2, "with %(input) %(digits[-1]) stands over %(begin)");
+      var lines = [=];
+      for one in digits { lines["%(one.top)"] = (lines["%(one.top)"] or 0) + 1; }
+      assert(#lines == places[0] and digits->first(fun(one) { lines["%(one.top)"] == places[1] }) != nil, "with %(input) the rows are %(lines)");
+      assert("│%(text)_" in scene.written() and (texts.get("title.noSeed") in scene.written()) == (text == ""), "with %(input) it says\n%(scene.written())");
+    }
+  }
 }
 
 // Before a line stands what to press for it, by what the game is played with: a key, the

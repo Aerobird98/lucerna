@@ -10,6 +10,7 @@ import outputs.layout;
 import outputs.widgets;
 import outputs.side;
 import outputs.wording;
+import outputs.descent;
 
 // The pack's screens: its list, one item (menu.slot) with what can be
 // done with it, or the list of what a scroll (menu.scroll, a slot too)
@@ -171,19 +172,21 @@ fun seed(menu, at) {
   var keys = for i in range(#DIGITS) { [DIGITS[i], DIGITS[i]] };
   keys->push(["←", "backspace"]);
   var per = math.clamp(at.most \ wide, 1, #keys);
-  // (They are drawn in blank rows of the box, under the number and a gap.)
-  var room = for i in range((#keys + per - 1) \ per * tall) { [" ", nil] };
-  var digits = fun(x, y, open) {
-    if menu.text == "" and open > 0 { screen.print(x + 2, y, texts.get("title.noSeed"), palette.grey2); }
-    for i, [sign, key] in keys {
-      var left = x + (i % per) * wide;
-      var top = 2 + (i \ per) * tall;
-      for row in range(top, top + tall) { widgets.area(left, y + row, wide, key); }
-      var middle = top + (tall - 1) \ 2;
-      if middle < open { screen.print(left, y + middle, sign, if widgets.over(left, y + top, wide, tall) { palette.white } else { palette.grey4 }); }
+  var digits = fun(row) {
+    fun(x, y, open) {
+      for i, [sign, key] in keys[row \ tall * per:][:per] {
+        var left = x + i * wide;
+        widgets.area(left, y, wide, key);
+        if open and row % tall == (tall - 1) \ 2 { screen.print(left, y, sign, if widgets.over(left, y - row % tall, wide, tall) { palette.white } else { palette.grey4 }); }
+      }
     }
   };
-  widgets.box([= middle = at.middle, width = math.max(28, per * wide), title = texts.get("title.seed"), under = [[menu.text .. "_", palette.yellow4]], over = digits], room .. [
+  // What is typed, and while that is nothing, what comes of it.
+  var typed = fun(x, y, open) {
+    if open { screen.print(x, y, menu.text .. "_", palette.yellow4); }
+    if open and menu.text == "" { screen.print(x + 2, y, texts.get("title.noSeed"), palette.grey2); }
+  };
+  widgets.box([= middle = at.middle, width = math.max(28, per * wide), title = texts.get("title.seed"), under = [[" ", typed]]], (for row in range((#keys + per - 1) \ per * tall) { [" ", digits(row)] }) .. [
     ["", nil],
     [texts.get("title.begin"), palette.grey4, widgets.does("confirm"), widgets.hinted("screen", "confirm")],
     ["", nil],
@@ -311,17 +314,19 @@ fun on(one) { for condition in one.conditions { [wording.explained(condition), l
 // The sheet of one that lives (menu.who): the hero ("hero") or a monster
 // in sight (its place among those the world lists): what it is, and all
 // that the sidebar has no room for. A monster's has a line that fights
-// it, and leaves it to be seen. With no one, the sheet of the level.
-fun sheet(world, menu, at) {
+// it, and leaves it to be seen. With no one, the sheet of the level, under the way down:
+// on the levels `waiting` ahead one of the player's own waits for a candle.
+fun sheet(world, menu, at, waiting) {
   var who = menu.who;
   var title = nil;
   var lines = [];
   var within = nil;
   if who == nil {
     // The level: where it is, what it is like, and what is known of it.
-    var where = wording.place(world);
+    var where = wording.place(world, waiting);
     title = where.title;
-    lines = [[where.about, palette.grey2], ["", nil]] .. for line in where.known { [line, palette.grey4] };
+    // (The row of air over the drawing is no empty one: no page begins with that.)
+    lines = [[" ", nil]] .. descent.rows(world, waiting) .. [["", nil], [where.about, palette.grey2], ["", nil]] .. for line in where.known { [line, palette.grey4] };
   } else if who == "hero" {
     var hero = wording.fact(world, "self");
     title = texts.get("side.you");
@@ -344,8 +349,7 @@ fun sheet(world, menu, at) {
 
 // The end of a game, won or lost, as the world says it ended: as low as it can stand
 // down the middle of the map, on what is under that, with the place it ended at above it.
-// Under how it ended stand the candles, one of each level of the main way, and after them
-// those of the side branches: those burn that the hero lit.
+// Under how it ended the way is drawn that the hero went, with the candles it lit.
 // What to do next is no part of it, but stands in the place of the commands. Its story is
 // a line for each moment, after the turn that was: one chosen (MOMENT and the actions the
 // game had come to) shows the game again from there.
@@ -355,17 +359,13 @@ fun ending(world, menu) {
   var [top, under] = widgets.gap();
   top += FREE;
   var end = wording.end(world);
-  var lines = for line in end.sum { [line, palette.grey3] };
+  var lines = descent.rows(world) .. [["", nil]] .. for line in end.sum { [line, palette.grey3] };
   if #end.story > 0 { lines->push(["", nil]); }
   for one in end.story {
     var turn = texts.pad("%(one.turn)", #"%(end.story[-1].turn)");
     lines->push([one.said, side.TONES[one.kind or "plain"][1], "%(MOMENT)%(one.at)", turn]);
   }
-  var head = for line in end.head { [line, palette.white] };
-  var signs = fun(candles) { (for lit in candles { looks.TILES[if lit { "litCandle" } else { "candle" }][0] })->join() };
-  var candles = (for one in [end.candles.main, end.candles.aside] if #one > 0 { signs(one) })->join(" ");
-  head->push([texts.fill("numbers.line", [name = texts.get("numbers.candles"), count = candles]), palette.gold4]);
-  widgets.box([top = under, most = widgets.READ, under = head], lines, menu, false, [= top, left = frame.sidebar, width = frame.width, height = under - top]);
+  widgets.box([top = under, most = widgets.READ, under = for line in end.head { [line, palette.white] }], lines, menu, false, [= top, left = frame.sidebar, width = frame.width, height = under - top]);
 }
 
 return [= aimCommands, moves, pause, sound, title, replays, seed, CONTROL, MOMENT, controls, helpScreen, waiting, pack, aiming, messages, ending, sheet, deeds, numbers, known];

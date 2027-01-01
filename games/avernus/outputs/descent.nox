@@ -1,0 +1,61 @@
+// The way down as it is drawn, on the sheet of a level and at the end of a game:
+//
+//   ≥  ≥  ≥  ↔  ↔     ∞        the candles, and who waits for one on a level ahead
+//   1──2──3··4──@··6··7··8··>  the levels of the main way, and the way out
+//         └≥↔┘                 the side branches, each under the two levels it joins
+//         cave
+import outputs.looks;
+import outputs.palette;
+import screen;
+import math;
+import core.rules;
+import core.texts;
+
+def GAP = rules.levels.branch + 1;  // Cells from a level to the next: a branch goes between,
+def IN = 2;                         // and those before the first.
+
+fun candle(one) { looks.TILES[if one.lit { "litCandle" } else { "candle" }] }
+
+// What stands in each of its rows, from left to right: [the cell, what, its colour]. On the
+// levels `waiting` one of the player's own still waits for a candle (Session.unmourned).
+fun signs(world, waiting = []) {
+  var [way, end] = [world.facts.descent, world.facts.end];
+  var out = end != nil and end.won;
+  var hero = if end == nil or out { looks.hero(world.facts.self) } else { [looks.DECOR.bones[0], palette.red2] };
+  // Whether the hero came to a level, past the last one out of here; and those it went on
+  // from by a side branch.
+  var came = fun(home) { if home > #way.main { out } else { way.main[home - 1].been } };
+  var aside = for side in way.aside if side.levels[0].been { side.home };
+  var tone = fun(walked) { if walked { palette.stone4 } else { palette.grey1 } };
+  var [above, along, under, names] = [[], [], [], []];
+  for i, one in way.main {
+    var [x, home] = [i * GAP, i + 1];
+    if one.been { above->push([x] .. candle(one)); } else if home in waiting { above->push([x] .. looks.DECOR.bones); }
+    along->push([x] .. if one.here and not out { hero } else { ["%(home)", if one.been { palette.grey3 } else { palette.grey1 }] });
+    var walked = came(home + 1) and home not in aside;
+    along->push([x + 1, (if walked { "─" } else { "·" })->rep(GAP - 1), tone(walked)]);
+  }
+  along->push([#way.main * GAP] .. if out { hero } else { [looks.TILES.stairs[0], palette.grey1] });
+  for i, side in way.aside {
+    var [x, name, walked] = [(side.home - 1) * GAP, texts.say(side.style), side.levels[0].been];
+    // (One that begins where another ends shares its corner.)
+    if i > 0 and under[-1][0] == x { under[-1][1] = "┴"; } else { under->push([x, "└", tone(walked)]); }
+    for j, one in side.levels { under->push([x + 1 + j] .. if one.here { hero } else if one.been { candle(one) } else { ["·", palette.grey1] }); }
+    under->push([x + GAP, "┘", tone(came(side.home + 1))]);
+    // The name of the first ends where it does, and that of the next begins there, or after that.
+    var left = if i == 0 { x + GAP + 1 - texts.wide(name) } else { math.max(x, names[-1][0] + texts.wide(names[-1][1]) + 1) };
+    names->push([left, name, if walked { palette.grey3 } else { palette.grey2 }]);
+  }
+  return [above, along, under, names];
+}
+
+// The rows of it there is something in, for a box (see widgets.box).
+fun rows(world, waiting = []) {
+  return for row in signs(world, waiting) if #row > 0 {
+    [" "->rep(IN + row[-1][0] + texts.wide(row[-1][1])), fun(x, y, open) {
+      if open { for [at, what, color] in row { screen.print(x + IN + at, y, what, color); } }
+    }]
+  };
+}
+
+return [= signs, rows];

@@ -7,7 +7,6 @@ import core.route;
 import core.rules;
 import core.texts;
 import outputs.prose;
-import outputs.ui;
 import outputs.wording;
 import math;
 import rl;
@@ -172,15 +171,4 @@ fun testItIsToldOf() {
   inside->look();
   var where = wording.place(scene.seen(inside));
   assert(where.title == "Crypt 1 of 2" and "This side branch comes out on depth 6." in where.known, "%(where)");
-  // At the end its candles stand after those of the main way.
-  inside->count("kindles/hero/5.1");
-  inside->count("kindles/hero/2");
-  inside->enter(5, 2);
-  inside.over = true;
-  var world = scene.seen(inside);
-  scene.desk();
-  scene.settled(fun() { ui.ending(world, [=]); });
-  assert("Candles lit: ↔≥↔↔↔↔↔↔ ≥↔" in scene.written(), "the end shows %(scene.written())");
-  var told = prose.Prose(world)->ending();
-  assert("In the side branches you lit 1 of 2 candles." in told, "%(told)");
 }

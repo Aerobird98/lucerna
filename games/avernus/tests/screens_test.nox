@@ -104,7 +104,11 @@ def SCENES = [
   ["target", "target", fun(played) { press(["t"]); }],
   ["sheet", "sheet", fun(played) { press(["escape", "do:sheet"]); }],
   ["creature", "sheet", fun(played) { screens.show([mode = "sheet", who = 0]); }],
-  ["level", "sheet", fun(played) { screens.show([mode = "sheet", who = nil]); }],
+  ["level", "sheet", fun(played) {
+    scene.aside(played.game);
+    played.game.loop.acts += 1;
+    screens.show([mode = "sheet", who = nil]);
+  }],
   ["moves", "moves", fun(played) { press(["escape", "do:moves"]); }],
   ["move", "move", fun(played) { press(["enter"]); }],
   ["instead", "instead", fun(played) { press(["escape", "c", "r"]); }],
@@ -398,7 +402,8 @@ fun testTheEndOfAReplayIsPartOfIt() {
 // keys, at the end of a game and of a replay of it.
 fun testAMomentOfTheStoryIsWatchedAgain() {
   for input in ["keys", "finger"] {
-    grid = GRIDS[input][0];
+    // (An upright one, which has room for all of the end on a page.)
+    grid = GRIDS[input][4];
     arrange(input, true);
     var click = fun() {
       var at = (for one in widgets.targets() if one.key->starts(ui.MOMENT) { one })[-1];
@@ -463,7 +468,8 @@ fun testAThingThatIsStolenIsNoLongerShown() {
 }
 
 // A controller goes over the buttons with the focus: in the seed to its
-// digits, and on the map there and back.
+// digits, and on the map there, from one to the next, and back. It presses
+// the one it is on.
 fun testAControllerGoesOverTheButtons() {
   grid = [80, 34];
   arrange("keys", true);
@@ -476,6 +482,10 @@ fun testAControllerGoesOverTheButtons() {
   assert(widgets.focused(), "the focus is not put on the buttons");
   press(["pad_b"]);
   assert(not widgets.focused(), "the focus is not taken off");
+  widgets.focusOn("do:throw");
+  screens.draw(0, nil);
+  press(["pad_up", "pad_a"]);
+  assert(screens.front() != nil and screens.front().mode == "pack", "the pack, over what is thrown, is not pressed: %(screens.front())");
 }
 
 // What is in sight (the lines of the sidebar, the log, the commands) can be
