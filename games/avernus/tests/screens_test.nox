@@ -357,6 +357,21 @@ fun testTheEndOfAGameByTheClockOffersNoReplay() {
   assert(screens.front().mode == "ending" and not played->state().watching, "it is watched again: %(screens.front())");
 }
 
+// Its menu says that a game is saved only where it is.
+fun testTheMenuOfAGameNotKeptSaysOnlyToLeave() {
+  grid = [80, 34];
+  arrange("keys", true);
+  var played = table();
+  begun(played, false);
+  for kept in [true, false] {
+    played.saved = kept;
+    press(["do:menu"]);
+    screens.draw(1, nil);
+    assert((texts.get("menu.save") in scene.written()) == kept, "kept %(kept):%(scene.written())");
+    press(["escape"]);
+  }
+}
+
 // What to do at the end of a game is chosen as the lines of a box are: by the
 // keys, and by the mouse as it moves. A click beside it does nothing: it may
 // have been one more blow.
