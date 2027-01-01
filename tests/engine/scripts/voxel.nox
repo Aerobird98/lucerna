@@ -152,4 +152,23 @@ for [x, y] in cells { assert(x < 40 and y < 40); }
 known->set(5, 5, 0);
 assert(#voxel.cells(known) == #cells - 1);
 voxel.clear();
+
+// An eye that is among them sees the same scene, in a part of the grid.
+voxel.look(0, 0, 20, 10, 2.5, 5, 14, 0, -0.1);
+voxel.look(0, 0, 20, 10, -2.5, 5, 14, 7, 1.5, 0.9, 3);
+assert(voxel.shown(5, 5) == nil and voxel.under(10, 5) == nil and #voxel.seen(10, 5) == 0);
+for wrong in [[1 / 0, 0, 0, 0, 0], [0, 0, "high", 0, 0], [0, 0, 0, 0 / 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 4], [0, 0, 0, 0, 0, 1, 1000]] {
+  fails(fun() { voxel.look(0, 0, 20, 10, ..wrong); });
+}
+// What is settled is in the way of a body and of a line, but what moves is not, as the cube is,
+// nor what is only put there.
+var still = voxel.part(cube, [0, 1, 2, 3]);
+assert(voxel.ticks(still) > 1);
+voxel.put(cube, 5, 5);
+voxel.settle();
+assert(voxel.fits(corner, corner, 0, 4, 4) and voxel.free(4, corner, 1, 6, corner, 1) == 1);
+fails(fun() { voxel.fits(5, 5, 0, 33, 4); });
+fails(fun() { voxel.fits(5, "5", 0, 4, 4); });
+fails(fun() { voxel.free(1, 1, 1, 1, 1, 1 / 0); });
+voxel.clear();
 screen.print(0, 0, "ok");

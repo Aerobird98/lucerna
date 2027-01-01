@@ -269,6 +269,13 @@ if(LUCERNA_BUILD_TESTS)
             add_test(NAME smoke_models COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus/art/voxels/look.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
             # The small game of the README.
             add_test(NAME smoke_lantern COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/lantern.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
+            # A game built on another one, and a picture kept of each of its frames.
+            add_test(NAME smoke_based COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/based --frames 3 --store ${CMAKE_CURRENT_BINARY_DIR}/store
+                     --picture "${CMAKE_CURRENT_BINARY_DIR}/based-#.png")
+            add_test(NAME smoke_pictures COMMAND ${CMAKE_COMMAND} -E compare_files ${CMAKE_CURRENT_BINARY_DIR}/based-00000.png ${CMAKE_CURRENT_BINARY_DIR}/based-00002.png)
+            set_tests_properties(smoke_based PROPERTIES FIXTURES_SETUP based)
+            set_tests_properties(smoke_pictures PROPERTIES FIXTURES_REQUIRED based)
+            add_test(NAME nox_based_test COMMAND lucerna --test ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/based/based_test.nox)
             # Sounds whose device is not there at first (tests/engine/audio_test.cpp).
             add_executable(audio_test tests/engine/audio_test.cpp src/app/audio.cpp src/app/files.cpp)
             target_link_libraries(audio_test PRIVATE lucerna_core SDL3::SDL3)
@@ -378,7 +385,7 @@ if(LUCERNA_BUILD_TESTS)
         if(NOT LUCERNA_TEXT_ONLY)
             set_tests_properties(smoke_package PROPERTIES FIXTURES_REQUIRED package)
             set_tests_properties(smoke_fused PROPERTIES FIXTURES_REQUIRED fused)
-            set_tests_properties(smoke_avernus smoke_font smoke_models smoke_lantern smoke_sound smoke_package smoke_fused smoke_launcher ${LUCERNA_PROOF_TESTS} ${LUCERNA_SAVE_TESTS} PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIO_DRIVER=dummy")
+            set_tests_properties(smoke_avernus smoke_font smoke_models smoke_lantern smoke_based smoke_sound smoke_package smoke_fused smoke_launcher ${LUCERNA_PROOF_TESTS} ${LUCERNA_SAVE_TESTS} PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIO_DRIVER=dummy")
         endif()
     endif()
 endif()

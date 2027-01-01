@@ -13,8 +13,7 @@ import tests.scene;
 
 // Two rooms side by side in the rock with a door between them, no one and
 // nothing in them, and the hero before the door: [game, the door's x, y].
-fun rooms(seed = 5) {
-  var game = play.unwatched(seed, nil);
+fun rooms(seed = 5, game = play.unwatched(seed, nil)) {
   var map = game.level;
   scene.clear(game);
   for y in range(2, 9) {
@@ -106,6 +105,20 @@ fun testAThingInADoorwayHoldsItOpen() {
   assert(game->itemAt(made.x, made.y) == nil, "it is not taken up");
   walks(game, hero, -1, 0);
   assert(game.level->tile(made.x, made.y) == level.DOOR, "the door stays open for nothing");
+}
+
+// A game may say what else holds a door: it shuts once that is over.
+class Held is play.Game {
+  var last = 9;  // The last column its hero holds doors from.
+  fun holds(self, x, y) { play.Game.holds(self, x, y) or self.hero.x <= self.last }
+}
+
+fun testADoorShutsWhenItsGameLetsGoOfIt() {
+  var made = rooms(5, Held(5, nil, []));
+  var game = made.game;
+  for [column, tile] in [[8, level.OPEN_DOOR], [9, level.OPEN_DOOR], [10, level.DOOR]] {
+    assert(walks(game, game.hero, 1, 0) and game.hero.x == column and game.level->tile(made.x, made.y) == tile, "with the hero at %(game.hero.x) the door is %(game.level->tile(made.x, made.y))");
+  }
 }
 
 // Nothing slides into a shut door or through one, a secret one neither.

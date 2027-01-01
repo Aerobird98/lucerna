@@ -964,3 +964,36 @@ fun testTheGroundComesFirst() {
   assert(has(place, forms.sided("sward", [0, 2, 3], 1, 1), 1, 1), "a statue in grass stands on it");
   assert(beside.lies(place, 1, 2)[0][0] == forms.tile("chasm", nil, 1, 2)[0] and #beside.lies(place, 1, 2) > 1);
 }
+
+// For an eye that is among the walls and not over them each is two courses high, also where a door
+// is, and none is cut low before what is behind it; and a torch hangs on the side where it is.
+fun testFromAmongThemEveryWallIsHigh() {
+  var place = drawn([
+    "######",
+    "#....#",
+    "##+#T#",
+    "#....#",
+    "#T####"
+  ]);
+  var over = fun() {
+    var cells = [];
+    for y in range(place.height) {
+      for x in range(place.width) { for one in beside.lies(place, x, y) if one[3] == -forms.COURSE { cells->push("%(x) %(y)"); } }
+    }
+    return cells;
+  };
+  // Whether a wall is cut low: with faces at any of its sides.
+  var cut = fun(x, y) { true in (for bits in range(16) { lays(place, forms.sided("lowwall", for side in range(4) if bits >> side & 1 == 1 { side }, x, y), x, y) }) };
+  assert(#over() == 0 and cut(3, 2) and cut(3, 4), "from over them the wall in front is high");
+  beside.begin(place, [], true);
+  var high = over();
+  assert(#high == 22 and "2 2" in high and "4 2" in high and "1 4" in high and "1 1" not in high, "%(#high): %(high)");
+  for x in range(6) { assert(not cut(x, 2) and not cut(x, 4), "the wall at %(x) is low"); }
+  assert(faces(place, 3, 2) == "1 3", "it has faces at %(faces(place, 3, 2))");
+  // (The way a torch looks is that of its flame.)
+  var flames = fun(x, y) { (for one in beside.lies(place, x, y) if one[0] == forms.tile("torch", nil, x, y)[0] { one[1] }) };
+  assert(same(flames(1, 4), [3]) and same(flames(4, 2), [1, 3]), "torches look to %(flames(1, 4)) and %(flames(4, 2))");
+  // And what was asked of them from there is not kept for an eye that is over them.
+  beside.begin(place, []);
+  assert(#over() == 0 and cut(3, 2));
+}

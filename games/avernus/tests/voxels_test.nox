@@ -18,6 +18,7 @@ import outputs.happens;
 import outputs.moments;
 import outputs.passing;
 import outputs.beside;
+import outputs.scenery;
 import outputs.views;
 import outputs.tiles;
 import outputs.settings;
@@ -376,6 +377,34 @@ fun testALevelShows() {
     eye.x += 1;
     world.changes += 1;
   }
+}
+
+// The same scene is there for an eye that is among its walls: all that is known is as it is, and
+// no memory, and no hero is before it if it is where the hero's own are.
+fun testTheSceneIsThereForAnEyeAmongItsWalls() {
+  var g = scene.alone(4);
+  var hero = g.hero;
+  g.level->setTile(hero.x + 2, hero.y, level.WALL);
+  scene.put(g, "goblin", hero.x - 2, hero.y);
+  g->look();
+  var world = scene.seen(g);
+  // (A place that was seen, and is not now.)
+  world->layer("seen")->set(hero.x + 1, hero.y, 0);
+  var cells = world->layer("tile")->cells(nil, hero.x - 4, hero.y - 4, 9, 9);
+  var count = [];
+  for among in [false, true] {
+    scenery.goes(world, 50);
+    scenery.lay(world, cells, among);
+    var level = voxel.count();
+    scenery.stand(world, among);
+    count->push([level, voxel.count() - level, for id in range(level, voxel.count()) { (scenery.of(id) or [=]).kind }]);
+    assert(scenery.of(0) == nil and scenery.of(level - 1) == nil);
+  }
+  var [over, within] = count;
+  assert(within[0] > over[0] and "hero" in over[2] and "hero" not in within[2] and "monster" in within[2], "%(count)");
+  // (What only an eye that is over them may see to is as it was.)
+  scenery.lay(world, cells);
+  assert(voxel.count() == over[0]);
 }
 
 // The dark has a colour of its own on every level, all of them as bright, and
