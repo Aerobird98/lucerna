@@ -114,15 +114,17 @@ fun open(world, x, y) {
 }
 // Whether a wall would hide open ground that is known.
 fun hides(world, x, y) { open(world, x - 1, y) or open(world, x, y - 1) or open(world, x - 1, y - 1) }
-// Whether a wall is cut low: where it would hide something, and where all that is
-// known beside it are walls that do, or it would stand behind them like a tower.
-fun low(world, x, y) {
-  if among { return false; }
+// Whether a wall is in front, for an eye over them: where it would hide something, and
+// where all that is known beside it are walls that do, or it would stand behind them like
+// a tower.
+fun fore(world, x, y) {
   if hides(world, x, y) { return true; }
   var beside = for side in forms.SIDES if known(world, x + side[0], y + side[1]) != nil { side };
   for [dx, dy] in beside if open(world, x + dx, y + dy) or not hides(world, x + dx, y + dy) { return false; }
   return #beside > 0;
 }
+// It is cut low there, for that eye.
+fun low(world, x, y) { not among and fore(world, x, y) }
 
 // Whether a bridge or stepping stones lead on to a cell; nil where nothing is
 // known yet.
@@ -155,10 +157,10 @@ fun under(world, key, x, y) {
 }
 
 // Whether what lies on a cell, or under it, is one of those a tile goes on
-// `with`: all but a wall cut low.
+// `with`: all but a wall in front. (So a web hangs at the same walls for every eye.)
 fun meets(world, with, x, y) {
   var key = known(world, x, y);
-  if key == nil or (forms.kin(key) == "wall" and low(world, x, y)) { return false; }
+  if key == nil or (forms.kin(key) == "wall" and fore(world, x, y)) { return false; }
   return key in with or (not forms.about(key).ground and under(world, key, x, y) in with);
 }
 // The sides on which a tile goes on.
