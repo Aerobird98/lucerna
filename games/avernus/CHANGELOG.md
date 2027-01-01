@@ -4,6 +4,11 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.303.1 (2027-01-01)
+
+- A lit candle and a scroll of magic mapping show the middle of wide lakes and chasms too, where they left a hole in the map.
+- The pilot no longer looks for a hidden door beside deep water or a chasm.
+
 ## 0.303.0 (2027-01-01)
 
 - Packs grow sooner: by one for every two levels below where their kind begins, not for every three.
