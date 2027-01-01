@@ -1032,10 +1032,11 @@ class Game {
     terrain.spring(self, actor);
   }
 
-  // The doors shut that no one and nothing holds open.
+  // Whether someone or something holds the door of a cell open; and the doors shut that are not.
+  fun holds(self, x, y) { self->actorAt(x, y) != nil or self->itemAt(x, y) != nil }
   fun shut(self) {
     var open = self.ways->get("open doors", self.level.version, fun() { self.level.tiles->cells(level.OPEN_DOOR) });
-    for [x, y] in open if self->actorAt(x, y) == nil and self->itemAt(x, y) == nil { self.level->setTile(x, y, level.DOOR); }
+    for [x, y] in open if not self->holds(x, y) { self.level->setTile(x, y, level.DOOR); }
   }
 
   // What a bolt does to whoever it meets.
