@@ -616,13 +616,13 @@ class Run {
     Keys laid_;
     ScreenConfig shown_;
     Hands hands_;
-    bool taken_ = false;  // Whether the pointer is the script's (Script::takes),
-    double turnedX_ = 0;  // and how far it was moved since the last frame, in pixels.
-    double turnedY_ = 0;
+    double turnedX_ = 0;  // How far the pointer was moved since the last frame, in pixels, while
+    double turnedY_ = 0;  // it is taken.
     Pad pad_;
     Pace pace_;
-    bool told_ = false;  // Whether the script was given more than its frame since the last.
-    std::string kind_;   // The kind of the controller that pressed last.
+    bool taken_ = false;  // Whether the pointer is the script's (Script::takes).
+    bool told_ = false;   // Whether the script was given more than its frame since the last.
+    std::string kind_;    // The kind of the controller that pressed last.
     Uint64 last_ = 0;
     Uint64 looked_ = 0;
     std::filesystem::file_time_type loaded_{};

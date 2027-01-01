@@ -65,7 +65,8 @@ void Tracer::shine(const Scene &scene, const std::vector<Lit> &lamps, Point cell
     const Box all{corner, {corner[0] + kCellVoxels, corner[1] + kCellVoxels, Volume::kStories * kCellVoxels}};
     for (int spot = 0; spot < kFlat; spot++) glow.light[place(spot)] = stepped(between(scene.light, first, spot));
     auto way = [&](double x, double y, int spot) {
-        return std::pair{x - (first.first + spot % kCellBlocks + 0.5) * kBlockVoxels, y - (first.second + spot / kCellBlocks + 0.5) * kBlockVoxels};
+        const int column = first.first + spot % kCellBlocks, row = first.second + spot / kCellBlocks;
+        return std::pair{x - (column + 0.5) * kBlockVoxels, y - (row + 0.5) * kBlockVoxels};
     };
     std::array<double, kFlat> sum{};
     sum.fill(kStray);

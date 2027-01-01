@@ -390,9 +390,7 @@ class Script {
     double time_ = 0;
     int unit_ = 8;
     Keys keys_;
-    std::set<std::string> down_;  // The keys that are held,
-    bool asksDown_ = false;       // and whether the script has ever asked for them.
-    bool takes_ = false;
+    std::set<std::string> down_;  // The keys that are held (see asksDown_).
     Animations animations_;
     std::unordered_map<char32_t, char32_t> letters_;
     std::filesystem::path storeDir_;
@@ -438,6 +436,8 @@ class Script {
     bool aside_ = false;
     bool quit_ = false;
     bool echo_ = true;
+    bool asksDown_ = false;  // Whether the script has ever asked for the keys held.
+    bool takes_ = false;
     // How the terminal module's lines are met (see setTerminal).
     bool typed_ = false;
     bool styled_ = false;
