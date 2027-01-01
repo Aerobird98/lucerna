@@ -606,13 +606,24 @@ class Prose {
     }
   }
 
-  // What the hero is: where it is, what it has on it and what is on it.
-  fun sheet(self) {
+  // What the hero is: where it is, how it came there and which levels are `waiting` ahead
+  // (wording.place), what it has on it and what is on it.
+  fun sheet(self, waiting = []) {
     var w = self.world;
     if self->hero() == nil { return [texts.get("prose.nobody")]; }
-    var where = wording.place(w);
+    var where = wording.place(w, waiting);
     var conditions = for condition in wording.fact(w, "self").conditions { wording.explained(condition) };
-    return [where.title, where.about] .. where.known .. wording.hero(w) .. conditions .. (if wording.ready(w) == nil { [] } else { [wording.ready(w)] });
+    return [where.title, where.about] .. where.known .. self->descent() .. wording.hero(w) .. conditions .. (if wording.ready(w) == nil { [] } else { [wording.ready(w)] });
+  }
+
+  // The way the hero came, which the screen draws (descent.nox): on which levels a candle
+  // burns, and how many it lit in each side branch it was in.
+  fun descent(self) {
+    var way = self.world.facts.descent;
+    var burning = for i, one in way.main if one.lit { "%(i + 1)" };
+    return (if #burning > 0 { [texts.fill("prose.candles", [levels = burning->join(", ")])] } else { [] }) .. for side in way.aside if side.levels[0].been {
+      texts.fill("prose.candlesAside", [style = side.style, depth = side.home, count = #(for one in side.levels if one.lit { one }), of = #side.levels])
+    };
   }
 
   // What a creature in sight at a cell is, how it fares and what is on it, or nil with none
@@ -678,11 +689,7 @@ class Prose {
   // breaks into lines to fit is a sentence here.)
   fun ending(self) {
     var end = wording.end(self.world);
-    var burning = for i, lit in end.candles.main if lit { "%(i + 1)" };
-    var candles = if #burning > 0 { [texts.fill("prose.candles", [levels = burning->join(", ")])] } else { [] };
-    var aside = end.candles.aside;
-    if #aside > 0 { candles->push(texts.fill("prose.candlesAside", [count = #(for lit in aside if lit { lit }), of = #aside])); }
-    return [end.head->join(" ")] .. candles .. end.sum .. for one in end.story { texts.fill("prose.moment", [turn = one.turn, line = one.said]) };
+    return [end.head->join(" ")] .. self->descent() .. end.sum .. for one in end.story { texts.fill("prose.moment", [turn = one.turn, line = one.said]) };
   }
   // The moment of that story that the words of a line name by a turn: how many
   // actions the game had come to by the last one until then. Nil if they name none.

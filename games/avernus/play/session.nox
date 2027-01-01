@@ -119,6 +119,12 @@ class Session {
     var by = if stop.step == 0 { saver.mourned(stop.home) };
     if by != nil { game->say("message.candle.whose", [= by], "good"); }
   }
+  // The levels ahead on which one of them waits for that, in a game it would be lit in.
+  fun unmourned(self) {
+    if not self.saved or not self->mine() { return []; }
+    var fell = for one in saver.record().fallen { one.depth };
+    return for home in range(self.game.level.stop.home + 1, self.game.depths + 1) if home in fell { home };
+  }
 
   // Before an action of the hero: what is kept of the course, and of a
   // game to go on with in the store too.

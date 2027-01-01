@@ -526,6 +526,10 @@ fun placed(at, cells, from, all) { math.clamp(at, from + 1, from + all - 1 - cel
 // Draws the rows of a box, as many as are `open`: the others take their clicks already.
 fun show(x, y, width, rows, menu, open) {
   for i, [text, color, key, which, hint] in rows {
+    if color is "function" {
+      color(x, y + i, i < open);
+      continue;
+    }
     if i >= open {
       if key != nil { area(x, y + i, width, key); }
       continue;
@@ -551,7 +555,6 @@ fun roll(one) {
   ground(x - 1, y - 1, width + 2, tall + 2, open + 2);
   if not one.bare { frame(x - 1, y - 1, width + 2, open + 2, "front", one.title); }
   show(x, y, width, one.rows, one.menu, open);
-  if one.over != nil { one.over(x, y, open); }
 }
 // The box in front: one that was under another is as far open as it was then.
 fun front(one) {
@@ -587,6 +590,8 @@ fun rollUp() {
 // Long lines wrap, and a choice takes as many rows as the layout says
 // (`tall`), so that a finger hits it. A fifth, true, is one of a list:
 // [text, colour, key, nil, true] is cut to its place if it is longer.
+// A row of a picture is [blanks as wide as it is, draw]: draw(x, y, open) draws it where
+// the box has it, once that is `open` so far.
 //
 // What the box is like is `at`. It is as wide as its lines need, `most` cells at
 // most, or its `width`. It stands about its `middle` column, from its `top` row down.
@@ -633,7 +638,7 @@ fun box(at, lines, menu = nil, back = true, within = nil) {
   var over = 1 + (room - (if clicks.pages > 1 { room } else { #rows })) \ 4;
   var x = placed((at.middle or within.left + within.width \ 2) - width \ 2, width, within.left, within.width);
   var y = placed(at.top or within.top + over, #rows, within.top, within.height);
-  var one = [= name = at.title, x, y, width, rows, menu, title, bare = at.bare, over = at.over, far = 1];
+  var one = [= name = at.title, x, y, width, rows, menu, title, bare = at.bare, far = 1];
   if at.bare { roll(one); } else { front(one); }
 }
 

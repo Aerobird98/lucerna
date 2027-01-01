@@ -35,7 +35,7 @@ def ASKED = [
   // no such one, the list.
   pack = fun(told, current, rest, view) { told->item(rest, shoots(current)) or told->pack() },
   moves = fun(told, current, rest, view) { (if #rest == 1 { told->move(rest[0], shoots(current)) }) or told->moves() },
-  sheet = fun(told, current, rest, view) { told->sheet() },
+  sheet = fun(told, current, rest, view) { told->sheet(current->unmourned()) },
   known = fun(told, current, rest, view) {
     told->kind(rest) or told->kinds(#rest == 1 and prose.meant(rest[0], "word", ["all"]) != nil)
   },

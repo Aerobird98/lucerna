@@ -4,6 +4,13 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.299.0 (2027-01-01)
+
+- A click on the name of the level now draws your way down: the eight levels with their candles, and the side branches you know.
+- A skull over a level ahead says that an earlier hero of yours fell there and waits for a candle.
+- The end of a game draws the same way in place of the row of candles, up to where you got out or died.
+- In text mode `sheet` and the end of a game say all of it in words, with the candles of each side branch by its name.
+
 ## 0.298.0 (2026-12-31)
 
 ### Avernus since the release 0.266.0

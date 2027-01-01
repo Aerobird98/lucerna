@@ -69,8 +69,9 @@ fun moveSlots(world) {
 }
 
 // Where the hero is, as the sheet of the level says it: its `title`, what it is like (`about`,
-// and `says`, a line for each thing), and what is known of it (`known`, a line each).
-fun place(world) {
+// and `says`, a line for each thing), and what is known of it and of the levels `waiting`
+// ahead, where one of the player's own waits for a candle (`known`, a line each).
+fun place(world, waiting = []) {
   var where = fact(world, "place");
   var about = [];
   if where.mood != "plain" { about->push(texts.get("mood.%(where.mood).says")); }
@@ -85,6 +86,7 @@ fun place(world) {
       texts.get(if where.depth == where.depths { "sheet.last" } else if where.stairs { "sheet.stairs" } else { "sheet.noStairs" }),
       if where.branch { texts.fill("sheet.branch", [style = where.opens]) },
       texts.get("sheet.candle.%(where.candle)"),
+      if #waiting > 0 { texts.fill("sheet.waiting", [levels = waiting->join(", ")]) },
       texts.fill("sheet.traps", [count = where.traps])
     ] if line != nil { line }
   ];
@@ -201,9 +203,9 @@ fun kindLine(one) { texts.sentences([one.name, if one.known { "(%(texts.get("kno
 // What is said of one kind: what it does, if that is known.
 fun kindSays(one) { if one.known { one.about } else { texts.get("known.not") } }
 
-// The end of a game as the world says it ended: `head`, how it ended; `candles`, of the levels
-// whether theirs burns (percept.candles); `sum`, its numbers; and `story`, its moments (log.nox), each with its `turn`, the actions it had
-// come to (`at`), what was said then, and the kind of that: the first of KINDS it had.
+// The end of a game as the world says it ended: `head`, how it ended; `sum`, its numbers;
+// and `story`, its moments (log.nox), each with its `turn`, the actions it had come to
+// (`at`), what was said then, and the kind of that: the first of KINDS it had.
 def KINDS = ["part", "deed", "good", "danger"];
 fun end(world) {
   var end = fact(world, "end");
@@ -216,7 +218,6 @@ fun end(world) {
     } else {
       [texts.fill("ending.died", [where = fact(world, "place").where]), texts.fill("ending.diedBy", [= killer = end.by, turns])]
     },
-    candles = end.candles,
     sum,
     story = for one in end.story {
       [turn = one.turn, at = one.at, said = texts.sentences(for [text, _] in one.lines { text }), kind = KINDS->first(fun(kind) { kind in (for [_, kind] in one.lines { kind }) })]

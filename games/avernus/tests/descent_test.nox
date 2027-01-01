@@ -1,0 +1,171 @@
+// The way down as it is drawn and told: where the hero has been, which candles it lit, which
+// side branches it knows, and where one of the player's own waits for a candle ahead.
+import core.play;
+import core.rules;
+import core.texts;
+import outputs.descent;
+import outputs.palette;
+import outputs.prose;
+import outputs.saver;
+import outputs.sights;
+import outputs.ui;
+import play.screens;
+import play.session;
+import screen;
+import tests.scene;
+
+// A game with such side branches, whose hero came by these levels and lit some candles.
+fun come(branches, path, lit) {
+  var game = play.unwatched(5, nil);
+  game.branches = branches;
+  for [home, step] in path { game->enter(home, step); }
+  for key in lit { game->count("kindles/hero/%(key)"); }
+  return game;
+}
+// The drawing of a world as it stands on a screen, each row as text. Each is as wide as its
+// box is told.
+fun drawn(world, waiting = []) {
+  scene.desk();
+  screen.clear();
+  var rows = descent.rows(world, waiting);
+  for i, [_, draw] in rows { draw(0, i, true); }
+  var all = scene.written()->split("\n")[:#rows];
+  for i, [blank, _] in rows { assert(texts.cut(all[i], #blank)->trim() == all[i]->trim() and (screen.get(#blank - 1, i) or " ") != " ", "it is not %(#blank) wide:\n%(all[i])"); }
+  return all;
+}
+fun draws(world, waiting, wanted) {
+  var rows = drawn(world, waiting);
+  assert(#rows == #wanted, "%(rows->join("\n"))");
+  for i, row in rows { assert(row->starts(wanted[i]) and row[#wanted[i]:]->trim() == "", "\n%(rows->join("\n"))"); }
+}
+
+// The hero stands where it is, the levels behind it have their candles, and the way goes by
+// the branch it took. One that opens there is drawn once its way in is known.
+fun testWhereTheHeroIs() {
+  var game = come([(3) = "cave", (5) = "crypt"], [[2, 0], [3, 0], [3, 1], [3, 2], [4, 0], [5, 0]], ["1", "2", "3", "3.1", "4"]);
+  draws(scene.seen(game), [], [
+    "  ≥  ≥  ≥  ≥  ↔",
+    "  1──2──3··4──@··6··7··8··>",
+    "        └≥↔┘",
+    "        cave"
+  ]);
+  game.level->reveal();
+  game->look();
+  draws(scene.seen(game), [7], [
+    "  ≥  ≥  ≥  ≥  ↔     ∞",
+    "  1──2──3··4──@··6··7··8··>",
+    "        └≥↔┘  └··┘",
+    "        cave  crypt"
+  ]);
+}
+
+// Two that meet share a corner, and their names stay apart.
+fun testTwoBranchesMeet() {
+  var game = come([(4) = "ruin", (5) = "halls"], [[2, 0], [3, 0], [4, 0], [4, 1], [4, 2], [5, 0], [5, 1]], ["1", "4.1", "5"]);
+  draws(scene.seen(game), [7, 8], [
+    "  ≥  ↔  ↔  ↔  ≥     ∞  ∞",
+    "  1──2──3──4··5··6··7··8··>",
+    "           └≥↔┴@·┘",
+    "           ruin halls"
+  ]);
+}
+
+// What the hero did not go by is dark, and the name of a branch it only knows is darker than
+// that of one it was in.
+fun testWhatWasWalkedIsLighter() {
+  var game = come([(3) = "cave", (5) = "crypt"], [[2, 0], [3, 0], [3, 1], [3, 2], [4, 0], [5, 0]], []);
+  game.level->reveal();
+  game->look();
+  var dark = fun(row) { for [at, what, color] in row if color == palette.grey1 { [at, what] } };
+  var ahead = [[13, "··"], [15, "6"], [16, "··"], [18, "7"], [19, "··"], [21, "8"], [22, "··"], [24, ">"]];
+  var [_, along, under, names] = descent.signs(scene.seen(game));
+  assert(same(dark(along), [[7, "··"]] .. ahead), "%(dark(along)) is dark");
+  assert(same(dark(under), [[12, "└"], [13, "·"], [14, "·"], [15, "┘"]]), "%(dark(under)) is dark under it");
+  assert(same(for [_, _, color] in names { color }, [palette.grey3, palette.grey2]), "the names are %(names)");
+  // In the second it went half of that.
+  game->enter(5, 1);
+  [_, _, under, _] = descent.signs(scene.seen(game));
+  assert(same(dark(under), [[14, "·"], [15, "┘"]]), "%(dark(under)) is dark in the crypt");
+}
+
+// At the end the hero is out, past the last level, or its skull lies where it died: on
+// the screen of the end, under how that was.
+fun testHowItEnded() {
+  var ended = fun(won, path, lit) {
+    var game = come([(3) = "cave"], path, lit);
+    game.over = true;
+    game.won = won;
+    return scene.seen(game);
+  };
+  var all = for home in range(2, 9) { [home, 0] };
+  draws(ended(true, all, ["8"]), [], ["  ↔  ↔  ↔  ↔  ↔  ↔  ↔  ≥", "  1──2──3──4──5──6──7──8──@"]);
+  draws(ended(false, all, []), [], ["  ↔  ↔  ↔  ↔  ↔  ↔  ↔  ↔", "  1──2──3──4──5──6──7──∞··>"]);
+  var died = ended(false, [[2, 0], [3, 0], [3, 1]], ["1"]);
+  var wanted = ["  ≥  ↔  ↔", "  1──2──3··4··5··6··7··8··>", "        └∞·┘", "        cave"];
+  draws(died, [], wanted);
+  scene.desk();
+  scene.settled(fun() { ui.ending(died, [=]); });
+  for row in wanted { assert("│%(row)" in scene.written(), "the end shows\n%(scene.written())"); }
+}
+
+// Every name fits under its branch, wherever that opens: alone, and beside each other.
+fun testTheNamesFit() {
+  var level = [= been = true, here = false, lit = false];
+  var fits = fun(aside) {
+    var rows = drawn([facts = [descent = [= main = for _ in range(rules.levels.depths) { level }, aside], end = nil, self = [hp = 1, maxHp = 1]]]);
+    for row in rows { assert(row->starts("  ") and texts.cut(row, 27)->trim() == row->trim(), "%(rows->join("\n"))"); }
+    for one in aside { assert(texts.say(one.style) in rows[-1]->split(" "), "%(rows->join("\n"))"); }
+  };
+  // Each of the branches there can be that open as one of these does.
+  var all = fun(branch) {
+    var all = [];
+    for home in range(branch.from[0], branch.from[1] + 1) {
+      for style in branch.styles { all->push([= home, style = texts.line("style.%(style).name"), levels = [level, level]]); }
+    }
+    return all;
+  };
+  var [first, second] = for branch in rules.levels.branches { all(branch) };
+  for name in texts.ORDER {
+    texts.use(name);
+    for one in first .. second { fits([one]); }
+    for one in first { for other in second { fits([one, other]); } }
+  }
+  texts.use("en");
+}
+
+// In words it says the same: on the sheet, and at the end, but for who waits ahead.
+fun testItIsToldInWords() {
+  var game = come([(4) = "ruin", (6) = "crypt"], [[2, 0], [3, 0], [4, 0], [4, 1], [4, 2], [5, 0]], ["1", "3", "4.2"]);
+  var lines = ["Candles burn on these levels: 1, 3.", "In the ruin below depth 4 you lit 1 of 2 candles."];
+  var ahead = "An earlier hero of yours waits for a candle on these levels: 6, 8.";
+  var sheet = prose.Prose(scene.seen(game))->sheet([6, 8]);
+  assert(same(for line in sheet if line in lines .. [ahead] { line }, [ahead] .. lines), "the sheet says %(sheet)");
+  game.over = true;
+  var end = prose.Prose(scene.seen(game))->ending();
+  assert(same(end[1:3], lines) and ahead not in end, "the end says %(end)");
+  // With no candle lit, and no one who waits, nothing is said of either.
+  var none = prose.Prose(scene.seen(come([=], [], [])))->sheet();
+  assert(#(for line in none if "Candles" in line or "waits for" in line { line }) == 0, "the sheet says %(none)");
+}
+
+// One of the player's own who fell on a level ahead and has no candle yet waits for it, in a
+// game it would be lit in: one the player plays, and no other.
+fun testWhoWaitsAhead() {
+  for depth in [1, 3, 3, 7] { saver.heard([level = [stop = [home = depth]], tally = [=]], "death", nil, [by = texts.line("ending.something")]); }
+  var table = session.Session();
+  table->begin(7);
+  assert(same(table->unmourned(), [3, 7]), "%(table->unmourned())");
+  // It is on the sheet of the level.
+  scene.desk();
+  screens.begin(table, sights.Sights(table->place()), [=], false);
+  screens.key("do:sheet:level");
+  for time in [0, 1] { screens.draw(time, nil); }
+  assert("│  ↔     ∞           ∞" in scene.written() and "levels: 3, 7." in scene.written()->replace("│\n", " "), "the sheet shows\n%(scene.written())");
+  // A level come to has its own candle to light.
+  table.game->enter(3);
+  assert(same(table->unmourned(), [7]), "%(table->unmourned())");
+  table->watchReplay();
+  assert(#table->unmourned() == 0, "one waits in a replay: %(table->unmourned())");
+  table->adopt(play.unwatched(5, nil));
+  assert(#table->unmourned() == 0, "one waits in a game that is not kept: %(table->unmourned())");
+}

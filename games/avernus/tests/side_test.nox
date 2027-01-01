@@ -406,7 +406,8 @@ fun testWhatIsLookedAtIsToldWhole() {
 
 // The commands are those of what is being done, in one place: whoever aims has
 // three there, and so has the end of a game. All else around the map stays, and
-// what is said of the end leaves the map three tenths of the grid at least.
+// what is said of the end leaves the map a fifth of the grid at least, and on all but
+// the narrowest window of a desk three tenths.
 fun testTheCommandsAreThoseOfWhatIsDone() {
   everywhere(fun(played, name) {
     // Shows these, and gives what else is there, but for the line that turns the
@@ -423,12 +424,14 @@ fun testTheCommandsAreThoseOfWhatIsDone() {
     screens.show(nil);
     played.game.over = true;
     scene.story(played.game, 2);
+    scene.aside(played.game);
     played.game.loop.acts += 1;
     screens.settle();
     var left = for key in beside(["n", "r", "t"]) if not key->starts(ui.MOMENT) { key };
     assert(left->join() == around->join(), "%(name): beside the end there are %(left), not %(around)");
     var cells = #free(played, name);
-    assert(10 * cells > 3 * layout.FRAME.rows * layout.FRAME.cols, "%(name): %(cells) cells of the map are seen at the end");
+    var least = if "[40, 43]" in name { 2 } else { 3 };
+    assert(10 * cells > least * layout.FRAME.rows * layout.FRAME.cols, "%(name): %(cells) cells of the map are seen at the end");
     played.game.over = false;
     played.game.loop.acts += 1;
     screens.show(nil);

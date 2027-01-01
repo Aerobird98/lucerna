@@ -54,6 +54,10 @@ A click on the level, the hero or a creature in the sidebar tells more of it, an
 Your own sheet says what your armour and your stealth do, and so does it of whatever is on you.
 That of a creature says how likely each of you is to hit the other, and in about how many turns the fight ends.
 
+The sheet of the level draws the way down: the eight levels, and each side branch you know under the two it joins.
+Over every level you have come to stands its candle, lit or not, and what you have not walked yet is dotted.
+A skull over a level ahead says that an earlier hero of yours fell there and waits for a candle.
+
 What a new player has yet to learn, a hint says among the messages, in blue, when it is first of use.
 Each is said once, and no other game says it again.
 
@@ -110,10 +114,8 @@ F5 loads the game's scripts again.
 The game saves itself as it goes and when it is left, and goes on from there the next time.
 One left in an older version goes on too, and its replay begins where it was left.
 
-The end of a game shows a row of candles, one for each level, and after them those of the side branches.
-Those you lit burn.
-
-Under them it tells its story turn by turn.
+The end of a game draws the same way as far as you came.
+Under it stands its story, turn by turn.
 A line of it chosen shows the game again from there, and `replay` from its start, at any speed, forward and back.
 A step is one action of the hero (step + and step -).
 A level goes to where the next one began or this one did (level + and level -).

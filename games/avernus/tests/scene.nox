@@ -7,6 +7,7 @@ import core.level;
 import core.monsters;
 import core.percept;
 import core.play;
+import core.route;
 import core.rules;
 import core.texts;
 import outputs.lately;
@@ -69,6 +70,13 @@ fun story(game, moments) {
     var deed = deeds.DEEDS[deeds.ORDER[i % #deeds.ORDER]];
     game.log->remember(texts.chain([texts.line("message.deed", [name = texts.name(deed)]), texts.word(deed, "about")]), "deed", 10 * i, 10 * i);
   }
+}
+
+// The hero went by two side branches, as far as anyone can tell: as much of the way down as
+// there is to draw (descent.nox).
+fun aside(game) {
+  game.branches = [(3) = "cave", (5) = "crypt"];
+  for home, _ in game.branches { game.entered->push([turn = 0, next = 0, stop = route.stop(game.branches, home, 1)]); }
 }
 
 // A game that plays by itself for so many frames, or to its end.
@@ -142,4 +150,4 @@ fun aged(version, was = [=]) {
   }
 }
 
-return [= clear, ground, alone, put, story, played, eye, seen, desk, settled, written, rests, walks, paces, went, said, aged];
+return [= clear, ground, alone, put, story, aside, played, eye, seen, desk, settled, written, rests, walks, paces, went, said, aged];

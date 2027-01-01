@@ -84,6 +84,9 @@ fun counts(tally, what, wanted = [=]) {
   return for key, count in tally if key->starts(what) and fits(key->split(BETWEEN)) { count };
 }
 fun counted(tally, what, wanted = [=]) {
+  // (With each part of it asked for there is one count, and its key is known.)
+  var parts = for part in COUNTS[what] { wanted[part] };
+  if nil not in parts { return tally[([what] .. parts)->join(BETWEEN)] or 0; }
   var all = 0;
   for count in counts(tally, what, wanted) { all += count; }
   return all;

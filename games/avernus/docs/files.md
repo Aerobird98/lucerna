@@ -50,6 +50,7 @@ A folder is a layer (see below the table).
 | `outputs/lately.nox` | What the interface drew a moment ago, to show where something has changed. |
 | `outputs/side.nox` | The parts around the map: where the hero is, the hero, what is in sight, the messages and the commands. |
 | `outputs/ui.nox` | The screens over the map, every one a box of lines. |
+| `outputs/descent.nox` | The way down as it is drawn on the sheet of a level and at the end of a game. |
 | `inputs/bindings.nox` | What a press is for: the layout of the keys, of a controller and of the mouse, and the player's changes to it. |
 | `sheet.png`, `font.COPYRIGHT`, `art/` | The font and the tiles in one picture, the notice of the font, and what makes them, the sounds and the models (not packed). |
 | `core/events.nox` | What happens, told once to whoever listens to that game (`Game.happen`, `Game.listen`). |
