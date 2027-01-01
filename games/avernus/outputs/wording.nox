@@ -68,6 +68,9 @@ fun moveSlots(world) {
   return texts.fill("moves.slots", [used = #known.slots, slots = known.places]);
 }
 
+// What is said of some levels: of one of them, or of more.
+fun levels(key, all) { texts.fill("%(key).%(if #all == 1 { "one" } else { "many" })", [depth = all[0], levels = all->join(", ")]) }
+
 // Where the hero is, as the sheet of the level says it: its `title`, what it is like (`about`,
 // and `says`, a line for each thing), and what is known of it and of the levels `waiting`
 // ahead, where one of the player's own waits for a candle (`known`, a line each).
@@ -86,7 +89,7 @@ fun place(world, waiting = []) {
       texts.get(if where.depth == where.depths { "sheet.last" } else if where.stairs { "sheet.stairs" } else { "sheet.noStairs" }),
       if where.branch { texts.fill("sheet.branch", [style = where.opens]) },
       texts.get("sheet.candle.%(where.candle)"),
-      if #waiting > 0 { texts.fill("sheet.waiting", [levels = waiting->join(", ")]) },
+      if #waiting > 0 { levels("sheet.waiting", waiting) },
       texts.fill("sheet.traps", [count = where.traps])
     ] if line != nil { line }
   ];
@@ -252,6 +255,6 @@ fun foes(world) {
 }
 
 return [=
-  foes, fact, latest, lasts, explained, burden, packLine, moveLine, moveState, moveSlots, place, hero, creature,
+  foes, fact, latest, lasts, explained, burden, packLine, moveLine, moveState, moveSlots, levels, place, hero, creature,
   move, ready, aimed, TELLING, found, logLine, replays, deedLine, deedSays, deedsDone, kindsKnown, kindLine, kindSays, end
 ];

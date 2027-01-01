@@ -620,8 +620,8 @@ class Prose {
   // burns, and how many it lit in each side branch it was in.
   fun descent(self) {
     var way = self.world.facts.descent;
-    var burning = for i, one in way.main if one.lit { "%(i + 1)" };
-    return (if #burning > 0 { [texts.fill("prose.candles", [levels = burning->join(", ")])] } else { [] }) .. for side in way.aside if side.levels[0].been {
+    var burning = for i, one in way.main if one.lit { i + 1 };
+    return (if #burning > 0 { [wording.levels("prose.candles", burning)] } else { [] }) .. for side in way.aside if side.levels[0].been {
       texts.fill("prose.candlesAside", [style = side.style, depth = side.home, count = #(for one in side.levels if one.lit { one }), of = #side.levels])
     };
   }

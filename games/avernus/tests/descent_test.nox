@@ -137,15 +137,25 @@ fun testTheNamesFit() {
 fun testItIsToldInWords() {
   var game = come([(4) = "ruin", (6) = "crypt"], [[2, 0], [3, 0], [4, 0], [4, 1], [4, 2], [5, 0]], ["1", "3", "4.2"]);
   var lines = ["Candles burn on these levels: 1, 3.", "In the ruin below depth 4 you lit 1 of 2 candles."];
-  var ahead = "An earlier hero of yours waits for a candle on these levels: 6, 8.";
+  var ahead = "Earlier heroes of yours wait for a candle on these levels: 6, 8.";
   var sheet = prose.Prose(scene.seen(game))->sheet([6, 8]);
   assert(same(for line in sheet if line in lines .. [ahead] { line }, [ahead] .. lines), "the sheet says %(sheet)");
   game.over = true;
   var end = prose.Prose(scene.seen(game))->ending();
   assert(same(end[1:3], lines) and ahead not in end, "the end says %(end)");
-  // With no candle lit, and no one who waits, nothing is said of either.
+  // Of a single level it is said as of one, and of none nothing.
+  var one = prose.Prose(scene.seen(come([=], [], ["1"])));
+  for name, lines in [
+    en = ["An earlier hero of yours waits for a candle on level 7.", "A candle burns on level 1."],
+    hu = ["A 7. szinten egy korábbi hősöd vár gyertyára.", "Az 1. szinten ég gyertya."]
+  ] {
+    texts.use(name);
+    var sheet = one->sheet([7]);
+    assert(same(for line in sheet if line in lines { line }, lines), "the sheet says %(sheet)");
+  }
+  texts.use("en");
   var none = prose.Prose(scene.seen(come([=], [], [])))->sheet();
-  assert(#(for line in none if "Candles" in line or "waits for" in line { line }) == 0, "the sheet says %(none)");
+  assert(#(for line in none if "andle" in line { line }) == 1, "the sheet says %(none)");
 }
 
 // One of the player's own who fell on a level ahead and has no candle yet waits for it, in a
