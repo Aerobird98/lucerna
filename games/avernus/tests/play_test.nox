@@ -260,8 +260,13 @@ fun testWhatABreedIsBornWithLastsTillPutOut() {
   var flier = bat(game);
   for i in range(100) { stats.tick(game, flier); }
   assert(flier->floats(), "the bat came down by itself");
+  // Off the floor it is harder to hit, and so is a hero.
+  var aloft = flier.defense;
+  var armour = game.hero.defense;
   game->bestow(flier, "weighted", 10);
   assert(not flier->floats(), "the weighted bat floats");
+  game->bestow(game.hero, "floating", 10);
+  assert(aloft - flier.defense == 20 and game.hero.defense - armour == 20, "floating is worth %(aloft - flier.defense) and %(game.hero.defense - armour)");
   assert(flier.away or not flier->alive(), "the bat did not fall");
 }
 
@@ -693,6 +698,24 @@ fun testAStepMeetsWhatStandsInItsWay() {
   assert(not edge.ok and edge.why.key == "message.walk.chasm", "a careful step went over the edge");
   var depth = game.level.depth;
   assert(walk(false).ok and game.level.depth == depth + 1, "the hero fell nowhere");
+}
+
+// A thing that is hard wounds whom it is thrown at, and lies there then, whoever throws it.
+fun testASpentWandIsThrownAtATroll() {
+  for thrower in ["hero", "goblin"] {
+    var game = scene.alone(6, true);
+    var hero = game.hero;
+    var one = if thrower == "hero" { hero } else { scene.put(game, "goblin", hero.x - 4, hero.y) };
+    var troll = scene.put(game, "troll", hero.x + 3, hero.y);
+    troll.defense = -1000;
+    troll.regen = 1000;
+    var wand = game->give(one, items.Item("slowwand"));
+    wand.charges = 0;
+    hero.y += 1;
+    one.y = troll.y;
+    assert(game->throw(one, wand, troll.x, troll.y).ok, "%(thrower): it is not thrown");
+    assert(troll.maxHp - 6 <= troll.hp < troll.maxHp and game->itemAt(troll.x, troll.y) == wand, "%(thrower): the troll has %(troll.hp) of %(troll.maxHp)");
+  }
 }
 
 // What is in use and is thrown, dropped or used again comes off first;

@@ -454,15 +454,16 @@ class Level {
     if what.flame { self.flames->push(light); }
   }
 
-  // Where the light of flames falls, now that these burn, each as one of `lights`:
-  // made anew when there are others, or something else is in their way.
-  fun burn(self, flames) {
-    var now = [= flames, version = self.version];
+  // Where the light of flames falls, now that these burn, each as one of `lights`, and
+  // those `shine` who count as one: made anew when there are others, or something else
+  // is in their way.
+  fun burn(self, flames, shine) {
+    var now = [= flames, shine, version = self.version];
     if same(now, self.burning) { return; }
     self.burning = now;
     self.flared += 1;
     self.firelight->fill(1);
-    self.firelight->fill(0, rl.light(self.opaque, flames).brightness, 0);
+    self.firelight->fill(0, rl.light(self.opaque, flames .. shine).brightness, 0);
   }
 
   fun setTile(self, x, y, tile) {

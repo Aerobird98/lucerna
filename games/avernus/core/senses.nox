@@ -110,10 +110,10 @@ fun lighting(game) {
   var far = fun(actor, light) { light * if map.dark->get(actor.x, actor.y) == 1 { rules.senses.swallowed } else { 1 } };
   var fires = (for i, turns in map.fire { map->cell(i) .. [FIRE_LIGHT, lights.FIRE] }) .. for item in game.items if item.kind.light != nil { [item.x, item.y, item.kind.light, lights.ITEMS[item.key]] };
   var moving = fires .. for actor in bearers { [actor.x, actor.y, far(actor, actor.light), actor.glow] };
-  // (A torch in the hand is a flame as well.)
+  // (A torch in the hand is a flame as well, and whoever shines is like one.)
   map->burn(map.flames .. fires .. for actor in bearers if actor.weapon != nil and actor.weapon.kind.light != nil {
     [actor.x, actor.y, far(actor, actor.weapon.kind.light), lights.ITEMS[actor.weapon.key]]
-  });
+  }, for actor in bearers if actor->under("radiant") { [actor.x, actor.y, far(actor, actor.light), actor.glow] });
   var light = rl.light(map.opaque, moving, still);
   light.lamps = map.lights .. moving;
   return light;

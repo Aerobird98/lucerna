@@ -718,6 +718,8 @@ fun testWhatIsAimedSaysHowOftenItLandsAndWhereItBursts() {
   hero.quiver = items.Item("arrows");
   assert(shot(4, "move", "shot").chance == math.round(100 * stats.odds(items.accuracyOf(hero.ranged, hero.strength), rat)), "a shot lands %(shot(4, "move", "shot").chance) times");
   assert(shot(4, "throw", potion).chance == nil and shot(4, "throw", scroll).chance == nil, "a potion or a scroll may miss");
+  // What is hard may miss as well.
+  assert(shot(4, "throw", place("beckonwand")).chance == math.round(100 * stats.odds(rules.combat.thrown, rat)), "a wand lands %(shot(4, "throw", place("beckonwand")).chance) times");
   // A potion splashes all around where it shatters, the hero too when near; a scroll only falls.
   assert(#shot(4, "throw", potion).area == 9 and not shot(4, "throw", potion).own, "a potion splashes %(#shot(4, "throw", potion).area) cells");
   assert(shot(1, "throw", potion).own and #shot(4, "throw", scroll).area == 0 and not shot(1, "throw", scroll).own, "whom it reaches is wrong");
