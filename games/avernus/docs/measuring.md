@@ -76,7 +76,8 @@ Put in `tests/proofs/` here, it is a test that ctest runs.
 ## The pilots
 
 Two pilots play for the hero.
-Explore (`space`) only explores: it walks to what has not been seen.
+Explore (`space`) only explores: it walks to what has not been seen, and fetches what the hero would have.
+It leaves arms and armour no better than its own, what would slow it down, and what it once put down (`wanted` of `core/choices.nox`).
 It stops at whatever comes in sight that one would have a look at, or be wary of.
 
 - Everything lying about, chests, barrels, candles, locked doors, creatures, the stairs and the way into a side branch.
@@ -87,8 +88,16 @@ The `find` of a tile says so (`TILES` of `core/level.nox`).
 
 The pilot (`p`) plays: it fights, keeps out of gas and fire, rests well clear of them, gathers, uses the hero's things and goes down.
 It fights more than one enemy from a narrow place, if one is near, and lets those that run away run.
-It leaves arms and armour no better than its own, and drops its spare ones when the pack is too full for something useful.
+It drops its spare arms and armour when the pack is too full for something useful.
 To a strong beast that eats meat it throws a piece, and it keeps its last one for that until it is badly hurt.
+
+It uses what it knows where that serves (`serves` and `slip` of `core/tactics.nox`).
+
+- Negation ends what makes an enemy stronger, and a potion of hallucination sets two beside each other at odds.
+- Hurt in a fight it floats, or shines at those that flames ward off.
+- As it runs it puts out its light or theirs, or flies over a chasm that they have to go round.
+- At last it turns a mighty one into another.
+- It throws spent wands and armour it can spare, and wears the best two rings.
 
 It lights the candle of a level first of all, for much else may take it down before that.
 So it tries what it does not know only once the candle burns, and leaves altars for last: there the floor may fall in.

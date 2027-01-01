@@ -550,3 +550,33 @@ fun testWhoRunsKeepsOffATrap() {
     }
   }
 }
+
+// One that sees what is not there takes the nearest for its enemy, be it of its own pack or
+// the hero, and lets go of its own when it comes to itself.
+fun testOneThatDreamsStrikesItsOwn() {
+  var game = scene.alone(6, true);
+  var hero = game.hero;
+  hero.hp = 1000;
+  hero.maxHp = 1000;
+  var pack = for dx in [3, 4] { scene.put(game, "troll", hero.x + dx, hero.y) };
+  var [one, mate] = pack;
+  one.accuracy = 1000;
+  for other in pack { other->spot(game, hero); }
+  stats.afflict(mate, "paralysed", 50);
+  game->afflict(one, "hallucinating", 6);
+  scene.rests(game, 4);
+  assert(one.prey == mate and mate.hp < mate.maxHp and hero.hp == 1000 and one->mind() == "after", "it goes for %(one.prey), and is %(one->mind())");
+  assert(mate.prey == hero, "the other minds its own: %(mate.prey)");
+  scene.rests(game, 20);
+  assert(one.prey == hero and hero.hp < 1000, "come to itself it goes for %(one.prey)");
+  // With the hero the nearest, it is the enemy as ever, and no one in sight is none.
+  one.prey = nil;
+  stats.afflict(one, "hallucinating", 6);
+  [mate.x, mate.y] = [hero.x - 5, hero.y - 5];
+  one->mistakes(game);
+  assert(one.prey == hero, "it takes %(one.prey) for the nearest");
+  stats.afflict(one, "blinded", 9);
+  one.prey = nil;
+  one->mistakes(game);
+  assert(one.prey == nil, "blind, it goes for %(one.prey)");
+}

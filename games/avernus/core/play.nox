@@ -43,7 +43,7 @@ def DEPTHS = rules.levels.depths;
 def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or armour is known.
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.299.0";                    // A game saved by another version is not
+def VERSION = "0.302.0";                    // A game saved by another version is not
 // played again, as the same actions may not do
 // the same there: it goes on from its last copy
 // (saver.carried).
@@ -301,7 +301,7 @@ class Game {
     // (Where they are is told before what there is.)
     if first { self->say("message.welcome"); } else { self->put(route.reached(stop), "part"); }
     if architect.MOODS[mood].says != nil { self->say("mood.%(mood).says"); }
-    for hero in self.heroes { self->arrive(hero); }
+    for hero in self.heroes { self->arrive(hero, false); }
   }
 
   // What the turn loop calls back: a game made from a snapshot needs its
@@ -466,30 +466,19 @@ class Game {
     return [texts.line("%(key).you", values), texts.line("%(key).it", others)];
   }
 
-  // What lies where an actor has come to goes into its backpack. For the
-  // hero it does not stop the autopilot, which went there for it.
-  fun pickUp(self, actor, careful) {
+  // What lies where an actor comes to goes into its backpack. A hero that is only
+  // `passing` (actions.pass), or was hurled there, leaves it, and so does a monster what lies on an altar or
+  // would slow it down. It does not stop the autopilot, which went there for it.
+  fun pickUp(self, actor, passing) {
     var item = self->itemAt(actor.x, actor.y);
-    if item == nil { return; }
+    if item == nil or (passing and actor->heroic()) { return; }
+    if not actor->heroic() and (self->placed(item.x, item.y) == "altar" or items.burdens(actor, item)) { return; }
     var name = item->named(self.lore);
-    // What was put where it lies is taken by a step of one's own, never in passing by an
-    // autopilot; and by a monster, if it is no altar's.
-    var placed = self->placed(item.x, item.y);
-    var owner = self->owner(item.x, item.y);
-    if careful and placed != nil and (placed == "altar" or actor->heroic()) {
-      if actor == self.hero { self->mention("message.pickUp.%(placed)", [= name, owner = if owner != nil { owner->named() }]); }
-      return;
-    }
     if not items.canCarry(actor, item) {
       if actor == self.hero { self->mention("message.pickUp.heavy", [= name]); }
       return;
     }
-    // A careful step leaves what would slow the actor down; the player may
-    // come back for it.
-    if careful and items.burdens(actor, item) {
-      if actor == self.hero { self->mention("message.pickUp.slow", [= name]); }
-      return;
-    }
+    var owner = self->owner(item.x, item.y);
     if item.told { senses.witnessItem(self, actor, item, actor.x, actor.y); }
     var held = self->give(actor, item);
     var told = if held == item { "message.pickUp.you" } else { "message.pickUp.more" };
@@ -588,7 +577,10 @@ class Game {
   }
 
   // And no more.
-  fun lift(self, item) { self.items = for other in self.items if other != item { other }; }
+  fun lift(self, item) {
+    self.items = for other in self.items if other != item { other };
+    item.left = false;
+  }
 
   // Puts an item down where spot says. False when there is no room.
   fun place(self, item, x, y) {
@@ -597,6 +589,7 @@ class Game {
     var there = self->itemAt(..at);
     if there != nil {
       there.count += item.count;
+      there.left = there.left and item.left;
       return true;
     }
     self->lay(item, ..at);
@@ -744,6 +737,7 @@ class Game {
     // (Where something lies already, it slides off next to it.)
     if self->spot(item, actor.x, actor.y) == nil { return turn.fail(texts.line("message.item.noRoom")); }
     self->take(actor, item);
+    item.left = true;
     self->place(item, actor.x, actor.y);
     self->told(actor, "message.item.drop", [item = item->named(self.lore)]);
     return turn.succeed();
@@ -993,8 +987,8 @@ class Game {
 
   // An actor gets to another cell, however it does: by a step, a lunge or a
   // blink, or hurled.
-  // careful: see arrive.
-  fun shift(self, actor, x, y, careful = true) {
+  // passing: see arrive.
+  fun shift(self, actor, x, y, passing = true) {
     var from = self.level->tile(actor.x, actor.y);
     var tile = self.level->tile(x, y);
     var floats = actor->floats();
@@ -1012,14 +1006,13 @@ class Game {
     if from == level.DEEP and tile != level.DEEP and not floats { self->happen("splashes", actor); }
     if tile == level.MUD and not floats { self->happen("squelches", actor); }
     if level.TILES[tile].covers and not floats { self->happen("rustles", actor); }
-    if tile == level.DEEP { self->swim(actor, from != level.DEEP); } else { self->arrive(actor, careful); }
+    if tile == level.DEEP { self->swim(actor, from != level.DEEP); } else { self->arrive(actor, passing); }
   }
 
   // What there is where an actor has come to: a door opens, a chasm takes
   // it down, it picks up what lies there, and what lies in wait springs.
-  // careful: it leaves what would slow it down, as the autopilot and every
-  // monster do.
-  fun arrive(self, actor, careful = true) {
+  // passing: it is only on its way, or did not go there by itself (see pickUp).
+  fun arrive(self, actor, passing = true) {
     var tile = self.level->tile(actor.x, actor.y);
     if self.level->unshut(actor.x, actor.y) {
       if tile == level.SECRET_DOOR { self->told(actor, "message.door.secret"); }
@@ -1028,7 +1021,7 @@ class Game {
     if tile == level.CHASM { return self->fall(actor); }
     var keeper = if tile == level.BRANCH and actor == self.hero { machines.KEEPERS[self.level.stop.opens] };
     if keeper != nil { self->say("monster.%(keeper).sign"); }
-    if actor.breed.carries { self->pickUp(actor, careful or not actor->heroic()); }
+    if actor.breed.carries { self->pickUp(actor, passing); }
     terrain.spring(self, actor);
   }
 
@@ -1136,6 +1129,12 @@ class Game {
     self->shift(actor, ..to);
   }
 
+  // Whether one is of the stronger half of the monsters, so that any other in its place by
+  // chance (see change) would be a relief.
+  fun mighty(self, one) {
+    return not one->heroic() and 2 * #(for key in monsters.FOES if monsters.BREEDS[key].hp < one.breed.hp { key }) >= #monsters.FOES;
+  }
+
   // Turns a monster into another kind, by chance, but none that keeps a lair:
   // that is found there alone. What it carried it keeps if the new kind carries
   // things, and drops if not. The hero's shape holds.
@@ -1208,7 +1207,7 @@ class Game {
 
   // An item thrown at a cell flies straight there, no farther than
   // THROW_RANGE: it stops at the first actor in the way, or before a wall
-  // or a closed door. A thrown weapon may hit that actor; a potion shatters
+  // or a closed door. What is hard may hit that actor (items.hurled); a potion shatters
   // where it stops and splashes everyone next to it as if they drank it;
   // anything else falls there.
   fun throw(self, actor, item, x, y) {
@@ -1230,8 +1229,9 @@ class Game {
       self->shatter(actor, item, ..end);
       return turn.succeed();
     }
-    if hit != nil and item.kind.category == "weapon" {
-      self->blow(actor, hit, [accuracy = items.accuracyOf(item, actor.strength), damage = items.thrownOf(item, actor.strength), thing = item.kind, with = item]);
+    var strikes = items.hurled(item, actor.strength);
+    if hit != nil and strikes != nil {
+      self->blow(actor, hit, strikes .. [thing = item.kind, with = item]);
     } else if hit != nil {
       hit->hurt(self, 0, actor);  // Harmless, but it gets noticed.
     }

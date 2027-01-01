@@ -97,6 +97,57 @@ fun testASuffixChangesItsWearer() {
   }
 }
 
+// The hero wears the best two rings it knows, learns on its finger how good one is, and
+// leaves those that are no better.
+fun testTheBestRingsAreWorn() {
+  var hero = bare();
+  var ring = fun(key, enchant, known = true) {
+    var one = items.Item(key);
+    one.enchant = enchant;
+    one.revealed = known;
+    if known { hero.lore->learn(key); }
+    hero.backpack->push(one);
+    return one;
+  };
+  hero.rings = [ring("regeneration", 2), ring("light", 1)];
+  var same = ring("awareness", 1);
+  assert(choices.choose(hero) == nil and choices.useless(hero, same), "one no better goes on");
+  var best = ring("wisdom", 3);
+  assert(choices.choose(hero) == best and choices.target(hero, best) == hero.rings[1], "the best does not go on for the worst");
+  hero.backpack->remove(3);
+  hero.lore->learn("stealth");
+  var other = ring("stealth", 3, false);
+  assert(choices.choose(hero) == nil and not choices.useless(hero, other), "one it cannot judge goes on for another");
+  hero.rings->remove(1);
+  assert(choices.choose(hero) == hero.backpack[1], "a good one stays off a free finger");
+  hero.backpack->remove(2);
+  hero.backpack->remove(1);
+  assert(choices.choose(hero) == other and choices.target(hero, other) == nil, "it does not try how good one is");
+}
+
+// It throws what it can do without: armour no better than its own and a spent wand, but no
+// staff, which fills itself again.
+fun testWhatIsSpareIsThrown() {
+  var hero = bare();
+  hero.armour = items.Item("banded");
+  hero.strength = 15;
+  for [key, charges, thrown] in [["scale", 0, true], ["robe", 0, false], ["slowwand", 0, true], ["slowwand", 1, false], ["firestaff", 0, false], ["shortbow", 0, false], ["dagger", 0, true], ["meat", 0, false]] {
+    var item = items.Item(key);
+    item.charges = charges;
+    hero.backpack = [hero.armour, item];
+    assert((choices.missile(hero) == item) == thrown, "%(key) with %(charges) charges is thrown otherwise");
+  }
+}
+
+// Whatever is hard strikes whom it is thrown at, the heavier the harder; what is soft or
+// tiny does not.
+fun testWhatIsHardStrikesWhereItIsThrown() {
+  var does = fun(key) { var thrown = items.hurled(items.Item(key), 12); return if thrown != nil { thrown.damage }; };
+  for [key, damage] in [["slowwand", [1, 2]], ["firestaff", [1, 3]], ["leather", [1, 4]], ["scale", [1, 6]], ["banded", [1, 8]], ["robe", nil], ["healing", nil], ["mapping", nil], ["regeneration", nil], ["meat", nil], ["key", nil]] {
+    assert(same(does(key), damage), "%(key) thrown does %(does(key))");
+  }
+}
+
 // Each level above the one a staff is found at makes what its bolt does so much
 // stronger, whatever that is; the bolt of the data stays as it is.
 fun testAStaffsLevelMakesItsBoltStronger() {

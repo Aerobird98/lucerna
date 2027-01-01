@@ -661,10 +661,10 @@ fun scrolled() {
 //
 // A list: what it is called, a line `under` that ([text, colour]) or
 // none, and its `entries`, each [its line, whether it can be chosen now]:
-// a line with a letter, bright or dim. `none` is what an empty one says.
+// a line with a letter, bright or dim, or of the colour that stands in place of that. `none` is what an empty one says.
 fun list(menu, at, title, under, entries, none = nil) {
   var lines = [];
-  for [text, open] in entries { lines->push([text, if open { palette.grey4 } else { palette.grey2 }, LETTER, nil, true]); }
+  for [text, open] in entries { lines->push([text, if open is "string" { open } else if open { palette.grey4 } else { palette.grey2 }, LETTER, nil, true]); }
   if #entries == 0 and none != nil { lines->push([none, palette.grey2]); }
   box(at .. [= title, under = if under != nil { [under] }], lines, menu);
 }
@@ -679,4 +679,4 @@ fun card(menu, at, title, parts, actions) {
   box(at .. [= title], lines, menu);
 }
 
-return [= focused, focusOn, focusOff, focusKey, focusMove, focusDraw, rollUp, ground, frame, parting, stroke, edge, lives, BEHIND, behind, READ, kind, DO, choice, choices, choiceAt, lights, asCommands, line, scrolled, paged, picked, targets, begin, areaAt, gap, BLANK, LETTER, area, bar, filled, box, buttons, card, does, drawHint, hintColumn, hinted, label, list, offered, over, progress, wrap, fitted];
+return [= focused, focusOn, focusOff, focusKey, focusMove, focusDraw, rollUp, ground, frame, parting, stroke, edge, lives, BEHIND, behind, READ, kind, DO, choice, choices, choiceAt, lights, asCommands, line, scrolled, paged, picked, targets, begin, areaAt, gap, BLANK, LETTER, area, bar, filled, box, buttons, card, does, drawHint, hintColumn, hinted, label, perPage, list, offered, over, progress, wrap, fitted];

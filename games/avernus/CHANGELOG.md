@@ -4,6 +4,32 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.302.0 (2027-01-01)
+
+- The pilot uses what it only carried before: smoke, darkness, radiance, levitation, hallucination, negation and polymorph, each where it serves.
+- As it runs it flies over a chasm or deep water that its enemies have to go round, if it has a potion of levitation.
+- It wears the best two rings it knows, and leaves the others.
+- It throws spent wands and armour it can spare at its enemies, and so do monsters that throw.
+- It no longer runs round a pillar for ever after one that flees from it.
+
+## 0.301.0 (2027-01-01)
+
+- Wands, staffs and armour wound whom they are thrown at, the heavier the harder, whoever throws them; aiming says how often they hit.
+- Whoever shines by a potion or a glowcap is like a flame: shades, revenants and the vampire keep off, and moths fly there.
+- A revenant, shade or vampire that is made to shine runs from its own light.
+- A monster that sees what is not there takes the nearest for its enemy, even one of its own pack.
+- This lasts 35 turns from a potion, where it was 150.
+- Whoever floats is harder to hit: the hero with a potion or a floatcap too, not only bats, moths and crows.
+
+## 0.300.0 (2027-01-01)
+
+- You take a thing up only where your way ends: a walk over it leaves it, and so do a run and exploring if you have no use for it.
+- Exploring and running go for what is useful by themselves, and leave arms and armour no better than yours, what would slow you down, and what you put down.
+- What you find is told with the reason if it is left: it is no better than yours, or would slow you down.
+- The pack stays open after you drop something, so that you can drop more, until something hunts you.
+- In the pack arms and armour are marked better (green), as good or worse (red) next to yours, and known rings good or harmful.
+- A blow that hurls you onto a thing no longer puts it into your pack.
+
 ## 0.299.0 (2027-01-01)
 
 - A click on the name of the level now draws your way down: the eight levels with their candles, and the side branches you know.

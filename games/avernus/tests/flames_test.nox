@@ -167,3 +167,32 @@ fun testMothsBurn() {
   scene.rests(game, 40);
   assert(moth->alive() and game.tally["afflicted/hero/darkened"] != nil, "it dims no lamp: %(game.tally)");
 }
+
+// Whoever shines is as good as a flame: whom flames ward off keeps out of that light, and
+// runs from its own, until something puts it out; the moths fly to it, and do not burn.
+fun testWhoShinesIsLikeAFlame() {
+  var [game, hero] = room();
+  var one = scene.put(game, "revenant", hero.x + 7, hero.y);
+  game->afflict(hero, "radiant", 60);
+  scene.rests(game, 12);
+  assert(lit(game, hero.x, hero.y) and hero.hp == 1000 and one->mind() == "kept", "it comes at one that shines: %(one->mind())");
+  game->afflict(hero, "darkened", 60);
+  scene.rests(game, 2);
+  assert(not lit(game, hero.x, hero.y) and one->mind() == "hunting", "the light is out, and it is %(one->mind())");
+  for breed in ["revenant", "vampire", "shade"] {
+    var [other, he] = room();
+    var beast = scene.put(other, breed, he.x + 2, he.y);
+    beast.slots = [];
+    other->afflict(beast, "radiant", 30);
+    scene.rests(other, 5);
+    assert(rl.steps(beast.x, beast.y, he.x, he.y) > 2 and he.hp == 1000, "%(breed): it stays %(rl.steps(beast.x, beast.y, he.x, he.y)) steps off, in its own light");
+  }
+  var [dark, far] = room();
+  var moth = scene.put(dark, "moth", far.x + 3, far.y);
+  var goblin = scene.put(dark, "goblin", far.x + 7, far.y + 7);
+  stats.afflict(goblin, "paralysed", 90);
+  dark->afflict(goblin, "radiant", 90);
+  dark->look();
+  scene.rests(dark, 25);
+  assert(moth->alive() and rl.steps(moth.x, moth.y, goblin.x, goblin.y) <= 3 and not moth->under("burning"), "the moth is %(rl.steps(moth.x, moth.y, goblin.x, goblin.y)) steps from the light");
+}

@@ -42,6 +42,22 @@ fun testAWayOutIsUsedAgainstAnyone() {
   }
 }
 
+// One that runs from it round a pillar it strikes while it can, and lets go.
+fun testItRunsRoundNoPillar() {
+  var game = scene.alone(9, true);
+  var hero = game.hero;
+  hero.backpack = [];
+  game.level->setTile(hero.x + 1, hero.y + 1, level.WALL);
+  var rat = scene.put(game, "rat", hero.x + 1, hero.y);
+  rat.fleeing = true;
+  var auto = autopilot.Auto();
+  var struck = auto->next(game);
+  assert(struck is actions.Walk and struck.dx == 1 and struck.dy == 0, "it lets one that runs go unharmed: %(struck)");
+  [rat.x, rat.y] = [hero.x + 2, hero.y + 1];
+  auto->next(game);
+  assert(auto.doing != "following", "it goes after one that runs");
+}
+
 // What it runs to is no trap, no pod and no cobwebs, for all it costs to step there.
 fun testItRunsOntoNoTrap() {
   for tile in [level.TRAP, level.WEB, level.HERBS.hemlock.pod] {
@@ -175,12 +191,121 @@ fun testWhatMakesOneStrongerIsForAFight() {
   hero.backpack->push(potion);
   hero.lore->learn("haste");
   hero.hp = hero.maxHp;
-  assert(choices.booster(hero) == potion, "haste is of no use in a fight");
+  assert(choices.booster(hero, game.monsters[0]) == potion, "haste is of no use in a fight");
   var action = autopilot.Auto()->next(game);
   assert(action is not actions.Use, "a hero that is whole drinks it");
   hero.hp = hero.maxHp \ 2;
   action = autopilot.Auto()->next(game);
   assert(action is actions.Use and action.item == potion, "a hurt hero fights on without its haste");
+}
+
+// What the hero knows it has is used where it serves: the action against an enemy of a breed
+// so many steps off, with the hero at so much of its health, or nil if it is another.
+fun serving(key, breed, steps, health, ready = fun(game, enemy) { return; }) {
+  var game = scene.alone(8, true);
+  var hero = game.hero;
+  hero.backpack = [];
+  hero.weapon = nil;
+  hero.hp = math.ceil(hero.maxHp * health);
+  hero.lore->learn(key);
+  var item = game->give(hero, items.Item(key));
+  if items.charges(item.kind) { item.charges = 3; }
+  var enemy = scene.put(game, breed, hero.x + steps, hero.y);
+  enemy->spot(game, hero);
+  ready(game, enemy);
+  game->look();
+  var action = autopilot.Auto()->next(game);
+  return if (action is actions.Use or action is actions.Throw) and action.item == item { action };
+}
+
+fun testWhatServesAgainstAnEnemy() {
+  var hastes = fun(game, enemy) { stats.afflict(enemy, "hasted", 20); };
+  for key in ["negation", "negationwand"] {
+    assert(serving(key, "goblin", 4, 1) == nil, "%(key) at a plain goblin");
+    assert(serving(key, "bat", 4, 1) == nil, "%(key) at one born to fly");
+    assert(serving(key, "goblin", 4, 1, hastes) is actions.Use, "no %(key) at a goblin in haste");
+  }
+  var blessed = fun(game, enemy) {
+    hastes(game, enemy);
+    stats.afflict(game.hero, "brave", 20);
+  };
+  assert(serving("negation", "goblin", 4, 1, blessed) == nil, "it reads its own bravery away");
+  // Of two beside each other one sees what is not there; one alone would see the hero.
+  var mate = fun(game, enemy) { scene.put(game, "goblin", enemy.x, enemy.y + 1)->spot(game, game.hero); };
+  assert(serving("hallucination", "goblin", 4, 1) == nil, "one alone is made to dream");
+  assert(serving("hallucination", "goblin", 4, 1, mate) is actions.Throw, "two are not");
+  // Hurt, it shines at whom light wards off, and floats before anyone.
+  assert(serving("radiance", "revenant", 4, 0.4) is actions.Use and serving("radiance", "goblin", 4, 0.4) == nil, "it shines otherwise");
+  assert(serving("levitation", "goblin", 4, 0.4) is actions.Use and serving("levitation", "goblin", 4, 1) == nil, "it floats otherwise");
+}
+
+// A wand with something left in it is cast, and a spent one flies itself.
+fun testASpentWandIsThrown() {
+  var game = scene.alone(8, true);
+  var hero = game.hero;
+  var enemy = scene.put(game, "goblin", hero.x + 3, hero.y);
+  var wand = items.Item("slowwand");
+  hero.backpack = [wand];
+  hero.lore->learn("slowwand");
+  for [left, action] in [[1, actions.Use], [0, actions.Throw]] {
+    wand.charges = left;
+    // (Whether it lets fly at all is chance.)
+    var shot = (for i in range(20) { tactics.shoot(game, hero, enemy, [], rl.rng(i)) })->first(fun(one) { one != nil });
+    assert(shot is action, "with %(left) charges it is used otherwise: %(shot)");
+  }
+}
+
+fun testWhatHelpsItAway() {
+  for key in ["darkness", "smoke"] {
+    assert(serving(key, "troll", 5, 0.2) is actions.Use, "no %(key) as it runs");
+    assert(serving(key, "troll", 1, 0.2) == nil and serving(key, "troll", 5, 1) == nil, "%(key) with one at hand, or for nothing");
+    assert(serving(key, "troll", 5, 0.2, fun(game, enemy) { stats.afflict(game.hero, "darkened", 9); }) == nil, "%(key) in the dark");
+  }
+  assert(serving("polywand", "troll", 3, 0.2) is actions.Use and serving("polywand", "troll", 1, 0.2) is actions.Use, "the troll stays one");
+  assert(serving("polywand", "rat", 3, 0.2) == nil and serving("polywand", "troll", 3, 1) == nil, "a rat is made another, or a troll that it could fight");
+}
+
+// Over a chasm it floats away from one that has to go round, and only if it gets across.
+fun testItFloatsAwayOverAChasm() {
+  for [wide, breed, away] in [[3, "troll", true], [3, "bat", false], [0, "troll", false]] {
+    var game = scene.alone(12, true);
+    var hero = game.hero;
+    var map = game.level;
+    // (Its walls are two steps farther up and down than the chasm is.)
+    for dx in range(2, 2 + wide) { for dy in range(-12, 13) { if map->tile(hero.x + dx, hero.y + dy) != level.WALL { map->setTile(hero.x + dx, hero.y + dy, level.CHASM); } } }
+    map->reveal();
+    hero.backpack = [];
+    hero.weapon = nil;
+    hero.hp = 2;
+    hero.maxHp = 40;
+    hero.regen = 1000;
+    hero.lore->learn("levitation");
+    game->give(hero, items.Item("levitation"));
+    var enemy = scene.put(game, breed, hero.x - 4, hero.y);
+    enemy->spot(game, hero);
+    game->look();
+    var x = hero.x;
+    var auto = autopilot.Auto();
+    for i in range(6) {
+      var action = auto->next(game);
+      if i == 0 { assert((auto.here.landing != nil) == away, "%(wide) cells of chasm and a %(breed): it makes for %(auto.here.landing)"); }
+      if not away { break; }
+      if i == 0 { assert(action is actions.Use, "it does not drink"); }
+      action->perform(game, hero);
+      game->look();
+    }
+    assert(not away or hero.x >= x + 2 + wide, "after five steps it is at %(hero.x - x)");
+    if not away { continue; }
+    // Hurt over the chasm with no one after it, it rests on the nearest ground.
+    enemy.hp = 0;
+    hero.x = x + 2;
+    auto = autopilot.Auto();
+    for i in range(3) {
+      auto->next(game)->perform(game, hero);
+      game->look();
+    }
+    assert(hero.x == x + 1 and hero.pilot == nil and auto.here.landing == nil, "it rests at %(hero.x - x)");
+  }
 }
 
 fun testAnUnknownWandIsForAnEnemy() {
@@ -806,6 +931,24 @@ fun testExploringStopsWhereAThingComesInSight() {
     if hero.pilot == nil { at->push([hero.x, texts.say(game.log.lines[-1].line)]); }
   }
   assert(same(for one in at { one[1] }, ["You find a chest.", "You find a hemlock, its stem blotched.", "You see fire."]), "it stops at %(at)");
+}
+
+// Of a thing it finds and would not have, exploring says why it goes on past it.
+fun testExploringSaysWhyItLeavesAThing() {
+  var said = fun(key, laden = false) {
+    var game = passage(20);
+    var hero = game.hero;
+    hero.x = 5;
+    if laden { hero.strength = hero.load; }
+    game->lay(items.Item(key), 12, 5);
+    game->look();
+    game->obey("explore", []);
+    for i in range(20) if hero.pilot != nil { game->step(rules.pace.step, true); }
+    return texts.say(game.log.lines[-1].line);
+  };
+  assert(said("healing")->ends("potion."), said("healing"));
+  assert(said("healing", true)->ends("potion. It would slow you down."), said("healing", true));
+  assert(said("robe") == "You find a robe. It is no better than yours.", said("robe"));
 }
 
 // In a wide dark hall there is as much to see on one side as on the other: whoever

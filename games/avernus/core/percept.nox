@@ -8,6 +8,7 @@
 
 import core.senses;
 import core.actions;
+import core.choices;
 import core.level;
 import core.stats;
 import core.items;
@@ -40,6 +41,8 @@ fun packed(game, item) {
     one = if item.count > 1 { items.Item(item.key)->named(lore) } else { item->named(lore) },
     category = kind.category,
     using = items.using(hero, item),
+    // What it is to the hero, next to what it has in use (choices.standing).
+    standing = choices.standing(hero, item),
     known = item->known(lore),
     about = item->describe(lore, hero.strength),
     // (What is made to be thrown is no match for what is held.)
@@ -48,7 +51,7 @@ fun packed(game, item) {
     // use is taken off, and a weapon that shoots has its own.
     use = if items.inUse(hero, item) { "takeOff" } else if kind.shoots != nil { "shoot" } else { items.CATEGORIES[kind.category].use },
     // Whether it does more to whom it is thrown at than fall there.
-    flung = kind.category in ["weapon", "potion"],
+    flung = kind.category == "potion" or items.hurled(item, hero.strength) != nil,
     // What a use of it asks for first (uses.asks), and the places of the
     // pack it may work on, where it asks for one.
     asks = uses.asks(hero, item),
@@ -94,7 +97,7 @@ fun sheet(game, hero) {
     damage = hero.damage->copy(),
     ranged = if shot != nil { [name = hero.ranged->named(lore), damage = shot] },
     quiver = if hero.quiver != nil { hero.quiver->named(lore) },
-    armour = hero.defense \ rules.combat.armour,
+    armour = if hero.armour != nil { items.armourOf(hero.armour, hero.strength) } else { hero.base.defense \ rules.combat.armour },
     aside = 100 - math.round(100 * lands(100, hero)),
     strength = hero.strength,
     noise = senses.tread(hero),
@@ -415,10 +418,10 @@ class Percept {
     var move = if does == "move" { moves.MOVES[what] };
     var thing = if move == nil and what != nil { hero.backpack[what] };
     var flies = if move != nil { moves.flies(hero, move) } else if does == "use" { items.flies(hero, thing) } else { [=] };
-    // Thrown, a weapon may miss, as one that shoots may, and a potion splashes.
-    var thrown = if does == "throw" and thing != nil { thing.kind.category };
-    var arm = if move != nil and move.shoots { hero.ranged } else if thrown == "weapon" { thing };
-    var wide = if thrown == "potion" { rules.combat.splash } else { flies.blast };
+    // Thrown, what strikes may miss, as what is shot may, and a potion splashes.
+    var thrown = if does == "throw" { thing };
+    var accuracy = if move != nil and move.shoots and hero.ranged != nil { items.accuracyOf(hero.ranged, hero.strength) } else if thrown != nil { (items.hurled(thrown, hero.strength) or [=]).accuracy };
+    var wide = if thrown != nil and thrown.kind.category == "potion" { rules.combat.splash } else { flies.blast };
     var barred = game->barred(hero, x, y, flies);
     var flight = game->flight(hero, x, y, flies, true);
     var reached = #flight.path;
@@ -438,7 +441,7 @@ class Percept {
       met = if whom != nil { self->actor(game, whom) },
       why = if move != nil { moves.refusal(game, hero, move, x, y) } else if barred != nil { texts.line(barred) },
       // (Of one in another's shape no one can tell, as on its sheet.)
-      chance = if arm != nil and whom != nil and whom.guise == nil { often(items.accuracyOf(arm, hero.strength), whom) },
+      chance = if accuracy != nil and whom != nil and whom.guise == nil { often(accuracy, whom) },
       area = if end != nil { burst(game.level, end, wide) } else { [] },
       own = end != nil and rl.steps(hero.x, hero.y, ..end) <= wide
     ];

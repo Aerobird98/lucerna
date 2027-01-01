@@ -38,10 +38,10 @@ def CATEGORIES = [
   potion = [use = "drink", verb = "drink", sound = "drink", spent = true, stacks = true, looks = COLOURS],
   scroll = [use = "read", verb = "read", sound = "read", spent = true, stacks = true, burns = true, looks = SYLLABLES, titled = true],
   ring = [use = "putOn", looks = GEMS, own = true],
-  staff = [use = "cast", verb = "raise", sound = "zap", looks = WOODS, charges = true],
-  wand = [use = "cast", verb = "point", sound = "zap", looks = METALS, charges = true],
+  staff = [hard = true, use = "cast", verb = "raise", sound = "zap", looks = WOODS, charges = true],
+  wand = [hard = true, use = "cast", verb = "point", sound = "zap", looks = METALS, charges = true],
   weapon = [use = "wield", place = "weapon", own = true],
-  armour = [use = "wear", place = "armour", own = true],
+  armour = [hard = true, use = "wear", place = "armour", own = true],
   key = [use = "use"],
   ammo = [use = "quiver", place = "quiver", stacks = true],
   food = [use = "eat", spent = true, stacks = true, burns = true]
@@ -90,7 +90,7 @@ def KINDS = [
     category = "potion", frequency = 10, fights = true, gives = "hasted", turns = rules.turns.hasted
   ],
   levitation = [
-    category = "potion", frequency = 8, gives = "floating", turns = rules.turns.floating
+    category = "potion", frequency = 8, fights = true, gives = "floating", turns = rules.turns.floating
   ],
   // Potions of gas and fire let it out where they are drunk or shatter
   // (see elements.nox).
@@ -104,7 +104,7 @@ def KINDS = [
     category = "potion", frequency = 3, harmful = true, gas = "paralysis"
   ],
   smoke = [
-    category = "potion", frequency = 8, gas = "smoke"
+    category = "potion", frequency = 8, away = 2, gas = "smoke"
   ],
   incineration = [
     category = "potion", frequency = 10, harmful = true, fire = true
@@ -115,7 +115,7 @@ def KINDS = [
     category = "potion", frequency = 8, harmful = true, shocks = true
   ],
   darkness = [
-    category = "potion", frequency = 8, gives = "darkened", turns = rules.turns.darkened
+    category = "potion", frequency = 8, away = 2, gives = "darkened", turns = rules.turns.darkened
   ],
   blindness = [
     category = "potion", frequency = 8, harmful = true, gives = "blinded", turns = rules.turns.blinded
@@ -220,7 +220,7 @@ def KINDS = [
     category = "wand", frequency = 2, bolt = "fireball", harmful = true, charges = [2, 4]
   ],
   polywand = [
-    category = "wand", frequency = 2, bolt = "polymorph", charges = [3, 5]
+    category = "wand", frequency = 2, away = 0, bolt = "polymorph", charges = [3, 5]
   ],
   // A ring is a suffix (see magic.nox) and an enchantment.
   stealth = [category = "ring", frequency = 5],
@@ -324,7 +324,7 @@ def KINDS = [
     heal = rules.items.meat.heal, felt = "message.item.eat"
   ],
   robe = [
-    category = "armour", strength = 8, weight = 1, frequency = 4,
+    category = "armour", strength = 8, weight = 1, frequency = 4, soft = true,
     armour = 1
   ],
   leather = [
@@ -465,6 +465,15 @@ fun spanned(key, [least, most], values = [=]) { texts.line(key, [= least, most] 
 // What an item weighs: a heap, as many as are in it.
 fun weightOf(item) { item.count * magic.own(item, "weight", item.kind.weight or WEIGHTS[item.kind.category]) }
 
+// What a thing does to whom it is thrown at, [accuracy, damage]: a weapon as its numbers
+// are, and whatever else is `hard` (its category, if its kind is not `soft`) the more the
+// heavier it is. Nil for what does no harm so.
+fun hurled(item, strength) {
+  if item.kind.category == "weapon" { return [accuracy = accuracyOf(item, strength), damage = thrownOf(item, strength)]; }
+  if item.kind.soft or not CATEGORIES[item.kind.category].hard { return nil; }
+  return [accuracy = rules.combat.thrown, damage = [1, rules.combat.knock + math.floor(weightOf(item))]];
+}
+
 // Whether those of a kind stack: lie in one heap, one place in the
 // backpack. They are alike to the last (a potion's or scroll's look is
 // its kind's), unlike a weapon of its own magic or a wand of its own
@@ -547,6 +556,7 @@ class Item {
                          // the level's machines, plus 1.
   var trap;              // The same of the machine whose trap taking it springs.
   var told = false;      // Whoever takes it knows what it is (what clears a barricade).
+  var left = false;      // The hero put it down: no autopilot goes back for it.
   var count = 1;         // How many of them it is, of what stacks.
   var charges = 0;       // Of a wand, the charges it has left. Of a staff:
                          // those it has now, of as many as its level (its
@@ -776,5 +786,5 @@ return [=
   CATEGORIES, KINDS, BOLTS, COLOURS, GEMS, WOODS, METALS, Item, Lore, about, random, purify,
   keyOf, breakerOf, PLACES, placeOf, using, inUse, loose, stacks, charges, tried, charged, spend, recharge,
   weightOf, carried, canCarry, burdens, immobile,
-  fits, loaded, boltOf, flies, against, worth, shotWorth, shotOf, thrownOf, damageOf, accuracyOf, armourOf
+  fits, loaded, boltOf, flies, against, worth, shotWorth, shotOf, thrownOf, hurled, damageOf, accuracyOf, armourOf
 ];

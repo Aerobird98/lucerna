@@ -14,7 +14,7 @@
 - **Items** that are not known until tried: potions, scrolls, rings, staffs and wands.
   Weapons and armour have a strength they ask for, an enchantment, and magic of their own.
   The magic is a prefix plain to see or a runic hidden until it works.
-  There are bows with arrows, and weapons to throw.
+  There are bows with arrows, weapons to throw, and whatever is hard wounds so too.
   A potion of life, found on every second level, raises the hero's health for good.
 - **Bloodwort**, whose pods heal whoever bursts one underfoot and those beside it, and grow again.
 - **Meat** that monsters of flesh may leave, eaten to close wounds; there is no hunger.
@@ -24,6 +24,7 @@
 - **Nothing stuck in its place**: a thing in use that is thrown or put down comes off first, and arrows used again leave the quiver.
   A third ring or a third move asks which of the two it goes in place of.
 - **Conditions** that last some turns, many with an opposite that ends them (haste and slowness, bravery and fear, strength and weakness).
+  Whoever floats is harder to hit, and a monster that sees what is not there takes the nearest for its enemy.
 - **Terrain** that spreads: gas that drifts and burns, fire that eats grass, water to swim in that sweeps things away, chasms to fall down.
   A lake or a chasm takes the corridors it lies over.
   Stepping stones or a bridge lead over it where there is no other way, and where the way round is long.
@@ -37,7 +38,7 @@
   The web and the trap let go after a few turns, the claw when a blow lands on the crayfish.
   A spider feels its webs tear and comes for whoever is caught there.
 - **Light and dark**: torches, the hero's lamp, dark rooms, and monsters that see farther in the dark than the hero does.
-  Shades, and whoever came back from the dead, do not step into the light of a flame: a torch's, a candle's or a fire's.
+  Shades, and whoever came back from the dead, do not step into the light of a flame, nor of whoever shines.
   They wait at its edge, and the hero may rest in it.
   The hero's lamp is no flame.
 - **Noise**: a step is heard from afar and a fight from farther still, but no one hears who stands still.
