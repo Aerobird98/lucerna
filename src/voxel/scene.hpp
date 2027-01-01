@@ -75,11 +75,13 @@ Lamp hung(const Field &opaque, const Light &light);
 
 // An eye among the voxels, which sees them as they are near and far: where it is, in
 // voxels from the corner of the level and over the ground; the way it looks, as angles:
-// from x to y, and up; and how much it sees from top to bottom.
+// from x to y, and up; how much it sees from top to bottom; and how many pixels of the
+// screen one of its picture is wide.
 struct Eye {
     double x = 0, y = 0, z = 0;
     double turn = 0, up = 0;
     double high = 1;
+    int grain = 1;
 
     friend bool operator==(const Eye &, const Eye &) = default;
 };
@@ -114,10 +116,7 @@ class Scene {
     int left = 0, top = 0, width = 0, height = 0;
     double eyeX = 0, eyeY = 0;
     double zoom = 4;
-    // An eye that is among them instead, if there is one, and how many pixels of the
-    // screen one of what it sees is wide.
-    std::optional<Eye> eye;
-    int grain = 1;
+    std::optional<Eye> eye;  // One that is among them instead, if there is one.
 
     // Counts the changes but those of the marks, so that a picture is
     // painted again only then (the Dirty Flag pattern).
@@ -128,7 +127,7 @@ class Scene {
 
     // The cell of the grid under which the middle of a level's cell lies,
     // and the level's cell under the middle of a cell of the grid; nothing
-    // outside the picture.
+    // outside the picture, or for an eye that is among them.
     std::optional<Point> shown(int x, int y) const;
     std::optional<Point> under(int column, int row) const;
 

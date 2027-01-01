@@ -35,12 +35,12 @@ std::optional<Point> Scene::shown(int x, int y) const {
     double down = (x - eyeX) + (y - eyeY);
     int column = static_cast<int>(std::floor(left + width / 2.0 + across * zoom / 2));
     int row = static_cast<int>(std::floor(top + height / 2.0 + down * zoom / 4));
-    if (column < left || row < top || column >= left + width || row >= top + height) return std::nullopt;
+    if (eye || column < left || row < top || column >= left + width || row >= top + height) return std::nullopt;
     return Point{column, row};
 }
 
 std::optional<Point> Scene::under(int column, int row) const {
-    if (column < left || row < top || column >= left + width || row >= top + height) return std::nullopt;
+    if (eye || column < left || row < top || column >= left + width || row >= top + height) return std::nullopt;
     double across = (column + 0.5 - left - width / 2.0) * 2 / zoom;
     double down = (row + 0.5 - top - height / 2.0) * 4 / zoom;
     return Point{static_cast<int>(std::floor(eyeX + (down + across) / 2 + 0.5)),

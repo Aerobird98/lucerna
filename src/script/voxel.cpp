@@ -426,7 +426,7 @@ struct Script::Voxel {
         eye.turn = number(8, -kFar, kFar);
         eye.up = number(9, -kFar, kFar);
         if (given(vm, 10)) eye.high = number(10, 0.01, 3);
-        const int grain = given(vm, 11) ? within(vm, 11, 64) : 1;
+        if (given(vm, 11)) eye.grain = std::max(1, within(vm, 11, 64));
         if (nox_has_error(vm)) return 0;
         Script &script = of(vm);
         Scene &scene = script.scene_;
@@ -435,7 +435,6 @@ struct Script::Voxel {
         scene.width = std::max(0, width);
         scene.height = std::max(0, height);
         scene.eye = eye;
-        scene.grain = std::max(1, grain);
         scene.marks.clear();
         script.grid_.open(left, top, width, height);
         return 0;
