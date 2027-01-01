@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.303.0 (2027-01-01)
+
+- Packs grow sooner: by one for every two levels below where their kind begins, not for every three.
+
 ## 0.302.0 (2027-01-01)
 
 - The pilot uses what it only carried before: smoke, darkness, radiance, levitation, hallucination, negation and polymorph, each where it serves.
