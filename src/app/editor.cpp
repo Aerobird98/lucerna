@@ -11,6 +11,7 @@
     #include "../script/script.hpp"
     #include "modes.hpp"
     #include "options.hpp"
+    #include "source.hpp"
 
 extern "C" {
     #include "dap.h"
@@ -51,6 +52,8 @@ NoxVM *openForTest(const char *file, NoxWriteFn write, NoxErrorFn error, void *d
     // (a generator given no seed) falls as it fell before.
     tested->script.setEntropySeed(0);
     tested->script.setStoreDir(tested->store.path());
+    const std::filesystem::path own = pathOf(file).parent_path();
+    tested->script.setReader(scriptReader(folderReader(own.filename() == "tests" ? own.parent_path() : own)));
     NoxVM *vm = tested->script.prepare(pathOf(file));
     tested->script.setErrorHook([vm, error](int type, const char *chunk, int line, const char *message) {
         error(vm, static_cast<NoxErrorType>(type), chunk, line, message);

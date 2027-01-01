@@ -20,10 +20,11 @@ void Ground::lay(const Scene &scene) {
     std::uint64_t all = 1;
     int wide = 0;
     int high = 0;
-    std::vector<const Placed *> firm;
-    for (const Placed &thing : scene.things) {
-        if (!scene.models[place(thing.model)].firm) continue;
-        firm.push_back(&thing);
+    std::vector<const Placed *> rests;
+    for (std::size_t i = 0; i < std::min(scene.settled, scene.things.size()); i++) {
+        const Placed &thing = scene.things[i];
+        if (scene.models[place(thing.model)].moves()) continue;
+        rests.push_back(&thing);
         all = mixed(mixed(mixed(all, paired(thing.model, thing.turn)), paired(thing.x, thing.y)), paired(thing.z, thing.dx * kCellVoxels * 2 + thing.dy));
         wide = std::max(wide, thing.x + 2);
         high = std::max(high, thing.y + 2);
@@ -32,7 +33,7 @@ void Ground::lay(const Scene &scene) {
 
     // What lies on every cell, or reaches on to it.
     Cells<std::vector<const Placed *>> lying{wide, high};
-    for (const Placed *thing : firm) {
+    for (const Placed *thing : rests) {
         const int left = thing->x + (thing->dx < 0 ? -1 : 0);
         const int top = thing->y + (thing->dy < 0 ? -1 : 0);
         for (Point at : lying.part(left, top, thing->dx == 0 ? 1 : 2, thing->dy == 0 ? 1 : 2)) lying.at(at).push_back(thing);
@@ -50,7 +51,7 @@ void Ground::lay(const Scene &scene) {
             rows = std::make_unique<Rows>(place(kAll * kCellVoxels), 0U);
             for (const Placed *thing : things) {
                 const Model &model = scene.models[place(thing->model)];
-                // (What they close in is as firm.)
+                // (What they close in is as much in the way.)
                 Rows open = model.places(thing->turn);
                 for (std::uint32_t &one : open) one = ~one;
                 const Rows air = aired(open);
@@ -67,7 +68,7 @@ void Ground::lay(const Scene &scene) {
     }
 }
 
-// A row of a cell along x, as bits: what of it is firm.
+// A row of a cell along x, as bits: what of it is in the way.
 std::uint32_t Ground::row(int cellX, int y, int z) const {
     const Point cell{cellX, rounds(y, kCellVoxels)};
     if (z < -kDown || z >= kAll - kDown || !cells_.inside(cell) || cells_.at(cell) == nullptr) return 0;
@@ -100,7 +101,8 @@ double Ground::free(const Place &from, const Place &to) const {
     }
     for (double part = 0; part < 1;) {
         if ((row(rounds(at[0], kCellVoxels), at[1], at[2]) >> around(at[0], kCellVoxels) & 1U) != 0) return part;
-        const std::size_t on = next[0] <= next[1] && next[0] <= next[2] ? 0 : next[1] <= next[2] ? 1 : 2;
+        const std::size_t on = next[0] <= next[1] && next[0] <= next[2] ? 0 : next[1] <= next[2] ? 1
+                                                                                                 : 2;
         part = next[on];
         next[on] += each[on];
         at[on] += by[on];

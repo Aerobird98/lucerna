@@ -1,4 +1,4 @@
-// All the voxels of a scene on one grid, as whoever is among them meets them: an
+// The voxels of a scene about an eye on one grid, as whoever is among them meets them: an
 // eye, a body or light, each along a line. Every model stands in whole voxels
 // (scene.hpp), so there is one place for each and nothing has to be worked out twice.
 #pragma once
@@ -33,6 +33,10 @@ inline Look lookOf(const Paint &paint) { return static_cast<Look>(paint.matter >
 
 class Volume {
    public:
+    // It is a window on the level, so many cells wide each way: what is beyond is too far off
+    // to be seen. All places are from the corner of that.
+    static constexpr int kWide = 64;
+    static constexpr int kCells = kWide * kWide;
     // How many voxels under the ground it begins, and a cell of it is as high as wide:
     // so many of those one over another are a pile, all that is on a cell of the level.
     static constexpr int kDown = kCellVoxels;
@@ -43,10 +47,11 @@ class Volume {
     // What fills a cube as wide as a cell, by blocks: a bit for each voxel of one, x
     // before y before z.
     struct Cube {
-        Masks shown{};                             // Those that are there to be seen,
-        Masks solid{};                             // those that stop a body and the light, the inside of a model too,
+        Masks shown{};                               // Those that are there to be seen,
+        Masks solid{};                               // those that stop a body and the light, the inside of a model too,
         std::array<std::uint32_t, kBlocks> first{};  // and where the colours of a block begin:
-        std::vector<Paint> paints;                 // one for each of its voxels that is shown, in their order.
+        std::vector<Paint> paints;                   // one for each of its voxels that is shown, in their order.
+        bool clear = false;                          // Whether anything shows through any of it.
 
         bool empty() const { return this == &kAir; }
         const Paint &paint(int block, int bit) const;
@@ -56,8 +61,8 @@ class Volume {
         std::uint64_t key = 0;
         std::uint64_t used = 0;  // By which change it last was.
     };
-    // Where a line meets something: the voxel, from the corner of the level and its
-    // lowest layer, the side of it that it comes through, and how far off that is.
+    // Where a line meets something: the voxel, from the corner and the lowest layer, the side
+    // of it that it comes through, and how far off that is.
     struct Hit {
         int x = 0, y = 0, z = 0;
         int face = kTop;
@@ -66,35 +71,42 @@ class Volume {
         int block = 0, bit = 0;
     };
 
-    // A thing that casts a shade: its body, and where its cell begins.
+    // A thing that casts a shade: its body, where its cell begins (from the corner of the
+    // level and the lowest layer), and the key of both.
     struct Caster {
         const Body *body;
         Place at;
+        std::uint64_t key;
     };
 
-    // All that stands in a scene at a tick is there. (A pile is put together only if
-    // another lay there before, the Dirty Flag pattern, and where the same lies on two
-    // cells it is one, the Flyweight pattern.) True if anything changed.
-    bool fill(const Scene &scene, long tick, Crew &crew);
+    // All that stands in a scene at a tick is there, about the `middle`, a cell of the level.
+    // (A pile is put together only if another lay there before, the Dirty Flag pattern, and
+    // where the same lies on two cells it is one, the Flyweight pattern.) True if anything of
+    // it changed.
+    bool fill(const Scene &scene, Point middle, long tick, Crew &crew);
 
-    int width() const { return width_; }
-    int height() const { return height_; }
-    bool inside(Point cell) const { return cell.x >= 0 && cell.y >= 0 && cell.x < width_ && cell.y < height_; }
-    // What lies on a cell; another key for another pile.
-    const Pile &pile(Point cell) const { return *piles_[static_cast<std::size_t>(cell.y) * width_ + cell.x]; }
-    // And another for other piles on it or about it.
-    std::uint64_t about(Point cell) const { return about_[static_cast<std::size_t>(cell.y) * width_ + cell.x]; }
+    // The cell of the level in its corner; and where whatever is kept of one of its cells
+    // lies, which stays the same as long as that is in it, wherever it moves (a ring buffer, for
+    // rows and columns).
+    Point corner() const { return corner_; }
+    std::size_t slot(Point cell) const { return static_cast<std::size_t>((cell.y + corner_.y) & (kWide - 1)) * kWide + static_cast<std::size_t>((cell.x + corner_.x) & (kWide - 1)); }
+    static bool inside(Point cell) { return cell.x >= 0 && cell.y >= 0 && cell.x < kWide && cell.y < kWide; }
+    // Of all that lies on a cell and about it: another for anything else.
+    std::uint64_t about(Point cell) const { return about_[slot(cell)]; }
     const std::vector<Caster> &casters() const { return casters_; }
-    const Cube *cube(int x, int y, int story) const { return cubes_[(static_cast<std::size_t>(story) * height_ + y) * width_ + x]; }
+    const Cube *cube(int x, int y, int story) const { return cubes_[(static_cast<std::size_t>(story) * kWide + static_cast<std::size_t>(y)) * kWide + static_cast<std::size_t>(x)]; }
     // Whether a voxel is solid.
     bool solid(int x, int y, int z) const;
 
-    // Goes along a line from a place (in voxels from the corner of the level and its
-    // lowest layer), one voxel after another, but over empty blocks and cubes at once:
-    // each that is in the `masks` of its cube is given to visit(hit), until that says
-    // to stop, it has gone as far as `most`, or it leaves the level.
-    template <Masks Cube::*masks, typename Visit>
-    void along(const std::array<float, 3> &from, const std::array<float, 3> &way, float least, float most, Visit visit) const;
+    // Lines that are gone along side by side, so many as a processor can keep going at once:
+    // how far each of them goes, for one of the three ways.
+    static constexpr std::size_t kLines = 8;
+    using Ways = std::array<float, kLines>;
+    // Goes along lines from one place (in voxels from the corner and the lowest layer), one
+    // voxel after another, but over empty blocks and cubes at once: each voxel that is shown
+    // is given to visit(line, hit), until that says to stop or the line leaves the window.
+    template <typename Visit>
+    void along(const std::array<float, 3> &from, const std::array<Ways, 3> &ways, float least, Visit visit) const;
 
     // How far a line goes until anything that is shown is within a block of it, each way;
     // it may be asked from any place.
@@ -116,14 +128,14 @@ class Volume {
     void put(const Lying &one, Point cell, Pile &pile) const;
     void widen(Point cell);
 
-    int width_ = 0, height_ = 0;
-    std::vector<const Cube *> cubes_;
+    Point corner_;
+    std::vector<const Cube *> cubes_ = std::vector<const Cube *>(static_cast<std::size_t>(kCells) * kStories, &kAir);
     std::vector<Caster> casters_;
-    std::vector<const Pile *> piles_;
+    std::vector<const Pile *> piles_ = std::vector<const Pile *>(kCells, nullptr);
     // For every cube the blocks that have anything in them or beside them, a bit for each,
-    // layer by layer; and by which piles that is so.
-    std::vector<std::array<std::uint64_t, kCellBlocks>> near_;
-    std::vector<std::uint64_t> about_;
+    // layer by layer; and by which piles that is so (both by their slots).
+    std::vector<std::array<std::array<std::uint64_t, kCellBlocks>, kStories>> near_ = std::vector<std::array<std::array<std::uint64_t, kCellBlocks>, kStories>>(kCells);
+    std::vector<std::uint64_t> about_ = std::vector<std::uint64_t>(kCells, 0);
     std::unordered_map<std::uint64_t, std::unique_ptr<Pile>> known_;
     std::unordered_map<std::uint64_t, Shape> shapes_;
     std::uint64_t set_ = 0;
@@ -137,75 +149,103 @@ inline const Paint &Volume::Cube::paint(int block, int bit) const {
 
 inline bool Volume::solid(int x, int y, int z) const {
     const int column = x >> 5, row = y >> 5, story = z >> 5;
-    if (column < 0 || row < 0 || story < 0 || column >= width_ || row >= height_ || story >= kStories) return false;
+    if (column < 0 || row < 0 || story < 0 || column >= kWide || row >= kWide || story >= kStories) return false;
     const Cube *cube = this->cube(column, row, story);
     const int block = ((z >> 2 & 7) * 8 + (y >> 2 & 7)) * 8 + (x >> 2 & 7);
     return (cube->solid[static_cast<std::size_t>(block)] >> ((z & 3) * 16 + (y & 3) * 4 + (x & 3)) & 1) != 0;
 }
 
-template <Volume::Masks Volume::Cube::*masks, typename Visit>
-void Volume::along(const std::array<float, 3> &from, const std::array<float, 3> &way, float least, float most, Visit visit) const {
+template <typename Visit>
+void Volume::along(const std::array<float, 3> &from, const std::array<Ways, 3> &ways, float least, Visit visit) const {
     static_assert(kCellVoxels == 32 && kBlockVoxels == 4);
-    // (A line along the grid is hardly off it, so that nothing has to be divided by 0.)
-    constexpr float kLeast = 1e-6F;
-    const float ways[3] = {std::abs(way[0]) < kLeast ? kLeast : way[0], std::abs(way[1]) < kLeast ? kLeast : way[1], std::abs(way[2]) < kLeast ? kLeast : way[2]};
-    const int size[3] = {width_ * kCellVoxels, height_ * kCellVoxels, kStories * kCellVoxels};
-    float far = least;
-    int by = 0;  // Which way the last step was.
+    using Ints = std::array<int, kLines>;
+    constexpr std::array<int, 3> size{kWide * kCellVoxels, kWide * kCellVoxels, kStories * kCellVoxels};
+    constexpr int kFace[3][2] = {{kToX, kFromX}, {kToY, kFromY}, {kTop, kBottom}};
+    std::array<Ways, 3> way, per;
+    std::array<Ints, 3> at, up;  // (All bits of `up` are set if it goes up that way.)
+    Ways far;
+    Ints by{};  // Which way the last step was.
+    far.fill(least);
+    for (std::size_t i = 0; i < 3; i++) {
+        for (std::size_t line = 0; line < kLines; line++) {
+            // (A line along the grid is hardly off it, so that nothing has to be divided by 0.)
+            constexpr float kLeast = 1e-6F;
+            way[i][line] = std::abs(ways[i][line]) < kLeast ? kLeast : ways[i][line];
+            per[i][line] = 1 / way[i][line];
+            up[i][line] = way[i][line] > 0 ? ~0 : 0;
+        }
+    }
     // From outside it begins where it comes in.
-    for (int i = 0; i < 3; i++) {
-        const float in = ((ways[i] > 0 ? 0.0F : static_cast<float>(size[i])) - from[static_cast<std::size_t>(i)]) / ways[i];
-        if (in > far) {
-            far = in;
-            by = i;
+    for (std::size_t i = 0; i < 3; i++) {
+        if (from[i] >= 0 && from[i] <= static_cast<float>(size[i])) continue;
+        for (std::size_t line = 0; line < kLines; line++) {
+            const float in = (static_cast<float>(size[i] & ~up[i][line]) - from[i]) * per[i][line];
+            if (in <= far[line]) continue;
+            far[line] = in;
+            by[line] = static_cast<int>(i);
         }
     }
-    int at[3];
-    for (int i = 0; i < 3; i++) {
-        const float place = from[static_cast<std::size_t>(i)] + ways[i] * far;
-        if (place < -0.01F || place > static_cast<float>(size[i]) + 0.01F) return;
-        at[i] = std::clamp(static_cast<int>(place), 0, size[i] - 1);
+    std::array<bool, kLines> over{};
+    std::size_t left = kLines;
+    for (std::size_t i = 0; i < 3; i++) {
+        for (std::size_t line = 0; line < kLines; line++) {
+            const float place = from[i] + way[i][line] * far[line];
+            over[line] = over[line] || place < -0.01F || place > static_cast<float>(size[i]) + 0.01F;
+            at[i][line] = static_cast<int>(std::clamp(place, 0.0F, static_cast<float>(size[i] - 1)));
+        }
     }
-    int x = at[0], y = at[1], z = at[2];
-    const float fromX = from[0], fromY = from[1], fromZ = from[2];
-    const float dx = ways[0], dy = ways[1], dz = ways[2];
-    const float perX = 1 / dx, perY = 1 / dy, perZ = 1 / dz;
-    const int onX = dx > 0 ? 1 : 0, onY = dy > 0 ? 1 : 0, onZ = dz > 0 ? 1 : 0;
+    for (const bool one : over) left -= one ? 1 : 0;
     const Cube *const *cubes = cubes_.data();
-    const auto wide = static_cast<unsigned>(width_), high = static_cast<unsigned>(height_);
-    while (far < most) {
-        const auto column = static_cast<unsigned>(x >> 5), row = static_cast<unsigned>(y >> 5), story = static_cast<unsigned>(z >> 5);
-        if (column >= wide || row >= high || story >= static_cast<unsigned>(kStories)) return;
-        const Cube *cube = cubes[(static_cast<std::size_t>(story) * high + row) * wide + column];
-        const int block = ((z >> 2 & 7) * 8 + (y >> 2 & 7)) * 8 + (x >> 2 & 7);
-        const int bit = (z & 3) * 16 + (y & 3) * 4 + (x & 3);
-        const std::uint64_t mask = (cube->*masks)[static_cast<std::size_t>(block)];
-        if ((mask >> bit & 1) != 0) {
-            static constexpr int kFace[3][2] = {{kToX, kFromX}, {kToY, kFromY}, {kTop, kBottom}};
-            if (visit(Hit{x, y, z, kFace[by][by == 0 ? onX : by == 1 ? onY : onZ], far, cube, block, bit})) return;
+    constexpr unsigned wide = kWide;
+    while (left > 0) {
+        // (How far it is to the last voxel of the block or the cube that there is nothing in, if so.)
+        Ints last{};
+        for (std::size_t line = 0; line < kLines; line++) {
+            if (over[line]) continue;
+            const int x = at[0][line], y = at[1][line], z = at[2][line];
+            const auto column = static_cast<unsigned>(x >> 5), row = static_cast<unsigned>(y >> 5), story = static_cast<unsigned>(z >> 5);
+            if (column >= wide || row >= wide || story >= static_cast<unsigned>(kStories)) {
+                over[line] = true;
+                left--;
+                continue;
+            }
+            const Cube *cube = cubes[(static_cast<std::size_t>(story) * wide + row) * wide + column];
+            const int block = ((z >> 2 & 7) * 8 + (y >> 2 & 7)) * 8 + (x >> 2 & 7);
+            const int bit = (z & 3) * 16 + (y & 3) * 4 + (x & 3);
+            const std::uint64_t mask = cube->shown[static_cast<std::size_t>(block)];
+            if ((mask >> bit & 1) != 0) {
+                // (It comes in by the side that looks back to where it is from.)
+                const auto i = static_cast<std::size_t>(by[line]);
+                if (visit(line, Hit{x, y, z, kFace[i][up[i][line] != 0 ? 1 : 0], far[line], cube, block, bit})) {
+                    over[line] = true;
+                    left--;
+                    continue;
+                }
+            }
+            last[line] = mask != 0 ? 0 : cube != &kAir ? kBlockVoxels - 1
+                                                       : kCellVoxels - 1;
         }
-        // To the nearest of the three sides at which it leaves the voxel, or the block or
-        // the cube that there is nothing in. (Without a branch: no one could foretell it.)
-        const int over = mask != 0 ? 0 : cube != &kAir ? 2 : 5;
-        const int last = (1 << over) - 1;
-        const int firstX = x & ~last, firstY = y & ~last, firstZ = z & ~last;
-        const int endX = firstX + (onX << over), endY = firstY + (onY << over), endZ = firstZ + (onZ << over);
-        const float toX = (static_cast<float>(endX) - fromX) * perX;
-        const float toY = (static_cast<float>(endY) - fromY) * perY;
-        const float toZ = (static_cast<float>(endZ) - fromZ) * perZ;
-        const float side = std::min(toX, toY);
-        far = std::min(side, toZ);
-        const bool byX = (toX <= toY) & (toX <= toZ);
-        const bool byZ = toZ < side;
-        const bool byY = !(byX | byZ);
-        auto within = [](float place, int first, int last) { return static_cast<int>(std::min(std::max(place, static_cast<float>(first)), static_cast<float>(first + last))); };
-        const int thenX = within(fromX + dx * far, firstX, last);
-        const int thenY = within(fromY + dy * far, firstY, last);
-        const int thenZ = within(fromZ + dz * far, firstZ, last);
-        x = byX ? endX + onX - 1 : thenX;
-        y = byY ? endY + onY - 1 : thenY;
-        z = byZ ? endZ + onZ - 1 : thenZ;
-        by = byX ? 0 : byY ? 1 : 2;
+        // To the nearest of the three sides at which it leaves that. (All bits of `byX` are set if
+        // that is the one along x: without a branch it is worked out for all lines at once.)
+        for (std::size_t line = 0; line < kLines; line++) {
+            const int firstX = at[0][line] & ~last[line], firstY = at[1][line] & ~last[line], firstZ = at[2][line] & ~last[line];
+            const int endX = firstX + ((last[line] + 1) & up[0][line]), endY = firstY + ((last[line] + 1) & up[1][line]), endZ = firstZ + ((last[line] + 1) & up[2][line]);
+            const float toX = (static_cast<float>(endX) - from[0]) * per[0][line];
+            const float toY = (static_cast<float>(endY) - from[1]) * per[1][line];
+            const float toZ = (static_cast<float>(endZ) - from[2]) * per[2][line];
+            const float side = std::min(toX, toY);
+            const float to = std::min(side, toZ);
+            const int byZ = -static_cast<int>(toZ < side);
+            const int byX = -static_cast<int>(toX <= toY) & ~byZ;
+            const int byY = ~(byX | byZ);
+            auto within = [&](float place, int first) { return static_cast<int>(std::min(std::max(place, static_cast<float>(first)), static_cast<float>(first + last[line]))); };
+            auto then = [](int over, int beyond, int inside) { return (over & beyond) | (~over & inside); };
+            at[0][line] = then(byX, endX + ~up[0][line], within(from[0] + way[0][line] * to, firstX));
+            at[1][line] = then(byY, endY + ~up[1][line], within(from[1] + way[1][line] * to, firstY));
+            at[2][line] = then(byZ, endZ + ~up[2][line], within(from[2] + way[2][line] * to, firstZ));
+            by[line] = (byY & 1) | (byZ & 2);
+            far[line] = to;
+        }
     }
 }
 

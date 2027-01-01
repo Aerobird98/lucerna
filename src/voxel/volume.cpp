@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "parts.hpp"
+#include "tones.hpp"
 
 namespace lucerna {
 
@@ -35,13 +36,8 @@ std::uint64_t told(std::uint64_t sum, std::optional<Color> tint) { return tint ?
 // bits of its matter.
 Paint worn(const Placed &thing, Paint paint) {
     if (thing.tint) {
-        // Two parts of the tint to one of its own, as bright as it was.
-        const int tint[3] = {thing.tint->r, thing.tint->g, thing.tint->b};
-        const int bright = brightness(paint.r, paint.g, paint.b);
-        // (No brighter than leaves it its hue.)
-        const int full = std::max({40, brightness(tint[0], tint[1], tint[2]), std::max({tint[0], tint[1], tint[2]}) * bright / 255});
-        std::uint8_t *own[3] = {&paint.r, &paint.g, &paint.b};
-        for (int c = 0; c < 3; c++) *own[c] = static_cast<std::uint8_t>((*own[c] + 2 * std::min(255, tint[c] * bright / full)) / 3);
+        const Tone tone = tinted({paint.r, paint.g, paint.b}, *thing.tint);
+        paint = {static_cast<std::uint8_t>(tone[0]), static_cast<std::uint8_t>(tone[1]), static_cast<std::uint8_t>(tone[2]), paint.matter};
     }
     paint.matter |= static_cast<std::uint8_t>(static_cast<int>(thing.look) << kLookShift);
     return paint;
@@ -119,75 +115,78 @@ void Volume::put(const Lying &one, Point cell, Pile &pile) const {
     }
 }
 
-bool Volume::fill(const Scene &scene, long tick, Crew &crew) {
+bool Volume::fill(const Scene &scene, Point middle, long tick, Crew &crew) {
     fills_++;
     if (scene.set != set_) {
         known_.clear();
         shapes_.clear();
-        piles_.clear();
+        std::fill(piles_.begin(), piles_.end(), nullptr);
         set_ = scene.set;
     }
-    int wide = scene.opaque.width();
-    int high = scene.opaque.height();
-    for (const Placed &thing : scene.things) {
-        wide = std::max(wide, span(thing.x, thing.dx).first + span(thing.x, thing.dx).many);
-        high = std::max(high, span(thing.y, thing.dy).first + span(thing.y, thing.dy).many);
-    }
-    bool changed = wide != width_ || high != height_;
-    width_ = wide;
-    height_ = high;
-    const std::size_t cells = static_cast<std::size_t>(wide) * high;
-    if (changed) piles_.clear();
-    piles_.resize(cells, nullptr);
-    cubes_.resize(cells * kStories, &kAir);
+    const Point corner{middle.x - kWide / 2, middle.y - kWide / 2};
+    bool changed = std::exchange(corner_, corner) != corner;
 
-    // What lies on every cell, and the key of it all.
+    // The key of all that lies on every cell, and what casts a shade.
     casters_.clear();
-    std::vector<std::vector<Lying>> lying(cells);
-    std::vector<std::uint64_t> keys(cells, 0);
-    for (const Placed &thing : scene.things) {
+    std::vector<std::uint64_t> keys(kCells, mixed(1, scene.set));
+    std::vector<int> frames(scene.things.size(), 0);
+    auto each = [&](const Placed &thing, auto visit) {
+        const Span columns = span(thing.x, thing.dx);
+        const Span rows = span(thing.y, thing.dy);
+        for (Point at : Area{columns.first - corner.x, rows.first - corner.y, columns.many, rows.many}) {
+            if (inside(at)) visit(at, place(at.y * kWide + at.x));
+        }
+    };
+    for (std::size_t i = 0; i < scene.things.size(); i++) {
+        const Placed &thing = scene.things[i];
         const long at = thing.look == Look::kMemory ? 0 : thing.still >= 0 ? thing.still
                                                                            : tick - thing.late;
         const Model &model = scene.models[place(thing.model)];
-        const Lying one{&thing, model.frameAt(at)};
-        std::uint64_t key = mixed(mixed(0, paired(thing.model + 1, one.frame)), paired(thing.z, thing.turn * 4 + static_cast<int>(thing.look)));
+        frames[i] = model.frameAt(at);
+        std::uint64_t key = mixed(mixed(0, paired(thing.model + 1, frames[i])), paired(thing.z, thing.turn * 4 + static_cast<int>(thing.look)));
         key = told(mixed(key, paired(thing.stain, thing.stainTurn)), thing.tint);
-        if (model.casts && thing.look != Look::kFelt) {
-            casters_.push_back({&shape(model, thing.model, one.frame, thing.turn).body, {static_cast<double>(thing.x * kCellVoxels + thing.dx), static_cast<double>(thing.y * kCellVoxels + thing.dy), static_cast<double>(thing.z + kDown)}});
+        if (model.casts && thing.look != Look::kFelt && inside({thing.x - corner.x, thing.y - corner.y})) {
+            casters_.push_back({&shape(model, thing.model, frames[i], thing.turn).body, {static_cast<double>(thing.x * kCellVoxels + thing.dx), static_cast<double>(thing.y * kCellVoxels + thing.dy), static_cast<double>(thing.z + kDown)}, mixed(mixed(key, paired(thing.x, thing.y)), paired(thing.dx, thing.dy))});
         }
-        const Span columns = span(thing.x, thing.dx);
-        const Span rows = span(thing.y, thing.dy);
-        for (Point at : Area{columns.first, rows.first, columns.many, rows.many}) {
-            if (!inside(at)) continue;
-            const std::size_t cell = static_cast<std::size_t>(at.y) * wide + at.x;
-            lying[cell].push_back(one);
-            keys[cell] = mixed(mixed(keys[cell], key), paired((thing.x - at.x) * kCellVoxels + thing.dx, (thing.y - at.y) * kCellVoxels + thing.dy));
-        }
+        each(thing, [&](Point cell, std::size_t index) {
+            keys[index] = mixed(mixed(keys[index], key), paired((thing.x - corner.x - cell.x) * kCellVoxels + thing.dx, (thing.y - corner.y - cell.y) * kCellVoxels + thing.dy));
+        });
     }
+    // What is not known yet is to be put together.
     struct Missing {
         Pile *pile;
         Point cell;
-        const std::vector<Lying> *all;
+        std::vector<Lying> all;
     };
     std::vector<Missing> missing;
-    for (Point at : Area{0, 0, wide, high}) {
-        const std::size_t cell = static_cast<std::size_t>(at.y) * wide + at.x;
-        auto [found, fresh] = known_.try_emplace(keys[cell]);
+    std::vector<int> which;  // Which of these a cell is, from 1 on.
+    for (Point at : Area{0, 0, kWide, kWide}) {
+        const std::size_t index = place(at.y * kWide + at.x);
+        auto [found, fresh] = known_.try_emplace(keys[index]);
         if (fresh) {
             found->second = std::make_unique<Pile>();
-            found->second->key = keys[cell];
-            missing.push_back({found->second.get(), at, &lying[cell]});
-            for (const Lying &one : lying[cell]) shape(scene.models[place(one.thing->model)], one.thing->model, one.frame, one.thing->turn);
+            found->second->key = keys[index];
+            which.resize(kCells, 0);
+            missing.push_back({found->second.get(), {at.x + corner.x, at.y + corner.y}, {}});
+            which[index] = static_cast<int>(missing.size());
         }
         found->second->used = fills_;
-        changed = changed || piles_[cell] != found->second.get();
-        piles_[cell] = found->second.get();
+        changed = changed || piles_[index] != found->second.get();
+        piles_[index] = found->second.get();
+    }
+    for (std::size_t i = 0; !missing.empty() && i < scene.things.size(); i++) {
+        const Placed &thing = scene.things[i];
+        each(thing, [&](Point, std::size_t index) {
+            if (which[index] == 0) return;
+            missing[place(which[index] - 1)].all.push_back({&thing, frames[i]});
+            shape(scene.models[place(thing.model)], thing.model, frames[i], thing.turn);
+        });
     }
     crew.share(static_cast<int>(missing.size()), [&](int i) {
         const Missing &one = missing[place(i)];
         // The colours, as they come to lie over one another, and then those that are left.
         std::array<std::vector<Paint>, kStories> paints;
-        for (const Lying &lies : *one.all) {
+        for (const Lying &lies : one.all) {
             put(lies, one.cell, *one.pile);
             const Placed &thing = *lies.thing;
             const Model &model = scene.models[place(thing.model)];
@@ -205,6 +204,7 @@ bool Volume::fill(const Scene &scene, long tick, Crew &crew) {
                 const int bit = bitOf(x, y, z);
                 cube->shown[place(block)] |= std::uint64_t{1} << bit;
                 paints[story][place(block * 64 + bit)] = worn(thing, model.paint(voxel.color));
+                cube->clear = cube->clear || through(model.paint(voxel.color).matter);
             }
         }
         for (std::size_t story = 0; story < kStories; story++) {
@@ -216,24 +216,19 @@ bool Volume::fill(const Scene &scene, long tick, Crew &crew) {
             }
         }
     });
-    for (int story = 0; story < kStories; story++) {
-        for (std::size_t cell = 0; cell < cells; cell++) {
-            const std::unique_ptr<Cube> &cube = piles_[cell]->cubes[place(story)];
-            cubes_[cells * place(story) + cell] = cube ? cube.get() : &kAir;
-        }
-    }
     if (changed) {
-        near_.resize(cubes_.size());
-        about_.resize(cells, 0);
-        crew.share(high, [&](int row) {
-            for (int column = 0; column < wide; column++) {
+        for (std::size_t i = 0; i < cubes_.size(); i++) {
+            const std::unique_ptr<Cube> &cube = piles_[i % kCells]->cubes[i / kCells];
+            cubes_[i] = cube ? cube.get() : &kAir;
+        }
+        crew.share(kWide, [&](int row) {
+            for (int column = 0; column < kWide; column++) {
                 std::uint64_t key = 1;
                 for (int i = 0; i < 9; i++) {
                     const Point at{column + i % 3 - 1, row + i / 3 - 1};
-                    key = mixed(key, inside(at) ? pile(at).key : 0);
+                    key = mixed(key, inside(at) ? piles_[place(at.y * kWide + at.x)]->key : 0);
                 }
-                std::uint64_t &known = about_[static_cast<std::size_t>(row) * wide + column];
-                if (std::exchange(known, key) != key) widen({column, row});
+                if (std::exchange(about_[slot({column, row})], key) != key) widen({column, row});
             }
         });
     }
@@ -273,7 +268,7 @@ void Volume::widen(Point cell) {
             row = (row | row << 1 | row >> 1) >> 1 & 0xffU;
             bits |= static_cast<std::uint64_t>(row) << y * kCellBlocks;
         }
-        near_[(place(layer / kCellBlocks) * place(height_) + place(cell.y)) * place(width_) + place(cell.x)][place(layer % kCellBlocks)] = bits;
+        near_[slot(cell)][place(layer / kCellBlocks)][place(layer % kCellBlocks)] = bits;
     }
 }
 
@@ -281,7 +276,7 @@ float Volume::clear(const std::array<float, 3> &from, const std::array<float, 3>
     constexpr float kLeast = 1e-6F;
     std::array<float, 3> d = way;
     std::array<int, 3> at{};
-    const std::array<int, 3> size{width_ * kCellVoxels, height_ * kCellVoxels, kStories * kCellVoxels};
+    constexpr std::array<int, 3> size{kWide * kCellVoxels, kWide * kCellVoxels, kStories * kCellVoxels};
     for (std::size_t i = 0; i < 3; i++) {
         if (std::abs(d[i]) < kLeast) d[i] = kLeast;
         // (From outside nothing is said.)
@@ -292,7 +287,7 @@ float Volume::clear(const std::array<float, 3> &from, const std::array<float, 3>
         for (std::size_t i = 0; i < 3; i++) {
             if (at[i] < 0 || at[i] >= size[i]) return most;
         }
-        const auto &near = near_[(place(at[2] >> 5) * place(height_) + place(at[1] >> 5)) * place(width_) + place(at[0] >> 5)];
+        const auto &near = near_[slot({at[0] >> 5, at[1] >> 5})][place(at[2] >> 5)];
         int over = 5;
         for (std::uint64_t layer : near) over = layer != 0 ? 2 : over;
         if ((near[place(at[2] >> 2 & 7)] >> ((at[1] >> 2 & 7) * 8 + (at[0] >> 2 & 7)) & 1) != 0) return far;

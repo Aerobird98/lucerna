@@ -69,7 +69,8 @@ def BANK = [firm = true, many = 3, ways = 8];
 // Pools in steps, from the lowest: the water of one goes on where another is no
 // lower, and else runs over its rim.
 def BASINS = ["basin", "midbasin", "topbasin"];
-def DEEP = 44;  // How far down the ground of a chasm is: so high is the rock beside it.
+def DEEP = 44;    // How far down the ground of a chasm is: so high is the rock beside it.
+def COURSE = 32;  // How many voxels a wall stands over the floor.
 def TILES = [
   floor = [ground = true, built = true, runs = 6, many = 4, ways = 8, bears = [chip = 1]], chip = [built = true, ways = 8], stairs = [ground = true], branch = [ground = true, built = true, faces = "eye"],
   wall = [built = true, kin = "wall", ways = 8], dampwall = [built = true, ways = 8], lowwall = [built = true, ways = 8], nook = [built = true], lownook = [built = true], secretDoor = [kin = "wall"],
@@ -235,8 +236,9 @@ fun aside(side) { for way in WAYS if sideOf(0, way) == side { way } }
 fun cornerAt(corner, turn) { (if turn < 4 { corner - turn } else { turn - corner }) % 4 }
 // The way in which a figure looks to a side. What it holds is in the far hand
 // where it shows its face, or it would cover that, and in the near one where it
-// shows its back, or that would hide it.
-fun turned(side) { WAYS[side] }
+// shows its back, or that would hide it. (An eye `among` them comes round it, and sees the hand
+// it is in.)
+fun turned(side, among = false) { if among { side } else { WAYS[side] } }
 
 // How one lies on a cell that has so `many` models of this name (nil for one
 // that is no number of them), and may lie in these `turns`: [model, turn].
@@ -500,4 +502,4 @@ fun dark(facts) {
 // A gas is as many clouds as there is of it, and turned another way on every cell.
 fun gas(key, volume, x, y) { lay("air/%(key)%(if volume <= 3 { 1 } else if volume <= 6 { 2 } else { 3 })", nil, WAYS, x, y) }
 
-return [= ACTS, COATS, WALLS, BAYS, bay, SIDES, sideOf, cornerAt, turned, toward, about, kin, chance, pick, tile, edge, WATERS, cliff, sunk, borne, upon, heave, sided, figure, figureOf, quarters, nook, pieced, brink, fire, blaze, blood, spray, lift, size, low, gas, kind, flight, stream, jet, stroke, OPENS, CLOSES, WAVE, ROUND, FORKS, lies, air, top, worn, wears, skin, dark, has, looksOf, gear, swims, DEEPLINGS, NECK];
+return [= ACTS, COATS, COURSE, WALLS, BAYS, bay, SIDES, sideOf, cornerAt, turned, toward, about, kin, chance, pick, tile, edge, WATERS, cliff, sunk, borne, upon, heave, sided, figure, figureOf, quarters, nook, pieced, brink, fire, blaze, blood, spray, lift, size, low, gas, kind, flight, stream, jet, stroke, OPENS, CLOSES, WAVE, ROUND, FORKS, lies, air, top, worn, wears, skin, dark, has, looksOf, gear, swims, DEEPLINGS, NECK];

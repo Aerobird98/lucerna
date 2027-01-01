@@ -47,14 +47,14 @@ fun stands(world, one) {
 }
 
 // All the models that stand for someone or something, each with what voxel.put is
-// told of it.
-fun shows(world, one) {
+// told of it, for an eye over the level or `among` its walls (forms.turned).
+fun shows(world, one, among = false) {
   if one.kind == "item" {
     var lies = forms.lies(one, one.x, one.y);
     return [[model = lies[0], x = one.x, y = one.y, z = beside.rise(world, one), turn = lies[1], look = if one.seen { "lit" } else { "memory" }]];
   }
   var [atX, atY, atZ, side, blazes] = stands(world, one);
-  var turn = forms.turned(side);
+  var turn = forms.turned(side, among);
   var lies = wounds.lies(one);
   var [figure, pose, what] = if lies == nil { poses.posed(one) } else { [forms.figureOf(one, "fall"), lies[0], "fall"] };
   // (One that cannot move does not breathe either.)

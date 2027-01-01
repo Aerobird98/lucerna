@@ -441,9 +441,18 @@ struct Script::Voxel {
         return 0;
     }
 
+    // voxel.settle(): all that was put so far is in the way of a body from now on, but
+    // what moves.
+    static int settle(NoxVM *vm, int) {
+        Scene &scene = of(vm).scene_;
+        scene.settled = scene.things.size();
+        scene.changes++;
+        return 0;
+    }
+
     // voxel.fits(x, y, z, wide, high): whether a body so many voxels wide and high is all
     // in the air that stands in the middle of a cell, or beside it, z voxels over the
-    // ground, or is in something firm of all that was put so far.
+    // ground, or in something that is settled.
     static int fits(NoxVM *vm, int) {
         const Spot spot = spotArg(vm, 1);
         const int z = within(vm, 3, kFar);
@@ -458,8 +467,7 @@ struct Script::Voxel {
     }
 
     // voxel.free(x, y, z, toX, toY, toZ): how much of the way from one place of the level
-    // to another is free, until something firm of all that was put so far is in it: 1 for
-    // all of it.
+    // to another is free, until something that is settled is in it: 1 for all of it.
     static int free(NoxVM *vm, int) {
         Place ends[2];
         for (int end = 0; end < 2; end++) {
@@ -545,6 +553,7 @@ const NoxFunction Script::kVoxel[] = {
     {"rings", Voxel::rings, 1, 1},
     {"show", Voxel::show, 7, 7},
     {"look", Voxel::look, 9, 11},
+    {"settle", Voxel::settle, 0, 0},
     {"fits", Voxel::fits, 5, 5},
     {"free", Voxel::free, 6, 6},
     {"shown", Voxel::shown, 2, 2},

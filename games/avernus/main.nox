@@ -7,10 +7,10 @@
 // by (tactics.nox); A (or its button) plays on its own until a key or a
 // click.
 import screen;
-import math;
 import outputs.looks;
 import outputs.layout;
 import outputs.widgets;
+import outputs.window;
 import inputs.bindings;
 import store;
 import play.sim;
@@ -23,91 +23,13 @@ import play.backdrop;
 import play.screens;
 import debug;
 
-// The screen, as the layout in use has it (see layout.INPUTS and arrange).
-def shape = layout.FRAME;       // How the screen is laid out (set by arrange).
-def UNIT = 8;                   // Pixels of a cell of the sheet.
 def SIM = "avernus.sim";        // Asks for games played unwatched (see sim.nox),
 def REPORT = "avernus.report";  // and what came of them.
-
-// Lays what it is played with out on a grid of so many cells, the shape
-// of which says where the parts go (layout.arrange), and opens the screen.
-fun lay(input, cols, rows, scale, own) {
-  layout.lay(input, cols, rows);
-  screen.open([= cols = shape.cols, rows = shape.rows, scale, window = own, least = layout.least(input), sheet = "sheet.png", title = "Lucerna: Avernus"]);
-}
-
-// The size chosen, a whole number, or nil.
-fun sizeChosen() {
-  var size = settings.get("size");
-  return if size is "number" and size >= 1 { math.floor(size) };
-}
-
-// The columns and rows of the grid that cells of a size make of the screen.
-fun grid(scale) {
-  var display = screen.display();
-  return [display.width \ (UNIT * scale), display.height \ (UNIT * scale)];
-}
-// Whether a layout of an input has room in it.
-fun fits(input, scale) {
-  var room = grid(scale);
-  return layout.hasRoom(input, "wide", ..room) or layout.hasRoom(input, "upright", ..room);
-}
-
-// Lays the screen out for what it is played with (layout.INPUTS). The grid
-// comes of the room there is: the cells as large as the input likes
-// them, or smaller where its smallest layout would not fit else, and as
-// many of them as there is room for; the shape of that grid then says
-// where the parts go (layout.arrange). A phone has the largest cells its
-// smallest layout fits with. `own` is for a window the game may size: it
-// takes the size of the input's wide layout, as when the game starts.
-def MOST = 6;  // The largest cells to choose, in pixels of the sheet's one.
-fun arrange(input, own) {
-  var display = screen.display();
-  var kind = layout.INPUTS[input];
-  var phone = display.platform == "android";
-  var room = kind.open;
-  var scale = sizeChosen() or (if phone { 16 } else { math.max(1, math.round(kind.scale * display.density)) });
-  if phone or not own {
-    for scale > 1 and not fits(input, scale) { scale -= 1; }
-    room = grid(scale);
-  }
-  lay(input, ..room, scale, own);
-}
-
-// How large the cells are is the player's to choose (F8, or the line of
-// the menu): as large as suits, which is how it begins, or the pixels of
-// the sheet so many times, in whole numbers, since the font is 8 by 8.
-// The sizes to choose from: nil, and each that a layout fits with in the
-// window as it is, or on the screen of a phone. A larger window has
-// larger ones.
-fun sizes() {
-  var out = [nil];
-  for scale in range(1, MOST + 1) {
-    if not fits(layout.arranged().name, scale) { break; }
-    out->push(scale);
-  }
-  return out;
-}
-fun resized() {
-  var all = sizes();
-  var at = all->find(sizeChosen());
-  var next = all[((if at == nil { 0 } else { at }) + 1) % #all];
-  settings.set("size", next);
-  arrange(layout.arranged().name, false);
-  current->look();
-}
 
 // Sounds play unless the player turned them off (the menu of the game).
 sounds.setVolumes(settings.get("volume"));
 
-// The input chosen before, or the one that suits what the game runs on.
-fun chosen() {
-  var name = settings.get("layout");
-  if name != nil and name in layout.INPUTS { return name; }
-  return if screen.display().platform == "android" { "finger" } else { "keys" };
-}
-
-arrange(chosen(), true);
+window.open("Lucerna: Avernus");
 // The letters the font keeps in cells of other characters.
 for pair in looks.LETTERS { screen.letter(..pair); }
 var wasTitled = false;  // Whether the title was up at the last update.
@@ -134,7 +56,11 @@ current.cleared = fun() { shown->clear(); };
 // The title comes first, but not over games played unwatched, nor when
 // the scripts are loaded again in the middle of a game (see close, below).
 var kept = screen.kept();
-screens.begin(current, shown, [= arrange, resized, size = sizeChosen], simulation == nil and not (kept != nil and kept.playing));
+def resized = fun() {
+  window.resized();
+  current->look();
+};
+screens.begin(current, shown, [arrange = window.arrange, resized = resized, size = window.size], simulation == nil and not (kept != nil and kept.playing));
 
 // A frame of a run of unwatched games: many actions of the auto pilot,
 // each a long frame of its own so that its effects are over at once.
@@ -205,7 +131,7 @@ screen.run([=
   slide = screens.slide,
   // The screen has changed, as when a phone is turned: laid out again.
   resize = fun() {
-    arrange(layout.arranged().name, false);
+    window.arrange(layout.arranged().name, false);
     current->look();
   },
   // The editor's Step Back: the game as it was before the hero's last

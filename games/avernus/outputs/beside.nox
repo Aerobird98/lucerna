@@ -31,9 +31,10 @@ def BEHIND = 2;
 
 // What lies on a cell is worked out once, and again only when something that
 // counts for it has changed (the Dirty Flag pattern).
-var whose = nil;  // The world that was last laid,
-var was = [=];    // what is asked of it, as fields (see begin),
-var piles = [=];  // and what lies on each cell that was asked for.
+var whose = nil;    // The world that was last laid,
+var among = false;  // for an eye that is among its walls or over them (see begin),
+var was = [=];      // what is asked of it, as fields,
+var piles = [=];    // and what lies on each cell that was asked for.
 
 // The key of what is known on every cell, by its number in the world: the
 // tile, or the decor on it.
@@ -82,9 +83,11 @@ fun left(world, things) {
   return cells;
 }
 
-// A level is to be laid anew, with these `things` on it.
-fun begin(world, things) {
-  var before = if whose == world { was };
+// A level is to be laid anew, with these `things` on it. For an eye that is `within` it, and
+// not over it, no wall is cut low before what is behind it, and each is as high as two.
+fun begin(world, things, within = false) {
+  var before = if whose == world and among == within { was };
+  among = within;
   var tile = world->layer("tile");
   var decor = world->layer("decor");
   // (What is known changes seldom, next to what stands on it.)
@@ -114,6 +117,7 @@ fun hides(world, x, y) { open(world, x - 1, y) or open(world, x, y - 1) or open(
 // Whether a wall is cut low: where it would hide something, and where all that is
 // known beside it are walls that do, or it would stand behind them like a tower.
 fun low(world, x, y) {
+  if among { return false; }
   if hides(world, x, y) { return true; }
   var beside = for side in forms.SIDES if known(world, x + side[0], y + side[1]) != nil { side };
   for [dx, dy] in beside if open(world, x + dx, y + dy) or not hides(world, x + dx, y + dy) { return false; }
@@ -261,7 +265,7 @@ fun rounds(world, key, x, y) {
 // are, and where someone or something is in it or right behind it; and as any
 // wall is, as long as its front is not known.
 fun cutLow(world, x, y) {
-  if known(world, x, y) not in DOORS { return low(world, x, y); }
+  if among or known(world, x, y) not in DOORS { return low(world, x, y); }
   for at in [[x, y], [x - 1, y], [x, y - 1], [x - 1, y - 1]] if on(..at) != nil { return true; }
   var [dx, dy] = if across(world, x, y) == 0 { [1, 0] } else { [0, 1] };
   if not open(world, x + dy, y + dx) { return hides(world, x, y); }
@@ -281,6 +285,11 @@ fun edged(pieces, sides, faces, style) {
   var lines = [];
   for side in faces { for piece in if side in sides { [] } else { pieces } { lines->push(forms.brink(piece, side, style)); } }
   return for one in pieces .. lines { one .. [0, 0] };
+}
+// What stands on a wall, or over a door, for an eye among them: another course of it.
+fun course(world, x, y) {
+  if not among { return []; }
+  return [forms.sided("wall", brinks(world, true, x, y), x, y, style(world, x, y)) .. [0, -forms.COURSE]];
 }
 // The bay of a wall, nil for none: it takes two cells, so both have to show such
 // a face at that side, as far as is known. What stands in one is as deep as the
@@ -318,13 +327,13 @@ fun wall(world, key, x, y) {
     sides = fronts .. [back];
     others = for corner in [(back + 3) % 4, back] { [corner, forms.sided(kind, [back], x, y, made)] };
   }
-  var pile = edged(forms.pieced(form, others), sides, faces, made);
+  var pile = course(world, x, y) .. edged(forms.pieced(form, others), sides, faces, made);
   if key == "torch" {
     var late = forms.chance(x, y, "late") % 64;
     if lies { pile->push(forms.upon("lowtorch", forms.tile("lowtorch", nil, x, y, made), form) .. [late, 0]); }
     // (Those at a corner lie as in a mirror, and do not burn as one. As long as no
     // ground before it is known, it burns toward the eye.)
-    for side in if lies { [] } else if #fronts == 0 { [0, 1] } else { fronts } { pile->push([forms.tile(key, nil, x, y, made)[0], side * 4, late + side, 0]); }
+    for side in if lies { [] } else if #fronts == 0 { [0, 1] } else { fronts } { pile->push([forms.tile(key, nil, x, y, made)[0], forms.turned(side, among), late + side, 0]); }
   }
   return pile;
 }
@@ -342,7 +351,7 @@ fun door(world, key, x, y) {
   var form = if #sides > 1 { [way("passage"), turn] } else { [way("doorway"), if back { (turn + 2) % 4 } else { turn }] };
   var others = for corner in nooks(world, lies, faces, x, y) { [corner, [way("passage"), turn]] };
   var held = forms.tile(if lies { forms.low(key, "someone") } else { key }, nil, x, y, made);
-  return edged(forms.pieced(form, others), sides, faces, made) .. [[held[0], turn, 0, 0]];
+  return course(world, x, y) .. edged(forms.pieced(form, others), sides, faces, made) .. [[held[0], turn, 0, 0]];
 }
 
 // The corners of a cell about which the ground is "low" or "high", if it is a

@@ -247,7 +247,7 @@ class Run {
             }
             failure();
             if (testRun_ || !options_.screens.empty()) screens.frame(frame, grid_);
-            if (!options_.picture.empty() && (frame + 1 == options_.frames || !running_)) view_.keepNext(options_.picture.string());
+            keepPicture(frame, frame + 1 == options_.frames || !running_);
             if (!view_.draw(grid_, script_.animations(), script_.letters(), script_.scene(), script_.time())) {
                 std::cerr << view_.error() << "\n";
                 status_ = 1;
@@ -352,6 +352,19 @@ class Run {
         view_.setTiles(std::move(looks.tiles));
         script_.setUnit(view_.unit());
         applyConfig(window_.window, config, view_.unit());
+    }
+
+    // The picture that is asked for is kept: of the `last` frame, or of each where a # in
+    // its name stands for the number of that.
+    void keepPicture(long frame, bool last) {
+        std::string name = options_.picture.string();
+        const std::size_t at = name.rfind('#');
+        if (name.empty() || (at == std::string::npos && !last)) return;
+        if (at != std::string::npos) {
+            const std::string number = std::to_string(frame);
+            name.replace(at, 1, std::string(number.size() < 5 ? 5 - number.size() : 0, '0') + number);
+        }
+        view_.keepNext(name);
     }
 
     // What the system tells of since the last frame: of it, the game is

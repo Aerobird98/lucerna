@@ -91,6 +91,7 @@ class Scene {
     std::vector<Model> models;
     std::uint64_t set = 0;
     std::vector<Placed> things;
+    std::size_t settled = 0;  // So many of them, from the first on, are in the way of a body (ground.hpp).
     std::vector<Mark> marks;
     std::vector<Ring> rings;
 

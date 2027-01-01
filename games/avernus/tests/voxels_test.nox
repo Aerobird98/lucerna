@@ -684,6 +684,27 @@ fun testWhoHasNotMovedShowsItsFace() {
   assert(poses.facing(rat) == 2, "it turned round out of sight");
 }
 
+// One that goes by itself is where whoever moves it says, walks by what it has gone, and
+// still turns to what it strikes.
+fun testOneGoesByItself() {
+  var rat = stood("rat", 31);
+  var at = [= x = 5.25, y = 7, side = 2, steps = 8];
+  poses.goesBy(fun(one) { if one == rat { at } });
+  rat.x = 6;
+  poses.sees([rat]);
+  assert(same(poses.walks(rat), [5.25, 7]) and same(poses.over(rat), [5, 7]), "it is at %(poses.walks(rat)), over %(poses.over(rat))");
+  var [goes, pose, what] = poses.posed(rat);
+  assert(what == "move" and pose == 8 % voxel.ticks(goes), "it stands in pose %(pose) of %(what)");
+  at.steps = nil;
+  assert(poses.posed(rat)[2] == "idle" and poses.facing(rat) == 2);
+  poses.strikes(rat, 6, 8);
+  moments.goes(31.1);
+  assert(poses.posed(rat)[2] == "strike" and poses.facing(rat) == 1, "it does %(poses.posed(rat)[2]) to side %(poses.facing(rat))");
+  // (Of the others nobody says where they are.)
+  assert(same(poses.walks([kind = "monster", id = 8, breed = "rat", x = 3, y = 3]), [3, 3]));
+  poses.goesBy(fun(one) { nil });
+}
+
 // Whoever is hurled slides off as it stands, once the blow is felt, and does not walk.
 fun testWhoIsHurledDoesNotWalk() {
   var rat = [kind = "monster", id = 0, breed = "rat", x = 5, y = 7];

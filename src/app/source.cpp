@@ -24,9 +24,7 @@ Script::FileReader scriptReader(Reader read) {
     return [read](const std::filesystem::path &path, std::string &out) { return read(textOf(path.generic_u8string()), out); };
 }
 
-// Files of the folder of a game, or, where it has none of that name, of the one that it
-// says is its base (PackageInfo), and so on.
-static Reader folderReader(const std::filesystem::path &folder) {
+Reader folderReader(const std::filesystem::path &folder) {
     Reader own = diskReader();
     std::string text;
     if (!own(textOf((folder / "package.txt").generic_u8string()), text) || parseInfo(text).base.empty()) return own;

@@ -1,6 +1,6 @@
-// What a body stands on and does not go through: the voxels of all that is firm of a
-// scene (scene.hpp), as they are at rest, on one grid. For whoever moves by voxels,
-// not by cells. Knows nothing of a picture.
+// What a body does not go through: the voxels of all that rests and is settled in a
+// scene (scene.hpp), on one grid. For whoever moves by voxels, not by cells. Knows
+// nothing of a picture.
 #pragma once
 
 #include <cstdint>
@@ -14,9 +14,9 @@ namespace lucerna {
 
 class Ground {
    public:
-    // All that is firm of a scene is there: worked out again only for the cells on which
-    // another thing lies than before (the Dirty Flag pattern), and once for all on which
-    // the same does (the Flyweight pattern).
+    // All that is settled in a scene is there, but what moves (grass, water, a flame):
+    // worked out again only when that is another (the Dirty Flag pattern), and once for
+    // all cells on which the same lies (the Flyweight pattern).
     void lay(const Scene &scene);
 
     // Whether a body fits in there, all of it in the air: so many voxels wide each way and
@@ -24,7 +24,7 @@ class Ground {
     // ground.
     bool fits(int x, int y, int z, int wide, int high) const;
     // How much of a line from one place to another is in the air, until it meets
-    // something firm: 1 for all of it.
+    // something: 1 for all of it.
     double free(const Place &from, const Place &to) const;
 
    private:
@@ -38,7 +38,7 @@ class Ground {
     std::unordered_map<std::uint64_t, std::unique_ptr<Rows>> known_;
     std::uint64_t set_ = 0;
     std::uint64_t changes_ = ~std::uint64_t{0};
-    std::uint64_t laid_ = 0;  // The sum of all that is firm.
+    std::uint64_t laid_ = 0;  // The sum of all that lies there.
 };
 
 }  // namespace lucerna

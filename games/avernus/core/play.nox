@@ -258,6 +258,10 @@ class Game {
     return true;
   }
 
+  // The level at a stop, and what there is on it.
+  fun dig(self, stop, mood) { self.level = architect.build(stop, LEVEL_WIDTH, LEVEL_HEIGHT, self.dice, mood); }
+  fun furnish(self) { furnish.furnish(self); }
+
   // A new level, with a new loop for whoever lives on it, and the heroes
   // come to it: the stop of the way down that these two name (route.stop).
   fun enter(self, home, step = 0) {
@@ -272,11 +276,12 @@ class Game {
       architect.moodFor(self.dice, stop, if not first { self.level.mood })
     };
     self->happen("mood", nil, [= mood]);
-    self.level = architect.build(stop, LEVEL_WIDTH, LEVEL_HEIGHT, self.dice, mood);
+    self->dig(stop, mood);
     // Whoever held the old loop holds the new one (see play/session.nox).
     var old = self.loop;
     if old != nil { old->stop(); }
-    self.loop = turn.Loop(self);
+    // (A game that begins with the seconds of a `round` goes by the clock.)
+    self.loop = if self.start != nil and self.start.round is "number" { turn.Clock(self, self.start.round) } else { turn.Loop(self) };
     if old != nil {
       self.loop.held = old.held;
       self.loop.waited = old.waited;
@@ -291,7 +296,7 @@ class Game {
     self.monsters = [];
     self.ways = ways.Ways();
     self.items = [];
-    furnish.furnish(self);
+    self->furnish();
     self->look();
     // (Where they are is told before what there is.)
     if first { self->say("message.welcome"); } else { self->put(route.reached(stop), "part"); }
@@ -1182,7 +1187,7 @@ class Game {
   // after, also for whoever watches.
   fun flies(self, about) {
     self->happen("flies", nil, about);
-    self.loop->rest();
+    self.loop->rest(rules.pace.flight * #about.path);
   }
   // One of an item leaves an actor's hands, and is told (`key`) and seen
   // to fly along a path, `shot` or thrown: gives that one.

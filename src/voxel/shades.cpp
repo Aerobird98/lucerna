@@ -10,22 +10,6 @@ namespace lucerna {
 
 namespace {
 
-// The light that comes from above where nothing stands about, and how many
-// sixteenths of it the darkest corner has left.
-constexpr int kBright = 1024;
-constexpr int kDim = 4;
-// How many voxels over the ground lamps hang; how far before a voxel their light is
-// asked for; how much light is of none of them, where one that is white gives 1
-// right under it; how much of the light on a block, of 256, what no lamp gets to
-// goes without, if all of it is of lamps; how many times as much of theirs a rim
-// gets; and how far behind a lamp a side on its own cell is still lit.
-constexpr double kHangs = 48;
-constexpr double kBefore = 0.25;
-constexpr double kStray = 0.1;
-constexpr double kDeep = 128;
-constexpr double kGlint = 1.6;
-constexpr double kBehind = 8;
-
 // The first of the blocks below a lamp; and whether something is under it, by the
 // first of its own: no farther beside it than half a cell, as whoever takes a lamp
 // along is while it goes from cell to cell.
@@ -59,6 +43,14 @@ std::array<double, 3> between(const Cells<std::array<float, 3>> &field, const st
         sum.fill(1);  // The colours as they are, where none is said.
     }
     return sum;
+}
+
+std::array<std::uint16_t, 3> stepped(const std::array<double, 3> &light) {
+    const double most = std::max({light[0], light[1], light[2]});
+    const double step = most > 0 ? std::round(most * 12) / 12 / most : 0;
+    std::array<std::uint16_t, 3> steps{};
+    for (std::size_t c = 0; c < 3; c++) steps[c] = static_cast<std::uint16_t>(std::clamp(std::round(light[c] * step * 256), 0.0, 1024.0));
+    return steps;
 }
 
 // The light on every block that something lit stands on: the level's, one of a
@@ -121,9 +113,7 @@ void Painter::shade(const Scene &scene, const std::vector<Standing> &all) {
             std::size_t corner = place((first.second - top) * wide + first.first - left);
             for (int spot = 0; spot < kFlat; spot++) {
                 std::size_t at = corner + place(spot / kCellBlocks * wide + spot % kCellBlocks);
-                // Only what has air over it: a wall keeps its bricks.
-                int open = over == nullptr || over[at] < 24 ? kDim + ((16 - kDim) * sky[at] + kBright / 2) / kBright : 16;
-                shade.open[place(layer * kFlat + spot)] = static_cast<std::uint8_t>(open * 16 - 1);
+                shade.open[place(layer * kFlat + spot)] = static_cast<std::uint8_t>(openness(sky[at], over == nullptr ? 0 : over[at]) * 16 - 1);
             }
         }
     }
@@ -156,14 +146,7 @@ void Painter::shade(const Scene &scene, const std::vector<Standing> &all) {
             std::uint16_t &past = shade.past[place(spot)];
             past = static_cast<std::uint16_t>(about[1] > 0 ? std::min(256.0, std::round(512 * about[0] / about[1])) : 0);
             shade.sum = mixed(shade.sum, past);
-            std::array<double, 3> sum = between(scene.light, first, spot);
-            double most = std::max({sum[0], sum[1], sum[2]});
-            // How bright it is goes in steps, so that the light too is on
-            // the grid; its hue does not, or the steps would be motley.
-            double step = most > 0 ? std::round(most * 12) / 12 / most : 0;
-            for (std::size_t c = 0; c < 3; c++) {
-                shade.light[static_cast<std::size_t>(spot)][c] = static_cast<std::uint16_t>(std::clamp(std::round(sum[c] * step * 256), 0.0, 1024.0));
-            }
+            shade.light[place(spot)] = stepped(between(scene.light, first, spot));
         }
         shine(lamps, first, shade);
         for (const auto &light : shade.light) shade.sum = mixed(shade.sum, (static_cast<std::uint64_t>(light[0]) << 32) | (static_cast<std::uint64_t>(light[1]) << 16) | light[2]);
@@ -216,11 +199,7 @@ void Painter::shine(const std::vector<Lit> &lamps, const std::pair<int, int> &fi
             const auto [dx, dy] = way(*beam.lamp, spot);
             const double far = std::sqrt(dx * dx + dy * dy + kHangs * kHangs);
             const double part = kDeep * bright[i][at] / all[at];
-            auto side = [&](double toward) {
-                if (under && toward > -kBehind) return 1.0;
-                return toward > 0 ? std::min(1.0, 0.3 + 1.1 * toward / far) : 0;
-            };
-            const double shares[4] = {1, side(dy), side(dx), kGlint};
+            const double shares[4] = {1, slant(dy, far, under), slant(dx, far, under), kGlint};
             for (std::size_t face = 0; face < 4; face++) {
                 beam.falls[face][at] = static_cast<std::uint16_t>(std::lround(part * shares[face]));
                 shade.falls[face][at] = static_cast<std::uint16_t>(shade.falls[face][at] + beam.falls[face][at] - beam.falls[0][at]);

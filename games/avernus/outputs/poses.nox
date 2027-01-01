@@ -26,13 +26,24 @@ var trembles = 0;                  // Which way who flees trembles now, and
 var afraid = false;                // whether any does.
 var struck = false;                // Whether someone struck since the last pose.
 
+// Where a figure is that goes by itself, and not from cell to cell with the game: a fun(one)
+// that gives [x, y, side, steps], in cells or parts of them, the way it looks, and how many
+// poses of its walk it has gone, nil while it stands; or nil for one of which nobody says so.
+var own = fun(one) { nil };
+fun goesBy(where) { own = where; }
+
 // A figure in the world, by a name that stays its own on the level.
 fun named(one) { one.id or one.kind }
 
 fun on(one, at) { at[0] == one.x and at[1] == one.y }
 
 // The way it last went or struck, or that it looked at first.
-fun facing(one) { ways[named(one)] or 1 }
+fun facing(one) {
+  var at = own(one);
+  if at == nil { return ways[named(one)] or 1; }
+  var act = doing[named(one)];
+  return if act != nil and act.to != nil { forms.toward(..act.to) } else { at.side };
+}
 
 // What a figure does from `since` on: a round of `what`, with the poses from `first`
 // on, `count` of them, and the way `to` what it strikes. (`pose`: so many of them are
@@ -56,6 +67,7 @@ fun places(one, from) {
   var last = slides[name];
   stood[name] = [one.x, one.y, if from == nil { 0 } else { 1 - from[2] }, clock];
   slides[name] = nil;
+  if own(one) != nil { return; }
   if from == nil {
     // (Seen for the first time it looks either way that shows its face: one asleep is
     // no more than a mound from behind.)
@@ -184,6 +196,8 @@ fun goes() {
 // Where a figure is as it goes: on its cell, or on the way to it, from cell to cell; and
 // the cell it is over then: from half way between two on the next.
 fun walks(one) {
+  var at = own(one);
+  if at != nil { return [at.x, at.y]; }
   var way = slides[named(one)];
   var steps = left(way);
   if steps == 0 { return [one.x, one.y]; }
@@ -194,6 +208,8 @@ fun walks(one) {
   return [toX + (fromX - toX) * part, toY + (fromY - toY) * part];
 }
 fun over(one) {
+  var at = own(one);
+  if at != nil { return [math.round(at.x), math.round(at.y)]; }
   var way = slides[named(one)];
   return if way == nil { [one.x, one.y] } else { way.by[-1 - math.ceil(left(way) - 0.5)] };
 }
@@ -218,6 +234,11 @@ fun brings(world) {
 // stands, with none) and what that is. Some stand otherwise in one mind than in another.
 fun posed(one) {
   var act = doing[named(one)];
+  var at = own(one);
+  if act == nil and at != nil and at.steps != nil {
+    var goes = forms.figureOf(one, "move");
+    return [goes, at.steps % voxel.ticks(goes), "move"];
+  }
   var what = if act != nil { act.what } else if one.mind == "asleep" or one.breed in (forms.ACTS[one.mind] or []) { one.mind } else { "idle" };
   var model = forms.figureOf(one, what);
   return [model, if act != nil { (act.first + act.pose) % voxel.ticks(model) }, what];
@@ -235,4 +256,4 @@ fun forget() {
 }
 moments.keeps(goes, forget);
 
-return [= SLIDE, TREMOR, named, facing, strikes, makes, hits, throws, appears, arrives, sees, walks, over, stands, brings, posed];
+return [= SLIDE, TREMOR, named, goesBy, facing, strikes, makes, hits, throws, appears, arrives, sees, walks, over, stands, brings, posed];
