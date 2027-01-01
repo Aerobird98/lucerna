@@ -21,8 +21,10 @@ fun better(actor, item) { lead(actor, item) == nil or lead(actor, item) > 0 }
 
 // What a use of a thing by an actor works on: the weapon or armour to
 // enchant, or an item of the backpack to identify: a potion, scroll or
-// ring first, then a weapon or armour, those in use last. nil for others.
+// ring first, then a weapon or armour, those in use last; or with no finger free the
+// ring that another goes on in place of, the worst. nil for others.
 fun target(actor, scroll) {
+  if scroll.kind.category == "ring" and #actor.rings >= rules.load.rings { return actor.rings->least(fun(ring) { ring.enchant }); }
   match scroll.key {
     "enchanting" { return actor.weapon or actor.armour; }
     "identify" {
@@ -54,10 +56,13 @@ def WANTS = [
     actor.ranged != nil and items.fits(item, actor.ranged) and items.loaded(actor) == nil
   },
   armour = better,
-  // A cursed ring comes off; a good one goes on while a finger is free.
+  // A cursed ring comes off; a good one goes on where a finger is free, or in place of
+  // one that is not as good. How good one is shows on the finger alone.
   ring = fun(actor, item) {
-    if not item->known(actor.lore) { return false; }
-    return if item in actor.rings { item.enchant < 0 } else { item.enchant > 0 and #actor.rings < rules.load.rings };
+    if item in actor.rings { return item.enchant < 0; }
+    var worst = target(actor, item);
+    if not item->known(actor.lore) { return worst == nil and actor.lore->knows(item.key); }
+    return item.enchant > if worst == nil { 0 } else { worst.enchant };
   },
   // One of identify when there is something to learn about, one of
   // recharging when a staff is spent.
@@ -71,9 +76,10 @@ def WANTS = [
 ];
 
 // Whether an actor has no use for a thing: arms or armour no better than its own, unless
-// they are made to be thrown.
+// they are made to be thrown, or a ring that it knows to be no better.
 fun useless(actor, item) {
-  var wants = if item.kind.category in ["weapon", "armour"] and item.kind.thrown == nil { WANTS[item.kind.category] };
+  var judged = (item.kind.category in ["weapon", "armour"] and item.kind.thrown == nil) or (item.kind.category == "ring" and item->known(actor.lore));
+  var wants = if judged { WANTS[item.kind.category] };
   return wants != nil and not items.inUse(actor, item) and not wants(actor, item);
 }
 
@@ -133,10 +139,14 @@ fun getaways(actor) {
 // What an actor knows it had best use at once (a kind's `once`), or nil.
 fun timely(actor) { actor.backpack->first(fun(item) { item.kind.once and ready(actor, item) }) }
 
-// What makes an actor stronger for a fight (a kind's `fights`), if it
-// knows it has such a thing and is not under it already; or nil.
-fun booster(actor) {
-  actor.backpack->first(fun(item) { item.kind.fights and ready(actor, item) and not actor->under(item.kind.gives) })
+// What makes an actor stronger for a fight with an enemy (a kind's `fights`, or what
+// shines, if flames ward that one off), if it knows it has such a thing and is not under
+// it already; or nil.
+fun booster(actor, enemy) {
+  actor.backpack->first(fun(item) {
+    var fights = item.kind.fights or (item.kind.gives == "radiant" and enemy.breed.flames == "wards");
+    return fights and ready(actor, item) and not actor->under(item.kind.gives);
+  })
 }
 
 // What an actor knows it has to set something afar alight with, or nil: a
@@ -159,11 +169,21 @@ fun untried(actor) {
 // cast at one.
 fun harmful(actor) { for item in actor.backpack if item.kind.harmful and ready(actor, item) { item } }
 
+// Whether an actor can do without a thing that does harm where it is thrown: a weapon it
+// neither holds nor could shoot with, armour no better than its own, a wand with nothing
+// left in it. (A staff fills itself again.)
+fun spare(actor, item) {
+  if items.inUse(actor, item) or items.hurled(item, actor.strength) == nil { return false; }
+  return match item.kind.category {
+    "weapon" { item.kind.shoots == nil }
+    "armour" { useless(actor, item) }
+  } else { item.kind.category == "wand" and not items.charged(item) };
+}
+
 // What an actor would throw or cast at an enemy, if anything: what it
-// knows does harm, else a weapon made to be thrown, else one it does not
-// hold.
+// knows does harm, else a weapon made to be thrown, else what it can spare.
 fun missile(actor) {
-  var spare = for item in actor.backpack if item.kind.category == "weapon" and item != actor.weapon and item.kind.shoots == nil { item };
+  var spare = for item in actor.backpack if spare(actor, item) { item };
   return harmful(actor)->first() or spare->first(fun(item) { item.kind.thrown != nil }) or spare->first();
 }
 
@@ -195,6 +215,6 @@ fun gamble(actor, danger, calm, dice) {
 }
 
 return [=
-  target, choose, useless, wanted, standing, prize, getaways, timely, booster,
+  ready, target, choose, useless, wanted, standing, prize, getaways, timely, booster,
   kindler, untried, harmful, missile, staff, gamble
 ];

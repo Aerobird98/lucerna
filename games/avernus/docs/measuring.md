@@ -91,6 +91,14 @@ It fights more than one enemy from a narrow place, if one is near, and lets thos
 It drops its spare arms and armour when the pack is too full for something useful.
 To a strong beast that eats meat it throws a piece, and it keeps its last one for that until it is badly hurt.
 
+It uses what it knows where that serves (`serves` and `slip` of `core/tactics.nox`).
+
+- Negation ends what makes an enemy stronger, and a potion of hallucination sets two beside each other at odds.
+- Hurt in a fight it floats, or shines at those that flames ward off.
+- As it runs it puts out its light or theirs, or flies over a chasm that they have to go round.
+- At last it turns a mighty one into another.
+- It throws spent wands and armour it can spare, and wears the best two rings.
+
 It lights the candle of a level first of all, for much else may take it down before that.
 So it tries what it does not know only once the candle burns, and leaves altars for last: there the floor may fall in.
 The den of a beast comes as late, and once it has taken something there it runs.
