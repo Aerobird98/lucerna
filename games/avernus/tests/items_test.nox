@@ -97,6 +97,15 @@ fun testASuffixChangesItsWearer() {
   }
 }
 
+// Whatever is hard strikes whom it is thrown at, the heavier the harder; what is soft or
+// tiny does not.
+fun testWhatIsHardStrikesWhereItIsThrown() {
+  var does = fun(key) { var thrown = items.hurled(items.Item(key), 12); return if thrown != nil { thrown.damage }; };
+  for [key, damage] in [["slowwand", [1, 2]], ["firestaff", [1, 3]], ["leather", [1, 4]], ["scale", [1, 6]], ["banded", [1, 8]], ["robe", nil], ["healing", nil], ["mapping", nil], ["regeneration", nil], ["meat", nil], ["key", nil]] {
+    assert(same(does(key), damage), "%(key) thrown does %(does(key))");
+  }
+}
+
 // Each level above the one a staff is found at makes what its bolt does so much
 // stronger, whatever that is; the bolt of the data stays as it is.
 fun testAStaffsLevelMakesItsBoltStronger() {

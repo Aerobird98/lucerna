@@ -148,7 +148,7 @@ def BREEDS = [
   // hero does not burn it, but goes dim with the dust of its wings.
   moth = [
     flesh = false,
-    hp = 4, strength = 3, accuracy = 70, defense = 20, damage = [1, 2], speed = 16,
+    hp = 4, strength = 3, accuracy = 70, defense = 0, damage = [1, 2], speed = 16,
     depth = 5, group = [3, 4], asleep = 1, sight = 10, darkvision = 6,
     innate = ["floating"], flits = true, barred = true, flames = "draws", styles = [crypt = 0],
     haunts = [tile = level.FLOOR, every = 500, most = 2, aside = true],
@@ -182,7 +182,7 @@ def BREEDS = [
   // A flock on the ground, as harmless as fish and as shy, but not as quiet: it
   // flies up from whoever comes near, and tells of the one to the other.
   crows = [
-    hp = 1, strength = 1, accuracy = 0, defense = 20, damage = [0, 0], speed = 20,
+    hp = 1, strength = 1, accuracy = 0, defense = 0, damage = [0, 0], speed = 20,
     depth = 1, asleep = 0, sight = 6, darkvision = 3, barred = true,
     innate = ["floating"], neutral = 6, noise = "caws", styles = [ruin = 0], stays = true,
     haunts = [tile = level.FLOOR, every = 300, most = 2]
@@ -196,7 +196,7 @@ def BREEDS = [
   // Flies: floats for good (over chasms and deep water), and flits about
   // as the confused stumble (actions.Walk).
   bat = [
-    hp = 7, strength = 6, accuracy = 70, defense = 20, damage = [1, 3], speed = 20,
+    hp = 7, strength = 6, accuracy = 70, defense = 0, damage = [1, 3], speed = 20,
     depth = 2, group = [1, 3], asleep = 0.3, sight = 10, darkvision = 6, sound = 0.1,
     innate = ["floating"], flits = true, barred = true
   ],
@@ -355,10 +355,11 @@ def BREEDS = [
     innate = ["gilled"], lives = level.DEEP, neutral = 3, noise = "splashes", meat = 1, haunts = [tile = level.DEEP, every = 20, most = 3]
   ],
   // The bloats do no harm themselves (damage 0: such a one only comes
-  // close); what they are full of does, when they burst.
+  // close); what they are full of does, when they burst. So slow, they are as easy to
+  // hit as if they stood on the floor.
   bloat = [
     flesh = false,
-    hp = 4, strength = 1, accuracy = 0, defense = 0, damage = [0, 0], speed = 6,
+    hp = 4, strength = 1, accuracy = 0, defense = -20, damage = [0, 0], speed = 6,
     depth = 4, group = [1, 2], asleep = 0.2, sight = 10, darkvision = 3,
     regen = 20, bursts = [gas = "caustic", volume = 150], innate = ["floating"], barred = true
   ],
@@ -687,8 +688,9 @@ class Monster is stats.Actor {
       var shore = tactics.ashore(game, self);
       return shore or actions.Rest();
     }
-    // Whom it was after is no more.
-    if self.prey != nil and not self.prey->alive() { self->forget(); }
+    if self->under("hallucinating") { self->mistakes(game); }
+    // Whom it was after is no more, or one of its own after all.
+    if self.prey != nil and (not self.prey->alive() or (not self->under("hallucinating") and game->fellows(self, self.prey))) { self->forget(); }
     if self->peace() != nil {
       // The others in its sight, of whom the nearest may disturb it.
       var others = for other in game.heroes .. game.monsters if other->alive() and other->peace() == nil and senses.beholds(game, self, other) { other };
@@ -750,9 +752,11 @@ class Monster is stats.Actor {
     var map = game.level;
     if self.breed.flames == "draws" {
       if self->under("burning") { return actions.Rest(); }
-      var flame = level.closest(self, for [x, y, _, _] in map.burning.flames { [= x, y] }, math.inf, fun(one) { senses.seesCell(game, self, one.x, one.y) });
+      var flame = level.closest(self, for [x, y, _, _] in map.burning.flames .. map.burning.shine { [= x, y] }, math.inf, fun(one) { senses.seesCell(game, self, one.x, one.y) });
       if flame == nil { return nil; }
       var at = [flame.x, flame.y];
+      // (By one that only shines it goes about its own business.)
+      if rl.steps(self.x, self.y, ..at) <= 1 and map.burning.flames->first(fun([x, y, _, _]) { at[0] == x and at[1] == y }) == nil { return nil; }
       if not self->at(at) and (rl.steps(self.x, self.y, ..at) > 1 or game->vacant(..at, self->way())) {
         return tactics.downhill(game, self, rl.dijkstra(level.priced(map->costOf(self), [at], 1), [at]), nil) or actions.Rest();
       }
@@ -763,6 +767,16 @@ class Monster is stats.Actor {
     var dark = rl.field(map.width, map.height, math.inf);
     dark->fill(0, map.firelight, 0);
     return tactics.downhill(game, self, rl.dijkstra(map->costAfter(self), dark), nil);
+  }
+
+  // One that sees what is not there takes the nearest that it sees for its enemy, be it
+  // one of its own.
+  fun mistakes(self, game) {
+    var near = level.closest(self, for other in game.heroes .. game.monsters if other->alive() and other != self { other }, math.inf, fun(other) { senses.beholds(game, self, other) });
+    if near == nil { return; }
+    if near->heroic() { return self->spot(game, near); }
+    self.prey = near;
+    self.target = [near.x, near.y];
   }
 
   // The nearest piece of meat that it sees, if it `eats` and had none yet; or nil.

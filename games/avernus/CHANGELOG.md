@@ -4,6 +4,15 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.301.0 (2027-01-01)
+
+- Wands, staffs and armour wound whom they are thrown at, the heavier the harder, whoever throws them; aiming says how often they hit.
+- Whoever shines by a potion or a glowcap is like a flame: shades, revenants and the vampire keep off, and moths fly there.
+- A revenant, shade or vampire that is made to shine runs from its own light.
+- A monster that sees what is not there takes the nearest for its enemy, even one of its own pack.
+- This lasts 35 turns from a potion, where it was 150.
+- Whoever floats is harder to hit: the hero with a potion or a floatcap too, not only bats, moths and crows.
+
 ## 0.300.0 (2027-01-01)
 
 - You take a thing up only where your way ends: a walk over it leaves it, and so do a run and exploring if you have no use for it.

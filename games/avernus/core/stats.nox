@@ -72,7 +72,8 @@ def CONDITIONS = [
   darkened = [
     good = true, mods = [light = ["times", 0], darkvision = ["plus", 2]], against = ["radiant"]
   ],
-  // Only what it looks like changes (see Game.dream).
+  // To the hero only what it looks like changes (see Game.dream); a monster takes the
+  // nearest that it sees for its enemy (Monster.nextAction).
   hallucinating = [
     good = false
   ],
@@ -85,6 +86,7 @@ def CONDITIONS = [
   frightened = [
     good = false, mods = [curiosity = ["plus", -1]], against = ["brave"]
   ],
+  // Its light counts as a flame's (senses.lighting), but burns no one.
   radiant = [
     good = false, mods = [light = ["plus", 4], stealth = ["times", 2]], against = ["darkened"]
   ],
@@ -104,8 +106,9 @@ def CONDITIONS = [
   ],
   // Off the floor (Actor.floats). One whose floating ends over a chasm
   // falls (Game.acted).
+  // One off the floor is harder to hit.
   floating = [
-    good = true, against = ["weighted"]
+    good = true, mods = [defense = ["plus", 20]], against = ["weighted"]
   ],
   // Heavy: slow, and held to the floor: nothing hurls or drags it
   // (Game.drag), and in deep water it sinks (elements.nox).
@@ -256,6 +259,7 @@ fun refresh(actor) {
   for stat, value in DEFAULTS {
     actor[stat] = base[stat] or value;
   }
+  actor.defense = 0;
   var all = for condition in actor.conditions if condition.kind.mods != nil { condition.kind.mods };
   for item in [actor.weapon, actor.armour] .. actor.rings if item != nil { all ..= magic.mods(item); }
   // What shines in the hand (a torch) adds to one's light.
@@ -278,7 +282,7 @@ fun refresh(actor) {
   actor.damage = if actor.weapon != nil { items.damageOf(actor.weapon, strength) } else { base.damage };
   actor.accuracy *= actor.aim;
   // A point of armour is 10 of defense, as in Brogue.
-  actor.defense = if actor.armour != nil { items.armourOf(actor.armour, strength) * rules.combat.armour } else { base.defense };
+  actor.defense += if actor.armour != nil { items.armourOf(actor.armour, strength) * rules.combat.armour } else { base.defense };
 }
 
 // Takes a condition off an actor.

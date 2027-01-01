@@ -43,7 +43,7 @@ def DEPTHS = rules.levels.depths;
 def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or armour is known.
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.300.0";                    // A game saved by another version is not
+def VERSION = "0.301.0";                    // A game saved by another version is not
 // played again, as the same actions may not do
 // the same there: it goes on from its last copy
 // (saver.carried).
@@ -1195,7 +1195,7 @@ class Game {
 
   // An item thrown at a cell flies straight there, no farther than
   // THROW_RANGE: it stops at the first actor in the way, or before a wall
-  // or a closed door. A thrown weapon may hit that actor; a potion shatters
+  // or a closed door. What is hard may hit that actor (items.hurled); a potion shatters
   // where it stops and splashes everyone next to it as if they drank it;
   // anything else falls there.
   fun throw(self, actor, item, x, y) {
@@ -1217,8 +1217,9 @@ class Game {
       self->shatter(actor, item, ..end);
       return turn.succeed();
     }
-    if hit != nil and item.kind.category == "weapon" {
-      self->blow(actor, hit, [accuracy = items.accuracyOf(item, actor.strength), damage = items.thrownOf(item, actor.strength), thing = item.kind, with = item]);
+    var strikes = items.hurled(item, actor.strength);
+    if hit != nil and strikes != nil {
+      self->blow(actor, hit, strikes .. [thing = item.kind, with = item]);
     } else if hit != nil {
       hit->hurt(self, 0, actor);  // Harmless, but it gets noticed.
     }
