@@ -131,6 +131,8 @@ fun letGo(x, y) {
 // or one was left for the title. And the games gone by, to watch again.
 var saved = false;
 var gone = [];
+// Whether the one that was left is such a game too.
+fun repeats() { saved and current->repeats() }
 
 // Puts a screen up at its first page; about: what it is about, by name,
 // and its page if it is another. opens: that as something to do, for the
@@ -203,9 +205,9 @@ def MENUS = [
       open("seed", [text = ""]);
       widgets.focusOn(widgets.DO .. "confirm");
     }],
-    [key = "r", sign = "«", text = "common.replay", when = fun() { saved or #gone > 0 }, act = fun() {
+    [key = "r", sign = "«", text = "common.replay", when = fun() { repeats() or #gone > 0 }, act = fun() {
       gone = saver.past();
-      if saved or #gone > 0 { open("replays"); }
+      if repeats() or #gone > 0 { open("replays"); }
     }],
     [key = "d", sign = "*", text = "title.deeds", act = opens("deeds", [from = "title"])],
     [key = "u", sign = "#", text = "title.numbers", act = opens("numbers", [from = "title"])],
@@ -378,13 +380,13 @@ def SCREENS = [
   replays = [apart = true, back = toTitle, key = fun(name) {
     var at = widgets.picked(name);
     if at == nil { return; }
-    if saved and at == 0 {
+    if repeats() and at == 0 {
       current->watchReplay();
-    } else if not current->watchPast(gone[at - (if saved { 1 } else { 0 })]) {
+    } else if not current->watchPast(gone[at - (if repeats() { 1 } else { 0 })]) {
       return;
     }
     menu = nil;
-  }, draw = fun(at) { ui.replays(menu, at, saved, gone); }],
+  }, draw = fun(at) { ui.replays(menu, at, repeats(), gone); }],
   pause = [key = fun(name) { choose("pause", name); }, draw = fun(at) { ui.pause(menu, at, lines("pause")); }],
   // How loud: a line chosen is a step quieter, and after off, full again.
   sound = [back = "pause", key = fun(name) {

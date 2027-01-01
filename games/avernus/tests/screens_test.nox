@@ -357,6 +357,21 @@ fun testTheEndOfAGameByTheClockOffersNoReplay() {
   assert(screens.front().mode == "ending" and not played->state().watching, "it is watched again: %(screens.front())");
 }
 
+// Nor does the title, to which one may go out of it.
+fun testTheTitleOffersNoReplayOfAGameByTheClock() {
+  grid = [80, 34];
+  arrange("keys", true);
+  var played = table();
+  begun(played, false);
+  for start in [nil, [round = 0.5]] {
+    played.game.start = start;
+    press(["do:menu", "t", "r"]);
+    screens.draw(1, nil);
+    assert((texts.get("title.left") in scene.written()) == (start == nil), "%(start):%(scene.written())");
+    press(["escape", "c"]);
+  }
+}
+
 // Its menu says that a game is saved only where it is.
 fun testTheMenuOfAGameNotKeptSaysOnlyToLeave() {
   grid = [80, 34];
