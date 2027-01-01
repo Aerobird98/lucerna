@@ -218,9 +218,9 @@ class Loop {
 //   var loop = turn.Clock(game, 0.5);
 //
 // One that takes orders and has none when it has earned a second turn lets the first go
-// by, so its time goes on as that of the others does; and an order is carried out at once
-// if its actor has not just acted. What an action lets fly (`rest`) holds up that action
-// alone, so each runs in a fiber of its own.
+// by, so its time goes on as that of the others does. An order is carried out at once, and
+// the next not before that has taken its time, however long its actor had waited. What an
+// action lets fly (`rest`) holds up that action alone, so each runs in a fiber of its own.
 class Clock is Loop {
   var round;         // The seconds of a round.
   var _gone = 0;     // How many of them have gone by of this one.
@@ -261,14 +261,17 @@ class Clock is Loop {
     if not way->done() { self._flying->push([actor, way, self._rest or 0]); }
   }
 
-  // An actor has its turn, if it is due one.
-  fun _turn(self, actor) {
+  // An actor earns its share, and has its turn if it is due one.
+  fun _turn(self, actor, earns) {
+    actor.energy = math.min(2 * COST, actor.energy + earns);
     var action = if actor.energy >= COST { actor->nextAction(self.game) };
     if action == nil and actor.energy < 2 * COST { return; }
     if action != nil {
       var done = self->now(actor, action);
       // (As in turns: what is free costs nothing, nor an order that cannot be carried out.)
       if done.free or (not done.ok and actor->ordered()) { return; }
+      // (Nobody saves up for two at once by waiting.)
+      actor.energy = math.min(COST + earns, actor.energy);
     }
     actor.energy -= COST;
     if self.onAct != nil { self.onAct(actor); }
@@ -281,10 +284,7 @@ class Clock is Loop {
     for [actor, way, left] in flying {
       if left > seconds { self._flying->push([actor, way, left - seconds]); } else { self->_goes(actor, way); }
     }
-    for actor in self.actors[:] if actor->alive() and not self._stopped {
-      actor.energy = math.min(2 * COST, actor.energy + actor.speed * seconds / self.round);
-      self->_turn(actor);
-    }
+    for actor in self.actors[:] if actor->alive() and not self._stopped { self->_turn(actor, actor.speed * seconds / self.round); }
     self.actors = for actor in self.actors if actor->alive() { actor };
     self._gone += seconds;
     for self._gone >= self.round and not self._stopped {

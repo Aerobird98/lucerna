@@ -1,5 +1,6 @@
-// The turn loop of lib/turn.nox: energy, orders, failures, actions done
+// The turn loops of lib/turn.nox: energy, orders, failures, actions done
 // instead, free actions and the hold. Run with lucerna --test.
+import math;
 import turn;
 
 // An actor that does what its plan says, one action a turn, and notes
@@ -175,4 +176,133 @@ fun testTheLoopEndsWithTheLastPlayer() {
   loop->update(0);
   loop->update(0);
   assert(#log == after, "the monsters went on without a player");
+}
+
+// The same in real time (turn.Clock): a round of half a second, in pictures of a
+// sixtieth.
+fun clockOf(actors) {
+  var clock = turn.Clock(nil, 0.5);
+  for actor in actors { clock->add(actor); }
+  return clock;
+}
+
+fun goes(clock, seconds, frame = 1 / 60) {
+  for i in range(math.round(seconds / frame)) { clock->update(frame); }
+}
+
+fun testByTheClockOneActsAsOftenAsItsSpeedSays() {
+  // However many pictures a second there are.
+  for frame in [1 / 120, 1 / 60, 1 / 20] {
+    var log = [];
+    var fast = Doer("fast", always(turn.succeed()), log);
+    fast.speed = turn.NORMAL * 2;
+    var clock = clockOf([fast, Doer("slow", always(turn.succeed()), log)]);
+    var told = 0;
+    clock.onRound = fun() { told += 1; };
+    goes(clock, 10, frame);
+    assert(19 <= clock.rounds <= 20 and told == clock.rounds, "rounds: %(clock.rounds)");
+    assert(39 <= count(log, "fast") <= 40 and 19 <= count(log, "slow") <= 20, "fast acted %(count(log, "fast")) times, slow %(count(log, "slow"))");
+  }
+}
+
+fun testByTheClockNobodyWaitsForAnOrder() {
+  var log = [];
+  var given = nil;
+  var hero = Doer("hero", fun(actor) { var order = given; given = nil; return order; }, log);
+  hero.orders = true;
+  var acted = 0;
+  var clock = clockOf([hero, Doer("rat", always(turn.succeed()), log)]);
+  clock.onAct = fun(actor) { if actor == hero { acted += 1; } };
+  goes(clock, 5);
+  // Its turns go by, and what they bring with them does.
+  assert(clock->waiting() and count(log, "rat") >= 9 and count(log, "hero") == 0);
+  assert(7 <= acted <= 9, "its time stood still: %(acted)");
+  // An order is carried out at once, and the next when that has taken its time.
+  given = Note(turn.succeed());
+  clock->update(1 / 60);
+  assert(count(log, "hero") == 1, "the order waited");
+  goes(clock, 0.5);
+  given = Note(turn.succeed());
+  goes(clock, 0.1);
+  given = Note(turn.succeed());
+  goes(clock, 0.1);
+  assert(count(log, "hero") == 2, "two orders in the time of one: %(count(log, "hero"))");
+  goes(clock, 0.5);
+  assert(count(log, "hero") == 3, "the next was lost");
+}
+
+fun testByTheClockOnlyWhatIsDoneCosts() {
+  var log = [];
+  var result = turn.fail("blocked");
+  var failed = 0;
+  var hero = Doer("hero", fun(actor) { Note(result) }, log);
+  hero.orders = true;
+  var clock = clockOf([hero, Doer("rat", always(turn.fail("stuck")), log)]);
+  clock.onFail = fun(actor, why) { if actor == hero { failed += 1; } };
+  goes(clock, 2);
+  // (One that orders is asked again at every picture, any other wastes its turn.)
+  assert(failed > 60 and failed == count(log, "hero") and 3 <= count(log, "rat") <= 4, "the rat tried %(count(log, "rat")) times");
+  log->clear();
+  result = turn.free();
+  goes(clock, 1);
+  assert(count(log, "hero") == 60, "free, it acted %(count(log, "hero")) times");
+  log->clear();
+  result = turn.instead(Note(turn.succeed()));
+  goes(clock, 2);
+  assert(7 <= count(log, "hero") <= 10, "both the action and the one instead are done: %(count(log, "hero"))");
+}
+
+// An action that lets something fly, and ends when it is there.
+class Shot {
+  var seconds, log;
+  fun perform(self, game, actor) {
+    self.log->push("shoots");
+    game.loop->rest(self.seconds);
+    self.log->push("hits");
+    return turn.succeed();
+  }
+}
+
+fun testByTheClockAFlightHoldsUpItselfAlone() {
+  var log = [];
+  var game = [loop = nil];
+  var clock = turn.Clock(game, 0.5);
+  game.loop = clock;
+  var archer = Doer("archer", fun(actor) { if count(log, "shoots") == 0 { Shot(1, log) } else { Note(turn.succeed()) } }, log);
+  clock->add(archer);
+  clock->add(Doer("rat", always(turn.succeed()), log));
+  goes(clock, 1.3);
+  assert(count(log, "shoots") == 1 and count(log, "hits") == 0, "it did not fly");
+  assert(count(log, "rat") == 2 and count(log, "archer") > 0, "they waited for it: %(log)");
+  goes(clock, 0.3);
+  assert(count(log, "hits") == 1, "it never got there");
+  // What is done now costs nobody a turn, and is told if it is over by then. (With none on
+  // its way there is nothing to rest in.)
+  var energy = archer.energy;
+  assert(not clock->now(archer, Note(turn.fail("no"))).ok and clock->now(archer, Shot(1, log)).ok);
+  assert(archer.energy == energy and clock->acting() == nil and count(log, "shoots") == 2);
+  clock->rest(1);
+  // Nothing of it is left in a copy that goes on from here.
+  clock->detach();
+  clock->restart();
+  goes(clock, 1.5);
+  assert(count(log, "hits") == 1 and count(log, "rat") > 4);
+}
+
+fun testByTheClockTheDeadAreGone() {
+  var log = [];
+  var rat = Doer("rat", always(turn.succeed()), log);
+  var other = Doer("other", always(turn.succeed()), log);
+  var clock = clockOf([rat, other]);
+  rat.plan = fun(actor) {
+    other.living = false;
+    return Note(turn.succeed());
+  };
+  goes(clock, 2);
+  assert(count(log, "other") == 0 and #clock.actors == 1 and count(log, "rat") > 2, "%(log)");
+  clock->stop();
+  var acted = #log;
+  var rounds = clock.rounds;
+  goes(clock, 2);
+  assert(#log == acted and clock.rounds == rounds, "it went on");
 }

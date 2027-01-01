@@ -1067,3 +1067,22 @@ fun testAMonsterSeesAnother() {
   other.asleep = true;
   assert(not senses.beholds(game, other, one), "seen in its sleep");
 }
+
+// A game that begins with the seconds of a round goes by the clock: its creatures do what they
+// do with no order of the hero's, and what flies is there when it can be.
+fun testAGameMayGoByTheClock() {
+  var game = scene.alone(6, false, 3, [round = 0.5]);
+  var hero = game.hero;
+  var goes = fun(seconds) { for i in range(seconds * 60) { game->step(1 / 60, false); } };
+  var thrown = game->give(hero, items.Item("dagger"));
+  game.loop->now(hero, actions.Throw(thrown, hero.x - 5, hero.y));
+  assert(game->itemAt(hero.x - 5, hero.y) == nil, "it was there at once");
+  goes(5 * rules.pace.flight + 0.1);
+  assert(game->itemAt(hero.x - 5, hero.y) != nil, "it never came down");
+  var rat = scene.put(game, "rat", hero.x + 4, hero.y);
+  var hurt = hero.hp;
+  var rounds = game.loop.rounds;
+  goes(10);
+  assert(19 <= game.loop.rounds - rounds <= 21, "%(game.loop.rounds - rounds) rounds in 10 seconds");
+  assert(hero.hp < hurt, "the rat waits at %(rat.x), the hero is at %(hero.x)");
+}
