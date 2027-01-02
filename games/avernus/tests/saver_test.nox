@@ -70,6 +70,19 @@ fun testAGameOfAnOlderVersionGoesOn() {
   assert("\"copy\"" not in saver.saved().start.copy, "the first copy is in the second");
 }
 
+// One by the clock goes on by the clock.
+fun testAnOlderGameByTheClockGoesOnByIt() {
+  var game = play.Game(3, [round = 32], [saver.heard]);
+  for game.next < 30 { game->playOn(); }
+  for game.loop->resting() { game->step(1, false); }
+  leftIn(saver.SINCE, game);
+  var saved = saver.saved();
+  var on = play.begun(saved.seed, saved.start, []);
+  assert(on->timed() and on.loop.round == 32 and on.loop.time == game.loop.time, "it goes on by %(saved.start.round)");
+  on->enter(2);
+  assert(on->timed() and on.loop.round == 32, "its next level goes by turns");
+}
+
 // A game this version makes no sense of is of no use, and one of a version
 // before those it was tried with.
 fun testAGameNotToGoOnWith() {

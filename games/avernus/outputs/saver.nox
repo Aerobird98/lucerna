@@ -124,9 +124,10 @@ fun carried(kept) {
       one.submerged = one.submerged and one.breed.hides != nil;
     }
     game.start = [copy = serial.encode(game, play.KNOWN)];
+    if game->timed() { game.start.round = game.loop.round; }
     var tried = play.unwatched(game.seed, game.start);
     var shown = percept.Percept(rules.levels.width, rules.levels.height);
-    for i in range(TRIED) {
+    for i in range(TRIED * game.loop.round) {
       shown->update(tried);
       tried->playOn();
     }

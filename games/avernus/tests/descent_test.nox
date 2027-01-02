@@ -7,7 +7,6 @@ import outputs.descent;
 import outputs.palette;
 import outputs.prose;
 import outputs.saver;
-import outputs.sights;
 import outputs.ui;
 import play.screens;
 import play.session;
@@ -167,7 +166,7 @@ fun testWhoWaitsAhead() {
   assert(same(table->unmourned(), [3, 7]), "%(table->unmourned())");
   // It is on the sheet of the level.
   scene.desk();
-  screens.begin(table, sights.Sights(table->place()), [=], false);
+  screens.begin(table, [=], false);
   screens.key("do:sheet:level");
   for time in [0, 1] { screens.draw(time, nil); }
   assert("│  ↔     ∞           ∞" in scene.written() and "levels: 3, 7." in scene.written()->replace("│\n", " "), "the sheet shows\n%(scene.written())");

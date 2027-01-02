@@ -226,6 +226,30 @@ fun testAPlaceInThePackIsCalledByItsNumber() {
   assert(lines[-1].place == 3 and lines[-2].place == 2 and lines[-1].count == 1, "two places were counted as one line");
 }
 
+// One who reads and writes has all the time there is: by the clock too it goes by only for what the
+// hero does, as long as that takes it, and not for what is asked nor for what cannot be done.
+fun testTheTimeWaitsForALine() {
+  var table = Table(scene.alone(4, true, 3, [round = 32]));
+  var game = table.game;
+  // How many ticks go by for a line, or (nil) when it is only looked at.
+  var ticks = fun(line) {
+    var from = game.loop.time;
+    if line != nil { table->say(line); } else { table.session->through(nil); }
+    return game.loop.time - from;
+  };
+  // (At the end of a walk there is a tick in which the hero sees that it is there. The last one is
+  // slow enough for more ticks than a line is ever given by turns.)
+  for [speed, turn] in [[12, 32], [24, 16], [1, 384]] {
+    game.hero.speed = speed;
+    ticks("wait");
+    var gone = for line in [nil, "wait", nil, "west 3", nil, "east 6", nil] { ticks(line) };
+    assert(same(gone, [0, turn, 0, 3 * turn + 1, 0, 6 * turn + 1, 0]), "at a speed of %(speed) they take %(gone) ticks");
+    ticks("west 3");
+  }
+  ticks("east 3");
+  assert(ticks("east") <= 1, "a step into the wall takes its time");
+}
+
 // A walk the hero is sent on keeps out of the gas and the fire, as its
 // exploring does: around them where there is a way, and where there is
 // none it says so and leaves the steps to the player.

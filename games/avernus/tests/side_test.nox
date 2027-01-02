@@ -16,7 +16,6 @@ import outputs.layout;
 import outputs.palette;
 import outputs.settings;
 import outputs.side;
-import outputs.sights;
 import outputs.tiles;
 import outputs.ui;
 import outputs.views;
@@ -52,7 +51,7 @@ fun everywhere(act) {
   for one in [hero] .. played.game.monsters { for condition in ["poisoned", "slowed", "darkened"] { stats.afflict(one, condition, 20); } }
   played.game->look();
   played.game.loop.acts += 1;
-  screens.begin(played, sights.Sights(played->place()), [size = fun() { nil }], false);
+  screens.begin(played, [size = fun() { nil }], false);
   for view in ["tiles", "voxels"] {
     settings.set("view", view);
     for input, sizes in GRIDS {
@@ -186,7 +185,7 @@ fun testWhateverIsOverTheMapIsInAFrame() {
 fun testTheFramesBeatWithTheHeart() {
   var played = session.Session();
   played->begin(7);
-  screens.begin(played, sights.Sights(played->place()), [size = fun() { nil }], false);
+  screens.begin(played, [size = fun() { nil }], false);
   scene.desk();
   var hero = played.game.hero;
   // The colours of a line where its life is, and of one half a beat from there.
@@ -566,7 +565,7 @@ fun testAMessageHoldsTheNameItFindsOut() {
 fun testWhatIsFoundOutTakesShape() {
   var played = session.Session();
   played->adopt(scene.alone(3));
-  screens.begin(played, sights.Sights(played->place()), [size = fun() { nil }], false);
+  screens.begin(played, [size = fun() { nil }], false);
   scene.desk();
   // The log at a time as one row, and with a "*" for each rune.
   var log = fun(time) {

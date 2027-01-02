@@ -16,7 +16,9 @@ import core.effects;
 import core.rules;
 import core.texts;
 import tests.scene;
+import math;
 import rl;
+import turn;
 
 // What tells two games apart.
 fun state(game) {
@@ -1066,4 +1068,69 @@ fun testAMonsterSeesAnother() {
   assert(senses.beholds(game, other, one), "one beside it is not seen");
   other.asleep = true;
   assert(not senses.beholds(game, other, one), "seen in its sleep");
+}
+
+// A game that begins with the ticks of a round goes by the clock: its creatures do what they
+// do with no order of the hero's.
+def CLOCK = [round = 30];
+fun goes(game, ticks) { for i in range(ticks) { game->step(turn.TICK, false); } }
+
+fun testAGameMayGoByTheClock() {
+  var game = scene.alone(6, false, 3, CLOCK);
+  var hero = game.hero;
+  var rat = scene.put(game, "rat", hero.x + 4, hero.y);
+  var hurt = hero.hp;
+  goes(game, 600);
+  assert(game.loop.rounds == 20 and hero.turns in [19, 20], "%(game.loop.rounds) rounds in 600 ticks, and %(hero.turns) turns of the hero's");
+  assert(hero.hp < hurt, "the rat waits at %(rat.x), the hero is at %(hero.x)");
+}
+
+// What flies there is for what it meets when it is there.
+fun testWhatFliesByTheClockMeetsWhatIsThereThen() {
+  var game = scene.alone(6, false, 3, CLOCK);
+  var hero = game.hero;
+  var [x, y] = [hero.x - 5, hero.y];
+  var flight = math.ceil(5 * rules.pace.flight / turn.TICK);
+  var heard = [];
+  game->listen(fun(told, what, actor, about) { heard->push(what); });
+  var throws = fun(key) { game.loop->now(hero, actions.Throw(game->give(hero, items.Item(key)), x, y)); };
+  // Into a doorway, and the door shuts behind nobody: what lies there holds it open.
+  game.level->setTile(x, y, level.OPEN_DOOR);
+  throws("dagger");
+  goes(game, flight - 1);
+  assert(game->itemAt(x, y) == nil, "it was there at once");
+  game.level->setTile(x, y, level.DOOR);
+  goes(game, 2);
+  assert(game->itemAt(x, y) != nil and game.level->tile(x, y) == level.OPEN_DOOR, "it lies in a shut door");
+  // At one that is dead when it comes, by hand or by a staff: it is not killed again.
+  game.level->setTile(x, y, level.FLOOR);
+  for does in [fun() { throws("dagger"); }, fun() { game.loop->now(hero, actions.Use(game->give(hero, items.Item("firestaff")), [x, y])); }] {
+    var rat = scene.put(game, "rat", x, y, true);
+    does();
+    rat->hurt(game, 1000, hero);
+    heard = [];
+    goes(game, flight + 1);
+    assert("kill" not in heard and "flashes" not in heard, "the dead one is struck: %(heard)");
+  }
+  // Nor does a blink end on one that came in its way, or move the dead.
+  for dead in [false, true] {
+    scene.clear(game);
+    var goblin = scene.put(game, "goblin", hero.x, hero.y + 2);
+    goblin.speed = 0;
+    game.loop->now(goblin, actions.Use(game->give(goblin, items.Item("blinkstaff")), [x, y + 2]));
+    scene.put(game, "rat", x + 1, y + 2, true);
+    if dead { goblin->hurt(game, 1000, hero); }
+    goes(game, flight + 1);
+    assert(same([goblin.x, goblin.y], [if dead { hero.x } else { x + 2 }, y + 2]), "dead %(dead): it is at %([goblin.x, goblin.y])");
+  }
+}
+
+// Nothing goes on by the clock once the hero is out of there.
+fun testTheTimeStandsStillAfterTheWayOut() {
+  var game = scene.alone(3, false, 3, CLOCK);
+  game.level.stop = game.level.stop .. [last = true];
+  game->descend();
+  var [time, record] = [game.loop.time, #game.record];
+  goes(game, 100);
+  assert(game.won and game.loop.time == time and #game.record == record, "%(game.loop.time - time) ticks go by, and %(#game.record - record) turns");
 }

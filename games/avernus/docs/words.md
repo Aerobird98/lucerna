@@ -86,6 +86,9 @@ A game that has ended is told as the ending screen tells it, and the view goes o
 | `language` | Goes on to the next language, and keeps the choice as the menu of the screens does. |
 | `quit` | Keeps the game and leaves. |
 
+A game begun on the screens in real time goes on in words too.
+Its time goes by only for what the hero does, and waits while a line is read or typed.
+
 At the title `replay` lists the games there are to watch, and `replay 1` is one of them.
 There `on` or an empty line goes on with it a few lines at a time.
 `deeper` and `back` go by its levels, `start` and `end` to its ends, and `title` leaves it.

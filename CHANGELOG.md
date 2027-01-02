@@ -5,6 +5,12 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.305.0 (2027-01-02)
+
+- `turn.Clock` is the turn loop in real time: the same actors do the same actions, by ticks of a 60th of a second.
+- `loop->noted` and `loop->due` write an order down and give it again, so that a record makes the same game by turns and by the clock.
+- `loop->rest` takes the seconds that what it waits for needs, and `loop->resting` says whether an action rests.
+
 ## 0.304.0 (2027-01-02)
 
 - What lies on a cell of the voxel view stays there: `voxel.level` begins a level, and `voxel.lay` says anew only what lies on a cell that changed.

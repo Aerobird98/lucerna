@@ -5,8 +5,8 @@
 import play.screens;
 import core.texts;
 import play.session;
-import outputs.sights;
 import screen;
+import store;
 import outputs.layout;
 import outputs.widgets;
 import outputs.saver;
@@ -20,6 +20,7 @@ import inputs.bindings;
 import rl;
 import outputs.looks;
 import tests.scene;
+import turn;
 import languages.english;
 import languages.hungarian;
 import utf8;
@@ -63,7 +64,7 @@ fun table() {
 }
 
 // The screens over a session, from the title on if it is `titled`.
-fun begun(played, titled) { screens.begin(played, sights.Sights(played.known.world), [= arrange, resized = fun() { return; }, size = fun() { nil }], titled); }
+fun begun(played, titled) { screens.begin(played, [= arrange, resized = fun() { return; }, size = fun() { nil }], titled); }
 
 // The pictures: what each is called, the screen that is then in front
 // (nil: the map), and what is done before it: presses, as a player's.
@@ -338,6 +339,156 @@ fun testTheEndOfAGameLeadsOn() {
   begun(played, true);
   press(["r", "b"]);
   assert(screens.front() == nil and played->state().watching and #played.game.replay == 1, "the game gone by is not watched: %(screens.front())");
+}
+
+// A new game goes by turns, or by the clock if that is chosen for one: so do the next, whether from
+// the title or from the end of another, until it is chosen otherwise. The seed stays as it is meanwhile.
+fun testANewGameGoesAsIsChosen() {
+  grid = [80, 34];
+  arrange("keys", true);
+  var played = table();
+  var shown = fun(way) {
+    screens.draw(1, nil);
+    return texts.fill("title.pace", [name = texts.get("pace.%(way)")]) in scene.written();
+  };
+  begun(played, true);
+  press(["n", "1", "2"]);
+  assert(shown("turns") and not shown("clock"), "before it is chosen it is%(scene.written())");
+  press(["t"]);
+  assert(shown("clock") and not shown("turns") and screens.front().text == "12", "once it is chosen it is%(scene.written())");
+  press(["enter"]);
+  assert(screens.front() == nil and played.game.seed == 12 and played.game->timed(), "the game does not go as is chosen");
+  over(played);
+  press(["n"]);
+  assert(screens.front() == nil and played.game.seed != 12 and played.game->timed(), "the next does not go as the one before");
+  over(played);
+  // (With the focus of a controller, which begins on the line under it.)
+  press(["t", "n", "pad_up", "pad_a", "pad_down", "pad_a"]);
+  assert(screens.front() == nil and not played.game->timed(), "it cannot be chosen otherwise again: %(screens.front())");
+}
+
+// The title and what it leads to are a scene apart: a game neither goes on under them nor is seen,
+// and only one that was saved is caught up with there.
+fun testAGameDoesNotGoOnUnderTheTitle() {
+  grid = [80, 34];
+  arrange("keys", true);
+  var played = session.Session();
+  played->begin(7);
+  begun(played, false);
+  var goes = fun() {
+    var acts = played.game.loop.acts;
+    for i in range(20) {
+      played->offer();
+      played->send("rest", []);
+      screens.update(0.1, 0);
+    }
+    return played.game.loop.acts - acts;
+  };
+  assert(goes() > 5 and screens.level(), "with no screen over it it does not go on");
+  for mode in ["title", "seed", "replays", "deeds", "numbers"] {
+    screens.show([= mode, text = "", page = 0, from = "title"]);
+    assert(goes() == 0 and not played.game.hero.control->told() and not screens.level(), "under the %(mode) it goes on");
+  }
+  screens.show([mode = "deeds", page = 0, from = "pause"]);
+  assert(goes() > 0 and screens.level(), "under a screen of its own it does not go on");
+  played->save();
+  store.remove("avernus.snapshot");
+  for titled in [true, false] {
+    played = session.Session();
+    played->resume();
+    begun(played, titled);
+    assert(played->state().restoring and not screens.level(), "what is caught up with is seen");
+    assert(goes() > 5 and played->mine() and screens.titled() == titled and screens.level() != titled, "the one that was saved is not there");
+  }
+  // One gone back in says so once it has arrived.
+  played->back();
+  var arrived = for i in range(20) if screens.update(0.1, 0) { i };
+  assert(#arrived == 1, "it arrives %(#arrived) times");
+  saver.forget();
+}
+// What happens in the game is seen over the level and heard, and with another game it is gone.
+fun testWhatHappensIsSeenAndHeard() {
+  grid = [80, 34];
+  arrange("keys", true);
+  var played = session.Session();
+  played->adopt(scene.alone(8));
+  begun(played, false);
+  var hero = played.game.hero;
+  var one = scene.put(played.game, "goblin", hero.x + 1, hero.y);
+  [hero.accuracy, one.maxHp, one.hp, one.speed] = [1000, 90, 90, 0];
+  var does = fun(name, values) {
+    played->offer();
+    played->send(name, values);
+    for i in range(3) { screens.update(0.01, 0); }
+    screens.draw(0, nil);
+  };
+  does("walk", [1, 0, false]);
+  assert(texts.get("heard.hit") in scene.written(), "a blow is not heard:%(scene.written())");
+  hero.backpack = [items.Item("javelins")];
+  does("throw", [0, hero.x - 6, hero.y]);
+  assert(played.game.loop->busy(), "nothing flies");
+  played->adopt(scene.alone(8));
+  screens.update(0.01, 0);
+  assert(not played.game.loop->busy(), "what flew in the last game flies in this one");
+}
+// What is behind the title lives, and is another every time.
+fun testALevelLivesBehindTheTitle() {
+  grid = [80, 34];
+  arrange("keys", true);
+  var played = session.Session();
+  played->begin(7);
+  begun(played, false);
+  var seen = [];
+  for i in range(3) {
+    screens.show([mode = "title", cursor = 0]);
+    for j in range(2) {
+      for k in range(40) { screens.update(0.1, 0); }
+      screens.draw(0, nil);
+      seen->push(for i in range(grid[0] * grid[1]) { screen.get(i % grid[0], i \ grid[0]) or " " });
+    }
+    screens.show(nil);
+    screens.update(0.1, 0);
+  }
+  // How much of what one picture shows is in the same place in another.
+  var alike = fun(one, other) {
+    var there = for i, sign in one if sign != " " { i };
+    return #(for i in there if other[i] == one[i] { i }) / #there;
+  };
+  for i in range(3) { assert(0.8 < alike(seen[2 * i], seen[2 * i + 1]) < 1, "nothing lives there, or it is another level at once"); }
+  for i in range(2) { assert(alike(seen[2 * i + 1], seen[2 * i + 2]) < 0.8, "it is the same level again: %(alike(seen[2 * i + 1], seen[2 * i + 2]))"); }
+}
+
+// By the clock a game stands still under a screen, but for what the hero is told to do there, and
+// under none once it has ended or is only watched. By turns it waits for the hero anyway.
+fun testAGameByTheClockStandsStillUnderAScreen() {
+  grid = [80, 34];
+  arrange("keys", true);
+  for round in [nil, 32] {
+    var played = session.Session();
+    played->adopt(scene.alone(3, false, 3, [= round]));
+    played.game->give(played.game.hero, items.Item("sword"));
+    begun(played, false);
+    assert(not screens.still(), "round %(round): it stands still with no screen over it");
+    press(["do:pack"]);
+    assert(screens.still() == (round != nil), "round %(round): the pack");
+    var many = #played.game.hero.backpack;
+    press(["enter", "d"]);
+    played->obey();
+    assert(not screens.still(), "round %(round): what is put down is not put down there");
+    var ticks = [];
+    for i in range(40) {
+      screens.update(turn.TICK, 0);
+      if round != nil { ticks->push(played.game.loop.time); }
+    }
+    assert(#played.game.hero.backpack == many - 1 and screens.front().mode == "pack", "round %(round): %(screens.front())");
+    assert(screens.still() == (round != nil) and (round == nil or ticks[-5] == ticks[-1]), "round %(round): with one thing less the time goes on, to %(ticks)");
+    played->watchReplay();
+    assert(not screens.still(), "round %(round): one that is watched");
+    played->adopt(scene.alone(3, false, 3, [= round]));
+    screens.show(nil);
+    over(played);
+    assert(screens.front().mode == "ending" and not screens.still(), "round %(round): its end");
+  }
 }
 
 // What to do at the end of a game is chosen as the lines of a box are: by the

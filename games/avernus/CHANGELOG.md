@@ -4,6 +4,12 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.305.0 (2027-01-02)
+
+- A new game can go in real time, chosen as it begins: the creatures go on while you think, and wait only under a screen.
+- While the hero rests there the time goes by eight times as fast.
+- Such a game is saved, gone on with and watched again like one by turns, and in words it waits for each line.
+
 ## 0.304.1 (2027-01-02)
 
 - A new game with a creature in sight no longer ends at once with an error, as it could where `Enter` followed the `n` of the title within one picture.
