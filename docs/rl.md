@@ -30,7 +30,7 @@ Give it the step before, and one goes straight on.
 
 | Function | What it does |
 | --- | --- |
-| `rl.field(width, height, value?)` | A field: a number for every cell (`value`, 0 if left out). |
+| `rl.field(width, height, value?, x?, y?)` | A field: a number for every cell (`value`, 0 if left out), from the cell `x`, `y` on. |
 | `rl.fov(opaque, x, y, radius, brightness?, least?, darkvision?)` | What can be seen from a cell within `radius`: a field of 1 (seen) and 0. |
 | `rl.light(opaque, lights, ambient?)` | Coloured light from a list of lights: a field each for red, green, blue and brightness. |
 | `rl.dijkstra(cost, goals)` | A Dijkstra map: for every cell, the cheapest cost of walking to the nearest goal. |
@@ -52,15 +52,22 @@ Give it the step before, and one goes straight on.
 
 `f->cells(value)` lists the cells that hold the value, each as `[x, y]`, row by row, and `f->cells()` those that hold anything but 0.
 `f->cells(value, x, y, width, height)` lists those of a rectangle alone; a value of `nil` is anything but 0 there too.
-`f->changed(before)` lists the cells whose number is not the one in `before`, a field of the same size.
+`f->changed(before)` lists the cells whose number is not the one in `before`, a field of the same cells.
 `f->changed(before, reach)` lists all within `reach` of such a cell, each once.
 `f->count(x, y, reach, value)` is how many cells hold the value within `reach` of a cell, itself among them.
 
 `f->fill(value)` sets every cell, and `f->fill(value, other, held)` those where the field `other` holds `held`: `cost->fill(1, known, 0)` opens what is not known.
 `f->fill(values, other)` sets those for whose number in `other` the map `values` has one: `cost->fill([(WATER) = 3, (MUD) = 2], tiles)`.
 `f->times(factor)` makes every number so many times what it was, except infinite ones, and gives the field.
-A field also has `f->copy()`, `f.width` and `f.height`.
+
+A field has `f.width` by `f.height` cells, and the first is `f.x`, `f.y`: 0, 0 unless it was made to begin elsewhere.
+`f->copy()` gives another like it, and `f->blank(value)` one of the same cells with that number in all (0 if left out).
+What is worked out from a field, such as what is seen, is one of the same cells.
 Nox's `clone` copies a field and `serial` writes it, infinities included.
+
+A map without an end is held as a field of what is near.
+`f->slide(x, y, value)` lets a field begin at another cell, as large as it is.
+The cells that it had already keep their numbers, and the others get the value (0 if left out).
 
 ### rl.fov
 

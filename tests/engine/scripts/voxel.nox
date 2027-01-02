@@ -214,4 +214,24 @@ fails(fun() { voxel.free(1, 1, 1, 1, 1, 1 / 0); });
 voxel.show(0, 0, 20, 10, 5, 5, 4);
 voxel.level(10, 9);
 assert(voxel.count() == 0 and #voxel.seen(10, 4) == 0);
+// One may begin at any cell, and slide on to another: what lies on a cell stays there for as long
+// as the level has that.
+for wrong in [[1 << 30, 0], [0, -(1 << 30)], ["x", 0]] {
+  fails(fun() { voxel.level(10, 9, ..wrong); });
+  fails(fun() { voxel.slide(..wrong); });
+}
+voxel.level(10, 9, -104, 1000);
+fails(fun() { voxel.lay(5, 5, [[cube]]); });
+for [x, y] in [[-100, 1004], [-104, 1000], [-95, 1008]] { voxel.lay(x, y, [[cube]]); }
+fun lies(x, y) {
+  voxel.show(0, 0, 20, 10, x, y, 4);
+  return voxel.seen(10, 4)->first(fun(one) { same(one, [x, y, nil]) }) != nil;
+}
+assert(lies(-100, 1004) and lies(-104, 1000) and lies(-95, 1008) and not lies(-101, 1004));
+voxel.slide(-101, 1003);
+assert(lies(-100, 1004) and not lies(-104, 1000) and lies(-95, 1008));
+fails(fun() { voxel.lay(-104, 1000, [[cube]]); });
+voxel.lay(-92, 1011, [[cube]]);
+voxel.slide(-104, 1000);
+assert(lies(-100, 1004) and not lies(-104, 1000) and lies(-95, 1008) and not lies(-92, 1011));
 screen.print(0, 0, "ok");

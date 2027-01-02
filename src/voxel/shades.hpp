@@ -105,9 +105,8 @@ class Shades {
         std::uint64_t sum = 0;
     };
     // What the light falls on: all that lies there, each with who has its first block on the
-    // same cell before it; the piles on all cells, from those before the first ones on,
-    // where something can stand beside them; and of every cell whether it is a memory, and
-    // whether it is known.
+    // same cell before it; and on all cells that any of it is on the pile there, and whether
+    // the cell is a memory, and whether it is known.
     struct Level {
         const std::vector<Lying> &all;
         std::vector<int> before;

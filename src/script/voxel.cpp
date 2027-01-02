@@ -70,7 +70,8 @@ int turnArg(NoxVM *vm, int arg) { return nox_opt_integer(vm, arg, 0) & 7; }
 // Arguments [arg] and the next: a cell that the level has, or an error.
 std::optional<Point> levelArg(NoxVM *vm, const Scene &scene, int arg) {
     const Point at = cellArg(vm, arg);
-    if (!scene.piles.inside(at)) nox_error_argument(vm, arg, "no cell %d, %d on a level of %d by %d", at.x, at.y, scene.piles.width(), scene.piles.height());
+    const Area level = scene.piles.area();
+    if (!level.has(at)) nox_error_argument(vm, arg, "no cell %d, %d on a level of %d by %d from %d, %d on", at.x, at.y, level.width, level.height, level.x, level.y);
     return nox_has_error(vm) ? std::nullopt : std::optional(at);
 }
 
@@ -184,18 +185,30 @@ struct Script::Voxel {
         return 1;
     }
 
-    // voxel.level(width, height): a level of so many cells begins: nothing lies or stands
-    // on it yet, and all of it is in sight.
+    // voxel.level(width, height, x?, y?): a level of so many cells begins, from the cell x, y on
+    // (0, 0 if that is left out): nothing lies or stands on it yet, and all of it is in sight.
     static int level(NoxVM *vm, int) {
         const auto [width, height] = sizeArg(vm);
+        const Point first = given(vm, 3) ? cellNear(vm, 3) : Point{};
         if (nox_has_error(vm)) return 0;
         Scene &scene = of(vm).scene_;
-        scene.piles = {width, height};
+        scene.piles = Cells<std::vector<Placed>>(Area{first.x, first.y, width, height});
         scene.heights = {0, 0};
         scene.sight = Field{0, 0};
         scene.stirred.clear();
         of(vm).ground_ = {};
         return clear(vm, 0);
+    }
+
+    // voxel.slide(x, y): the level begins at another cell from now on, as large as it is: what
+    // lies on the cells that it had already stays there, and nothing lies on the others yet.
+    static int slide(NoxVM *vm, int) {
+        const Point first = cellNear(vm, 1);
+        if (nox_has_error(vm)) return 0;
+        Scene &scene = of(vm).scene_;
+        scene.piles.slide(first);
+        scene.changes++;
+        return 0;
     }
 
     // voxel.heights(field): how many voxels up the ground of each cell of the level is, in
@@ -205,7 +218,7 @@ struct Script::Voxel {
         const Field *field = fieldArg(vm, 1);
         if (nox_has_error(vm)) return 0;
         Scene &scene = of(vm).scene_;
-        Cells<int> heights{field->width(), field->height()};
+        Cells<int> heights(field->area());
         for (Point at : field->area()) {
             const double high = field->at(at);
             if (!(std::abs(high) <= kFar) || std::fmod(high, kBlockVoxels) != 0) {
@@ -369,7 +382,7 @@ struct Script::Voxel {
         constexpr std::array<double, 3> kNone{};
         Scene &scene = of(vm).scene_;
         scene.dark = said.value_or(Scene{}.dark);
-        scene.light = {light->front()->width(), light->front()->height(), shines(kNone)};
+        scene.light = Cells<std::array<float, 3>>(light->front()->area(), shines(kNone));
         for (Point at : scene.light.area()) {
             std::array<double, 3> value{};
             for (std::size_t i = 0; i < 3; i++) value[i] = std::max(0.0, (*light)[i]->at(at));
@@ -425,9 +438,9 @@ struct Script::Voxel {
             return color ? std::optional(Through{color->r / 255.0F, color->g / 255.0F, color->b / 255.0F, 1}) : std::nullopt;
         });
         if (nox_has_error(vm)) return 0;
-        Cells<Through> own{kinds->width(), kinds->height()};
+        Cells<Through> own(kinds->area());
         Scene &scene = of(vm).scene_;
-        scene.water = {kinds->width(), kinds->height(), {1, 1, 1}};
+        scene.water = Cells<std::array<float, 3>>(kinds->area(), {1, 1, 1});
         for (Point at : own.area()) {
             if (const Through *through = colours.find(kinds->at(at))) own.at(at) = *through;
         }
@@ -611,7 +624,8 @@ const NoxFunction Script::kVoxel[] = {
     {"atop", Voxel::atop, 2, 3},
     {"layer", Voxel::layer, 2, 3},
     {"ticks", Voxel::ticks, 1, 1},
-    {"level", Voxel::level, 2, 2},
+    {"level", Voxel::level, 2, 4},
+    {"slide", Voxel::slide, 2, 2},
     {"heights", Voxel::heights, 1, 1},
     {"lay", Voxel::lay, 3, 3},
     {"sight", Voxel::sight, 0, 1},

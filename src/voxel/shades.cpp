@@ -112,13 +112,12 @@ void Shades::fall(const Scene &scene, const std::vector<Lying> &all, const std::
 }
 
 Shades::Level Shades::level(const Scene &scene, const std::vector<Lying> &all) {
-    int across = 0;
-    int down = 0;
-    for (const auto &[solid, first, layer] : all) {
-        across = std::max(across, rounds(first.first, kCellBlocks) + 2);
-        down = std::max(down, rounds(first.second, kCellBlocks) + 2);
+    Area whole;
+    for (const Lying &one : all) {
+        const Area on = cells(one.first.first, one.first.second, kCellBlocks);
+        whole = whole.width > 0 ? whole.with(on) : on;
     }
-    Level level{all, std::vector<int>(all.size(), -1), {across + 1, down + 1}, {across, down}};
+    Level level{all, std::vector<int>(all.size(), -1), Cells<Pile>(whole), Cells<std::array<float, 3>>(whole)};
     for (const Placed &thing : scene.things) {
         if (thing.isGround() && level.known.inside(thing.x, thing.y)) level.known.at(thing.x, thing.y) = {thing.look == Look::kMemory ? 1.0F : 0.0F, 1.0F, 0.0F};
     }
@@ -126,16 +125,15 @@ Shades::Level Shades::level(const Scene &scene, const std::vector<Lying> &all) {
         const auto &[solid, first, layer] = all[i];
         const std::uint64_t sum = mixed(mixed(solid->sum, paired(first.first, first.second)), static_cast<std::uint32_t>(layer));
         const Area on = cells(first.first, first.second, kCellBlocks);
-        for (Point at : level.piles.part(on.x + 1, on.y + 1, on.width, on.height)) level.piles.at(at).sum = mixed(level.piles.at(at).sum, sum);
-        if (level.piles.inside(on.x + 1, on.y + 1)) level.before[i] = std::exchange(level.piles.at(on.x + 1, on.y + 1).last, static_cast<int>(i));
+        for (Point at : on) level.piles.at(at).sum = mixed(level.piles.at(at).sum, sum);
+        level.before[i] = std::exchange(level.piles.at(on.x, on.y).last, static_cast<int>(i));
     }
     return level;
 }
 
 const Shades::Pile &Shades::Level::pile(Point at) const {
     static constexpr Pile kNone;
-    const Point here = at + Point{1, 1};
-    return piles.inside(here) ? piles.at(here) : kNone;
+    return piles.inside(at) ? piles.at(at) : kNone;
 }
 
 // (The middle of it is on a cell that the lamp gets to.)

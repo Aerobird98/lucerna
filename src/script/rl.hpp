@@ -19,6 +19,8 @@ Field *fieldArg(NoxVM *vm, int arg);
 // Arguments 1 and 2, the width and the height of one to make, of so many cells a side at
 // the least.
 Point sizeArg(NoxVM *vm, int least = 1);
+// Arguments [arg] and the next, the cell one begins at: 0, 0 if they are left out.
+Point firstArg(NoxVM *vm, int arg);
 
 // Argument [arg], which must be a light as rl.light gives it: how much red,
 // green and blue there is on every cell, three fields of one size; nothing

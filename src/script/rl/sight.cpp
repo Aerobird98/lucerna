@@ -60,7 +60,7 @@ int light(NoxVM *vm, int) {
     const std::optional<LitFields> ambient = lightArg(vm, 3);
     if (!ambient) return 0;
     const auto &[red, green, blue] = *ambient;
-    if (!red->fits(*opaque)) return nox_error_argument(vm, 3, "the light of a map of another size");
+    if (!red->fits(*opaque)) return nox_error_argument(vm, 3, "the light of a map of other cells");
     return pushLight(vm, lighting(*opaque, *lights, Lighting{*red, *green, *blue}));
 }
 

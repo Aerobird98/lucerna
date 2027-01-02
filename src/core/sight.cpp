@@ -114,27 +114,27 @@ class Shadowcast {
 }  // namespace
 
 Field fieldOfView(const Field &opaque, Point from, int radius) {
-    Field seen(opaque.width(), opaque.height(), 0);
+    Field seen(opaque.area());
     Shadowcast(opaque, from, radius, [&](Point p) { return within(p, from, radius); }, seen).run();
     return seen;
 }
 
 Field fieldOfView(const Field &opaque, Point from, int radius, const Field &brightness, double least,
                   double darkvision) {
-    Field seen(opaque.width(), opaque.height(), 0);
+    Field seen(opaque.area());
     auto lit = [&](Point p) { return brightness.inside(p) && brightness.at(p) >= least; };
     Shadowcast(opaque, from, radius, [&](Point p) { return within(p, from, radius) && (within(p, from, darkvision) || lit(p)); }, seen).run();
     return seen;
 }
 
 Lighting lighting(const Field &opaque, const std::vector<Light> &lights, Color ambient) {
-    auto everywhere = [&](std::uint8_t part) { return Field(opaque.width(), opaque.height(), part / 255.0); };
+    auto everywhere = [&](std::uint8_t part) { return Field(opaque.area(), part / 255.0); };
     return lighting(opaque, lights, Lighting{everywhere(ambient.r), everywhere(ambient.g), everywhere(ambient.b)});
 }
 
 Lighting lighting(const Field &opaque, const std::vector<Light> &lights, Lighting ambient) {
     Lighting sum = std::move(ambient);
-    Field lit(opaque.width(), opaque.height(), 0);
+    Field lit(opaque.area());
     for (const Light &light : lights) {
         if (light.radius <= 0) continue;
         int reach = static_cast<int>(std::ceil(light.radius));

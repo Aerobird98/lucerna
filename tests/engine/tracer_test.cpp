@@ -278,12 +278,12 @@ TEST(Aimed) {
         // (From under the ground it is there where it comes out.)
         const Point over = scene.eye->cell();
         auto [far, ground] = deep(scene, Area{over.x - 40, over.y - 40, 81, 81}, from, way, 0);
-        if (from[2] < 0) {
-            far = way[2] > 0 ? -from[2] / way[2] : kNever;
+        if (from[2] < 0) far = way[2] > 0 ? -from[2] / way[2] : kNever;
+        const bool on = in && far < kFarthest * kCellVoxels;
+        if (on && from[2] < 0) {
             const Place at = along(from, way, far);
             ground = {static_cast<int>(std::floor(at[0] / kCellVoxels)), static_cast<int>(std::floor(at[1] / kCellVoxels))};
         }
-        const bool on = in && far < kFarthest * kCellVoxels;
         CHECK(scene.under(cell.x, cell.y) == (on ? std::optional(ground) : std::nullopt));
         many[4] += on ? 1 : 0;
         many[6] += on && hilly ? 1 : 0;
@@ -1238,29 +1238,10 @@ TEST(Kept) {
     for (int i = 1; i < 21; i++) scene.opaque.at(i, 9) = i == 10 ? 0 : 1;
     scene.light = {22, 22, {0.9F, 0.8F, 0.7F}};
     scene.water = {22, 22, {0.4F, 0.6F, 0.8F}};
+    scene.heights = {60, 60, 0};
     scene.rings = {{5, 5, 1, 0, 24}, {3.25, 4, 0.7, 5, 30}};
     scene.lamps = {hung(scene.opaque, {{5, 2}, 6, {255, 200, 150}}), hung(scene.opaque, {{2, 7}, 4, {150, 200, 255}})};
     scene.eye = Eye{144, 20, 40, 1.25, -0.25, 1};
-    // All of it, so many cells on and so many voxels higher.
-    auto moved = [](Scene scene, Point by, int up) {
-        for (Placed &thing : scene.things) std::tie(thing.x, thing.y, thing.z, thing.ground) = std::tuple{thing.x + by.x, thing.y + by.y, thing.z + up, up};
-        scene.heights = {by.x + 60, by.y + 60, up};
-        for (Mark &mark : scene.marks) std::tie(mark.x, mark.y) = std::pair{mark.x + by.x, mark.y + by.y};
-        for (Ring &ring : scene.rings) std::tie(ring.x, ring.y) = std::pair{ring.x + by.x, ring.y + by.y};
-        for (Lamp &lamp : scene.lamps) lamp = {{lamp.light.at + by, lamp.light.radius, lamp.light.color}, lamp.x + by.x * kCellVoxels, lamp.y + by.y * kCellVoxels, lamp.z + up};
-        scene.eye->x += by.x * kCellVoxels;
-        scene.eye->y += by.y * kCellVoxels;
-        scene.eye->z += up;
-        auto on = [&](const auto &cells) {
-            std::decay_t<decltype(cells)> all{cells.width() + by.x, cells.height() + by.y};
-            for (Point at : cells.area()) all.at(at + by) = cells.at(at);
-            return all;
-        };
-        scene.light = on(scene.light);
-        scene.water = on(scene.water);
-        scene.opaque = on(scene.opaque);
-        return scene;
-    };
     Tracer kept, elsewhere;
     std::set<std::vector<std::uint32_t>> all;
     for (int i = 0; i < 60; i++) {
@@ -1295,8 +1276,7 @@ TEST(Kept) {
         scene.changes++;
         CHECK(!kept.paint(scene, Sight::kWide, Sight::kHigh, i));
         CHECK(seen.pixels == anew(scene, i).pixels);
-        // (Water is never quite even: that comes again after every other cell, both ways together.)
-        CHECK(seen.pixels == sight(elsewhere, moved(scene, {33 + i % 7, 99 - i % 7 - i / 2 * 2}, (i * 7 % 30 - 10) * kBlockVoxels), i).pixels);
+        CHECK(seen.pixels == sight(elsewhere, moved(scene, somewhere(i), (i * 7 % 30 - 10) * kBlockVoxels), i).pixels);
         all.insert(seen.pixels);
     }
     CHECK(all.size() == 60);

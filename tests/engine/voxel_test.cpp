@@ -776,7 +776,18 @@ var does = [
     voxel.put(cube, 5, 4);
     voxel.rings([[4, 4, 1, 2, 7]]);
   },
-  clears = fun() { voxel.clear(); }
+  clears = fun() { voxel.clear(); },
+  moves = fun() {
+    voxel.level(9, 9, -20, 70);
+    voxel.show(0, 0, 40, 20, -16, 74, 4);
+    voxel.lay(-16, 74, [[cube, -12]]);
+    var field = rl.field(9, 9, 8, -20, 70);
+    field->set(-16, 74, 20);
+    voxel.heights(field);
+    voxel.water(field, [(20) = "#ff0000"]);
+    voxel.light(rl.light(field->blank(), [[-16, 74, 1, "#00ff00"]]));
+  },
+  slides = fun() { voxel.slide(-15, 70); }
 ];
 screen.run([key = fun(name) { does[name](); }]);
 )";
@@ -818,6 +829,17 @@ screen.run([key = fun(name) { does[name](); }]);
     after("puts");
     CHECK(after("begins").empty());
     CHECK(after("changes") == "lies 4 4 0, turn 0, late 0, stain -1 0\n");
+    // So it is on a level that begins elsewhere: what is told of a cell is so there, until the level
+    // has gone on from it.
+    CHECK(after("moves") == "lies -16 74 8, turn 0, late 0, stain -1 0\n");
+    const Scene &scene = script.scene();
+    const Area level{-20, 70, 9, 9};
+    CHECK(scene.piles.area() == level && scene.heights.area() == level && scene.water.area() == level && scene.light.area() == level);
+    for (Point at : level) {
+        const bool is = at == Point{-16, 74};
+        CHECK(scene.high(at) == (is ? 20 : 8) && scene.water.at(at)[1] == (is ? 0 : 1) && (scene.light.at(at)[1] > scene.light.at(-20, 70)[1]) == (std::abs(at.x + 16) + std::abs(at.y - 74) < 2));
+    }
+    CHECK(after("slides").empty() && (scene.piles.area() == Area{-15, 70, 9, 9}));
 }
 
 // What is only felt shows through all that is before it: a wall, and the water it is in.
@@ -1328,7 +1350,12 @@ TEST(Kept) {
     for (std::size_t i = 0; i < 20 * changes.size(); i++) {
         changes[i % changes.size()]();
         scene.changes++;
-        CHECK(pool.at(0) == pool.anew(0));
+        const Pool::Pixels now = pool.at(0);
+        CHECK(now == pool.anew(0));
+        // It is that wherever the level lies.
+        Pool there;
+        there.scene = moved(scene, somewhere(static_cast<int>(i)));
+        CHECK(now == there.at(0));
     }
 
     // The soft shade is the same wherever on their cells all things are.

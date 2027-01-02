@@ -38,7 +38,8 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 | `voxel.atop(model, other, turn?)` | The number of a model that is a model raised, or let down, until it stands right on another, turned as `put` says. |
 | `voxel.layer(model, z, turn?)` | Where a model, turned as `put` says, has a voxel so high at rest, each as `[x, y]`. |
 | `voxel.ticks(model)` | How many ticks a model moves for until it begins again, 1 for one that does not. |
-| `voxel.level(width, height)` | A level of so many cells begins: nothing lies or stands on it yet, and all of it is in sight. |
+| `voxel.level(width, height, x?, y?)` | A level of so many cells begins, from `x`, `y` on (0, 0 if left out): empty, and all in sight. |
+| `voxel.slide(x, y)` | The level begins at another cell from now on. What lies on the cells that it had already stays there. |
 | `voxel.lay(x, y, models)` | These lie on a cell, in place of all that did, until others do: each `[model, z?, turn?, late?, rings?]`. |
 | `voxel.stain(model, x, y, turn?)` | The colours of a flat model lie on the ground that lies on a cell: on what is highest there, seen from above. |
 | `voxel.ground(x, y)` | How high a foot stands in the middle of a cell, or beside it: on the `firm` models that lie there, or at 0. |

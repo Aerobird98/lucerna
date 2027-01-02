@@ -105,10 +105,9 @@ class Runs {
 // there is nowhere left to go. Only steps of [moves] are taken.
 template <typename Queue, typename Estimate, typename Came>
 void spread(const Field &cost, Field &spent, unsigned moves, Queue &queue, int goal, Estimate estimate, Came came) {
-    int width = cost.width();
     while (std::optional<Entry> entry = queue.pop()) {
         if (entry->index == goal) break;
-        Point at{entry->index % width, entry->index / width};
+        Point at = cost.cell(entry->index);
         double here = spent.at(at);
         if (entry->priority > here + estimate(at)) continue;  // Reached for less since.
         for (unsigned steps = stepsFrom(at, [&](Point p) { return open(cost, p); }) & moves; steps != 0;) {
@@ -116,7 +115,7 @@ void spread(const Field &cost, Field &spent, unsigned moves, Queue &queue, int g
             double value = here + cost.at(next);
             if (value >= spent.at(next)) continue;
             spent.at(next) = value;
-            int index = next.y * width + next.x;
+            int index = cost.index(next);
             came(index, entry->index);
             queue.push({value + estimate(next), index});
         }
@@ -126,7 +125,7 @@ void spread(const Field &cost, Field &spent, unsigned moves, Queue &queue, int g
 }  // namespace
 
 Field dijkstra(const Field &cost, const std::vector<Goal> &goals) {
-    Field starts(cost.width(), cost.height(), std::numeric_limits<double>::infinity());
+    Field starts(cost.area(), std::numeric_limits<double>::infinity());
     for (const Goal &goal : goals) {
         if (starts.inside(goal.at)) starts.at(goal.at) = std::min(starts.at(goal.at), goal.value);
     }
@@ -135,14 +134,13 @@ Field dijkstra(const Field &cost, const std::vector<Goal> &goals) {
 
 Field dijkstra(const Field &cost, const Field &starts) {
     constexpr double kInf = std::numeric_limits<double>::infinity();
-    int width = cost.width();
-    Field distances(width, cost.height(), kInf);
+    Field distances(cost.area(), kInf);
     Runs queue;
-    for (Point at : cost.part(0, 0, starts.width(), starts.height())) {
+    for (Point at : cost.part(starts.area())) {
         double start = starts.at(at);
         if (!std::isfinite(start) || !open(cost, at)) continue;
         distances.at(at) = start;
-        queue.push({start, at.y * width + at.x});
+        queue.push({start, cost.index(at)});
     }
     spread(cost, distances, kAll, queue, -1, [](Point) { return 0.0; }, [](int, int) {});
     return distances;
@@ -154,8 +152,8 @@ Field dijkstra(const Field &cost, const Field &starts) {
 // higher than it.
 Field chokes(const Field &cost) {
     int width = cost.width();
-    std::size_t count = static_cast<std::size_t>(width) * cost.height();
-    Field out(width, cost.height(), 0);
+    std::size_t count = cost.all().size();
+    Field out(cost.area());
     std::vector<int> found(count, -1), low(count, 0), size(count, 0), parent(count, -1);
     std::vector<int> cut(count, 0), largest(count, 0), members;
     struct Frame {
@@ -167,10 +165,10 @@ Field chokes(const Field &cost) {
     auto enter = [&](int index) {
         found[index] = low[index] = clock++;
         size[index] = 1;
-        stack.push_back({index, stepsFrom({index % width, index / width}, [&](Point p) { return open(cost, p); })});
+        stack.push_back({index, stepsFrom(cost.cell(index), [&](Point p) { return open(cost, p); })});
     };
     for (Point start : cost.area()) {
-        int first = start.y * width + start.x;
+        int first = cost.index(start);
         if (found[first] != -1 || !open(cost, start)) continue;
         members.clear();
         enter(first);
@@ -201,7 +199,7 @@ Field chokes(const Field &cost) {
         int total = static_cast<int>(members.size());
         for (int cell : members) {
             int rest = total - 1 - cut[cell];  // What stays with the cells above.
-            out.at(cell % width, cell / width) = total - 1 - std::max(largest[cell], rest);
+            out.at(cost.cell(cell)) = total - 1 - std::max(largest[cell], rest);
         }
     }
     return out;
@@ -224,7 +222,6 @@ std::optional<Point> downhill(const Field &distances, Point from, Point on) {
 
 std::vector<Point> path(const Field &cost, Point from, Point to, bool straight) {
     if (from == to || !cost.inside(from) || !open(cost, to)) return {};
-    int width = cost.width();
     // The cheapest cost of any cell keeps the estimate from overshooting.
     double cheapest = std::numeric_limits<double>::infinity();
     for (double price : cost.all()) {
@@ -237,17 +234,17 @@ std::vector<Point> path(const Field &cost, Point from, Point to, bool straight) 
         double dy = p.y - to.y;
         return cheapest * (std::max(std::abs(dx), std::abs(dy)) + 1e-6 * std::sqrt(dx * dx + dy * dy));
     };
-    Field spent(width, cost.height(), std::numeric_limits<double>::infinity());
-    std::vector<int> cameFrom(static_cast<std::size_t>(width) * cost.height(), -1);
+    Field spent(cost.area(), std::numeric_limits<double>::infinity());
+    std::vector<int> cameFrom(cost.all().size(), -1);
     Heap queue;
-    int start = from.y * width + from.x;
-    int goal = to.y * width + to.x;
+    int start = cost.index(from);
+    int goal = cost.index(to);
     spent.at(from) = 0;
     queue.push({estimate(from), start});
     spread(cost, spent, straight ? kStraightOnly : kAll, queue, goal, estimate, [&](int next, int at) { cameFrom[next] = at; });
     if (cameFrom[goal] < 0) return {};
     std::vector<Point> steps;
-    for (int index = goal; index != start; index = cameFrom[index]) steps.push_back({index % width, index / width});
+    for (int index = goal; index != start; index = cameFrom[index]) steps.push_back(cost.cell(index));
     std::reverse(steps.begin(), steps.end());
     return steps;
 }

@@ -2,6 +2,8 @@
 // a generator go to a script and come back.
 #pragma once
 
+#include <algorithm>
+#include <cstdlib>
 #include <span>
 #include <utility>
 
@@ -17,6 +19,8 @@ inline constexpr int kMaxCells = 1 << 24;
 inline bool canHold(Point size, int least = 1) {
     return size.x >= least && size.y >= least && static_cast<long long>(size.x) * size.y <= kMaxCells;
 }
+// And whether it may begin at a cell.
+inline bool canBegin(Point first) { return std::max(std::abs(1LL * first.x), std::abs(1LL * first.y)) <= kMaxCells; }
 
 // A value of the engine's as a userdata of a script, which owns it: the
 // userdata holds where it is.

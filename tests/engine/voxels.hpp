@@ -2,11 +2,14 @@
 // with a picture of it.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <string>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 #include "core/cells.hpp"
@@ -48,6 +51,34 @@ inline std::vector<std::uint32_t> inside(const Picture &picture, int margin) {
         all.insert(all.end(), from + margin, from + picture.width - margin);
     }
     return all;
+}
+
+// All of a scene so many cells on, and so many voxels higher.
+inline Scene moved(Scene scene, Point by, int up = 0) {
+    auto on = [&]<typename Value>(const Cells<Value> &cells) {
+        Cells<Value> all(Area{cells.area().x + by.x, cells.area().y + by.y, cells.width(), cells.height()});
+        std::ranges::copy(cells.all(), all.all().begin());
+        return all;
+    };
+    for (Placed &thing : scene.things) std::tie(thing.x, thing.y, thing.z, thing.ground) = std::tuple{thing.x + by.x, thing.y + by.y, thing.z + up, thing.ground + up};
+    for (Mark &mark : scene.marks) std::tie(mark.x, mark.y) = std::pair{mark.x + by.x, mark.y + by.y};
+    for (Ring &ring : scene.rings) std::tie(ring.x, ring.y) = std::pair{ring.x + by.x, ring.y + by.y};
+    for (Lamp &lamp : scene.lamps) lamp = {{lamp.light.at + by, lamp.light.radius, lamp.light.color}, lamp.x + by.x * kCellVoxels, lamp.y + by.y * kCellVoxels, lamp.z + up};
+    scene.heights = on(scene.heights);
+    for (int &high : scene.heights.all()) high += up;
+    scene.light = on(scene.light);
+    scene.water = on(scene.water);
+    scene.opaque = on(scene.opaque);
+    scene.eyeX += by.x;
+    scene.eyeY += by.y;
+    if (scene.eye) std::tie(scene.eye->x, scene.eye->y, scene.eye->z) = std::tuple{scene.eye->x + by.x * kCellVoxels, scene.eye->y + by.y * kCellVoxels, scene.eye->z + up};
+    return scene;
+}
+// Somewhere on the map for the time `i`, near its middle or as far off as a level can be. (Water is
+// never quite even: that comes again after every other cell, both ways together.)
+inline Point somewhere(int i) {
+    const int far = i % 3 == 0 ? 0 : (1 << 20) - 200;
+    return {(i % 2 == 0 ? far : -far) + 33 + i % 7, (i % 4 < 2 ? far : -far) + 99 - i % 7 - i / 2 * 2};
 }
 
 // A pool of 5 by 5 cells in a floor of 9 by 9, its middle in the middle of the
