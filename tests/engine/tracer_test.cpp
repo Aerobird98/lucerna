@@ -324,7 +324,14 @@ TEST(Alike) {
         int from, wide, high;
         Look look = Look::kLit;
     };
-    const std::array<Stands, 5> all{{{Pool::kPost, {3, 4}, 14, 4, 24}, {Pool::kTable, {4, 6}, 10, 12, 12}, {Pool::kBlock, {5, 3}, 0, kCellVoxels, 24}, {Pool::kPost, {5, 5}, 14, 4, 24, Look::kFelt}, {Pool::kBlock, {3, 2}, 0, kCellVoxels, 24, Look::kFelt}}};
+    const int pillar = static_cast<int>(pool.scene.models.size());
+    pool.scene.models.push_back(Pool::made({{0, 32, 0, 32}}));
+    const std::array<Stands, 6> all{{{Pool::kPost, {3, 4}, 14, 4, 24},
+                                     {Pool::kTable, {4, 6}, 10, 12, 12},
+                                     {pillar, {5, 3}, 0, kCellVoxels, 32},
+                                     {Pool::kBlock, {6, 4}, 0, kCellVoxels, 24, Look::kMemory},
+                                     {Pool::kPost, {5, 5}, 14, 4, 24, Look::kFelt},
+                                     {Pool::kBlock, {3, 2}, 0, kCellVoxels, 24, Look::kFelt}}};
     std::vector<Placed> things;
     for (const Stands &one : all) things.push_back({one.model, one.cell.x, one.cell.y, 0, 0, 0, one.look});
     for (const Point at : {Point{1, 4}, Point{6, 6}, Point{3, 4}}) pool.scene.lamps.push_back(hung(pool.scene.opaque, {at, 7, {255, 220, 180}}));
@@ -335,7 +342,7 @@ TEST(Alike) {
     pool.scene.eye = Eye{kMiddle, kMiddle, kHeight, 0, -kQuarter, 2 * std::atan(0.25)};
     const Sight seen = anew(pool.scene);
     std::set<int> tones;
-    std::array<int, 6> many{};
+    std::array<int, 7> many{};
     for (int i = 0; i < Sight::kWide * Sight::kHigh; i++) {
         const int right = i % Sight::kWide - Sight::kWide / 2, down = i / Sight::kWide - Sight::kHigh / 2;
         // The voxel in which the line of this pixel is at a height.
@@ -353,6 +360,7 @@ TEST(Alike) {
             const Point first{one.cell.x * kCellVoxels + one.from, one.cell.y * kCellVoxels + one.from};
             if (Area{first.x + 1, first.y + 1, std::min(one.wide, kCellVoxels - 1) - 1, std::min(one.wide, kCellVoxels - 1) - 1}.has(top)) which = j + 1;
             hidden = hidden || (std::abs(ground.x - ground.y - first.x + first.y) < one.wide + 8 && ground.x < first.x + one.wide + 8 && ground.y < first.y + one.wide + 8);
+            for (int z = 0; z < one.high; z++) hidden = hidden || Area{first.x, first.y, one.wide, one.wide}.has(at(z));
         }
         if (which == 0 ? hidden : all.at(which - 1).look == Look::kFelt) continue;
         const int high = which == 0 ? 0 : all.at(which - 1).high;
@@ -364,24 +372,45 @@ TEST(Alike) {
         tones.insert(seen.at(right, down)[0]);
         many.at(which)++;
     }
-    CHECK(many[0] > 4000 && many[1] > 3 && many[2] > 50 && many[3] > 400 && tones.size() > 20);
+    CHECK(many[0] > 4000 && many[1] > 3 && many[2] > 50 && many[3] > 400 && many[4] > 100 && tones.size() > 20);
 
     // A side that looks to a lamp is brighter than the one that looks away, and right under
     // one each is as bright as if there were none.
     pool.scene.light = {0, 0};
-    auto side = [&](int turn, const std::vector<Point> &lamps, int model = Pool::kBlock) {
+    auto side = [&](int turn, const std::vector<Point> &lamps, std::vector<Placed> things) {
         pool.scene.lamps.clear();
         for (const Point at : lamps) pool.scene.lamps.push_back(hung(pool.scene.opaque, {at, 7, {255, 255, 255}}));
-        pool.shows({Pool::kFloor}, {{model, 4, 4}});
-        pool.scene.eye = about(turn * kQuarter, 60, 12);
+        pool.shows({Pool::kFloor}, things);
+        pool.scene.eye = about(turn * kQuarter, 60, things[0].z + 12);
         return anew(pool.scene).at(0, 0)[0];
     };
+    const int shelf = static_cast<int>(pool.scene.models.size());
+    for (const int bottom : {26, 8}) {
+        pool.scene.models.push_back(Pool::made({{0, 32, static_cast<std::uint32_t>(bottom), static_cast<std::uint32_t>(bottom) * 3 / 2}}));
+        pool.scene.models.back().casts = true;
+    }
+    const Placed block{Pool::kBlock, 4, 4}, post{Pool::kPost, 4, 4}, sunk{Pool::kBlock, 4, 4, -24};
     for (int quarter = 0; quarter < 4; quarter++) {
         const Point way = std::array{Point{1, 0}, Point{0, 1}, Point{-1, 0}, Point{0, -1}}[static_cast<std::size_t>(quarter)];
         const Point lamp = Point{4, 4} - way - way;
-        CHECK(side(quarter, {lamp}) * 7 > side(quarter + 2, {lamp}) * 10);
-        CHECK(side(quarter, {{4, 4}}, Pool::kPost) == side(quarter, {}, Pool::kPost));
+        CHECK(side(quarter, {lamp}, {block}) * 7 > side(quarter + 2, {lamp}, {block}) * 10);
+        CHECK(side(quarter, {{4, 4}}, {post}) == side(quarter, {}, {post}));
+        // Into the ground light comes from right over it, to all sides alike.
+        CHECK(side(quarter, {lamp}, {sunk}) == side(quarter + 2, {lamp}, {sunk}));
+        // In the shade of a shelf a side that looks to the lamp is as dark as one that looks away.
+        const std::vector<Placed> shaded{block, {shelf, lamp.x, lamp.y}};
+        CHECK(std::abs(side(quarter, {lamp - way}, shaded) - side(quarter + 2, {lamp - way}, shaded)) < 2);
     }
+    // The ground under one is in its shade.
+    auto under = [&](bool casts) {
+        pool.scene.models.back().casts = casts;
+        pool.scene.lamps = {hung(pool.scene.opaque, {{2, 4}, 7, {255, 255, 255}})};
+        pool.shows({Pool::kFloor}, {{shelf + 1, 4, 4}});
+        pool.scene.eye = about(kQuarter, 60, 6);
+        pool.scene.eye->up = -std::atan(0.1);
+        return anew(pool.scene).at(0, 0)[0];
+    };
+    CHECK(under(true) * 10 < under(false) * 8);
 }
 
 // Glass shows what is behind it, as much through a thick one as through a thin one.
@@ -449,6 +478,7 @@ TEST(Kept) {
         scene.eye->turn += dice.next(9) / 16.0 - 0.25;
         if (i % 4 == 1) scene.things[static_cast<std::size_t>(dice.next(static_cast<int>(strewnThings)))].z += 2;
         if (i % 5 == 2) scene.lamps[0] = hung(scene.opaque, {{5 + i % 3, 2 + i % 4}, 6, {255, 200, 150}});
+        scene.lamps[1].x += 1;
         if (i % 6 == 3) scene.light.at(dice.next(9), dice.next(9)) = {0.3F, 0.5F, 1};
         if (i % 11 == 4) scene.dark = {static_cast<std::uint8_t>(90 + i), 150, 188};
         if (i % 13 == 5) scene.opaque.at(3 + i / 13, 9) = 0;
@@ -464,6 +494,27 @@ TEST(Kept) {
         all.insert(seen.pixels);
     }
     CHECK(all.size() == 60);
+
+    // A shade ends somewhere else as soon as its lamp moves, by however little.
+    Pool pool;
+    pool.scene.models[Pool::kPost].casts = true;
+    pool.scene.opaque = Field{9, 9};
+    pool.scene.lamps = {hung(pool.scene.opaque, {{2, 4}, 7, {255, 255, 255}})};
+    pool.shows({Pool::kFloor}, {{Pool::kPost, 4, 4}});
+    pool.scene.eye = Eye{170.5, 144.5, 100, 0, -kQuarter, 0.5};
+    auto ground = [&](Tracer &tracer, double lamp) {
+        pool.scene.lamps[0].y = lamp;
+        pool.scene.changes++;
+        return sight(tracer, pool.scene).at(0, 0)[0];
+    };
+    double dark = 144, lit = 160;
+    const int least = (ground(kept, dark) + ground(elsewhere, lit)) / 2;
+    while (lit - dark > 1e-5) {
+        Tracer fresh;
+        const double between = (dark + lit) / 2;
+        (ground(fresh, between) < least ? dark : lit) = between;
+    }
+    CHECK(ground(kept, dark) < least && ground(kept, lit) > least);
 }
 
 // A body fits where no voxel of what is settled is in its way, and a line goes on until it is

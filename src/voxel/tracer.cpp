@@ -38,8 +38,8 @@ void Tracer::glow(const Scene &scene) {
             const Point cell{column, row};
             if (volume_.pile(cell).empty()) continue;
             const Point own = cell + corner;
-            const Place from{static_cast<double>(own.x) * kCellVoxels, static_cast<double>(own.y) * kCellVoxels, 0};
-            const Box all{from, {from[0] + kCellVoxels, from[1] + kCellVoxels, Volume::kStories * kCellVoxels}};
+            // (All places that its voxels are asked at, also before its sides.)
+            const Box all{{own.x * kCellVoxels - kBefore, own.y * kCellVoxels - kBefore, 0}, {(own.x + 1) * kCellVoxels + kBefore, (own.y + 1) * kCellVoxels + kBefore, Volume::kStories * kCellVoxels}};
             const std::size_t slot = volume_.slot(cell);
             Glow &glow = glows_[slot];
             glow.shade = &shades_.at({own.x * kCellBlocks, own.y * kCellBlocks});
