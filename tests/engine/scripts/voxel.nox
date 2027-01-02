@@ -186,6 +186,10 @@ for wrong in [6, 1 / 0, 1 << 30] {
 }
 voxel.heights(rl.field(10, 9));
 meets(voxel.shown(5, 5), [10, 5]);
+// There is a sky over it at any time of any day, or none.
+for time in [0.5, -3, 7.25] { voxel.sky(time); }
+voxel.sky();
+for wrong in [1 / 0, 0 / 0, "noon"] { fails(fun() { voxel.sky(wrong); }); }
 // (Of what is there only that which lies and moves is not told: it hides nothing.)
 voxel.look(0, 0, 20, 10, 2.5, 5, 14, 0, -0.1, 0.25);
 var found = [=];

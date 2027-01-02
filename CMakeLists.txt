@@ -82,7 +82,7 @@ target_compile_options(lucerna_core PRIVATE ${LUCERNA_WARNINGS})
 # Knows nothing of SDL or Nox.
 add_library(lucerna_voxel STATIC src/voxel/model.cpp src/voxel/scene.cpp src/voxel/rays.cpp src/voxel/painter.cpp
             src/voxel/sprites.cpp src/voxel/shades.cpp src/voxel/casts.cpp src/voxel/waters.cpp src/voxel/ground.cpp
-            src/voxel/volume.cpp src/voxel/tracer.cpp)
+            src/voxel/volume.cpp src/voxel/air.cpp src/voxel/tracer.cpp)
 target_include_directories(lucerna_voxel PUBLIC src)
 target_link_libraries(lucerna_voxel PUBLIC lucerna_core)
 target_compile_options(lucerna_voxel PRIVATE ${LUCERNA_WARNINGS})
@@ -216,10 +216,10 @@ endif()
 
 if(LUCERNA_BUILD_TESTS)
     enable_testing()
-    add_executable(lucerna_test tests/engine/test_main.cpp tests/engine/core_test.cpp tests/engine/map_test.cpp
-                   tests/engine/input_test.cpp tests/engine/font_test.cpp tests/engine/pack_test.cpp
-                   tests/engine/script_test.cpp tests/engine/tape_test.cpp tests/engine/tracer_test.cpp
-                   tests/engine/voxel_test.cpp)
+    add_executable(lucerna_test tests/engine/test_main.cpp tests/engine/air_test.cpp tests/engine/core_test.cpp
+                   tests/engine/map_test.cpp tests/engine/input_test.cpp tests/engine/font_test.cpp
+                   tests/engine/pack_test.cpp tests/engine/script_test.cpp tests/engine/tape_test.cpp
+                   tests/engine/tracer_test.cpp tests/engine/voxel_test.cpp)
     target_link_libraries(lucerna_test PRIVATE lucerna_script lucerna_font lucerna_pack)
     target_compile_options(lucerna_test PRIVATE ${LUCERNA_WARNINGS})
     add_test(NAME lucerna_test COMMAND lucerna_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/engine/scripts

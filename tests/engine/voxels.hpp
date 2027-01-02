@@ -17,9 +17,9 @@
 using namespace lucerna;
 
 // The bytes of a .vox file: a model of so many equal frames, `side` by `side`
-// voxels wide, all of it of one colour and solid, or else glass. Each voxel is
-// x | y << 8 | z << 16.
-inline std::string voxFile(int side, const std::vector<std::uint32_t> &voxels, int frames, bool glass = false, const std::string &color = "\xc8\x64\x32\xff") {
+// voxels wide, all of it of one colour and solid, or else of glass or something
+// other. Each voxel is x | y << 8 | z << 16.
+inline std::string voxFile(int side, const std::vector<std::uint32_t> &voxels, int frames, bool glass = false, const std::string &color = "\xc8\x64\x32\xff", const std::string &other = "_glass") {
     auto number = [](std::size_t value) {
         std::string bytes;
         for (int i = 0; i < 4; i++) bytes += static_cast<char>(value >> 8 * i & 255);
@@ -34,7 +34,7 @@ inline std::string voxFile(int side, const std::vector<std::uint32_t> &voxels, i
     for (int i = 0; i < frames; i++) all += frame;
     all += "RGBA" + number(1024) + number(0);
     for (int i = 0; i < 256; i++) all += color;
-    const std::string kind = number(1) + number(1) + word("_type") + word("_glass");
+    const std::string kind = number(1) + number(1) + word("_type") + word(other);
     if (glass) all += "MATL" + number(kind.size()) + number(0) + kind;
     return "VOX " + number(150) + "MAIN" + number(0) + number(all.size()) + all;
 }
@@ -77,13 +77,13 @@ struct Pool {
     static constexpr std::uint32_t kRock = 2U << 24;  // From here a box is of rock amid glass.
 
     // Boxes of voxels: from where along both sides, how wide, and between which heights.
-    static Model made(const std::vector<std::array<std::uint32_t, 4>> &boxes, bool glass = false, const std::string &color = "\xc8\x64\x32\xff") {
+    static Model made(const std::vector<std::array<std::uint32_t, 4>> &boxes, bool glass = false, const std::string &color = "\xc8\x64\x32\xff", const std::string &other = "_glass") {
         std::string error;
         std::vector<std::uint32_t> all;
         for (const auto &[from, side, bottom, top] : boxes) {
             for (std::uint32_t i = side * side * bottom; i < side * side * top; i++) all.push_back((from + i % side) | (from + i / side % side) << 8 | i / side / side << 16);
         }
-        return Model::read(voxFile(kCellVoxels, all, 1, glass, color), error).value_or(Model::pane());
+        return Model::read(voxFile(kCellVoxels, all, 1, glass, color, other), error).value_or(Model::pane());
     }
     Pool() {
         scene.models = {made({{0, 32, 11, 12}}), made({{0, 32, 2, 3}}), made({{0, 32, 10, 11}}, true), made({{0, 32, 16, 17}}, true),

@@ -399,6 +399,17 @@ struct Script::Voxel {
         return 0;
     }
 
+    // voxel.sky(time?): there is a sky over it all, for an eye among the voxels, as it is when so
+    // much of the day is gone: at 0 it is midnight, and at 0.5 noon. Left out, there is none.
+    static int sky(NoxVM *vm, int) {
+        std::optional<double> time;
+        if (given(vm, 1)) time = nox_check_number(vm, 1);
+        if (nox_has_error(vm)) return 0;
+        if (time && !std::isfinite(*time)) return nox_error_argument(vm, 1, "%.14g is no time of a day", *time);
+        of(vm).scene_.time = time;
+        return 0;
+    }
+
     // voxel.water(kinds, colours, reach?): the water on a cell of the level lets
     // so much of red, green and blue through as the colour says that a map has for
     // its number in the field `kinds`; or as those of all within `reach` of it do
@@ -612,6 +623,7 @@ const NoxFunction Script::kVoxel[] = {
     {"mark", Voxel::mark, 3, 3},
     {"light", Voxel::light, 1, 2},
     {"lamps", Voxel::lamps, 2, 2},
+    {"sky", Voxel::sky, 0, 1},
     {"water", Voxel::water, 2, 3},
     {"rings", Voxel::rings, 1, 1},
     {"show", Voxel::show, 7, 7},

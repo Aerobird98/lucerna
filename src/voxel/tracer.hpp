@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "../core/crew.hpp"
+#include "air.hpp"
 #include "casts.hpp"
 #include "painter.hpp"
 #include "scene.hpp"
@@ -48,12 +49,16 @@ class Tracer {
     using Row = std::array<std::uint32_t, Volume::kLines>;  // and the pixels of these.
 
     bool glow(const Scene &scene);
+    std::uint64_t toward(Point cell) const;
     bool stir(const Scene &scene, long tick);
     std::uint32_t tone(const Volume::Hit &hit, bool raised) const;
     Tone fallen(const Volume::Hit &hit, const Paint &paint, const Tone &own, bool raised) const;
     int over(const Volume::Hit &hit) const;
+    Place before(const Volume::Hit &hit, bool above) const;
     bool dark(const Volume::Hit &hit, const Lamp &lamp, const std::vector<Before> &before, bool above) const;
+    bool shaded(const Volume::Hit &hit, bool above) const;
     std::uint32_t known(const Volume::Hit &hit, bool raised = false);
+    std::uint32_t far(std::uint32_t color, const std::array<float, 3> &from, const Volume::Hit &hit) const;
     void raise(const std::array<float, 3> &from, Sights &sights) const;
     void mirror(const std::array<float, 3> &from, Sights &sights);
     Row seen(const std::array<float, 3> &from, const std::array<Volume::Ways, 3> &ways, float least);
@@ -63,6 +68,8 @@ class Tracer {
     std::vector<std::uint32_t> ages_ = std::vector<std::uint32_t>(Volume::kCells, 0);  // and which one it is, as they change.
     Shades shades_;
     Color dark_;
+    std::optional<double> time_;
+    std::optional<Air> air_;  // Over it, where there is a sky.
     // The rings on the water, as they are now, and those that run over each cell, by its slot.
     std::vector<Swell> swells_;
     std::vector<std::vector<const Swell *>> stirs_ = std::vector<std::vector<const Swell *>>(Volume::kCells);

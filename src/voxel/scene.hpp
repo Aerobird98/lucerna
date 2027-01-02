@@ -149,6 +149,8 @@ class Scene {
     Cells<std::array<float, 3>> water{0, 0};
     // The colour of what no light falls on, and of what is remembered.
     Color dark{138, 150, 188};
+    // How much of the day is gone, 0 at midnight and 0.5 at noon, where there is a sky (air.hpp).
+    std::optional<double> time;
 
     // The part of the grid the picture is in, in cells of the grid, the
     // cell of the level in its middle, and how many cells of the grid a

@@ -2,7 +2,7 @@
 
 A picture of a level built of small cubes, under the grid.
 The script says which models lie and stand on which cell and in what light; the engine paints them and moves what moves.
-It shows them from afar, or as an eye among them sees them.
+It shows them from afar, or as [an eye among them](eye.md) sees them.
 The grid stays on top: a cell with a glyph or a background colour hides the picture, one left clear shows it.
 
 ```
@@ -39,7 +39,6 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 | `voxel.layer(model, z, turn?)` | Where a model, turned as `put` says, has a voxel so high at rest, each as `[x, y]`. |
 | `voxel.ticks(model)` | How many ticks a model moves for until it begins again, 1 for one that does not. |
 | `voxel.level(width, height)` | A level of so many cells begins: nothing lies or stands on it yet, and all of it is in sight. |
-| `voxel.heights(heights)` | The ground of each cell is so many voxels up, by fours, for an [eye among them](#an-eye-among-the-voxels): all that is told of a cell is from there. |
 | `voxel.lay(x, y, models)` | These lie on a cell, in place of all that did, until others do: each `[model, z?, turn?, late?, rings?]`. |
 | `voxel.stain(model, x, y, turn?)` | The colours of a flat model lie on the ground that lies on a cell: on what is highest there, seen from above. |
 | `voxel.ground(x, y)` | How high a foot stands in the middle of a cell, or beside it: on the `firm` models that lie there, or at 0. |
@@ -52,14 +51,11 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 | `voxel.water(kinds, colours, reach?)` | The colour that the water on each cell lets through: that which the map `colours` has for its number in a field. |
 | `voxel.rings(rings)` | These rings run out on the water, in place of those that did: each is `[x, y, strength, late?, from?]`. |
 | `voxel.show(left, top, width, height, x, y, wide)` | Shows the picture in this part of the grid, with the cell `x`, `y` in its middle (or a voxel beside it, by a fraction). |
-| `voxel.look(left, top, width, height, x, y, z, turn, up, high?, grain?)` | Shows it there as an eye among the voxels sees it, near and far (see [An eye among the voxels](#an-eye-among-the-voxels)). |
 | `voxel.mark(x, y, colour)` | The ground of a cell takes a colour, or a pane of dark glass does where there is none, until the next `show` or `look`. |
 | `voxel.shown(x, y, z?)` | The `[column, row]` of the grid over the middle of a cell of the level, or over what is `z` voxels up there. |
 | `voxel.under(column, row)` | The cell of the level whose ground is under one of the grid. |
 | `voxel.seen(column, row)` | What shows in a cell of the grid, the most first, as `[x, y, before]`: its cell, and how many were put before it (`nil`: it lies). |
 | `voxel.cells(field)` | The cells that are not 0 in a field of the level and of which anything can be in the picture, each as `[x, y]`. |
-| `voxel.fits(x, y, z, wide, high)` | Whether a [body](#bodies) so many voxels wide and high has room in the middle of a cell, or beside it, its foot `z` voxels up. |
-| `voxel.free(x, y, z, toX, toY, toZ)` | How much of the way from one place to another is free, until something that lies there is in it: 1 for all of it. |
 
 A cell is 32 voxels wide.
 A fraction of `x` or `y` stands a model so far beside its cell: at `5.25` it is 8 voxels on.
@@ -135,52 +131,6 @@ What lies on a cell stays there, so as someone moves only what stands on the lev
 
 A big level costs no more than a small one, if a cell is laid only once it can be seen.
 `voxel.cells` tells which can, after `show` has said where the picture is: now, or once the eye has moved by a cell.
-
-## An eye among the voxels
-
-`voxel.look` shows the same models, put the same way and in the same light, in perspective.
-The eye is at `x`, `y` of the level, by any fraction of a cell, and `z` voxels over the ground.
-It looks `turn` from x toward y, and `up`.
-From the top of the picture to its foot it sees an angle `high` (1 if left out), all three in radians.
-
-```
-// From behind the hero and over its head, in pixels three of the screen's wide:
-voxel.look(0, 0, screen.cols(), screen.rows(), ..behind, 50, hero.turn, -0.4, 1, 3);
-```
-
-A side of a voxel has one tone, however near it is, and it is the tone it has from afar.
-So the three grains of light are the same in both pictures.
-
-For every pixel a line goes out to the first voxel that it meets.
-So the time of a picture grows with its pixels, and hardly with what stands on the level.
-On four cores of 2.1 GHz, 640 by 360 pixels take about 7 milliseconds, and 1280 by 720 about 20.
-Water takes twice as long: what it mirrors is found, too.
-That is what a `grain` is for: with 3, a window of 1920 by 1080 pixels is painted as 640 by 360.
-
-The eye sees 32 cells far each way, and on each what is from 64 voxels under its ground to 128 over it.
-Deeper there is but earth.
-Whoever builds a level for it puts what the other picture leaves out: all walls at their full height, and what is behind them.
-
-Three things are not as they are from afar:
-
-- Water mirrors the more, the flatter it is looked at, and so the most far off.
-- An upper edge is lit only where something else shows over it, which is farther off or the ground.
-  No film of shade is around what stands there, for that would be of pixels and not of voxels.
-- `voxel.seen` tells what is in the middle of a cell of the grid: the nearest first, until something that lies there.
-  What waves, such as grass, is not in the way.
-
-## Bodies
-
-Whoever moves by voxels and not by cells asks what is in the way.
-That is all that lies on the level, but for what moves, such as grass and water.
-
-```
-if voxel.fits(x, y, voxel.ground(x, y), 12, 24) { ... }
-```
-
-A body is as deep as it is wide, and does not turn.
-`voxel.free` is for a line, such as that from a figure to the eye behind it: where it ends, the eye has to come nearer.
-What is put on the level is in nobody's way, and nothing is outside of it.
 
 ## The models
 

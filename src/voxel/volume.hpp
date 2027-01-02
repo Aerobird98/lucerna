@@ -53,7 +53,8 @@ class Volume {
     };
     struct Pile {
         std::array<std::unique_ptr<Cube>, kStories> cubes;  // None where there is but air.
-        int top = 0;                                        // How many voxels of it there are up to the highest.
+        int top = 0;                                        // How many voxels of it there are up to the highest,
+        int foot = 0;                                       // and up to the block that the lowest is in.
         Solid solid;                                        // How much of it keeps the light from above.
         std::optional<int> water;                           // How high the face of the water on it is over the ground,
         std::optional<Color> mark;                          // and the colour that it stands out in.
@@ -92,6 +93,9 @@ class Volume {
     const Cube *cube(Point cell, int story) const { return columns_[index(cell)].cubes[static_cast<std::size_t>(story)]; }
     // How high the ground of a cell is; of one beyond the window it is that of the lowest.
     int ground(Point cell) const { return (inside(cell) ? columns_[index(cell)].low : lowest_) + kEarth; }
+    // From how high on there is nothing but air over a cell, and over all of them.
+    int top(Point cell) const { return columns_[index(cell)].low + columns_[index(cell)].top; }
+    int highest() const { return highest_; }
     // Whether a voxel is solid, as the earth under a pile is.
     bool solid(int x, int y, int z) const;
 

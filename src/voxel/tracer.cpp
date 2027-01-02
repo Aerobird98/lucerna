@@ -58,6 +58,7 @@ bool Tracer::glow(const Scene &scene) {
             glow.shade = &shades_.at({own.x * kCellBlocks, own.y * kCellBlocks});
             glow.before.clear();
             std::uint64_t sum = mixed(mixed(volume_.about(cell), glow.shade->sum), static_cast<std::uint64_t>(dark_.r << 16 | dark_.g << 8 | dark_.b));
+            if (air_) sum = mixed(mixed(sum, std::bit_cast<std::uint64_t>(*time_)), toward(cell));
             for (const Beam &beam : glow.shade->beams) {
                 sum = summed(sum, std::array{beam.lamp.x, beam.lamp.y});
                 glow.before.push_back(casts.before(beam.lamp, all));
@@ -105,21 +106,50 @@ bool Tracer::stir(const Scene &scene, long tick) {
     return changed;
 }
 
+// The sum of all that can stand between the sun, or the moon, and what is on a cell.
+std::uint64_t Tracer::toward(Point cell) const {
+    // From one row of cells to the next on the way there, and how much aside and up that goes.
+    const auto &[x, y, up] = air_->toward();
+    const bool across = std::abs(x) > std::abs(y);
+    const float along = across ? x : y;
+    const float aside = (across ? y : x) / std::abs(along);
+    const float rises = up / std::abs(along) * kCellVoxels;
+    const int foot = volume_.ground(cell) - kEarth + volume_.pile(cell).foot;
+    std::uint64_t sum = 0;
+    for (int far = 1; far < Volume::kWide; far++) {
+        const float least = static_cast<float>(foot) + static_cast<float>(far - 1) * rises;
+        if (least >= static_cast<float>(volume_.highest())) break;
+        const auto [from, to] = std::minmax({static_cast<float>(far - 1) * aside, static_cast<float>(far + 1) * aside});
+        for (int i = static_cast<int>(std::floor(from)); static_cast<float>(i) < to + 1; i++) {
+            const int on = along < 0 ? -far : far;
+            const Point at = cell + (across ? Point{on, i} : Point{i, on});
+            if (Volume::inside(at) && static_cast<float>(volume_.top(at)) > least) sum = mixed(mixed(mixed(sum, paired(far, i)), volume_.pile(at).key), static_cast<std::uint32_t>(volume_.ground(at)));
+        }
+    }
+    return sum;
+}
+
 // How far over the ground a side of a voxel is that looks at that.
 int Tracer::over(const Volume::Hit &hit) const {
     const int *way = kToward[hit.face];
     return hit.z - volume_.ground({(hit.x + way[0]) >> 5, (hit.y + way[1]) >> 5});
 }
 
-// Whether something stands between a voxel and a lamp: from right over it, or before the
-// side that is seen if nothing is seen of its top, and what is under the ground from
+// Where the light on a voxel is asked for: right over it, or before the side that is seen if
+// nothing is of its top.
+Place Tracer::before(const Volume::Hit &hit, bool above) const {
+    const int *way = kToward[above ? kTop : hit.face];
+    Place at{hit.x + 0.5, hit.y + 0.5, hit.z + 0.5};
+    for (std::size_t i = 0; i < 3; i++) at[i] += (0.5 + kBefore) * way[i];
+    return at;
+}
+
+// Whether something stands between a voxel and a lamp. What is under the ground is asked from
 // right over that, where its light comes in.
 bool Tracer::dark(const Volume::Hit &hit, const Lamp &lamp, const std::vector<Before> &before, bool above) const {
-    const int *way = kToward[above ? kTop : hit.face];
     const Point corner = volume_.corner();
-    Place from{corner.x * kCellVoxels + hit.x + 0.5, corner.y * kCellVoxels + hit.y + 0.5, hit.z + 0.5};
-    for (std::size_t i = 0; i < 3; i++) from[i] += (0.5 + kBefore) * way[i];
-    from[2] = std::max(from[2], hit.z - over(hit) + kBefore);
+    const Place at = this->before(hit, above);
+    const Place from{corner.x * kCellVoxels + at[0], corner.y * kCellVoxels + at[1], std::max(at[2], hit.z - over(hit) + kBefore)};
     return std::any_of(before.begin(), before.end(), [&](const Before &other) {
         // (Nothing takes light from what it is a part of, or is in.)
         const Body &body = *other.one.body;
@@ -127,6 +157,23 @@ bool Tracer::dark(const Volume::Hit &hit, const Lamp &lamp, const std::vector<Be
         if (over(hit) >= 0 && at[0] >= body.from[0] && at[0] <= body.to[0] && at[1] >= body.from[1] && at[1] <= body.to[1] && at[2] - 1 <= body.to[2]) return false;
         return other.takes(lamp, from);
     });
+}
+
+// Whether something solid stands between a voxel and the sun, or the moon.
+bool Tracer::shaded(const Volume::Hit &hit, bool above) const {
+    const Place at = before(hit, above);
+    std::array<Volume::Ways, 3> from{}, ways{};
+    for (std::size_t i = 0; i < 3; i++) std::tie(from[i][0], ways[i][0]) = std::pair{static_cast<float>(at[i]), air_->toward()[i]};
+    Volume::Ways least;
+    least.fill(kNever);
+    least[0] = 0;
+    bool dark = false;
+    volume_.along(from, ways, least, [&](std::size_t, const Volume::Hit &other) {
+        const Paint &paint = other.cube->paint(other.block, other.bit);
+        dark = !through(paint.matter) && (paint.matter & kGlow) == 0 && lookOf(paint) != Look::kFelt;
+        return dark;
+    });
+    return dark;
 }
 
 // A side of a voxel in the light that falls on it.
@@ -147,7 +194,15 @@ Tone Tracer::fallen(const Volume::Hit &hit, const Paint &paint, const Tone &own,
     }
     const int high = rounds(hit.over, kBlockVoxels);
     const int layer = std::clamp(high + kUnder / kBlockVoxels, 0, kLayers - 1);
-    return lit(own, paint.matter, hit.face, {shade.light[spot], falls, high, shade.open[place(layer * kFlat) + spot]}, raised);
+    const int open = shade.open[place(layer * kFlat) + spot];
+    Tone tone = lit(own, paint.matter, hit.face, {shade.light[spot], falls, high, open}, raised);
+    if (!air_) return tone;
+    const int *way = kToward[hit.face];
+    const auto &toward = air_->toward();
+    const bool faces = edge || toward[0] * static_cast<float>(way[0]) + toward[1] * static_cast<float>(way[1]) + toward[2] * static_cast<float>(way[2]) > 0;
+    const auto &day = air_->light(place(edge ? int{kRimmed} : hit.face), faces && !shaded(hit, above), (open + 1) * Air::kOpen / 256);
+    for (std::size_t c = 0; c < 3; c++) tone[c] = std::min(255, (tone[c] * air_->lamps() + own[c] * day[c] * (raised ? 3 : 2) / 2) >> 8);
+    return tone;
 }
 
 // The colour a side of a voxel shows in: by how the thing looks that it is of, what it is
@@ -188,6 +243,11 @@ std::uint32_t Tracer::known(const Volume::Hit &hit, bool raised) {
     const std::uint32_t color = tone(hit, raised);
     kept.store(own | (color & 0xffffffU), std::memory_order_relaxed);
     return color;
+}
+
+// That of a voxel as it shows from so far off.
+std::uint32_t Tracer::far(std::uint32_t color, const std::array<float, 3> &from, const Volume::Hit &hit) const {
+    return air_ ? air_->far(color, {static_cast<float>(hit.x) + 0.5F - from[0], static_cast<float>(hit.y) + 0.5F - from[1], static_cast<float>(hit.z) + 0.5F - from[2]}) : color;
 }
 
 // What a line out of the eye meets: something solid, and what it is seen through before.
@@ -260,11 +320,12 @@ void Tracer::mirror(const std::array<float, 3> &from, Sights &sights) {
         // (The flatter it is looked at, the more it does.)
         const float flat = 1 - up[2][line] / std::hypot(up[0][line], up[1][line], up[2][line]);
         sight.mirrored = static_cast<std::uint32_t>(256 * flat * flat * flat);
+        if (air_) sight.image = air_->sky({up[0][line], up[1][line], up[2][line]});
     }
     volume_.along(eyes, up, least, [&](std::size_t line, const Volume::Hit &hit) {
         const Paint &paint = hit.cube->paint(hit.block, hit.bit);
         if (through(paint.matter) || lookOf(paint) == Look::kFelt) return false;
-        sights[line].image = known(hit);
+        sights[line].image = far(known(hit), {from[0], from[1], eyes[2][line]}, hit);
         return true;
     });
 }
@@ -292,7 +353,7 @@ Tracer::Row Tracer::seen(const std::array<float, 3> &from, const std::array<Volu
             return false;
         }
         // (Glass shows where the line comes into it, and not again at every voxel.)
-        if (std::abs(hit.x - sight.x) + std::abs(hit.y - sight.y) + std::abs(hit.z - sight.z) != 1) sight.add(known(hit), kVeil);
+        if (std::abs(hit.x - sight.x) + std::abs(hit.y - sight.y) + std::abs(hit.z - sight.z) != 1) sight.add(far(known(hit), from, hit), kVeil);
         sight.x = hit.x;
         sight.y = hit.y;
         sight.z = hit.z;
@@ -303,12 +364,13 @@ Tracer::Row Tracer::seen(const std::array<float, 3> &from, const std::array<Volu
     Row row{};
     for (std::size_t line = 0; line < Volume::kLines; line++) {
         Sight &sight = sights[line];
-        std::uint32_t color = sight.solid ? known(*sight.solid, sight.raised) : kNothing;
+        std::uint32_t color = sight.solid ? far(known(*sight.solid, sight.raised), from, *sight.solid) : kNothing;
+        if (air_ && !sight.solid && !sight.water) color = air_->sky({ways[0][line], ways[1][line], ways[2][line]});
         if (sight.water) {
             const Volume::Hit &face = *sight.water;
             const int deep = sight.solid ? std::max(0, face.z - sight.solid->z) : kBottomless;
             const std::uint32_t keeps = glows_[volume_.slot({face.x >> 5, face.y >> 5})].keeps[spotOf(face)];
-            color = drowned(color, static_cast<std::uint32_t>(deep), known(face), keeps, sight.wave, sight.image, sight.mirrored);
+            color = far(drowned(color, static_cast<std::uint32_t>(deep), known(face), keeps, sight.wave, sight.image, sight.mirrored), from, face);
         }
         sight.add(color, 256);
         row[line] = 0xff000000U | static_cast<std::uint32_t>(sight.sum[0] >> 8 << 16 | sight.sum[1] >> 8 << 8 | sight.sum[2] >> 8);
@@ -321,6 +383,10 @@ bool Tracer::paint(const Scene &scene, int width, int height, long tick) {
     // (What changes may show nowhere, as where all that was taken away is put back.)
     const bool told = std::exchange(changes_, scene.changes) != scene.changes;
     bool changed = volume_.fill(scene, eye.cell(), tick, crew_);
+    if (std::exchange(time_, scene.time) != scene.time) {
+        air_ = time_ ? std::optional<Air>(*time_) : std::nullopt;
+        changed = true;
+    }
     if (changed || told) changed = glow(scene) || changed;
     changed = stir(scene, tick) || changed;
     if (!changed && eye == eye_ && width == width_ && height == height_) return false;

@@ -265,6 +265,7 @@ bool Volume::fill(const Scene &scene, Point middle, long tick, Crew &crew) {
             std::uint64_t any = 0;
             for (int spot = 0; spot < kFlat; spot++) any |= cube->solid[place(layer % kCellBlocks * kFlat + spot)] | cube->shown[place(layer % kCellBlocks * kFlat + spot)];
             if (any == 0) continue;
+            if (layers == 0) one.pile->foot = layer * kBlockVoxels;
             layers = layer + 1;
             one.pile->top = layers * kBlockVoxels - std::countl_zero(any) / (kBlockVoxels * kBlockVoxels);
         }
