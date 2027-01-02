@@ -1,9 +1,10 @@
 // A game is the same however it is come back to: played again from its
 // actions (a saved game), gone on with from a snapshot (a replay, Step
 // Back), or from a snapshot written out and read in again (the saved
-// snapshot). Each is compared with the game played straight through, by
-// everything it holds (see same).
+// snapshot), by turns and by the clock. Each is compared with the game played
+// straight through, by everything it holds (see same).
 import core.play;
+import rl;
 import serial;
 import core.invariants;
 import core.level;
@@ -23,33 +24,39 @@ import core.moves;
 import core.log;
 import core.rules;
 import core.events;
+import tests.scene;
 
 def ACTIONS = 600;  // How far each game is played.
 def SEEDS = [2, 5];
+def CLOCK = [round = 32];
+def STARTS = [turns = nil, clock = CLOCK];
 // The game's static data, each table to true.
 def STATIC = [=];
 for _, value in play.KNOWN { STATIC[value] = true; }
 
 // A game played unwatched to so many actions (its rules looked at after
-// every step, see Game.step), with snapshots taken where `at` asks.
-fun played(seed, at) {
-  var game = play.unwatched(seed, nil);
+// every step, see Game.step), with snapshots taken where `at` asks. Now and then
+// the hero does nothing for a while: by the clock its time goes by.
+fun played(seed, start, at) {
+  var game = play.unwatched(seed, start);
   var snapshots = [];
-  for i in range(ACTIONS * 20) {
-    if game->ended() or #game.record >= ACTIONS { break; }
-    if game.loop->waiting() and #game.record in at and #snapshots < #at and #game.record > (if #snapshots > 0 { snapshots[-1].next } else { -1 }) {
+  for i in range(ACTIONS * 20 * game.loop.round) {
+    var rests = game.loop->resting();
+    if game->ended() or (#game.record >= ACTIONS and not rests) { break; }
+    if game.loop->waiting() and not rests and #game.record in at and #snapshots < #at and #game.record > (if #snapshots > 0 { snapshots[-1].next } else { -1 }) {
       snapshots->push(game->snapshot());
     }
-    game->playOn();
+    if i % 1000 < 100 { game->step(10, false); } else { game->playOn(); }
   }
   return [= game, snapshots];
 }
 
-// Plays a game again to the end of the actions.
-fun replayed(game, actions) {
-  game.replay = actions;
+// Plays a game again to the end of the actions of the first one, and by the clock to where
+// that one stands.
+fun replayed(game, first) {
+  game.replay = first.record;
   for {
-    if game->caughtUp() { break; }
+    if game->caughtUp() and (game->ended() or not game->timed() or game.loop.time >= first.loop.time) { break; }
     game->step(10, true);
   }
   // Done, as a restored game is (see Session.advance).
@@ -59,18 +66,20 @@ fun replayed(game, actions) {
 
 // All of a game as a snapshot. Left out are how the hero's choices were
 // made, which a replay only reads off its actions (the autopilot and its
-// chance), and the hero's clock, which counts the time of the frames:
-// neither is the game's.
+// chance), and the hero's clock, which counts the time of the frames, and
+// whether it may act in this one: neither is the game's.
 fun whole(game) {
   var hero = game.hero;
-  var kept = [whims = game.whims, pilot = hero.pilot, clock = hero.clock];
+  var kept = [whims = game.whims, pilot = hero.pilot, clock = hero.clock, ready = hero.ready];
   game.whims = nil;
   hero.pilot = nil;
   hero.clock = 0;
+  hero.ready = true;
   var copy = game->snapshot();
   game.whims = kept.whims;
   hero.pilot = kept.pilot;
   hero.clock = kept.clock;
+  hero.ready = kept.ready;
   return copy;
 }
 
@@ -111,36 +120,59 @@ fun alike(one, other, what) {
 }
 
 fun testASavedGamePlaysAgainTheSame() {
-  for seed in SEEDS {
-    var first = played(seed, []).game;
-    var again = replayed(play.unwatched(seed, nil), first.record);
-    alike(first, again, "seed %(seed) played again");
+  for by, start in STARTS {
+    for seed in SEEDS {
+      var first = played(seed, start, []).game;
+      alike(first, replayed(play.unwatched(seed, start), first), "by %(by) seed %(seed) played again");
+    }
   }
 }
 
 fun testASnapshotGoesOnTheSame() {
-  for seed in SEEDS {
-    var first = played(seed, [150, 400]);
-    for snapshot in first.snapshots {
-      var again = replayed(play.fromSnapshot(snapshot, first.game.record, []), first.game.record);
-      alike(first.game, again, "seed %(seed) from the snapshot at %(snapshot.next)");
+  for by, start in STARTS {
+    for seed in SEEDS {
+      var first = played(seed, start, [150, 400]);
+      assert(#first.snapshots == 2, "by %(by) seed %(seed) has %(#first.snapshots) snapshots");
+      for snapshot in first.snapshots {
+        var again = replayed(play.fromSnapshot(snapshot, first.game.record, []), first.game);
+        alike(first.game, again, "by %(by) seed %(seed) from the snapshot at %(snapshot.next)");
+      }
     }
   }
 }
 
 fun testASnapshotWrittenOutGoesOnTheSame() {
-  var first = played(SEEDS[0], [300]);
-  var snapshot = first.snapshots[0];
-  var read = serial.decode(serial.encode(snapshot, play.KNOWN), play.KNOWN);
-  var again = replayed(play.fromSnapshot(read, first.game.record, []), first.game.record);
-  alike(first.game, again, "the snapshot at %(snapshot.next) written out and read in");
+  for by, start in STARTS {
+    var first = played(SEEDS[0], start, [300]);
+    var snapshot = first.snapshots[0];
+    var read = serial.decode(serial.encode(snapshot, play.KNOWN), play.KNOWN);
+    alike(first.game, replayed(play.fromSnapshot(read, first.game.record, []), first.game), "by %(by) the snapshot at %(snapshot.next) written out and read in");
+  }
+}
+
+// By the clock the hero may come to the next level with no order of its own: what it is told
+// there is for there.
+fun testAFallWithNoOrderGoesOnTheSame() {
+  var game = scene.alone(3, false, 3, CLOCK);
+  for at in rl.around(game.hero.x, game.hero.y, 3) { game.level->setTile(..at, level.CHASM); }
+  stats.afflict(game.hero, "floating", 5);
+  var snapshot = game->snapshot();
+  var first = play.fromSnapshot(snapshot, [], []);
+  for first.level.depth == 1 { first->step(10, false); }
+  var fell = first.loop.time;
+  for i in range(3) {
+    first->obey("rest", []);
+    for first.hero.control->told() { first->step(10, true); }
+  }
+  assert(fell > 32 and first.loop.time > fell, "it fell at once: at %(fell), now %(first.loop.time)");
+  alike(first, replayed(play.fromSnapshot(snapshot, [], []), first), "the fall at %(fell)");
 }
 
 // The static data is shared by a game and its copies (see play.KNOWN),
 // so no game may change it.
 fun testAGameLeavesTheStaticDataAsItWas() {
   var before = clone(play.KNOWN);
-  played(SEEDS[1], []);
+  played(SEEDS[1], nil, []);
   var found = difference(play.KNOWN, before, "", [=], [=]);
   assert(found == nil, "a game changed the static data at %(found)");
 }

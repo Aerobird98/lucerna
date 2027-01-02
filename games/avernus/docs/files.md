@@ -12,8 +12,8 @@ A folder is a layer (see below the table).
 
 | File | What is in it |
 | --- | --- |
-| `main.nox` | What puts the game in a window: the size of the grid, the session, the sounds, and the frame. |
-| `play/screens.nox` | The screens of the game and what a press does on them, from the title to the pack. |
+| `main.nox` | What puts the game in a window: the size of the grid, the session, the volumes, and what is pressed. |
+| `play/screens.nox` | A frame of the game, and the screens over it, from the title to the pack, with what a press does on them. |
 | `play/pointing.nox` | What pointing at the map does: a click on a cell, aiming, looking around, and a throw or a use at the cell aimed at. |
 | `core/player.nox` | The one who plays: the commands the hero may be given, the hero, and where its actions come from (its control). |
 | `core/play.nox` | The play: the game, which is the state of one descent and all that happens in it. |

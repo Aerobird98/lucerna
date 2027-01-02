@@ -166,9 +166,10 @@ fun numbers(menu, at, groups, game) {
 }
 
 // A new game: its seed, typed or tapped, if it is to be a dungeon known
-// (the same seed is the same dungeon), or none for any dungeon.
+// (the same seed is the same dungeon), or none for any dungeon; and what else
+// is chosen for it (`entries`: see offered).
 def DIGITS = "1234567890";
-fun seed(menu, at) {
+fun seed(menu, at, entries) {
   // A digit is as tall as a line to choose, and wide enough for a finger;
   // where they do not all fit beside each other, they go in rows.
   var tall = layout.arranged().tall;
@@ -186,12 +187,12 @@ fun seed(menu, at) {
     }
   };
   // What is typed, and while that is nothing, what comes of it.
+  var line = texts.fill("title.seed", [seed = menu.text]) .. "_";
   var typed = fun(x, y, open) {
-    if open { screen.print(x, y, menu.text .. "_", palette.yellow4); }
-    if open and menu.text == "" { screen.print(x + 2, y, texts.get("title.noSeed"), palette.grey2); }
+    if open { screen.print(x, y, line, palette.yellow4); }
+    if open and menu.text == "" { screen.print(x + texts.wide(line) + 1, y, texts.get("title.noSeed"), palette.grey2); }
   };
-  widgets.box([= middle = at.middle, width = math.max(28, per * wide), title = texts.get("title.seed"), under = [[" ", typed]]], (for row in range((#keys + per - 1) \ per * tall) { [" ", digits(row)] }) .. [
-    ["", nil],
+  widgets.box([= middle = at.middle, width = math.max(28, per * wide), title = texts.capital(texts.get("title.newGame")), under = [[" ", typed]]], (for row in range((#keys + per - 1) \ per * tall) { [" ", digits(row)] }) .. [["", nil]] .. widgets.offered(entries, palette.grey4) .. [
     [texts.get("title.begin"), palette.grey4, widgets.does("confirm"), widgets.hinted("screen", "confirm")],
     ["", nil],
     [texts.get("common.back"), palette.indigo2, widgets.does("back"), widgets.hinted("screen", "back")]

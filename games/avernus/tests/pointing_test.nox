@@ -12,7 +12,6 @@ import outputs.eye;
 import outputs.layout;
 import outputs.looks;
 import outputs.settings;
-import outputs.sights;
 import outputs.sounds;
 import outputs.tiles;
 import outputs.widgets;
@@ -26,7 +25,7 @@ fun table() {
   scene.desk();
   var played = session.Session();
   played->begin(7);
-  screens.begin(played, sights.Sights(played->place()), [=], false);
+  screens.begin(played, [=], false);
   played->offer();
   return played;
 }
@@ -207,12 +206,7 @@ fun testAClickFartherAwayIsAFightOrAWalk() {
   assert(means(played)->join() == "travel", "no walk");
 }
 
-// A frame of the game, as main.nox has it.
-fun frame(played) {
-  played->obey();
-  played->advance(0.01);
-  screens.settle();
-}
+fun frame() { screens.update(0.01, 0); }
 
 // What the game refuses is still aimed, and the aiming is over once it has
 // flown. What the hero lacks is said at once, with nothing aimed.
@@ -243,18 +237,18 @@ fun testWhatIsRefusedIsStillAimed() {
       screens.front().x = x;
       screens.front().y = y;
       screens.key("enter");
-      frame(played);
+      frame();
       assert(screens.front() != nil and hero.turns == turns and said() == begin[1 + i], "refused, it is no longer aimed: %(said())");
     }
     screens.front().x = hero.x;
     screens.front().y = hero.y + 4;
     screens.key("enter");
-    for i in range(4) { frame(played); }
+    for i in range(30) { frame(); }
     assert(screens.front() == nil and hero.turns == turns + 1, "it has flown and is still aimed: %(said())");
     anew(played);
   }
   assert(pointing.useMove(played, 1) == nil, "a shot is aimed with no bow");
-  frame(played);
+  frame();
   assert(said() == "message.item.noBow", "it is not said what it lacks: %(said())");
 }
 

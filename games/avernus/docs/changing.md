@@ -32,6 +32,10 @@ A `"mood"` (a key of `architect.MOODS`) sets what the first level is like.
 
 A `"branch"` (a key of `architect.STYLES`) has a side branch of that style open there.
 With `"step"` 1 or 2 the game starts on a level of that branch instead.
+
+With a `"round"` the game goes in real time, and a round lasts so many 60ths of a second (see [the turn module](../../../docs/turn.md#in-real-time)).
+One chosen on the screen of a new game takes `PACE.round` of them: 32, with which the hero takes about two steps a second.
+
 A game begun so is saved and played again like any other.
 
 ## Texts

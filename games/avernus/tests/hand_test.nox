@@ -8,7 +8,6 @@ import core.rules;
 import inputs.bindings;
 import outputs.layout;
 import outputs.settings;
-import outputs.sights;
 import outputs.views;
 import outputs.widgets;
 import play.screens;
@@ -25,9 +24,7 @@ fun begun(view, input, seed = 3) {
   settings.set("view", view);
   var played = session.Session();
   played->adopt(scene.alone(9, false, seed));
-  var seen = sights.Sights(played->place());
-  played.waited = fun(seconds) { seen->update(seconds); };
-  screens.begin(played, seen, [=], false);
+  screens.begin(played, [=], false);
   shown(played);
   return played;
 }
@@ -70,11 +67,8 @@ fun swipe(played, dx, dy, x = 10, y = 30) {
 def FRAME = 1 / 30;
 fun goes(played, seconds) {
   for i in range(math.ceil(seconds / FRAME)) {
-    played->attend();
-    played->obey();
-    played->advance(FRAME);
     time += FRAME;
-    screens.settle();
+    screens.update(FRAME, time);
     screens.draw(time, nil);
   }
 }
@@ -272,8 +266,8 @@ fun testAQuickPressAfterABlowIsNoStep() {
   // pointed at; one farther off is not followed.
   goes(played, 1);
   one = foe(played, "goblin", 1, 0);
-  one.maxHp = 1000;
-  one.hp = 1000;
+  one.maxHp = 900;
+  one.hp = 900;
   var pointed = fun(dx, dy) { ask("travel", [hero.x + dx, hero.y + dy]) };
   assert(pointed(1, 0) == "%([0, 0]) 2", "it is not struck by a press");
   one.y += 1;
@@ -327,6 +321,10 @@ fun testAHeldKeyStopsForWhoComesInSight() {
   assert(holds("goblin", -1, seen + 6) > 2, "it does not go on after that");
   assert(holds("crows", 1, 6) > 2, "it stops for crows");
   assert(holds("goblin", nil, 6) > 2, "it stops in the midst of a fight");
+  // By the clock nothing waits for the one who plays, nor the key.
+  played->adopt(scene.alone(9, false, 3, [round = 2]));
+  hero = played.game.hero;
+  assert(holds("goblin", 1, seen) > 2, "by the clock it stops");
   settings.set("view", nil);
 }
 

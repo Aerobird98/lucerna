@@ -162,7 +162,7 @@ def names(source, i):
 
 # The texts in which a colon leads in words to say or to press, not a value
 # filled in.
-LISTS = {"command.pack.about", "message.game.trial", "prose.whatTakes", "screen.restoring", "screen.unwatched", "title.noSeed", "help.keys"}
+LISTS = {"command.pack.about", "message.game.trial", "prose.whatTakes", "screen.restoring", "screen.unwatched", "help.keys"}
 
 
 def main():

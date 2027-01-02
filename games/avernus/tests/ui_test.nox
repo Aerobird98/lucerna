@@ -155,7 +155,7 @@ fun testTheDigitsOfASeedComeWithItsBox() {
     lately.begin(time);
     widgets.begin(nil);
     screen.clear();
-    ui.seed([text = ""], layout.room(true));
+    ui.seed([text = ""], layout.room(true), []);
     assert(#(for one in widgets.targets() if one.key in "1234567890" { one }) == 10, "not every digit can be pressed");
     shown->push("1 2 3" in scene.written());
   }
@@ -164,13 +164,13 @@ fun testTheDigitsOfASeedComeWithItsBox() {
 
 // Each stands in the middle of what is pressed for it, as tall as a line to choose, and where
 // they do not all fit beside each other they go in rows, inside the box, with one row of air
-// under them. Above them stands what is typed.
+// under them, and what else is to be chosen. Above them stands what is typed.
 fun testADigitStandsWhereItIsPressed() {
   for [input, cols, rows, places] in [["keys", 80, 34, [1, 11]], ["finger", 33, 53, [2, 7]], ["finger", 73, 33, [1, 11]]] {
     var frame = layout.lay(input, cols, rows);
     screen.open([cols = frame.cols, rows = frame.rows]);
     for text in ["", "12"] {
-      scene.settled(fun() { ui.seed([= text], layout.room(true)); });
+      scene.settled(fun() { ui.seed([= text], layout.room(true), [[key = "t", sign = "►", text = "a choice"]]); });
       var digits = for one in widgets.targets() if one.key in "1234567890" or one.key == "backspace" { one };
       assert(same(for one in digits { one.key }, (for digit in "1234567890" { digit }) .. ["backspace"]), "with %(input) they are %(digits)");
       for one in digits {
@@ -178,12 +178,12 @@ fun testADigitStandsWhereItIsPressed() {
         assert(screen.get(one.x, (one.top + one.bottom) \ 2) == if one.key == "backspace" { "←" } else { one.key }, "with %(input) %(one.key) is not at %(one)");
         assert("│" in (for x in range(one.x + one.width, frame.cols) { screen.get(x, one.top) or " " }), "with %(input) %(one) is not in the box");
       }
-      var begin = widgets.targets()->first(fun(one) { one.key == widgets.does("confirm") });
-      assert(begin.top == digits[-1].bottom + 2, "with %(input) %(digits[-1]) stands over %(begin)");
+      var choice = widgets.targets()->first(fun(one) { one.key == "t" });
+      assert(choice.top == digits[-1].bottom + 2, "with %(input) %(digits[-1]) stands over %(choice)");
       var lines = [=];
       for one in digits { lines["%(one.top)"] = (lines["%(one.top)"] or 0) + 1; }
       assert(#lines == places[0] and digits->first(fun(one) { lines["%(one.top)"] == places[1] }) != nil, "with %(input) the rows are %(lines)");
-      assert("│%(text)_" in scene.written() and (texts.get("title.noSeed") in scene.written()) == (text == ""), "with %(input) it says\n%(scene.written())");
+      assert("│%(texts.fill("title.seed", [seed = text]))_" in scene.written() and (texts.get("title.noSeed") in scene.written()) == (text == ""), "with %(input) it says\n%(scene.written())");
     }
   }
 }
