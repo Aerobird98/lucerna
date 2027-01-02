@@ -138,10 +138,12 @@ Painter::Sprite Painter::draw(const Scene &scene, const Standing &one) const {
         for (int z = 0; z < tall; z++) {
             for (int j = 0; j < kBlockVoxels; j++) {
                 std::uint32_t solid = ~air[row(line * kBlockVoxels + j, z)] >> (column * kBlockVoxels);
-                sprite.solid[place((z / kBlockVoxels * kCellBlocks + line) * kCellBlocks + column)] += static_cast<std::uint8_t>(std::popcount(solid & ((1U << kBlockVoxels) - 1)));
+                sprite.solid.rows[place(z / kBlockVoxels * kCellBlocks + line)][place(column)] += static_cast<std::uint8_t>(std::popcount(solid & ((1U << kBlockVoxels) - 1)));
             }
         }
     }
+    sprite.solid.layers = (tall - 1) / kBlockVoxels + 1;
+    sprite.solid.sum = summed(0, sprite.solid.rows);
 
     // A stain falls from above: in each column it colours the highest voxel
     // it can land on, a blade of grass, a step or the ground.
@@ -249,11 +251,6 @@ void Painter::find(const Scene &scene, std::vector<Standing> &all) {
         one.sprite->shown = paints_;
         one.sprite->key = key;
     });
-}
-
-std::pair<int, int> Painter::block(const Placed &thing) {
-    auto nearest = [](int cell, int beside) { return (cell - 1) * kCellBlocks + (kCellVoxels + beside + kBlockVoxels / 2) / kBlockVoxels; };
-    return {nearest(thing.x, thing.dx), nearest(thing.y, thing.dy)};
 }
 
 }  // namespace lucerna

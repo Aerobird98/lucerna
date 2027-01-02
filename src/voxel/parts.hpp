@@ -1,10 +1,12 @@
 // What the parts of the painter (painter.hpp) share, a file for each subject:
-// how a model comes to be a sprite (sprites.cpp), how light falls (shades.cpp),
-// what water does (waters.cpp) and the picture of it all (painter.cpp).
+// how a model comes to be a sprite (sprites.cpp), how light falls (shades.cpp) and
+// what stands in it (casts.cpp), what water does (waters.cpp) and the picture of it
+// all (painter.cpp).
 #pragma once
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
@@ -28,15 +30,24 @@ inline std::uint64_t mixed(std::uint64_t sum, std::uint64_t value) {
 // Two whole numbers as one.
 inline std::uint64_t paired(int one, int other) { return static_cast<std::uint64_t>(static_cast<std::uint32_t>(one)) << 32 | static_cast<std::uint32_t>(other); }
 
+// What a sum comes to with all of these, arrays of plain numbers.
+template <typename Numbers>
+std::uint64_t summed(std::uint64_t sum, const Numbers &numbers) {
+    for (const std::uint64_t word : std::bit_cast<std::array<std::uint64_t, sizeof(Numbers) / 8>>(numbers)) sum = mixed(sum, word);
+    return sum;
+}
+
 inline int brightness(int r, int g, int b) { return (r * 77 + g * 151 + b * 28) >> 8; }
 
 // Where a number is of so many that go round, below 0 too, and how often it went.
 inline int around(int number, int many) { return ((number % many) + many) % many; }
 inline int rounds(int number, int many) { return (number - around(number, many)) / many; }
 
+// How many voxels over the ground lamps hang.
+inline constexpr double kHangs = 48;
 // What a block has of a field of the level, which runs on between the middles
 // of the four cells around it (shades.cpp).
-std::array<double, 3> between(const Cells<std::array<float, 3>> &field, const std::pair<int, int> &first, int spot);
+std::array<double, 3> between(const Cells<std::array<float, 3>> &field, const Spot &first, int spot);
 
 // How much water keeps of red, green and blue, 256 for all of it, is one number:
 // each of them so many bits of it.

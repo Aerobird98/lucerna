@@ -33,6 +33,8 @@ struct Light {
     // distance, so that the middle of its circle is bright and its edge still lit a
     // little, and is nothing a cell beyond that.
     double strength(double far) const { return std::max(0.0, 1 - (far / (radius + 1)) * (far / (radius + 1))); }
+
+    friend bool operator==(const Light &, const Light &) = default;
 };
 // How much light falls on every cell, in each colour. 1 is a colour at full,
 // as a white light gives in its middle; more lights may make more.

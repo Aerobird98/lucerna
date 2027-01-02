@@ -19,6 +19,7 @@
 #include "../core/crew.hpp"
 #include "rays.hpp"
 #include "scene.hpp"
+#include "shades.hpp"
 
 namespace lucerna {
 
@@ -52,10 +53,6 @@ class Painter {
     std::vector<Part> painted() const;
 
    private:
-    // The blocks of a cell, from 12 voxels under the ground to 52 over it.
-    static constexpr int kLayers = 16;
-    static constexpr int kUnder = 12;
-    static constexpr int kFlat = kCellBlocks * kCellBlocks;
     // It is painted by patches, so many pixels wide and high.
     static constexpr int kPatch = 32;
 
@@ -87,36 +84,12 @@ class Painter {
         std::vector<Facet> facets;
         Body body;  // What of it stops light, if it casts a shade, and how far it reaches as it stands.
         std::uint64_t key = 0;
-        // How many voxels of each block are solid.
-        std::array<std::uint8_t, kLayers * kFlat> solid{};
+        Solid solid;
         int clear = -1;  // How high the highest glass of it is, below 0 if there is none.
         int tall = 0;    // How many voxels high it is, with a layer of air.
         // The first and last column and row it has a dot in.
         int left = 0, top = 0, right = 0, bottom = 0;
         std::uint64_t shown = 0;  // By which painting it last was.
-    };
-    // How much of something there is on each block of a cell for each of the three
-    // faces of a voxel, and for one on a rim, 256 for all of it.
-    using Falls = std::array<std::array<std::uint16_t, kFlat>, 4>;
-    // A lamp that is near what is lit, and 1 for every cell it gets to.
-    struct Lit {
-        const Lamp *lamp;
-        Field cells;
-    };
-    // How much of the light there comes from a lamp.
-    struct Beam {
-        const Lamp *lamp;
-        Falls falls{};
-    };
-    // What the light does to the blocks that something stands on, as many as
-    // are in a cell.
-    struct Shade {
-        std::array<std::array<std::uint16_t, 3>, kFlat> light{};  // 256 for a colour as it is.
-        std::array<std::uint8_t, kLayers * kFlat> open{};         // 255 where nothing stands about.
-        std::array<std::uint16_t, kFlat> past{};                  // How much of the ground is as it is remembered, 256 for all of it.
-        Falls falls{};                                            // How much of the light gets to a face,
-        std::vector<Beam> beams;                                  // and what of that comes from each lamp.
-        std::uint64_t sum = 0;                                    // Of all of it: another for another light.
     };
     // Which facets of a thing a lamp does not get to, as others stand before them:
     // as long as they and all else about it are the same, so is that.
@@ -206,14 +179,9 @@ class Painter {
         std::vector<Image> images;
     };
 
-    // The first of the blocks a thing stands on, as many from the level's
-    // corner. What is beside its cell stands on those nearest to it.
-    static std::pair<int, int> block(const Placed &thing);
     void find(const Scene &scene, std::vector<Standing> &all);
     Sprite draw(const Scene &scene, const Standing &one) const;
     std::vector<Dot> raise(std::vector<Dot> &dots, int wide, int left, int above) const;
-    void shade(const Scene &scene, const std::vector<Standing> &all);
-    static void shine(const std::vector<Lit> &lamps, const std::pair<int, int> &first, Shade &shade);
     void cast(const Scene &scene, const std::vector<Standing> &all, std::vector<Standing> &lit);
     static std::vector<bool> behind(const Standing &one, const Lamp &lamp, const std::vector<Before> &before);
     int falls(const Dot &dot, const Facet &facet, const Shown &one) const;
@@ -251,9 +219,9 @@ class Painter {
     const Model pane_ = Model::pane();  // What a mark lies on where there is no ground.
 
     // The light on all that shows in it, by where that stands.
-    std::map<std::pair<int, int>, Shade> shades_;
-    std::map<std::pair<int, int>, Water> waters_;  // And the water, by where that is,
-    std::set<int> images_;                         // and how far under it the images are that any of it mirrors.
+    Shades shades_;
+    std::map<Spot, Water> waters_;  // And the water, by where that is,
+    std::set<int> images_;          // and how far under it the images are that any of it mirrors.
     std::unordered_map<std::uint64_t, Dark> darks_;
     int farthest_ = 0;  // The least x and y together of any thing: the one farthest from the eye.
 

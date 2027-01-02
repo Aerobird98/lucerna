@@ -68,6 +68,8 @@ struct Ring {
 struct Lamp {
     Light light;
     double x = 0, y = 0;
+
+    friend bool operator==(const Lamp &, const Lamp &) = default;
 };
 // One as it hangs where some cells are opaque: over the middle of its own, or, if
 // that is one of them, right before the only side of it that is open.

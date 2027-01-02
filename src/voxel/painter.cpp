@@ -5,22 +5,14 @@
 #include <utility>
 
 #include "parts.hpp"
+#include "tones.hpp"
 
 namespace lucerna {
 
 namespace {
 
-// How bright the three faces the eye sees are, in hundredths: the top, the
-// one toward y and the one toward x; and of what glows or drifts, which has
-// no hard faces.
-constexpr int kFaces[3] = {100, 80, 62};
-constexpr int kSoftFaces[3] = {100, 96, 90};
-// How much of glass, a cloud or shade shows before what is behind it, in
-// 256ths, and the colour of that shade.
-constexpr int kVeil = 141;
+// The colour of the shade around a figure.
 constexpr std::uint32_t kDark = 0xff0a0a12U;
-// How many blocks above the ground there would be no light left.
-constexpr int kReach = 20;
 // How many sprites are kept whatever they are, and for how many paintings
 // one that does not show is, when there are more.
 constexpr std::size_t kMany = 800;
@@ -62,87 +54,38 @@ std::uint32_t Painter::shown(const Dot &dot, const Shown &one) const {
     const std::size_t spot = place(facet.spot());
     int face = (dot.depth - 1) & 3;
     int layer = std::clamp((facet.high + thing.z + kUnder) / kBlockVoxels, 0, kLayers - 1);
-    int own[3] = {dot.r, dot.g, dot.b};
+    Tone own{dot.r, dot.g, dot.b};
     if (isWater(dot, thing)) {
-        for (int c = 0; c < 3; c++) own[c] = own[c] * kept(one.water->keeps[spot], c) >> 8;
+        for (int c = 0; c < 3; c++) own[place(c)] = own[place(c)] * kept(one.water->keeps[spot], c) >> 8;
     }
-    int r = 0, g = 0, b = 0;
-    // As it would be with its colours in the light, or without.
-    auto toned = [&](int red, int green, int blue, const int(&faces)[3]) {
-        r = red * faces[face] / 100;
-        g = green * faces[face] / 100;
-        b = blue * faces[face] / 100;
-    };
-    int bright = brightness(own[0], own[1], own[2]);
+    Tone tone{};
     // How much of it is as it is remembered.
     const int past = thing.look == Look::kMemory ? 256 : shade != nullptr && thing.z <= -kUnder ? shade->past[spot]
                                                                                                 : 0;
     if (thing.look == Look::kFelt) {
-        r = std::min(255, (60 + bright) * 170 / 128);
-        g = std::min(255, (60 + bright) * 96 / 128);
-        b = std::min(255, (60 + bright) * 190 / 128);
+        tone = felt(brightness(own));
     } else if (thing.look == Look::kStruck) {
-        // Its forms are still told apart, its colours are not.
-        int pale = 150 + bright / 3;
-        toned(std::min(255, pale * 5 / 4), std::min(255, pale), pale * 4 / 5, kSoftFaces);
+        tone = shared(struck(brightness(own)), kSoftFaces[place(face)]);
     } else if (past < 256) {
-        if (thing.tint) {
-            // Two parts of the tint to one of its own, as bright as it was.
-            const int tint[3] = {thing.tint->r, thing.tint->g, thing.tint->b};
-            // (No brighter than leaves it its hue.)
-            int full = std::max({40, brightness(tint[0], tint[1], tint[2]), std::max({tint[0], tint[1], tint[2]}) * bright / 255});
-            for (int c = 0; c < 3; c++) own[c] = (own[c] + 2 * std::min(255, tint[c] * bright / full)) / 3;
-        }
+        if (thing.tint) own = tinted(own, *thing.tint);
         if ((dot.matter & kGlow) != 0) {
-            toned(own[0], own[1], own[2], kSoftFaces);
+            tone = shared(own, kSoftFaces[place(face)]);
         } else {
-            const std::array<std::uint16_t, 3> &light = shade->light[spot];
-            const int falls = this->falls(dot, facet, one);
-            int lr = light[0] * falls >> 8;
-            int lg = light[1] * falls >> 8;
-            int lb = light[2] * falls >> 8;
-            int strength = kFaces[face];
-            if ((dot.matter & kCloud) != 0) {
-                // A cloud takes the strength of the light, hardly its hue.
-                int mean = (lr + lg + lb) / 3;
-                lr = mean + (lr - mean) / 3;
-                lg = mean + (lg - mean) / 3;
-                lb = mean + (lb - mean) / 3;
-                strength = kSoftFaces[face];
-            }
-            if ((dot.matter & kEdge) != 0) strength = strength * 3 / 2;
-            // Lamps are carried low: the higher, the less light, so that the
-            // tops of walls do not outshine the ground.
-            strength = strength * (kReach - std::max(0, layer - kUnder / kBlockVoxels)) / kReach;
-            // Shade is cool: the less light, the more of it is blue.
-            strength = strength * (shade->open[place(layer * kFlat) + spot] + 1) / 100;
-            int cool = (256 - std::min(256, strength)) / 8;
-            r = std::min(255, (own[0] * lr * std::max(0, strength - cool / 3)) >> 16);
-            g = std::min(255, (own[1] * lg * strength) >> 16);
-            b = std::min(255, (own[2] * lb * (strength + cool)) >> 16);
+            tone = lit(own, dot.matter, face, {shade->light[spot], falls(dot, facet, one), layer - kUnder / kBlockVoxels, shade->open[place(layer * kFlat) + spot]}, (dot.matter & kEdge) != 0 ? 3 : 2);
         }
     }
     if (past > 0) {
-        // Dim, in the colour of the dark, and what is near alike is as bright.
-        // A third of its own hue is left, so that grass, water and stone are
-        // told apart.
-        const int lit[3] = {r, g, b};
-        int step = std::min(bright, 200) / 16 * 16 * 3 / 4 + std::min(bright, 200) / 4;
-        auto dim = [&](int dark, int own) { return std::max(0, dark * (step + 24) * 7 / 2560 + (own - bright) / 3); };
-        toned(dim(dark_.r, own[0]), dim(dark_.g, own[1]), dim(dark_.b, own[2]), kFaces);
-        r += (lit[0] - r) * (256 - past) / 256;
-        g += (lit[1] - g) * (256 - past) / 256;
-        b += (lit[2] - b) * (256 - past) / 256;
+        const Tone dim = shared(remembered(own, dark_), kFaces[place(face)]);
+        for (std::size_t c = 0; c < 3; c++) tone[c] = dim[c] + (tone[c] - dim[c]) * (256 - past) / 256;
     }
     // The ground of a marked cell takes the hue of the mark, as bright
     // whether the mark is a dark or a light one of it.
     if (mark != nullptr && face == 0 && thing.z < 0 && thing.z >= -kUnder) {
-        int most = std::max({1, static_cast<int>(mark->r), static_cast<int>(mark->g), static_cast<int>(mark->b)});
-        r = (r + mark->r * 230 / most) / 2;
-        g = (g + mark->g * 230 / most) / 2;
-        b = (b + mark->b * 230 / most) / 2;
+        const Tone hue{mark->r, mark->g, mark->b};
+        const int most = std::max({1, hue[0], hue[1], hue[2]});
+        for (std::size_t c = 0; c < 3; c++) tone[c] = (tone[c] + hue[c] * 230 / most) / 2;
     }
-    return 0xff000000U | static_cast<std::uint32_t>(r << 16 | g << 8 | b);
+    return pixel(tone);
 }
 
 // Gives the dots of a thing on the lines from one to before another to `visit`,
@@ -282,7 +225,9 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
     for (const Placed &pane : panes) all.push_back({&pane, 0});
     find(scene, all);
     if (changed || moved) {
-        shade(scene, all);
+        std::vector<const Solid *> solid;
+        for (std::size_t i = 0; i < scene.things.size(); i++) solid.push_back(&all[i].sprite->solid);
+        shades_.fall(scene, solid, crew_);
         sink(scene, all);
     }
     cast(scene, all, all);
