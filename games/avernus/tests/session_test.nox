@@ -228,6 +228,24 @@ fun testWhatHappensIsToldOnlyOfTheGamePlayed() {
   assert(heard > -1000, "a game played unwatched was told of");
 }
 
+// Who is in sight as a game begins is told of in the world of that game, and not
+// of the one before, or of none.
+fun testWhoIsThereAsAGameBeginsIsToldOfInIt() {
+  var table = session.Session();
+  var turns = [];
+  table->world()->listen(fun(name, about) {
+    if name == "appears" { turns->push(table->world().facts.sheet.turns); }
+  });
+  for rests in [2, 0] {
+    table->adopt(scene.alone(6));
+    scene.put(table.game, "rat", table.game.hero.x + 2, table.game.hero.y);
+    table->watch();
+    for i in range(rests) { act(table, "rest"); }
+    table->now();
+  }
+  assert(same(turns, [0, 0]), "they are told of after %(turns) turns");
+}
+
 // What comes of a thing in flight comes when it is there: until then the game
 // stands still in the midst of the turn, for whoever watches it. It goes as one
 // that nobody watches does, to the last word, also where lightning turned back
