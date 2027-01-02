@@ -143,8 +143,11 @@ class Script {
     const ScreenConfig &config() const { return config_; }
     // The animated tiles, as screen.animate set them.
     const Animations &animations() const { return animations_; }
-    // What the voxel module put under the grid, where the grid is open.
-    const Scene &scene() const { return scene_; }
+    // What the voxel module put under the grid, where the grid is open: all that can show there.
+    const Scene &scene() {
+        scene_.gather();
+        return scene_;
+    }
     // The characters drawn with the glyph of another, as screen.letter set
     // them.
     const std::unordered_map<char32_t, char32_t> &letters() const { return letters_; }

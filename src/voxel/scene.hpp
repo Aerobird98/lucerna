@@ -1,4 +1,4 @@
-// What the voxel view shows: which models stand where, in what light, and
+// What the voxel view shows: which models lie and stand where, in what light, and
 // where the eye is. Plain data that a script fills (the voxel module), so
 // that whatever draws it needs to know no game.
 //
@@ -27,6 +27,9 @@ enum class Look : std::uint8_t { kLit,
                                  kFelt,
                                  kStruck };
 
+// What reaches so many voxels under the ground is the ground itself.
+inline constexpr int kUnder = 12;
+
 struct Placed {
     int model = 0;
     int x = 0, y = 0;  // The cell of the level.
@@ -39,6 +42,7 @@ struct Placed {
     std::optional<Color> tint = std::nullopt;  // What colours it, each part as bright as it is.
     int stain = -1;                            // The model whose colours lie on it, seen from above, below 0 for none,
     int stainTurn = 0;                         // and how that is turned.
+    double rings = 0;                          // How strong a ring it makes each time its round begins, 0 for none (Ring).
 
     // How many voxels nearer to the eye it shows than it stands: what is only felt
     // shows through all that is before it.
@@ -81,9 +85,22 @@ class Scene {
     // may give the same numbers to others.
     std::vector<Model> models;
     std::uint64_t set = 0;
-    std::vector<Placed> things;
     std::vector<Mark> marks;
+
+    // The level: what lies on each cell of it, from the ground up, until something else
+    // does; and which of them are in sight, those that are not 0, or all where it is no field of
+    // the level: what lies on any other is a memory.
+    Cells<std::vector<Placed>> piles{0, 0};
+    Field sight{0, 0};
+    // What is on it besides, and the rings that run there.
+    std::vector<Placed> put;
+    std::vector<Ring> stirred;
+    // All of that which can be in the picture, as gather() last found it: first what lies, so
+    // many, row by row, and then all that was put.
+    std::vector<Placed> things;
+    std::size_t lying = 0;
     std::vector<Ring> rings;
+    void gather();
 
     // The light on the cells of the level: red, green and blue of each, 1
     // for the colours as they are, as they show while there is none here.
@@ -125,12 +142,26 @@ class Scene {
 
     // How high the ground is under a foot in the middle of a cell, or beside that
     // by so many voxels: so high that a quarter of it at the least stands on what is
-    // firm, at rest. 0 where less of it does.
+    // firm of all that lies there, at rest. 0 where less of it does.
     int ground(Point cell, Point beside) const;
 
     // Whether anything on a cell can be in the picture, however high it is, as
-    // the eye is or once it has moved by a cell at the most, both ways.
-    bool reaches(int x, int y) const;
+    // the eye is or once it has moved by a cell at the most, both ways; and all such cells
+    // of a map of the level, row by row.
+    bool reaches(Point at) const;
+    template <typename Value>
+    std::vector<Point> reached(const Cells<Value> &level) const {
+        // (Along a side of the level it is no farther than across and down.)
+        const int far = static_cast<int>((width + 2.0 * height) / zoom) + 4;
+        std::vector<Point> all;
+        for (Point at : level.about({static_cast<int>(eyeX), static_cast<int>(eyeY)}, far)) {
+            if (reaches(at)) all.push_back(at);
+        }
+        return all;
+    }
+
+   private:
+    std::array<double, 6> gathered_{};  // What gather() last went by.
 };
 
 }  // namespace lucerna

@@ -42,29 +42,20 @@ fun styled(rows, style) {
   beside.begin(place, []);
   return place;
 }
+// What lies on a cell, [model, turn] of each, from the ground up.
+fun pile(place, x, y) { for one in beside.lies(place, x, y) { [one[0], one[2]] } }
 // The turn of a model that lies on a cell, nil if it does not.
 fun turn(place, x, y, name) {
-  for one in beside.lies(place, x, y) if one[0] == voxel.model("voxels/%(name).vox") { return one[1]; }
+  for one in pile(place, x, y) if one[0] == voxel.model("voxels/%(name).vox") { return one[1]; }
 }
 // Whether a model of this name stands on something else that lies on a cell.
 fun stands(place, x, y, name) {
-  var lies = beside.lies(place, x, y);
+  var lies = pile(place, x, y);
   var on = for other in lies { voxel.atop(voxel.model("voxels/%(name).vox"), other[0], other[1]) };
   return #(for one in lies if one[0] in on { one }) > 0;
 }
 // Whether a form ([model, turn]) lies on a cell, whichever way it is turned.
-fun has(place, form, x, y) { form[0] in (for one in beside.lies(place, x, y) { one[0] }) }
-// All that lies on what is known of a level, in one string.
-fun told(place) {
-  var said = [];
-  for y in range(place.height) {
-    for x in range(place.width) if beside.known(place, x, y) != nil {
-      said->push("at %(x) %(y)");
-      for one in beside.lies(place, x, y) { said->push(one->join(" ")); }
-    }
-  }
-  return said->join(",");
-}
+fun has(place, form, x, y) { form[0] in (for one in pile(place, x, y) { one[0] }) }
 // The sides at which those lie that the model has toward x and on, so `many`
 // of them: it may be turned or as in a mirror.
 fun goes(place, x, y, name, many = 1) {
@@ -77,10 +68,10 @@ fun goes(place, x, y, name, many = 1) {
 // this name does: the corner i lies between its sides i and i + 1.
 fun nooks(place, x, y, name) {
   var corner = voxel.part(voxel.model("voxels/%(name).vox"), [0]);
-  return (for one in beside.lies(place, x, y) if one[0] == corner { one[1] })->join(" ");
+  return (for one in pile(place, x, y) if one[0] == corner { one[1] })->join(" ");
 }
 // Whether a form lies on a cell, turned as it says.
-fun lays(place, form, x, y) { #(for one in beside.lies(place, x, y) if one[0] == form[0] and one[1] == form[1] { one }) > 0 }
+fun lays(place, form, x, y) { #(for one in pile(place, x, y) if same(one, form) { one }) > 0 }
 // The sides at which a plain wall has a face of its own, high or cut low.
 fun faces(place, x, y, style = nil) {
   for bits in range(16) {
@@ -91,7 +82,7 @@ fun faces(place, x, y, style = nil) {
 }
 // The sides at which the pale line is laid over what is built on a cell.
 fun lines(place, x, y, style = nil) {
-  var first = beside.lies(place, x, y)[0];
+  var first = pile(place, x, y)[0];
   return (for side in range(4) if lays(place, forms.brink(first, side, style), x, y) { side })->join(" ");
 }
 
@@ -172,7 +163,7 @@ fun testMudGoesUpAndDownOverItsCells() {
       var nooks = for i, [dx, dy] in [[1, 1], [-1, 1], [-1, -1], [1, -1]] if isMud(x + dx, y) and isMud(x, y + dy) and not isMud(x + dx, y + dy) { [i, form(true)] };
       found.nooks += #nooks;
       for one in forms.pieced(form(false), nooks) { assert(lays(place, one, x, y), "at %(x) %(y) water stands about %(low), and it goes round %(#nooks) corners"); }
-      var back = for one in beside.lies(place, x, y) if one[0] in backs { one[: 2] };
+      var back = for one in pile(place, x, y) if one[0] in backs { one };
       assert(#back == 0 or #high > 0, "at %(x) %(y) it is dry about none");
       if #high > 0 { assert(#back == 1 and back[0]->join(" ") == forms.sided("clod", [], x, y, nil, high)->join(" "), "at %(x) %(y) it is dry about %(high)"); }
     }
@@ -309,7 +300,7 @@ fun testPoolsLieInSteps() {
   }
   // One amid others has no rim to run over, and hides what it stands in.
   place = drawn(["222", "222", "222"]);
-  assert(#(for one in beside.lies(place, 1, 1) { one }) == 1, "%(beside.lies(place, 1, 1))");
+  assert(#pile(place, 1, 1) == 1, "%(pile(place, 1, 1))");
 }
 
 // A pool with a rim stands in the one below it, and the lowest on the floor: that
@@ -318,7 +309,7 @@ fun testPoolsLieInSteps() {
 fun testPoolsStandInEachOther() {
   var place = drawn([".....", ".332.", ".322.", ".211#", "....."]);
   var stands = fun(x, y, all, round = nil) {
-    var lies = (for one in beside.lies(place, x, y) if #one == 4 { one[:2]->join(" ") })->join(", ");
+    var lies = (for one in beside.lies(place, x, y) if one[4] == nil { "%(one[0]) %(one[2])" })->join(", ");
     var made = if #all.basin < 4 or round == "basin" { [forms.tile("floor", nil, x, y)] } else { [] };
     for kind, sides in all { made ..= forms.pieced(forms.sided(kind, sides, x, y), if kind == round { [[0, forms.sided(kind, sides, x, y, nil, [], true)]] } else { [] }); }
     assert(lies == (for one in made { one->join(" ") })->join(", "), "at %(x) %(y) lies %(lies), not %(made)");
@@ -338,7 +329,7 @@ fun testPoolsStandInEachOther() {
   stands(2, 2, [basin = [0, 1, 2, 3]], "basin");
   place = drawn(for y in range(14) { (for x in range(14) { (x \ 3 + y \ 3) % 3 + 1 })->join("") });
   for at in place->layer("tile")->cells() {
-    var falls = for one in beside.lies(place, ..at) if #one > 4 { one };
+    var falls = for one in beside.lies(place, ..at) if one[4] != nil { one };
     assert(#falls < 2, "%(#falls) drops fall at %(at)");
   }
 }
@@ -365,8 +356,9 @@ fun testRockGoesDownIntoAChasm() {
     "....."
   ]);
   var models = for i in range(4) { voxel.model("voxels/tiles/cliff%(i + 1).vox") };
-  var rock = fun(x, y) { (for one in beside.lies(place, x, y) if one[0] in models { forms.sideOf(0, one[1]) })->join(" ") };
+  var rock = fun(x, y) { (for one in pile(place, x, y) if one[0] in models { forms.sideOf(0, one[1]) })->join(" ") };
   assert(rock(1, 1) == "2 3" and rock(2, 1) == "3" and rock(3, 1) == "3" and rock(1, 2) == "2");
+  for one in beside.lies(place, 1, 1) { assert(one[1] < beside.lies(place, 0, 0)[0][1], "what lies in a chasm is no deeper than a floor: %(one)"); }
   for at in [[2, 2], [3, 2], [2, 3], [3, 3]] { assert(rock(..at) == "", "at %(at) there is rock at %(rock(..at))"); }
 }
 
@@ -658,13 +650,14 @@ fun testAWallLooksDownOnADoor() {
   var rows = ["##.##", "##+##", "#...#"];
   var place = drawn(rows);
   assert(faces(place, 1, 1) == "of another kind" and nooks(place, 1, 1, "tiles/halls/nook") == "3");
+  var all = fun() { for at in place->layer("tile")->cells() { pile(place, ..at) } };
   for at in [[2, 1], [2, 0]] {
     place = drawn(rows);
-    var before = told(place);
+    var before = all();
     beside.begin(place, [[kind = "hero", x = at[0], y = at[1]]]);
     assert(turn(place, 2, 1, "tiles/halls/lowdoor") == 0 and faces(place, 1, 1) == "0 1", "someone at %(at)");
     beside.begin(place, []);
-    assert(told(place) == before);
+    assert(same(all(), before));
   }
 }
 
@@ -692,7 +685,7 @@ fun testATorchBurnsAtEverySideOfItsWall() {
   // (Where one burns toward x it lies as it is, toward y as in a mirror.)
   var fires = fun(place, x, y) {
     var torch = voxel.model("voxels/tiles/halls/torch.vox");
-    return (for one in beside.lies(place, x, y) if one[0] == torch { if one[1] == 4 { "y" } else if one[1] == 0 { "x" } else { "astray" } })->join(" ");
+    return (for one in pile(place, x, y) if one[0] == torch { if one[1] == 4 { "y" } else if one[1] == 0 { "x" } else { "astray" } })->join(" ");
   };
   var place = drawn([" ## ", " T#.", " .. "]);
   assert(goes(place, 1, 1, "tiles/halls/niche-one1") == "1" and fires(place, 1, 1) == "y", "in the middle of a wall");
@@ -702,6 +695,10 @@ fun testATorchBurnsAtEverySideOfItsWall() {
   assert(goes(place, 1, 2, "tiles/halls/niche-across1", 1) != "nowhere" and fires(place, 1, 2) == "y", "before a wall cut low: %(fires(place, 1, 2))");
   place = drawn(["###", "#T ", "#  "]);
   assert(turn(place, 1, 1, "tiles/halls/niche-none1") == 0 and fires(place, 1, 1) == "x y", "before the unknown");
+  // No two of them move as one.
+  place = drawn(["TTT", "..."]);
+  var late = for x in range(3) { beside.lies(place, x, 0)[-1][3] };
+  assert(late[0] != late[1] and late[1] != late[2] and late[2] != late[0], "%(late)");
 }
 
 // Where two walls as high as each other meet, the top of the one goes on in that
@@ -761,7 +758,7 @@ fun testTheTopsOfWallsMeet() {
         var place = styled(rows, style);
         var tops = [=];
         for y in range(WIDE) {
-          for x in range(WIDE) if rows[y][x] not in [".", "~", " "] { tops[y * WIDE + x] = top(beside.lies(place, x, y)); }
+          for x in range(WIDE) if rows[y][x] not in [".", "~", " "] { tops[y * WIDE + x] = top(pile(place, x, y)); }
         }
         for at, own in tops {
           for side, next in [if at % WIDE + 1 < WIDE { tops[at + 1] }, tops[at + WIDE]] if next != nil and own[4] == next[4] {
@@ -833,7 +830,7 @@ fun testATorchStandsRightOnWhatBearsIt() {
       var where = "%(rows[at[1]][at[0]]) at %(at->join(" ")) in the %(style)";
       var burns = [];
       var bears = [];
-      for one in beside.lies(place, ..at) { (if voxel.ticks(one[0]) > 1 { burns } else { bears })->push(one); }
+      for one in pile(place, ..at) { (if voxel.ticks(one[0]) > 1 { burns } else { bears })->push(one); }
       assert(#burns == 1, "%(#burns) torches: %(where)");
       rests(burns[0], bears, where);
     }
@@ -856,8 +853,8 @@ fun testDropsFallIntoEveryWater() {
     var many = 0;
     for at in place->layer("tile")->cells() {
       var lies = beside.lies(place, ..at);
-      for one in lies if #one >= 5 and one[4] == forms.about("drop").rings {
-        assert(#(for water in lies if one[0] == voxel.atop(drop, water[0], water[1]) { water }) > 0, "a drop into the %(kind) ends elsewhere");
+      for one in lies if one[4] == forms.about("drop").rings {
+        assert(#(for water in lies if one[0] == voxel.atop(drop, water[0], water[2]) { water }) > 0, "a drop into the %(kind) ends elsewhere");
         many += 1;
       }
     }
@@ -917,9 +914,26 @@ fun testADoorIsLowAsItsWallsAre() {
   assert(has(place, forms.tile(forms.low("door", "someone"), nil, 4, 1), 4, 1));
 }
 
-// What lies on a level is worked out anew only near what changed there, and is
-// the same as if all of it were.
+// What lies on a cell may be another only where the view is told so: near what changed.
 fun testOnlyWhatChangedIsLaidAnew() {
+  // So it is after each of so many changes of a level. (All that a cell shows by: what lies
+  // there, what is over it, and what burns beside it.)
+  var holds = fun(place, things, steps, changes) {
+    var shows = fun(x, y) {
+      var over = for name in ["blood", "gas", "volume"] { place->layer(name)->get(x, y) };
+      var burns = for [dx, dy] in [[0, 0]] .. forms.SIDES { place->layer("fire")->get(x + dx, y + dy) };
+      return [beside.lies(place, x, y), over, burns];
+    };
+    var cells = rl.field(place.width, place.height, 1)->cells();
+    beside.begin(place, things);
+    var kept = for at in cells { shows(..at) };
+    for step in range(steps) {
+      changes(step);
+      for [x, y] in beside.begin(place, things) if 0 <= x < place.width and 0 <= y < place.height { kept[y * place.width + x] = shows(x, y); }
+      for i, at in cells { assert(same(kept[i], shows(..at)), "after change %(step) %(at) shows something else"); }
+    }
+    assert(#beside.begin(place, things) == 0, "something is told anew for nothing");
+  };
   var dice = rl.rng(5);
   var any = fun(list) { list[dice->int(0, #list - 1)] };
   // (One half is shores, with few cells wet or green, so that one more or less
@@ -933,7 +947,7 @@ fun testOnlyWhatChangedIsLaidAnew() {
   def CHANGES = [
     fun(x, y) { place->put("tile", x, y, any(if x < 12 { shore } else { rock })); }, fun(x, y) { place->put("tile", x, y, any(["deep", "grass", "floor"])); },
     fun(x, y) { place->put("trap", x, y, any(["trapdoor", "fire"])); }, fun(x, y) { place->put("decor", x, y, any(["scorch", "dripstone", "boulder", nil])); },
-    fun(x, y) { place->layer("fire")->set(x, y, dice->int(0, 1)); }, fun(x, y) { any(things).x = x; }
+    fun(x, y) { place->layer(any(["fire", "blood", "volume"]))->set(x, y, dice->int(0, 1)); }, fun(x, y) { place->put("gas", x, y, any(["steam", nil])); }, fun(x, y) { any(things).x = x; }
   ];
   for y in range(20) {
     for x in range(24) {
@@ -941,16 +955,17 @@ fun testOnlyWhatChangedIsLaidAnew() {
       for change in [CHANGES[0], CHANGES[2]] { change(x, y); }
     }
   }
-  var steps = [];
-  for step in range(100) {
-    for i in range(step % 8) { any(CHANGES)(dice->int(0, 23), dice->int(0, 19)); }
-    beside.begin(place, things);
-    steps->push([clone(place), clone(things), told(place)]);
-  }
-  for i, [at, lying, said] in steps {
-    beside.begin(at, lying);
-    assert(told(at) == said, "after change %(i) something was not laid anew");
-  }
+  holds(place, things, 100, fun(step) { for i in range(step % 8) { any(CHANGES)(dice->int(0, 23), dice->int(0, 19)); } });
+  // (A wall of a crypt has a bay, or none, by what is known behind it three cells off.)
+  var crypt = styled(["         ", "         ", " ####### ", " ....... "], "crypt");
+  holds(crypt, [], 18, fun(step) {
+    crypt->put("style", step \ 2, 1, "crypt");
+    crypt->put("tile", step \ 2, 1, if step % 2 == 0 { "floor" });
+  });
+  // Of one who goes over a floor only where it is and was is told.
+  var goes = fun(x) { [[= kind = "monster", breed = "troll", x, y = 1]] };
+  place = drawn(["......", "......", "......"], goes(1));
+  assert(same(beside.begin(place, goes(2)), [[1, 1], [2, 1]]));
 }
 
 // A pile is told from the ground up: of two voxels in one place the later shows.

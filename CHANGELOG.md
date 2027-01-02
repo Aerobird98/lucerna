@@ -5,6 +5,14 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.304.0 (2027-01-02)
+
+- What lies on a cell of the voxel view stays there: `voxel.level` begins a level, and `voxel.lay` says anew only what lies on a cell that changed.
+- `voxel.sight` says which cells are in sight, and what lies on the others shows as a memory.
+- `voxel.clear` takes away only what was put, all of it, where it took a count of what to keep.
+- `voxel.ground`, `voxel.stain` and `voxel.seen` go by what lies on a cell.
+- What lies can make a ring on the water each time its round begins, and `voxel.rings` takes only those that run once.
+
 ## 0.303.2 (2027-01-02)
 
 - In the voxel view the light on a cell is worked out again only when something near it changes, so a picture takes about a fifth less time to paint.

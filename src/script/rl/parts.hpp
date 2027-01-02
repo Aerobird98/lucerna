@@ -17,8 +17,6 @@ inline constexpr int kMaxCells = 1 << 24;
 inline bool canHold(Point size, int least = 1) {
     return size.x >= least && size.y >= least && static_cast<long long>(size.x) * size.y <= kMaxCells;
 }
-// Arguments 1 and 2, the width and the height of such a field to make.
-Point sizeArg(NoxVM *vm, int least = 1);
 
 // A value of the engine's as a userdata of a script, which owns it: the
 // userdata holds where it is.

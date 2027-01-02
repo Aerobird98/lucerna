@@ -21,24 +21,37 @@ assert(voxel.model("cube.vox") == cube);
 fails(fun() { voxel.model("none.vox"); });
 fails(fun() { voxel.model("voxel.nox"); });
 
-voxel.put(cube, 5, 5);
+// What lies on a cell of the level does until something else is laid there.
+fails(fun() { voxel.lay(5, 5, [[cube]]); });
+for wrong in [[0, 9], [10, -1], [1 << 20, 1 << 20], ["x", 9]] { fails(fun() { voxel.level(..wrong); }); }
+voxel.level(10, 9);
+voxel.lay(5, 5, [[cube, 3], [cube, -12, 7, 2, 0.5]]);
+voxel.lay(5, 5, [[cube]]);
+voxel.lay(6, 5, [[cube, -12]]);
+voxel.lay(9, 8, [[cube, -64, 0, -3, 1], [cube, 64]]);
+voxel.lay(9, 8, []);
+for wrong in [[10, 5, []], [5, -1, []], [5, 5, cube], [5, 5, [cube]], [5, 5, [[cube + 1]]], [5, 5, [[-1]]], [5, 5, [[]]], [5, 5, [[cube, 65]]], [5, 5, [[cube, 0, 0, 0, 1.5]]], [5, 5, [[cube, 0, 0, 0, -1]]], [5, 5, [[cube, 0, 0, 0, 0, 0]]], [5, 5, [[cube], ["x"]]]] {
+  fails(fun() { voxel.lay(..wrong); });
+}
+voxel.sight(rl.field(10, 9));
+voxel.sight();
+fails(fun() { voxel.sight(1); });
+// Blood lies on that.
+voxel.stain(cube, 6, 5);
+voxel.stain(cube, 6, 5, 7);
+fails(fun() { voxel.stain(cube + 1, 6, 5); });
+fails(fun() { voxel.stain(cube, 10, 5); });
+// What is put there besides is so until all of that is cleared away.
+voxel.put(cube, 9, 5);
+voxel.clear();
+assert(voxel.count() == 0);
 voxel.put(cube, 6, 5, -12, 7, "memory", 2);
 voxel.put(cube, 5, 6, 0, 0, "felt");
 voxel.put(cube, 6.25, 5.5, 0, 0, "struck");
 voxel.put(cube, 6, 5, 0, 0, "#40c060");
 assert(voxel.ticks(cube) > 1);
 voxel.put(cube, 7, 5, 0, 0, "lit", 0, voxel.ticks(cube) - 1);
-// What was put first can be kept, and the rest put again.
-var count = voxel.count();
-voxel.put(cube, 9, 5);
-assert(voxel.count() == count + 1);
-voxel.clear(count);
-assert(voxel.count() == count);
-fails(fun() { voxel.clear(count + 1); });
-fails(fun() { voxel.clear(-1); });
-voxel.stain(cube, 7, 5);
-voxel.stain(cube, 7, 5, 7);
-fails(fun() { voxel.stain(cube + 1, 7, 5); });
+assert(voxel.count() == 5);
 fails(fun() { voxel.ticks(cube + 1); });
 fails(fun() { voxel.put(cube + 1, 0, 0); });
 // Some quarters of a model are one of their own, the same each time.
@@ -81,11 +94,12 @@ fails(fun() { voxel.layer(cube, -1); });
 fails(fun() { voxel.layer(cube, 64); });
 fails(fun() { voxel.layer(cube + 1000, 0); });
 fails(fun() { voxel.layer(cube, 0, "x"); });
-// It is ground once it is told to be firm: this one is 4 high, in the corner of its
-// cell.
+// What lies is ground once it is told to be firm: this one is 4 high, in the corner of
+// its cell.
 var corner = 5 - 12 / 32;
 assert(voxel.ground(corner, corner) == 0);
 assert(voxel.model("cube.vox", false, true) == cube and voxel.ground(corner, corner) == 4 and voxel.ground(5, 5) == 0 and voxel.ground(50, 50) == 0);
+assert(voxel.ground(corner + 2, corner) == 0);
 fails(fun() { voxel.ground(1 / 0, 0); });
 fails(fun() { voxel.ground("x", 0); });
 fails(fun() { voxel.put(cube, 0, 0, 0, 0, "bright"); });
@@ -110,10 +124,10 @@ fails(fun() { voxel.water(kinds, "#ff8000"); });
 fails(fun() { voxel.water(kinds, [(1) = "blue"]); });
 fails(fun() { voxel.water(kinds, [blue = "#0000ff"]); });
 fails(fun() { voxel.water(kinds, [=], 1 << 30); });
-// The rings on it are all told at once: one runs once, another again and again.
-voxel.rings([[5, 4.5, 1], [2, 2, 0.5, 7], [3, 3, 0.55, -3, 64], [4, 4, 0.8, 9, 0, 7]]);
+// The rings on it are all told at once.
+voxel.rings([[5, 4.5, 1], [2, 2, 0.5, 7], [3, 3, 0.55, -3], [4, 4, 0.8, 9, 7]]);
 voxel.rings([]);
-for wrong in [7, [7], [[1, 2]], [[1, 2, 0]], [[1, 2, 1.5]], [[1, 2, 1, 0.5]], [[1, 2, 1, 0, -5]], [[1, 2, 1, 0, 5, -6]], [[1, 2, 1, 0, 5, 6, 7]], [["a", 2, 1]], [[1 / 0, 2, 1]]] {
+for wrong in [7, [7], [[1, 2]], [[1, 2, 0]], [[1, 2, 1.5]], [[1, 2, 1, 0.5]], [[1, 2, 1, 0, -5]], [[1, 2, 1, 0, 5, 6]], [["a", 2, 1]], [[1 / 0, 2, 1]]] {
   fails(fun() { voxel.rings(wrong); });
 }
 fails(fun() { voxel.mark(1, 1, nil); });
@@ -138,8 +152,8 @@ for y in range(4, 7) {
   }
 }
 // What shows there: the cell each model is on, or nearest to, and how many were
-// put before it.
-for one in [[10, 4, "5 5 0"], [12, 4, "6 5 4"], [11, 5, "6 6 3, 6 5 4"], [0, 0, ""], [20, 5, ""]] {
+// put before it, if it does not lie there.
+for one in [[10, 4, "5 5 nil"], [12, 4, "6 5 3"], [11, 5, "6 6 2, 6 5 nil, 6 5 3"], [0, 0, ""], [20, 5, ""]] {
   var seen = (for thing in voxel.seen(one[0], one[1]) { thing->join(" ") })->join(", ");
   assert(seen == one[2], "%(one): %(seen)");
 }
@@ -151,5 +165,7 @@ assert(20 < #cells < 400 and #voxel.cells(rl.field(100, 100, 0)) == 0);
 for [x, y] in cells { assert(x < 40 and y < 40); }
 known->set(5, 5, 0);
 assert(#voxel.cells(known) == #cells - 1);
-voxel.clear();
+// Another level is empty, and all of it in sight.
+voxel.level(10, 9);
+assert(voxel.count() == 0 and #voxel.seen(10, 4) == 0);
 screen.print(0, 0, "ok");
