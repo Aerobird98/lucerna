@@ -2,6 +2,8 @@
 // watched again and gone back in.
 import core.items;
 import core.level;
+import core.play;
+import core.rules;
 import core.texts;
 import json;
 import math;
@@ -100,6 +102,8 @@ fun testAGameBegunIsThePlayersToPlay() {
   table->offer();
   assert(table->send("rest", []), "a command of the game is not open");
   assert(table->now().facts.hero != nil, "the world knows no hero");
+  table = startedAs([seed = 12, depth = 2]);
+  assert(table.game.seed == 12 and table.game.level.stop.home == 2, "it does not begin as the store says");
 }
 
 fun testACommandSentIsObeyed() {
@@ -195,6 +199,34 @@ fun testAReplayByTheClockGoesAtItsPace() {
   assert(0.5 < before < 1.5, "it goes on from %(before) seconds before the moment");
 }
 
+// The time goes by faster while the hero rests by itself, until it is well or is told something
+// else; by turns no faster than ever.
+fun testTheTimeFliesForOneThatRests() {
+  var table = session.Session();
+  table->adopt(scene.alone(5, false, 7, CLOCK));
+  var second = fun() {
+    var from = table.game.loop.time;
+    for i in range(60) { table->advance(turn.TICK); }
+    return table.game.loop.time - from;
+  };
+  var hero = table.game.hero;
+  for how in ["recover", "auto"] {
+    assert(second() == 60, "the clock is another");
+    hero.hp = 1;
+    told(table, how);
+    table->advance(2 * turn.TICK);
+    assert(hero.pilot != nil and second() == 60 * rules.pace.rests, "%(how): no faster while it rests");
+    told(table, "stop");
+  }
+  told(table, "explore");
+  assert(hero.pilot != nil and second() == 60, "it goes as fast as it rests");
+  table->adopt(scene.alone(5));
+  hero = table.game.hero;
+  hero.hp = 1;
+  told(table, "recover");
+  assert(hero.pilot != nil and table->haste() == 1, "by turns as well");
+}
+
 // Death by the clock may come long after the hero's last order: it is watched to that.
 fun testADeathByTheClockIsWatchedToItsEnd() {
   var table = startedAs([seed = 8, depth = 9, round = 32]);
@@ -283,6 +315,66 @@ fun testAGameByTheClockIsKeptByWholeTicks() {
   assert(same((for noted in table.game.record[24:] { #noted }), [5, 1]), "no turn goes by in that tick: %(table.game.record[24:])");
   var later = resumed();
   assert(#later.game.record == 26 and state(later.game) == state(table.game), "%(#later.game.record) actions, %(state(later.game)) / %(state(table.game))");
+  // A replay steps back over both of them, and on, to where it began.
+  table->watchReplay();
+  watch(table, "end");
+  for at in [26, 24, 23] {
+    assert(table->replaying().next == at, "it stands at %(table->replaying().next), not %(at)");
+    watch(table, "stepBack");
+  }
+  for i in range(25) { watch(table, "stepBack"); }
+  assert(table->replaying().next == 0, "the steps back end at %(table->replaying().next)");
+}
+
+// A game built on this one has a class of its own: that is what it is whenever it is begun, taken
+// up from what was kept or from its start, watched, or gone back in.
+class Other is play.Game {
+  fun tempo(self) { 16 }
+}
+fun testAGameOfAnotherClassIsOneForGood() {
+  saver.forget();
+  var table = session.Session(Other);
+  table->begin(7);
+  goes(table, 60, true);
+  var was = state(table.game);
+  var at = table.game.next;
+  table->save();
+  for kept in [true, false] {
+    if not kept { store.remove("avernus.snapshot"); }
+    table = session.Session(Other);
+    table->resume();
+    for i in range(200) if not table->mine() { table->advance(turn.TICK); }
+    assert(table.game is Other and table.game.loop.round == 16 and table.game.next == at, "taken up, with a copy %(kept), it is %(table.game)");
+    if kept { assert(state(table.game) == was, "%(state(table.game)) / %(was)"); }
+    table->watchReplay();
+    watch(table, "end");
+    assert(table.game is Other and table->replayDone(), "watched again it is %(table.game)");
+    watch(table, "start");
+    assert(table.game is Other, "gone back in to its start it is %(table.game)");
+  }
+  table->unwatched(7, nil);
+  assert(table.game is Other, "played unwatched it is %(table.game)");
+}
+
+// What the store has of a game is never long behind it, whoever gives the orders: in the turn of
+// the hero, or between two ticks; and also of one that came over from another version, far into it.
+fun testAGameIsSavedNowAndThen() {
+  for start in [[seed = 7], CLOCK] {
+    var table = startedAs(start);
+    for i in range(3) {
+      for j in range(rules.pace.saveEvery - 1) { table.game->recorded(); }
+      table->advance(turn.TICK);
+      assert(saver.saved() == nil or #saver.saved().actions < table.game.next - 1, "it is saved all the time");
+      table.game->recorded();
+      table->advance(turn.TICK);
+      assert(#saver.saved().actions >= table.game.next - 1, "it is not saved after %(table.game.next) actions");
+    }
+    table.game.next = 0;
+    table.game.record = [];
+    for j in range(rules.pace.saveEvery) { table.game->recorded(); }
+    table->advance(turn.TICK);
+    assert(#saver.saved().actions >= rules.pace.saveEvery, "one that begins again is not saved");
+  }
 }
 
 // A game left in an older version is played on, and saved, taken up, watched

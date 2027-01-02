@@ -2,9 +2,9 @@
 // its pointer, and every screen over it (SCREENS), from the title to the
 // pack. It plays a game only by its session (session.nox): commands go
 // in, the world comes out, and the interface (ui.nox and its parts) draws what this
-// says is in front. main.nox owns the window and the frame and hands
-// over the presses; a test can do the same with no window, so every
-// screen can be drawn on every grid (screens_test.nox).
+// says is in front. main.nox owns the window and hands over its frames and
+// the presses; a test can do the same with no window, so every screen can
+// be drawn on every grid (screens_test.nox).
 import outputs.palette;
 import screen;
 import math;
@@ -15,6 +15,7 @@ import outputs.lately;
 import outputs.layout;
 import outputs.widgets;
 import outputs.side;
+import outputs.sights;
 import outputs.wording;
 import outputs.ui;
 import inputs.bindings;
@@ -31,7 +32,7 @@ def shape = layout.FRAME;  // How the screen is laid out (layout.lay).
 // The game as it is played, what shows over the view of it (sights.nox),
 // and what the screens ask of whoever owns the window (`host`): `arrange`
 // lays the screen out for an input, `resized` steps the size of the
-// cells, `size` says the one chosen. All three are set by begin.
+// cells, `size` says the one chosen. Begin sets them.
 var current = nil;
 var shown = nil;
 var host = nil;
@@ -837,6 +838,9 @@ fun drawPointer(view, state, at, shot) {
 // Whether the screen in front is one apart from the game: the title, or what it
 // leads to.
 fun apart() { menu != nil and (SCREENS[menu.mode].apart == true or menu.from == "title") }
+// Whether the level is seen behind it. (While the game is caught up with, restoring or a replay
+// going to a step, it would only flicker by: the wait shows instead.)
+fun level() { not apart() and current->state().catching == nil }
 // Whether the game stands still under it: by the clock, and not at its end, once the hero has
 // done what it was told there.
 fun still() { menu != nil and not ended() and current->idle() }
@@ -876,16 +880,14 @@ fun drawWait(state, simulation) {
 // on, and the parts around it.
 fun drawGame(time, state, pointer) {
   var view = views.now();
-  // While the game is caught up with (restoring, or a replay going to a
-  // step), the map would only flicker by: the wait shows instead.
-  if state.catching == nil { view.draw(now(), shape.sidebar, shape.top, shape.width, shape.height, time); }
+  if level() { view.draw(now(), shape.sidebar, shape.top, shape.width, shape.height, time); }
   // (What is aimed goes by what the hero knows, as all that is shown.)
   var shot = if aims() and menu.does != "look" { current->shot(pointer.x, pointer.y, menu.does, menu.what) };
   if pointer != nil { drawPointer(view, state, pointer, shot); }
   var who = whose();
   if who != nil { view.mark(now(), who.x, who.y, palette.indigo0); }
   // The effects of the turn loop show where the view has their cells.
-  if state.catching == nil { shown->draw(); }
+  if level() { shown->draw(); }
   side.latest(now(), shape.sidebar + 1, shape.width - 2);
   // What is told of that cell, by what the hero knows, in words.
   var told = if pointer != nil { texts.say(current->describe(pointer.x, pointer.y)) } else { "" };
@@ -897,7 +899,7 @@ fun drawGame(time, state, pointer) {
   var commands = if state.watching { side.replayCommands() } else if own != nil { [own()] } else if state.ended { [] } else { side.sideCommands(now()) };
   side.parts(now(), told, aims(), commands, if state.watching { current->replaying() });
   // What is heard, and who is out of the picture, where no screen is over the map.
-  var open = state.catching == nil and (menu == nil or aims());
+  var open = level() and (menu == nil or aims());
   if open { captions.draw(now(), view); }
   edge.draw(now(), view, if open { wording.foes(now()) } else { [] });
 }
@@ -934,12 +936,16 @@ fun monkey() {
   return if menu == nil { out .. MONKEY_KEYS } else { out };
 }
 
-// Begins with a session, its sights and the host: under the title if
-// `titled`, with the game that came back from the store to go on with.
-fun begin(session, sights, with, titled) {
+// Begins with a session and the host: under the title if `titled`, with the game
+// that came back from the store to go on with. What happens in the game is seen over
+// the view (sights.nox) and heard (sounds.nox).
+fun begin(session, with, titled) {
   current = session;
-  shown = sights;
   host = with;
+  shown = sights.Sights(current->place());
+  current.waited = fun(seconds) { shown->update(seconds); };
+  current.cleared = fun() { shown->clear(); };
+  current->place()->listen(sounds.hear);
   saved = current->state().restoring;
   gone = saver.past();
   menu = nil;
@@ -968,6 +974,33 @@ fun playing() {
   return menu == nil and not state.watching and not state.ended;
 }
 
+// So many seconds go by, until `time`, for the game and what is over it. Under the title
+// and what it leads to the game does not go on, but one that is saved is caught up with.
+// True when one gone back in has just arrived (Session.advance).
+var wasTitled = false;
+fun update(seconds, time) {
+  // Behind the title a level lives, a new one every time it comes up.
+  if titled() {
+    if not wasTitled { backdrop.make(); }
+    backdrop.update(seconds);
+  }
+  wasTitled = titled();
+  current->attend();
+  var live = not apart() or current->state().restoring;
+  if live { current->obey(); }
+  // What is heard under it all: the tune of a screen that has one, or the
+  // place the hero is in.
+  var tune = if ended() {
+    if current->state().won { "win" } else { "death" }
+  } else if apart() {
+    "title"
+  };
+  sounds.surround(heard(), tune, time);
+  var arrived = live and not still() and current->advance(seconds);
+  settle();
+  return arrived;
+}
+
 // The mouse over a cell of the screen, or off it (x nil): the pointer,
 // and the cursor of whoever aims.
 fun hover(x, y) {
@@ -986,4 +1019,4 @@ fun hover(x, y) {
 // moves again.
 fun unpoint() { mouse = nil; }
 
-return [= begin, front, show, apart, still, heard, titled, ended, settle, playing, key, click, hold, drag, dragging, pointed, slide, hover, unpoint, draw, monkey];
+return [= begin, update, front, show, level, still, heard, titled, settle, playing, key, click, hold, drag, dragging, pointed, slide, hover, unpoint, draw, monkey];

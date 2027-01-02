@@ -8,7 +8,6 @@ import outputs.edge;
 import outputs.layout;
 import outputs.looks;
 import outputs.settings;
-import outputs.sights;
 import outputs.views;
 import outputs.widgets;
 import outputs.wording;
@@ -35,7 +34,7 @@ fun everywhere(foes, act) {
         for [breed, dx, dy] in foes { stats.afflict(scene.put(played.game, breed, hero.x + dx, hero.y + dy), "radiant", 99); }
         played.game->look();
         played.game.loop.acts += 1;
-        screens.begin(played, sights.Sights(played->place()), [size = fun() { nil }], false);
+        screens.begin(played, [size = fun() { nil }], false);
         screens.draw(0, nil);
         act(played, "%(view) for %(input) on %(size)");
       }

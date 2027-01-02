@@ -27,6 +27,7 @@ def THROUGH_STEPS = rules.pace.through;  // Frames a line of the text view may t
 // sights, and `cleared()` when the game is another and what played over
 // the last one is gone.
 class Session {
+  var kind;            // What class its games are of: play.Game, or one built on that.
   var game;            // The game played now.
   var known;           // What the hero knows of it: what the outputs show.
   var attended;        // The game the sights are of.
@@ -46,7 +47,8 @@ class Session {
   var course;             // What is kept of its course (replay.Course).
   var saved = true;       // Whether the game is the saver's to keep.
 
-  fun init(self) {
+  fun init(self, kind = play.Game) {
+    self.kind = kind;
     self.known = percept.Percept(rules.levels.width, rules.levels.height);
     // What the player asks of the hero goes to the game's world as a
     // command (the Command pattern: player.COMMANDS), as any other input's
@@ -96,7 +98,7 @@ class Session {
   // nothing is kept of that one's course. (Before the game is made, which
   // is heard from its first level on.)
   fun fresh(self, saved) {
-    self.course = replay.Course(self->ears());
+    self.course = replay.Course(self->ears(), self.kind);
     self.saved = saved;
   }
   // Plays a game made elsewhere, which the session hears from now on;
@@ -109,7 +111,7 @@ class Session {
   // A game played unwatched (sim.nox): nobody hears it.
   fun unwatched(self, seed, start) {
     self->fresh(false);
-    return self->take(play.unwatched(seed, start));
+    return self->take(play.unwatched(seed, start, self.kind));
   }
 
   // The candle lit on a level of the main way is for one of the player's own that fell
@@ -137,9 +139,9 @@ class Session {
   // to try things out.
   fun begin(self, seed) {
     self->fresh(true);
-    if seed != nil { return self->take(play.Game(seed, nil, self->ears())); }
-    var start = saver.start();
-    return self->take(play.Game(if start != nil and start.seed is "number" { math.floor(start.seed) }, start, self->ears()));
+    var start = if seed == nil { saver.start() };
+    if start != nil and start.seed is "number" { seed = math.floor(start.seed); }
+    return self->take(self.kind(seed, start, self->ears()));
   }
 
   // The saved game, played again at once if there is one; a new game if
@@ -162,7 +164,7 @@ class Session {
     } else {
       // (What a game says as it is made was said when it began: it is
       // not heard again of one that is taken up.)
-      restored = play.begun(saved.seed, saved.start, []);
+      restored = play.begun(saved.seed, saved.start, [], self.kind);
       for ear in self->ears() { restored->listen(ear); }
     }
     restored.replay = saved.actions;
@@ -429,7 +431,7 @@ class Session {
     if self.replay != nil {
       self.replay->advance(seconds);
     } else {
-      for part in self.game.loop->ticks(seconds) { self.game->step(part, true); }
+      for part in self.game.loop->ticks(seconds * self->haste()) { self.game->step(part, true); }
     }
     // (By the clock no turn waits for the sights, which go on with the time, nor the player
     // until what came of the last was seen.)
@@ -438,6 +440,12 @@ class Session {
     self.calm = if timed or self.game.loop.acts == acts { self.calm + seconds } else { 0 };
     self->teach();
     return false;
+  }
+  // How many times as fast as the clock the time of a game goes by: faster while the hero rests by
+  // itself, when there is nothing else to see. (By turns that takes no time.)
+  fun haste(self) {
+    var pilot = self.game.hero.pilot;
+    return if self.game->timed() and pilot != nil and pilot->rests() { rules.pace.rests } else { 1 };
   }
   // A hint is given where one is due (hints.nox), once the game waits for the player, who
   // can read it then. A game that is not the saver's teaches no one.

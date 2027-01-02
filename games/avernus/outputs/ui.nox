@@ -7,6 +7,7 @@ import outputs.looks;
 import core.texts;
 import inputs.bindings;
 import outputs.layout;
+import outputs.logo;
 import outputs.widgets;
 import outputs.side;
 import outputs.wording;
@@ -77,38 +78,22 @@ fun moves(world, menu, at) {
   widgets.list(menu, at, title, under, entries, texts.get("moves.none"));
 }
 
-// The title of the game, as Hauberk draws its own: letters outlined
-// with lines and filled with dots and crosses, dark above and glowing
-// below like embers. A colour a row for what fills them.
-def TITLE = [
-  " _                               ",
-  "|.|                              ",
-  "|.|_   _ ___  ___  ___  ___  ___ ",
-  "|:||: :||:::||:::||:::||:::||\\::|",
-  "|:||: :||: \\/|: :||: \\/|: :|   :|",
-  "|x||x x||x   |x_x||x   |x x| __x|",
-  "|x||x x||x   |xxx/|x   |x x||xxx|",
-  "|x||x_x||x__ |x__ |x   |x x||x_x|",
-  "|_|\\xxx/\\xxx|\\xxx||_   |_ _|\\xxx|"
-];
-def TITLE_FILL = [palette.red1, palette.red1, palette.red1, palette.red2, palette.red2, palette.orange2, palette.orange3, palette.gold3, palette.gold4];
-def TITLE_LINE = palette.slate2;
 // The first screen: the title and what to do (`entries`: see offered).
 fun title(menu, cols, rows, entries) {
   var lines = widgets.offered(entries, palette.grey4);
   var width = 28;
-  var tall = #TITLE;
+  var tall = #logo.ROWS;
   var all = tall + 3 + #lines * layout.arranged().tall;
   var top = math.max(0, (rows - all) \ 2);
-  var left = (cols - #TITLE[0]) \ 2;
+  var left = (cols - #logo.ROWS[0]) \ 2;
   // On black, whatever is drawn behind it.
   var x = math.max(0, left - 1);
   var y = math.max(0, top - 1);
-  screen.fill(x, y, math.min(cols, left + #TITLE[0] + 1) - x, top + tall + 1 - y, " ", nil, palette.black);
-  for i, row in TITLE {
+  screen.fill(x, y, math.min(cols, left + #logo.ROWS[0] + 1) - x, top + tall + 1 - y, " ", nil, palette.black);
+  for i, row in logo.ROWS {
     for j in range(#row) {
       var sign = row[j];
-      if sign != " " { screen.put(left + j, top + i, sign, if sign in ".:x" { TITLE_FILL[i] } else { TITLE_LINE }); }
+      if sign != " " { screen.put(left + j, top + i, sign, if sign in ".:x" { logo.FILLS[i] } else { logo.LINE }); }
     }
   }
   widgets.box([= top = top + tall + 2, width, bare = true], lines, menu, false);
@@ -199,7 +184,7 @@ fun seed(menu, at) {
 }
 
 // The menu of the game itself: its lines (`entries`: see offered).
-fun pause(menu, at, entries) { widgets.box(at .. [title = texts.get("menu.title")], widgets.offered(entries, palette.grey4), menu); }
+fun pause(menu, at, entries) { widgets.box(at .. [title = logo.NAME], widgets.offered(entries, palette.grey4), menu); }
 
 // How loud the game is: each group of sounds in percent (`loud`, see
 // sounds.LOUD). A line has a letter, as a list's.

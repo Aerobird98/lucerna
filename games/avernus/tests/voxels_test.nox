@@ -1008,7 +1008,7 @@ fun testAPressDoesTheSameInBothViews() {
     settings.set("view", view);
     var played = session.Session();
     played->begin(7);
-    screens.begin(played, sights.Sights(played->place()), [=], false);
+    screens.begin(played, [=], false);
     var at = played->place().facts.hero;
     var all = [];
     for name, key in bindings.DEFAULTS.keys.ways {
@@ -1043,9 +1043,7 @@ fun testWhatFliesShowsUntilItIsThere() {
     played->adopt(scene.alone(8));
     var hero = played.game.hero;
     hero.backpack = [items.Item("poisonstaff")];
-    var seen = sights.Sights(played->place());
-    played.waited = fun(seconds) { seen->update(seconds); };
-    screens.begin(played, seen, [=], false);
+    screens.begin(played, [=], false);
     screens.draw(time, nil);
     var still = voxel.count();
     played->offer();
@@ -1055,11 +1053,8 @@ fun testWhatFliesShowsUntilItIsThere() {
     screens.key("enter");
     var pictures = 0;
     for frame in range(40) {
-      played->attend();
-      played->obey();
-      played->advance(step);
       time += step;
-      screens.settle();
+      screens.update(step, time);
       screens.draw(time, nil);
       if not played->state().acting { continue; }
       pictures += 1;
@@ -1080,7 +1075,7 @@ fun testTheViewIsMoved() {
     settings.set("view", name);
     var played = session.Session();
     played->begin(7);
-    screens.begin(played, sights.Sights(played->place()), [=], false);
+    screens.begin(played, [=], false);
     var world = played->now();
     var hero = world.facts.hero;
     var view = views.now();

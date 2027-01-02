@@ -35,7 +35,7 @@ With `"step"` 1 or 2 the game starts on a level of that branch instead.
 
 With a `"round"` the game goes by the clock and not by turns (see [the turn module](../../../docs/turn.md#in-real-time)).
 A round lasts so many 60ths of a second: with 32 the hero takes about two steps a second.
-It stands still while a screen is open.
+It stands still while a screen is open, and goes by faster while the hero rests (`PACE.rests`).
 
 A game begun so is saved and played again like any other.
 

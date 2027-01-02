@@ -18,8 +18,6 @@ import outputs.sounds;
 import play.session;
 import outputs.files;
 import outputs.settings;
-import outputs.sights;
-import play.backdrop;
 import play.screens;
 import debug;
 
@@ -32,8 +30,7 @@ sounds.setVolumes(settings.get("volume"));
 window.open("Lucerna: Avernus");
 // The letters the font keeps in cells of other characters.
 for pair in looks.LETTERS { screen.letter(..pair); }
-var wasTitled = false;  // Whether the title was up at the last update.
-var shimmer = 0;        // Seconds gone by, for what moves in the view of the level.
+var shimmer = 0;  // Seconds gone by, for what moves in the view of the level.
 
 // A run of games played unwatched, if one is asked for (sim.nox).
 var simulation = sim.plan(files.read(SIM));
@@ -46,12 +43,6 @@ if simulation == nil { settings.speak(); }
 def current = session.Session();
 if simulation != nil { current->unwatched(sim.seed(simulation), simulation.start); } else { current->resume(); }
 current->watch();
-// What happens in it shows over the view (sights.nox) and is heard
-// (sounds.nox).
-def shown = sights.Sights(current->place());
-current->place()->listen(sounds.hear);
-current.waited = fun(seconds) { shown->update(seconds); };
-current.cleared = fun() { shown->clear(); };
 // The screens of the game and what a press does on them (screens.nox).
 // The title comes first, but not over games played unwatched, nor when
 // the scripts are loaded again in the middle of a game (see close, below).
@@ -60,7 +51,7 @@ def resized = fun() {
   window.resized();
   current->look();
 };
-screens.begin(current, shown, [arrange = window.arrange, resized = resized, size = window.size], simulation == nil and not (kept != nil and kept.playing));
+screens.begin(current, [arrange = window.arrange, resized = resized, size = window.size], simulation == nil and not (kept != nil and kept.playing));
 
 // A frame of a run of unwatched games: many actions of the auto pilot,
 // each a long frame of its own so that its effects are over at once.
@@ -77,31 +68,9 @@ fun update(seconds) {
   shimmer += seconds;
   if simulation != nil {
     simulate();
-    return;
+  } else if screens.update(seconds, shimmer) {
+    debug.break();  // Where Step Back went: before the hero's last action.
   }
-  // Behind the title a level lives, a new one every time it comes up.
-  var titled = screens.titled();
-  if titled and not wasTitled { backdrop.make(); }
-  if titled { backdrop.update(seconds); }
-  wasTitled = titled;
-  current->attend();
-  // The title and the screens of it are a scene apart: the game does not
-  // go on under them, only a saved one is caught up with.
-  var apart = screens.apart();
-  var live = not apart or current->state().restoring;
-  if live { current->obey(); }
-  var state = current->state();
-  // What is heard under it all: the tune of a screen that has one, or the
-  // place the hero is in.
-  var tune = if screens.ended() {
-    if state.won { "win" } else { "death" }
-  } else if apart {
-    "title"
-  };
-  sounds.surround(screens.heard(), tune, shimmer);
-  // Where Step Back went: before the hero's last action.
-  if live and not screens.still() and current->advance(seconds) { debug.break(); }
-  screens.settle();
 }
 
 // What the game is played with shows in its hints (layout.setDevice): a key or a

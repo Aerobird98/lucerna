@@ -12,8 +12,8 @@ A folder is a layer (see below the table).
 
 | File | What is in it |
 | --- | --- |
-| `main.nox` | What puts the game in a window: the size of the grid, the session, the sounds, and the frame. |
-| `play/screens.nox` | The screens of the game and what a press does on them, from the title to the pack. |
+| `main.nox` | What puts the game in a window: the size of the grid, the session, the volumes, and what is pressed. |
+| `play/screens.nox` | A frame of the game, and the screens over it, from the title to the pack, with what a press does on them. |
 | `play/pointing.nox` | What pointing at the map does: a click on a cell, aiming, looking around, and a throw or a use at the cell aimed at. |
 | `core/player.nox` | The one who plays: the commands the hero may be given, the hero, and where its actions come from (its control). |
 | `core/play.nox` | The play: the game, which is the state of one descent and all that happens in it. |
@@ -52,6 +52,7 @@ A folder is a layer (see below the table).
 | `outputs/lately.nox` | What the interface drew a moment ago, to show where something has changed. |
 | `outputs/side.nox` | The parts around the map: where the hero is, the hero, what is in sight, the messages and the commands. |
 | `outputs/ui.nox` | The screens over the map, every one a box of lines. |
+| `outputs/logo.nox` | The name of the game, and how its first screen writes it. |
 | `outputs/descent.nox` | The way down as it is drawn on the sheet of a level and at the end of a game. |
 | `inputs/bindings.nox` | What a press is for: the layout of the keys, of a controller and of the mouse, and the player's changes to it. |
 | `sheet.png`, `font.COPYRIGHT`, `art/` | The font and the tiles in one picture, the notice of the font, and what makes them, the sounds and the models (not packed). |

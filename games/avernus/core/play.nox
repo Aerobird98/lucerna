@@ -116,6 +116,7 @@ class Game {
   var start;         // How it began, if not as usual (see init).
   var record = [];   // The hero's actions so far, as commands (actions.nox).
   var next = 0;      // How many they are: the number of the next.
+  var _unsaved = 0;  // And how many have come since it was last to be saved (see save).
   var replay;        // Actions to play again from there, or nil.
   var tally = [=];   // How often what came up (events.COUNTS), for the deeds, the numbers and to measure by,
   var entered = [];  // and when each level began, in order: [turn (the hero's), next (the action), stop],
@@ -258,6 +259,10 @@ class Game {
     return true;
   }
 
+  // How many ticks a round takes, for a game that goes by the clock: one to try things out may
+  // begin with them. Else nil, and it goes by turns.
+  fun tempo(self) { if self.start != nil and self.start.round is "number" { self.start.round } }
+
   // The level at a stop, and what there is on it.
   fun dig(self, stop, mood) { self.level = architect.build(stop, LEVEL_WIDTH, LEVEL_HEIGHT, self.dice, mood); }
   fun furnish(self) { furnish.furnish(self); }
@@ -280,8 +285,8 @@ class Game {
     // Whoever held the old loop holds the new one (see play/session.nox).
     var old = self.loop;
     if old != nil { old->stop(); }
-    // (A game that begins with the ticks of a `round` goes by the clock.)
-    self.loop = if self.start != nil and self.start.round is "number" { turn.Clock(self, self.start.round, if old != nil { old.time } else { 0 }) } else { turn.Loop(self) };
+    var round = self->tempo();
+    self.loop = if round != nil { turn.Clock(self, round, if old != nil { old.time } else { 0 }) } else { turn.Loop(self) };
     if old != nil {
       self.loop.held = old.held;
       self.loop.waited = old.waited;
@@ -1448,16 +1453,17 @@ class Game {
     return action;
   }
 
-  // The hero is about to do an action, its own or one played again (or none, and
-  // by the clock a turn of it goes by): that is told (`acts`, with the number of
-  // the action), and the action is one more of the game's.
-  fun recorded(self, action = nil) {
+  // The hero is about to do an action, its own or one played again: that is told
+  // (`acts`, with the number of the action), and the action, as its command, is one
+  // more of the game's. (With none, by the clock, a turn of it goes by.)
+  fun recorded(self, command = []) {
     self->happen("acts", nil, [at = self.next]);
-    self->note(if action != nil { action->command(self.hero) } else { [] });
+    self->note(command);
   }
   fun note(self, command) {
     self.record->push(self.loop->noted(command));
     self.next += 1;
+    self._unsaved += 1;
   }
 
   // Whether the game has ended, won or lost, and whether none of its
@@ -1469,6 +1475,7 @@ class Game {
   // from death (see finish). Whoever keeps games hears it.
   fun save(self) {
     if self->ended() { return; }
+    self._unsaved = 0;
     self->happen("saves");
   }
 
@@ -1681,11 +1688,10 @@ class Game {
     var pilot = hero.pilot;  // (Whatever stops it in this turn, it has made its step.)
     hero.clock += seconds;
     if ready { hero.ready = true; }
-    var noted = #self.record;
     var went = self.loop->update(seconds);
     // (Here, for by the clock what is kept has to be whole ticks: a turn may go by in that of an
     // order that failed.)
-    if self.replay == nil and #self.record \ SAVE_EVERY > noted \ SAVE_EVERY { self->save(); }
+    if self.replay == nil and self._unsaved >= SAVE_EVERY { self->save(); }
     // (What comes of an action in the midst of it is still to come.)
     if self.loop->acting() != nil { return; }
     if went and pilot != nil { pilot->arrive(self); }
@@ -1812,9 +1818,10 @@ fun fromSnapshot(snapshot, actions, listeners) {
 fun cameOver(start) { start != nil and start.copy != nil }
 
 // A game from its beginning, to be played or to be played again: made of its
-// seed, or of the copy it came over with.
-fun begun(seed, start, listeners) {
-  if not cameOver(start) { return Game(seed, start, listeners); }
+// seed, or of the copy it came over with. (`kind`: what is made of it, for a game
+// that is built on this one and has a class of its own.)
+fun begun(seed, start, listeners, kind = Game) {
+  if not cameOver(start) { return kind(seed, start, listeners); }
   var game = fromSnapshot(serial.decode(start.copy, KNOWN), [], listeners);
   game.start = start;
   return game;
@@ -1823,8 +1830,8 @@ fun begun(seed, start, listeners) {
 // A game played unwatched, by the autopilot (sim.nox, the tests): never
 // saved, and the same game for the same seed every time, the hero's
 // choices too.
-fun unwatched(seed, start) {
-  var game = begun(seed, start, []);
+fun unwatched(seed, start, kind = Game) {
+  var game = begun(seed, start, [], kind);
   game.whims = rl.rng(seed + 1);
   return game;
 }

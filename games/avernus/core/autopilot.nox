@@ -28,6 +28,8 @@ class Pilot {
   var way = [0, 0];   // The step it last took to where it has not been (explore).
   // Has a look at where its step has led, at the end of the turn.
   fun arrive(self, game) {}
+  // Whether all it does now is to rest.
+  fun rests(self) { false }
 }
 
 // The first cell of the hero's way to a cell, nil when there is none.
@@ -266,6 +268,7 @@ class Rest is Pilot {
   var name = "resting";
   stays = true;
   var turns = 0;
+  fun rests(self) { true }
   fun next(self, game) {
     if self.turns < rules.senses.search.turns {
       self.turns += 1;
@@ -949,6 +952,7 @@ class Auto is Pilot {
   var here = Here();  // What it keeps of the level,
   var depth = nil;    // and which level that is.
 
+  fun rests(self) { self.doing == "resting" }
   fun next(self, game) {
     if self.depth != game.level.depth {
       self.depth = game.level.depth;
