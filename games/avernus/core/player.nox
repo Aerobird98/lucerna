@@ -102,11 +102,11 @@ def PILOTS = [=
   // them. (A way into a side branch is no stairs: one goes there oneself.)
   stairs = fun(game) {
     var map = game.level;
-    var stairs = map.stairs;
-    if game.hero->at(stairs) { return game.hero->obey("descend", []); }
-    if map->known(..stairs) { return travel(game, ..stairs); }
-    game->say("message.command.noStairs");
-    return false;
+    if not map->leads() {
+      game->say("message.command.noStairs");
+      return false;
+    }
+    return if game.hero->at(map.stairs) { game.hero->obey("descend", []) } else { travel(game, ..map.stairs) };
   },
   // Fights the creature in sight on a cell.
   fight = fun(game, x, y) {

@@ -347,7 +347,7 @@ fun escape(game, enemies) {
     var step = tactics.next(game, hero, rl.path(map->knownWay(hero), hero.x, hero.y, ..lit));
     if step != nil { return actions.pass(hero, ..step); }
   }
-  if map->known(..map.stairs) {
+  if map->leads() {
     if hero->at(map.stairs) { return actions.Descend(); }
     var path = rl.path(map->knownWay(hero), hero.x, hero.y, ..map.stairs);
     var next = tactics.next(game, hero, path);
@@ -405,7 +405,7 @@ fun brink(game) {
 // no key for, or the stairs it has not found.
 fun missing(game) {
   var map = game.level;
-  if not map->known(..map.stairs) { return true; }
+  if map.stairs != nil and not map->leads() { return true; }
   if items.keyOf(game.hero) != nil { return false; }
   // A key it has seen and leaves, too loaded to take it up, is not out
   // of its reach: the lock stays shut by its own choice.
@@ -610,8 +610,7 @@ fun across(game) {
   var map = game.level;
   var swum = rl.dijkstra(wetWay(map), [[hero.x, hero.y]]);
   var walked = rl.dijkstra(map.knownCost, [[hero.x, hero.y]]);
-  var stairs = map.stairs;
-  if map->known(..stairs) and swum->get(..stairs) != math.inf { return stairs->copy(); }
+  if map->leads() and swum->get(..map.stairs) != math.inf { return map.stairs->copy(); }
   return level.nearest(swum, fun(x, y) { map.knownCost->get(x, y) != 0 and walked->get(x, y) == math.inf });
 }
 

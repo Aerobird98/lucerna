@@ -385,6 +385,33 @@ class Writes {
   }
 }
 
+// One that another sends away has no more turns from then on; and nobody else has one more or less
+// for it, by turns and by the clock.
+fun testWhoLeavesHasNoMoreTurns() {
+  for make in [loopOf, clockOf] {
+    for [sender, sent] in [["a", "c"], ["c", "a"], ["b", "a"], ["b", "c"], ["a", "d"], ["d", "a"]] {
+      var log = [];
+      var loop;
+      var away;
+      var plan = fun(actor) {
+        if actor.name == sender and count(log, sender) == 3 and away != nil {
+          loop->leave(away);
+          away = nil;
+        }
+        return Note(turn.succeed());
+      };
+      loop = make(for name in ["a", "b", "c", "d"] { Doer(name, plan, log) });
+      away = loop.actors->first(fun(one) { one.name == sent });
+      for loop.rounds < 12 { loop->update(turn.TICK); }
+      var many = for name in ["a", "b", "c", "d"] { count(log, name) };
+      var all = (for i, name in ["a", "b", "c", "d"] if name != sent { many[i] })->sort();
+      var earned = for one in loop.actors { one.energy + one.idle };
+      assert(#earned == 3 and all[0] >= 11 and all[0] == all[-1] and earned->least(fun(one) { one }) == earned->most(fun(one) { one }), "%(sender) sends %(sent) away: %(many), %(earned)");
+      assert(3 <= count(log, sent) <= 4, "%(sent) is there yet: %(many)");
+    }
+  }
+}
+
 // The same orders at the same ticks make the same again, from the start and from a copy made as
 // one is given or a turn goes by.
 fun testByTheClockTheSameOrdersMakeTheSame() {

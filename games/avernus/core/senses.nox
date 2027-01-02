@@ -30,6 +30,9 @@ fun covered(game, watcher, other) {
 // Whether the hero sees a monster: not one under the water, or in tall grass.
 fun sees(game, monster) { game->shows(monster.x, monster.y) and not monster.submerged and not (game.hero != nil and covered(game, game.hero, monster)) }
 
+// How much light of its own a cell wants to be seen: none by day, out in the open.
+fun least(game) { LIT - (game.level.daylight or 0) }
+
 // Whether an actor sees a cell, by one rule for everyone: in its line of
 // sight, and either in its darkvision or lit, as far as its sight. The
 // hero's is worked out once a look (seen); asleep, nobody sees anything.
@@ -40,7 +43,7 @@ fun seesCell(game, watcher, x, y) {
   var dy = watcher.y - y;
   var far = dx * dx + dy * dy;
   var dark = watcher.darkvision;
-  if far > dark * dark + dark and (far > watcher.sight * watcher.sight + watcher.sight or game.light.brightness->get(x, y) < LIT) { return false; }
+  if far > dark * dark + dark and (far > watcher.sight * watcher.sight + watcher.sight or game.light.brightness->get(x, y) < least(game)) { return false; }
   // (A line of sight is the same both ways: to where the hero stands,
   // it is the hero's own view. It comes last, for it takes the longest.)
   var hero = game.hero;
@@ -103,7 +106,8 @@ fun smell(game) {
 // `lamps` it is of. Where that of flames falls the level is told apart (Level.burn).
 fun lighting(game) {
   var map = game.level;
-  var still = game.ways->get("still light", "%(map.version) %(#map.lights)", fun() { rl.light(map.opaque, map.lights, lights.AMBIENT) });
+  // (What light there is in the open is no light of the level's.)
+  var still = game.ways->get("still light", "%(map.version) %(#map.lights)", fun() { rl.light(map.opaque, map.lights, if map.daylight == nil { lights.AMBIENT }) });
   // A dark room swallows most of the light of whoever stands in it;
   // what lies on the floor and shines (a torch) does so anywhere.
   var bearers = for actor in game.heroes .. game.monsters if actor->alive() and actor.light > 0 { actor };
@@ -122,7 +126,7 @@ fun lighting(game) {
 // What one sees from where it stands by the light there is (Game.light): what
 // is lit, as far as its sight, and all in its darkvision.
 fun seenBy(game, one) {
-  return rl.fov(game.level.opaque, one.x, one.y, math.max(1, math.ceil(one.sight)), game.light.brightness, LIT, math.max(1, one.darkvision));
+  return rl.fov(game.level.opaque, one.x, one.y, math.max(1, math.ceil(one.sight)), game.light.brightness, least(game), math.max(1, one.darkvision));
 }
 
 // A game with no hero is seen through all its creatures at once: in

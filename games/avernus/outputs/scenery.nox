@@ -64,6 +64,7 @@ fun begin(world) {
   if shines != nil { shine(); }
   shines = beside.light(world);
   voxel.sight(if within { nil } else { world->layer("seen") });
+  if world.layers.height != nil { voxel.heights(world.layers.height); }
   var style = world->layer("style");
   if styles == nil or #style->changed(styles) > 0 {
     var waters = [=];
@@ -142,7 +143,7 @@ fun stand(world, own = false) {
     thing(world, one);
     are(one);
   }
-  passing.put(fun(x, y) { beside.lift(world, x, y) });
+  passing.put(fun(x, y) { beside.aloft(world, x, y) });
   are(nil);
   voxel.rings(passing.rings());
 }

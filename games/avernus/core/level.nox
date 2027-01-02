@@ -309,16 +309,28 @@ fun holds(tile) { TILES[tile].run == true and TILES[tile].awash != true }
 // What every tile is in a field of a level, by its number: what a step onto it
 // costs one that walks, 0 where no one does (no one treads on a pod without
 // meaning to, as on a trap that is known), one that swims and one that floats
-// (see Level.swum, Level.flown), and whether it stops a look.
-fun byTile(what) {
-  var all = [=];
-  for tile, _ in TILES { all[tile] = what(tile); }
-  return all;
+// (see Level.swum, Level.flown), and whether it stops a look. And what it costs as far as
+// the hero can tell (Level.knownCost).
+def WALKED = [=];
+def KNOWN = [=];
+def SWUM = [=];
+def FLOWN = [=];
+def OPAQUE = [=];
+fun measure(tile) {
+  WALKED[tile] = if blocked(tile) { 0 } else { TILES[tile].price or 1 };
+  KNOWN[tile] = if solid(tile) { 0 } else { WALKED[tile] };
+  SWUM[tile] = if tile == DEEP { rules.levels.swum } else { WALKED[tile] };
+  FLOWN[tile] = if hollow(tile) { 1 } else { math.min(WALKED[tile], 1) };
+  OPAQUE[tile] = if opaque(tile) { 1 } else { 0 };
 }
-def WALKED = byTile(fun(tile) { if blocked(tile) { 0 } else { TILES[tile].price or 1 } });
-def SWUM = byTile(fun(tile) { if tile == DEEP { rules.levels.swum } else { WALKED[tile] } });
-def FLOWN = byTile(fun(tile) { if hollow(tile) { 1 } else { math.min(WALKED[tile], 1) } });
-def OPAQUE = byTile(fun(tile) { if opaque(tile) { 1 } else { 0 } });
+for tile, _ in TILES { measure(tile); }
+// One more kind of tile, for a game that is built on this one: gives its number.
+fun add(kind) {
+  var tile = #TILES;
+  TILES[tile] = kind;
+  measure(tile);
+  return tile;
+}
 
 class Level {
   var stop;           // Where on the way down it is (route.stop), and
@@ -362,6 +374,7 @@ class Level {
                       // one in the chest that stands there.
   var caches = [];    // [x, y] where a room drawn by hand keeps a thing.
   var mood;           // What the level is like: a key of architect.MOODS.
+  var daylight;       // How bright it is out in the open, 0 to 1; nil under the earth.
   var quarters = [];  // The style of each part it is cut into (a key of
                       // architect.STYLES), and
   var quarter;        // in which of them a cell is: its place there.
@@ -398,14 +411,14 @@ class Level {
     self.tiles = tiles;
     self.rooms = rooms;
     for room in rooms { for at in self.inRoom->cells(0, room.x, room.y, room.width, room.height) { self.inRoom->set(..at, 1); } }
-    self.cost->fill(WALKED, tiles);
-    self.swum->fill(SWUM, tiles);
-    self.flown->fill(FLOWN, tiles);
-    self.opaque->fill(OPAQUE, tiles);
+    self->measured();
   }
+  // The fields that go by the tiles alone.
+  fun measured(self) { for field, by in [cost = WALKED, swum = SWUM, flown = FLOWN, opaque = OPAQUE] { self[field]->fill(by, self.tiles); } }
 
-  // The ways down there are, each [x, y].
-  fun downs(self) { if self.branch == nil { [self.stairs] } else { [self.stairs, self.branch] } }
+  // The ways down there are, each [x, y], and whether the hero knows that it leads on by stairs.
+  fun downs(self) { for way in [self.stairs, self.branch] if way != nil { way } }
+  fun leads(self) { self.stairs != nil and self->known(..self.stairs) }
 
   // What a tile is called here, a line: the way into a side branch by the `style` that is of.
   fun called(self, tile) { texts.line("tile.%(TILES[tile].key)", [style = route.named(self.stop.opens)]) }
@@ -659,8 +672,7 @@ class Level {
   fun remember(self, x, y) {
     self.remembered->set(x, y, 1);
     self.unknown->set(x, y, math.inf);
-    var tile = self->tile(x, y);
-    self.knownCost->set(x, y, if solid(tile) { 0 } else { WALKED[tile] });
+    self.knownCost->set(x, y, KNOWN[self->tile(x, y)]);
   }
 
   // Remembers what is in sight, a field of 1 and 0.
@@ -677,5 +689,5 @@ return [=
   WALL, FLOOR, DOOR, OPEN_DOOR, STAIRS, BRANCH, SECRET_DOOR,
   BRIDGE, STONES, WEB, CHAIR, BLOODWORT, GILLWORT, FLOATCAP, PUFFBALL, PUFFPODS, HEMLOCK, SHADEWORT, GLOWCAP, NETTLE, SLEEPCAP, SWIFTROOT, LEADROOT,
   TORCH, FUNGUS, GRASS, TALL, VENT, LOCKED, ALTAR, CAGE, BARRICADE, WATER, DEEP, CHASM, MUD, SHRUB, TRAP, BARREL, BROKEN, CHEST, LOCKED_CHEST, OPEN_CHEST, STATUE, TABLE, CANDLE, LIT_CANDLE,
-  solid, opaque, down, blocked, shut, takes, keeps, DECOR, TILES, MEADOW, LOCKS, ROCK, SHUNNED, HERBS, stalkOf, podOf, Level
+  solid, opaque, down, blocked, shut, takes, keeps, DECOR, TILES, MEADOW, LOCKS, ROCK, SHUNNED, HERBS, stalkOf, podOf, KNOWN, add, Level
 ];

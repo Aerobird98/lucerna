@@ -1,0 +1,160 @@
+// What a game that is built on this one (docs/package.md) may tell it, with no file in the stead of
+// one of its own: kinds of tiles and how they look, levels with no way down, day, and hills.
+import core.autopilot;
+import core.items;
+import core.level;
+import core.play;
+import core.player;
+import core.senses;
+import math;
+import outputs.figures;
+import outputs.forms;
+import outputs.moments;
+import outputs.voxels;
+import tests.scene;
+import voxel;
+
+// One that nobody goes or looks over, and one to go through slowly.
+def CRAG = level.add([= key = "crag", solid = true, blocked = true]);
+def FERN = level.add([= key = "fern", price = 3]);
+
+fun testATileOfItsOwnIsAsAnyOther() {
+  assert(level.TILES[CRAG].key == "crag" and level.TILES[FERN].key == "fern" and CRAG != FERN);
+  var game = scene.alone(3);
+  var map = game.level;
+  var at = [game.hero.x + 1, game.hero.y];
+  for [tile, told] in [[FERN, [3, 3, 3, 1, 0]], [CRAG, [0, 0, 0, 0, 1]], [level.FLOOR, [1, 1, 1, 1, 0]]] {
+    map->setTile(..at, tile);
+    map->remember(..at);
+    for time in range(2) {
+      var all = for field in [map.cost, map.knownCost, map.swum, map.flown, map.opaque] { field->get(..at) };
+      assert(same(all, told), "%(level.TILES[tile].key): %(all)");
+      // And so it is where a level is made of them.
+      for field in [map.cost, map.swum, map.flown, map.opaque] { field->set(..at, 7); }
+      map->measured();
+    }
+  }
+}
+
+// How they look its tables say, and where anything grows by the water.
+fun testItLooksAsItIsTold() {
+  forms.TILES.fern = [= kin = "grass", lifts = 2];
+  assert(forms.kin("fern") == "grass" and forms.lift("fern") == 2 and forms.kin("crag") == "floor");
+  var grown = fun(name, style) {
+    var many = 0;
+    for x in range(40) { for y in range(40) if forms.edge(name, false, 0, x, y, style) != nil { many += 1; } }
+    return many;
+  };
+  assert(grown("water", "moor") == 0 and grown("water", "halls") > 100);
+  forms.GREEN->push("moor");
+  assert(grown("water", "moor") == grown("water", "halls"));
+  var bricks = grown("wall", nil);
+  forms.GATHERS.bricks = 0;
+  assert(bricks > 100 and grown("wall", nil) == 0);
+  // What runs on is mostly the same from cell to cell, and every kind of it is somewhere.
+  var found = [=];
+  var goesOn = 0;
+  for x in range(40) {
+    for y in range(40) {
+      var one = forms.hue(x, y, 4);
+      found[one] = true;
+      if one == forms.hue(x + 1, y, 4) { goesOn += 1; }
+    }
+  }
+  assert(same(found->keys()->sort(), [1, 2, 3, 4]) and goesOn > 1200, "%(found->keys()), %(goesOn)");
+}
+
+// A level without stairs and branches: nobody goes down, and the pilot goes on all the same.
+fun testALevelNeedsNoWayDown() {
+  var game = play.unwatched(5, [= depth = 2]);
+  var map = game.level;
+  for at in map->downs() { map->setTile(..at, level.FLOOR); }
+  [map.stairs, map.branch] = [nil, nil];
+  for x in range(map.width) { for y in range(map.height) { map->remember(x, y); } }
+  game->look();
+  assert(#map->downs() == 0 and not map->leads());
+  assert(scene.seen(game).facts.place.stairs == false);
+  assert(player.PILOTS.stairs(game) == false and scene.said(game)[-1] == "message.command.noStairs");
+  for i in range(300) if not game->ended() { game->playOn(); }
+  assert(game.level == map, "it found a way down");
+  // Nor does it miss one: shut in, it looks for a hidden way out as the last thing of all.
+  var shut = scene.alone(4, true);
+  shut.hero.curiosity = 1;
+  shut.level.stairs = nil;
+  var auto = autopilot.Auto();
+  auto->next(shut);
+  assert(auto.doing == "searching for the stairs", "it is %(auto.doing)");
+}
+
+// By day one sees as far as one can in the open, without any light; by night that wants one. What
+// light there is then is no light of the level's.
+fun testByDayOneSeesFar() {
+  var game = scene.alone(12);
+  var [map, hero] = [game.level, game.hero];
+  hero.light = 0;
+  var goblin = scene.put(game, "goblin", hero.x + 10, hero.y);
+  [goblin.darkvision, goblin.light] = [2, 0];
+  var sees = fun(daylight) {
+    map.daylight = daylight;
+    map.version += 1;
+    game->look();
+    return [game->shows(hero.x - 10, hero.y), senses.seesCell(game, goblin, hero.x, hero.y), game.light.brightness->get(hero.x - 10, hero.y) > 0];
+  };
+  var all = for daylight in [nil, 0, 1] { sees(daylight) };
+  assert(same(all, [[false, false, true], [false, false, false], [true, true, false]]), "%(all)");
+}
+
+// What an eye sees in every cell of the grid that is at a cell, so high, and looks toward less y.
+fun shown(x, y, z) {
+  voxel.look(0, 0, 60, 34, x, y, z, -math.pi / 2, -0.6);
+  return for i in range(60 * 34) { voxel.seen(i % 60, i \ 60) };
+}
+// On hills all that is on a cell is higher by as much as that is, wherever it stands, lies or flies:
+// to an eye that is higher, too, a level shows the same.
+fun testItLiesOnHills() {
+  var made = fun() {
+    moments.forget();
+    var game = scene.alone(4);
+    var [x, y] = [game.hero.x, game.hero.y];
+    for [dx, dy, tile] in [[2, 1, level.DEEP], [3, 1, level.CHASM], [3, 0, level.CHASM], [-2, 1, level.CHAIR], [-1, 2, level.WATER]] { game.level->setTile(x + dx, y + dy, tile); }
+    game.level->setMark(x - 1, y + 2, "topbasin");
+    for [breed, dx, dy] in [["goblin", 1, 0], ["bat", 2, 0], ["eel", 2, 1], ["bat", 3, 1], ["goblin", 3, 0], ["rat", -2, 1], ["bat", -1, 2]] { scene.put(game, breed, x + dx, y + dy); }
+    game->lay(items.Item("dagger"), x - 1, y);
+    game->look();
+    return [game, scene.seen(game)];
+  };
+  var stands = fun(world, high, time) {
+    for x in range(world.width) { for y in range(world.height) { world->layer("height")->set(x, y, high(x, y)); } }
+    world.changes += 1;
+    voxels.draw(world, 10, 0, 60, 34, time);
+    return for one in world.things { figures.shows(world, one)[0].z };
+  };
+  var [_, world] = made();
+  var hilly = fun(x, y) { 8 * (x % 5) + 4 * (y % 3) };
+  var flat = stands(world, fun(x, y) { 0 }, 100);
+  for i, up in stands(world, hilly, 100) {
+    var one = world.things[i];
+    assert(up == flat[i] + hilly(one.x, one.y), "%(one.kind) %(one.breed or "") is %(up) up, and %(flat[i]) where it is flat");
+  }
+  assert(#flat == 9, "%(flat)");
+
+  var sees = fun(up) {
+    var [game, world] = made();
+    var [x, y] = [game.hero.x, game.hero.y];
+    var even = fun(x, y) { up };
+    stands(world, even, 5);
+    voxels.happens(world, "flies", [= from = [x - 3, y - 1], path = [[x - 3, y - 1], [x + 3, y - 1]], bolt = "firebolt"]);
+    for one in world.things if one.breed in ["eel", "goblin"] and one.x > x + 1 { voxels.happens(world, "sinks", [= who = one]); }
+    var falls = [];
+    var seen;
+    for i in range(8) {
+      falls->push(for high in stands(world, even, 5.05 + i * 0.05) { high - up });
+      if i == 0 { seen = shown(x, y + 4, up + 60); }
+    }
+    return [falls, seen];
+  };
+  var [falls, low] = sees(0);
+  var [falling, high] = sees(24);
+  assert(same(falls, falling) and math.min(..falls[6]) == -44, "%(falls), and higher up %(falling)");
+  for at, one in low { assert(same(one, high[at]), "at %(at % 60), %(at \ 60): %(one), and higher up %(high[at])"); }
+}
