@@ -259,9 +259,9 @@ class Game {
     return true;
   }
 
-  // How many ticks a round takes, for a game that goes by the clock: one to try things out may
-  // begin with them. Else nil, and it goes by turns.
-  fun tempo(self) { if self.start != nil and self.start.round is "number" { self.start.round } }
+  // How many ticks a round takes, for a game that goes by the clock: as many as it begins
+  // with (`chosen`). Else nil, and it goes by turns.
+  fun tempo(self, chosen) { if chosen is "number" { chosen } }
 
   // The level at a stop, and what there is on it.
   fun dig(self, stop, mood) { self.level = architect.build(stop, LEVEL_WIDTH, LEVEL_HEIGHT, self.dice, mood); }
@@ -285,7 +285,7 @@ class Game {
     // Whoever held the old loop holds the new one (see play/session.nox).
     var old = self.loop;
     if old != nil { old->stop(); }
-    var round = self->tempo();
+    var round = self->tempo(if self.start != nil { self.start.round });
     self.loop = if round != nil { turn.Clock(self, round, if old != nil { old.time } else { 0 }) } else { turn.Loop(self) };
     if old != nil {
       self.loop.held = old.held;

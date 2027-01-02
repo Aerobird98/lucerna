@@ -194,6 +194,13 @@ fun relay() {
 def STEPS = [up = [0, -1], down = [0, 1], previous = [-1, 0], following = [1, 0]];
 def STICK = [pad_left = [-1, 0], pad_right = [1, 0]];
 
+// A new game begins, by turns or by the clock as it was last chosen (see MENUS.seed).
+fun begins(seed = nil) {
+  current->begin(seed, settings.get("clock"));
+  current->watch();
+  menu = nil;
+}
+
 // The lines of the menus, each listed once: the `key` that chooses it,
 // the `sign` a finger sees for it, its `text` (or what gives it as it
 // reads now), what it
@@ -213,6 +220,12 @@ def MENUS = [
     [key = "d", sign = "*", text = "title.deeds", act = opens("deeds", [from = "title"])],
     [key = "u", sign = "#", text = "title.numbers", act = opens("numbers", [from = "title"])],
     [key = "q", sign = "←", text = "common.leave", act = leave]
+  ],
+  // What is chosen for a new game beside its seed: that holds for the next one too.
+  seed = [
+    [key = "t", sign = "►", text = fun() { texts.fill("title.pace", [name = texts.get(if settings.get("clock") { "pace.clock" } else { "pace.turns" })]) }, when = fun() { not current->paced() }, act = fun() {
+      settings.set("clock", not settings.get("clock"));
+    }]
   ],
   pause = [
     [key = "h", sign = "?", text = "menu.help", act = opens("help")],
@@ -240,11 +253,7 @@ def MENUS = [
     [key = "q", sign = "←", text = "menu.save", act = leave]
   ],
   ending = [
-    [key = "n", sign = ">", text = "ending.again", act = fun() {
-      current->begin(nil);
-      current->watch();
-      menu = nil;
-    }],
+    [key = "n", sign = ">", text = "ending.again", act = begins],
     [key = "r", sign = "«", text = "ending.replay", act = fun() {
       current->watchReplay();
       menu = nil;
@@ -311,7 +320,7 @@ fun drawDeeds(at) { ui.deeds(menu, at, saver.deeds(), if menu.from != "title" { 
 // what keys do and what is drawn.
 def SCREENS = [
   // A new game: digits are its seed, and enter begins it; with no seed
-  // given, any dungeon.
+  // given, any dungeon. And how it goes is a line to choose.
   seed = [apart = true, list = false, back = fun() {
     widgets.focusOff();
     toTitle();
@@ -321,6 +330,8 @@ def SCREENS = [
       if #menu.text < 9 { menu.text ..= digit; }
     } else if name in ["backspace", "delete"] {
       menu.text = menu.text[:-1];
+    } else {
+      choose("seed", name);
     }
   }, command = fun(command) {
     // The focus steps over the digits and the lines, for a controller.
@@ -333,11 +344,9 @@ def SCREENS = [
     }
     widgets.focusOff();
     if saved { current->leaveBehind(); }
-    current->begin(if #menu.text > 0 { num(menu.text) });
-    current->watch();
+    begins(if #menu.text > 0 { num(menu.text) });
     saved = false;
-    menu = nil;
-  }, draw = fun(at) { ui.seed(menu, at); }],
+  }, draw = fun(at) { ui.seed(menu, at, lines("seed")); }],
   // Aiming, or looking around (pointing.aim).
   target = [list = false, command = fun(command) {
     var move = bindings.WAYS[command];

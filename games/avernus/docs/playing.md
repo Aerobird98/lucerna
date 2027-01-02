@@ -6,6 +6,10 @@ The games to watch are the one that was left and the last few gone by, which the
 `avernus.games` lists them and `avernus.game.N` holds each.
 The menu of the game (Escape) goes back to the title.
 
+A new game goes by turns, or in real time if that is chosen for it.
+In real time the creatures go on while you think, and only a screen over the map makes them wait.
+While the hero rests the time flies.
+
 The way out is at the bottom, eight stairs down.
 On every level stands a candle for those who stayed there: walk into it to light it.
 You know the whole level then, but its light wakes who sleeps near it.

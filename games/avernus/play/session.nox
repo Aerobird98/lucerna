@@ -7,6 +7,7 @@
 
 import math;
 import rl;
+import turn;
 import core.play;
 import play.replay;
 import core.player;
@@ -135,12 +136,16 @@ class Session {
     if copy != nil and self.saved and self.replay == nil { saver.keep(game, at, copy); }
   }
 
+  // Whether its games go at a pace of their own, whatever is chosen for them.
+  fun paced(self) { self.game->tempo(nil) != nil }
+
   // A new game: of a seed, or as the store's start says (saver.start),
-  // to try things out.
-  fun begin(self, seed) {
+  // to try things out; and by the clock if it is `timed`.
+  fun begin(self, seed, timed = false) {
     self->fresh(true);
     var start = if seed == nil { saver.start() };
     if start != nil and start.seed is "number" { seed = math.floor(start.seed); }
+    if timed { start = [round = rules.pace.round] .. (start or [=]); }
     return self->take(self.kind(seed, start, self->ears()));
   }
 
@@ -331,6 +336,11 @@ class Session {
   // Whether it goes on by the clock alone, with nothing more for the hero to do of what the
   // player told it.
   fun idle(self) { self->own() and self.game->timed() and not self.game.hero.control->told() }
+  // Whether the hero could act now, and has nothing to do but what the player says next.
+  fun asks(self) {
+    var hero = self.game.hero;
+    return hero.pilot == nil and not hero.control->told() and hero.energy >= turn.COST and self.game.loop->waiting();
+  }
   // The numbers to read (numbers.groups): of all games, and, if `mine`,
   // of the game at hand beside them.
   fun numbers(self, mine) {
@@ -404,17 +414,18 @@ class Session {
   // was, so that what has happened can be read: `said()` is how many
   // lines there are to read (nil: it is waited for to the end). True
   // when it was left so, still going by itself: the next call goes on
-  // with it.
+  // with it. (One who reads has all the time there is: by the clock it
+  // goes by only for what the hero does.)
   fun through(self, said) {
     self->attend();
     self.calm = rules.pace.seen;  // (Whoever reads has read what happened.)
     self->obey();
     var turns = nil;
     var lines = 0;
-    for i in range(THROUGH_STEPS) {
-      self->advance(10);
+    for i in range(THROUGH_STEPS * self.game.loop.round) {
+      self->advance(if not self.game->timed() { 10 } else if self->asks() { 0 } else { turn.TICK });
       var game = self.game;
-      if game->ended() or (not self.restoring and game.hero.pilot == nil and game.loop->waiting()) { break; }
+      if game->ended() or (not self.restoring and self->asks()) { break; }
       // (Only one that would not stop by itself: a fight, a walk and
       // exploring have their own ends.)
       if said != nil and not self.restoring and game.hero.pilot != nil and game.hero.pilot.plays and game.hero.turns != turns {

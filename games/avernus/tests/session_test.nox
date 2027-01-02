@@ -2,7 +2,6 @@
 // watched again and gone back in.
 import core.items;
 import core.level;
-import core.play;
 import core.rules;
 import core.texts;
 import json;
@@ -25,11 +24,11 @@ fun played(turns) {
 }
 
 // A session with a game that begins as the store says (saver.start), and no other in there.
-fun startedAs(start) {
+fun startedAs(start, timed = false) {
   saver.forget();
   store.write("avernus.start", json.encode(start));
   var table = session.Session();
-  table->begin(nil);
+  table->begin(nil, timed);
   store.remove("avernus.start");
   return table;
 }
@@ -103,7 +102,12 @@ fun testAGameBegunIsThePlayersToPlay() {
   assert(table->send("rest", []), "a command of the game is not open");
   assert(table->now().facts.hero != nil, "the world knows no hero");
   table = startedAs([seed = 12, depth = 2]);
-  assert(table.game.seed == 12 and table.game.level.stop.home == 2, "it does not begin as the store says");
+  assert(table.game.seed == 12 and table.game.level.stop.home == 2 and not table.game->timed(), "it does not begin as the store says");
+  // By the clock with all that too, and as fast as it says.
+  for [round, ticks] in [[nil, rules.pace.round], [20, 20]] {
+    table = startedAs([= round, seed = 12, depth = 2], true);
+    assert(table.game.seed == 12 and table.game.level.stop.home == 2 and table.game.loop.round == ticks, "a round of it takes %(table.game.loop.round) ticks, not %(ticks)");
+  }
 }
 
 fun testACommandSentIsObeyed() {
@@ -328,12 +332,9 @@ fun testAGameByTheClockIsKeptByWholeTicks() {
 
 // A game built on this one has a class of its own: that is what it is whenever it is begun, taken
 // up from what was kept or from its start, watched, or gone back in.
-class Other is play.Game {
-  fun tempo(self) { 16 }
-}
 fun testAGameOfAnotherClassIsOneForGood() {
   saver.forget();
-  var table = session.Session(Other);
+  var table = session.Session(scene.Other);
   table->begin(7);
   goes(table, 60, true);
   var was = state(table.game);
@@ -341,19 +342,19 @@ fun testAGameOfAnotherClassIsOneForGood() {
   table->save();
   for kept in [true, false] {
     if not kept { store.remove("avernus.snapshot"); }
-    table = session.Session(Other);
+    table = session.Session(scene.Other);
     table->resume();
     for i in range(200) if not table->mine() { table->advance(turn.TICK); }
-    assert(table.game is Other and table.game.loop.round == 16 and table.game.next == at, "taken up, with a copy %(kept), it is %(table.game)");
+    assert(table.game is scene.Other and table.game.loop.round == 16 and table.game.next == at, "taken up, with a copy %(kept), it is %(table.game)");
     if kept { assert(state(table.game) == was, "%(state(table.game)) / %(was)"); }
     table->watchReplay();
     watch(table, "end");
-    assert(table.game is Other and table->replayDone(), "watched again it is %(table.game)");
+    assert(table.game is scene.Other and table->replayDone(), "watched again it is %(table.game)");
     watch(table, "start");
-    assert(table.game is Other, "gone back in to its start it is %(table.game)");
+    assert(table.game is scene.Other, "gone back in to its start it is %(table.game)");
   }
   table->unwatched(7, nil);
-  assert(table.game is Other, "played unwatched it is %(table.game)");
+  assert(table.game is scene.Other, "played unwatched it is %(table.game)");
 }
 
 // What the store has of a game is never long behind it, whoever gives the orders: in the turn of
