@@ -1,10 +1,12 @@
 // What the parts of the painter (painter.hpp) share, a file for each subject:
-// how a model comes to be a sprite (sprites.cpp), how light falls (shades.cpp),
-// what water does (waters.cpp) and the picture of it all (painter.cpp).
+// how a model comes to be a sprite (sprites.cpp), how light falls (shades.cpp) and
+// what stands in it (casts.cpp), what water does (waters.cpp) and the picture of it
+// all (painter.cpp).
 #pragma once
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
@@ -53,6 +55,13 @@ inline double slant(double ahead, double far, bool under) {
     return ahead > 0 ? std::min(1.0, 0.3 + 1.1 * ahead / far) : 0;
 }
 
+// What a sum comes to with all of these, arrays of plain numbers.
+template <typename Numbers>
+std::uint64_t summed(std::uint64_t sum, const Numbers &numbers) {
+    for (const std::uint64_t word : std::bit_cast<std::array<std::uint64_t, sizeof(Numbers) / 8>>(numbers)) sum = mixed(sum, word);
+    return sum;
+}
+
 inline int brightness(int r, int g, int b) { return (r * 77 + g * 151 + b * 28) >> 8; }
 
 // Where a number is of so many that go round, below 0 too, and how often it went.
@@ -61,7 +70,7 @@ inline int rounds(int number, int many) { return (number - around(number, many))
 
 // What a block has of a field of the level, which runs on between the middles
 // of the four cells around it (shades.cpp).
-std::array<double, 3> between(const Cells<std::array<float, 3>> &field, const std::pair<int, int> &first, int spot);
+std::array<double, 3> between(const Cells<std::array<float, 3>> &field, const Spot &first, int spot);
 // The light there, 256 for a colour as it is: how bright it is goes in steps, so that the
 // light too is on the grid; its hue does not, or the steps would be motley.
 std::array<std::uint16_t, 3> stepped(const std::array<double, 3> &light);

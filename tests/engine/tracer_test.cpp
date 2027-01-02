@@ -30,7 +30,7 @@ namespace {
 constexpr double kQuarter = std::numbers::pi / 2;
 constexpr double kNever = std::numeric_limits<double>::infinity();
 
-using Spot = std::array<int, 3>;  // A voxel, from the corner of the level and the ground.
+using Where = std::array<int, 3>;  // A voxel, from the corner of the level and the ground.
 
 // Numbers as if thrown, the same each time.
 struct Dice {
@@ -72,8 +72,8 @@ Model shell(bool glass) {
 }
 
 // The voxels of the first so many things of a scene.
-std::set<Spot> voxels(const Scene &scene, std::size_t many) {
-    std::set<Spot> all;
+std::set<Where> voxels(const Scene &scene, std::size_t many) {
+    std::set<Where> all;
     for (std::size_t i = 0; i < many; i++) {
         const Placed &thing = scene.things[i];
         scene.models[static_cast<std::size_t>(thing.model)].each(0, thing.turn, [&](const Voxel &voxel) {
@@ -84,7 +84,7 @@ std::set<Spot> voxels(const Scene &scene, std::size_t many) {
 }
 
 // From where to where a line is in a voxel: nowhere if the second is less.
-std::pair<double, double> within(const Spot &voxel, const Place &from, const Place &way) {
+std::pair<double, double> within(const Where &voxel, const Place &from, const Place &way) {
     double begins = -kNever;
     double ends = kNever;
     for (std::size_t i = 0; i < 3; i++) {
@@ -97,9 +97,9 @@ std::pair<double, double> within(const Spot &voxel, const Place &from, const Pla
 }
 
 // How far a line from a place goes until it is well in one of some voxels.
-double until(const std::set<Spot> &voxels, const Place &from, const Place &way) {
+double until(const std::set<Where> &voxels, const Place &from, const Place &way) {
     double far = kNever;
-    for (const Spot &voxel : voxels) {
+    for (const Where &voxel : voxels) {
         const auto [begins, ends] = within(voxel, from, way);
         if (ends - begins > 0.02 && ends > 0) far = std::min(far, std::max(0.0, begins));
     }
@@ -110,8 +110,8 @@ Place along(const Place &from, const Place &way, double far) { return {from[0] +
 
 // A way as long as a voxel, from a place to one of some voxels, or hardly past it; now and
 // then along the grid.
-Place someWay(Dice &dice, const Place &from, const std::set<Spot> &voxels) {
-    const Spot &voxel = *std::next(voxels.begin(), dice.next(static_cast<int>(voxels.size())));
+Place someWay(Dice &dice, const Place &from, const std::set<Where> &voxels) {
+    const Where &voxel = *std::next(voxels.begin(), dice.next(static_cast<int>(voxels.size())));
     Place way{};
     double sum = 0;
     while (sum == 0) {
@@ -169,8 +169,8 @@ TEST(Lines) {
         volume.fill(scene, middle, 0, crew);
         const Point corner = volume.corner();
         const int wide = Volume::kWide * kCellVoxels;
-        std::set<Spot> all = voxels(scene, scene.things.size());
-        std::erase_if(all, [&](const Spot &voxel) { return !Area{corner.x * kCellVoxels, corner.y * kCellVoxels, wide, wide}.has({voxel[0], voxel[1]}); });
+        std::set<Where> all = voxels(scene, scene.things.size());
+        std::erase_if(all, [&](const Where &voxel) { return !Area{corner.x * kCellVoxels, corner.y * kCellVoxels, wide, wide}.has({voxel[0], voxel[1]}); });
         for (int i = 0; i < 24; i++) {
             Place from{};
             do {
@@ -194,7 +194,7 @@ TEST(Lines) {
                 if (!hits[line]) continue;
                 met++;
                 const Volume::Hit &hit = *hits[line];
-                const Spot voxel{hit.x + corner.x * kCellVoxels, hit.y + corner.y * kCellVoxels, hit.z - Volume::kDown};
+                const Where voxel{hit.x + corner.x * kCellVoxels, hit.y + corner.y * kCellVoxels, hit.z - Volume::kDown};
                 CHECK(all.contains(voxel) && hit.far < nearest + 0.01 && volume.solid(hit.x, hit.y, hit.z));
                 // It is on the side that it is said to be, and goes into it.
                 const Place at = along(from, way[line], hit.far);
@@ -208,7 +208,7 @@ TEST(Lines) {
             cleared += far;
             for (double part = 0; part < far; part += 7) {
                 const Place at = along(from, way[0], part);
-                CHECK(std::none_of(all.begin(), all.end(), [&](const Spot &voxel) {
+                CHECK(std::none_of(all.begin(), all.end(), [&](const Where &voxel) {
                     return std::abs(at[0] - voxel[0] - 0.5) < 4.49 && std::abs(at[1] - voxel[1] - 0.5) < 4.49 && std::abs(at[2] - voxel[2] - 0.5) < 4.49;
                 }));
             }
@@ -478,12 +478,12 @@ TEST(Bodies) {
             scene.settled = settled;
             scene.changes++;
             ground.lay(scene);
-            const std::set<Spot> all = voxels(scene, settled);
+            const std::set<Where> all = voxels(scene, settled);
             for (int i = 0; i < 400; i++) {
-                const Spot &near = *std::next(all.begin(), dice.next(static_cast<int>(all.size())));
-                const Spot at{near[0] + 2 - dice.next(20), near[1] + 2 - dice.next(20), near[2] + 2 - dice.next(36)};
+                const Where &near = *std::next(all.begin(), dice.next(static_cast<int>(all.size())));
+                const Where at{near[0] + 2 - dice.next(20), near[1] + 2 - dice.next(20), near[2] + 2 - dice.next(36)};
                 const int wide = 1 + dice.next(14), high = 1 + dice.next(30);
-                const bool fits = std::none_of(all.begin(), all.end(), [&](const Spot &voxel) {
+                const bool fits = std::none_of(all.begin(), all.end(), [&](const Where &voxel) {
                     return voxel[0] >= at[0] && voxel[0] < at[0] + wide && voxel[1] >= at[1] && voxel[1] < at[1] + wide && voxel[2] >= at[2] && voxel[2] < at[2] + high;
                 });
                 CHECK(ground.fits(at[0], at[1], at[2], wide, high) == fits);

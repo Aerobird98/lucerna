@@ -225,7 +225,9 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
     for (const Placed &pane : panes) all.push_back({&pane, 0});
     find(scene, all);
     if (changed || moved) {
-        shade(scene, all);
+        std::vector<const Solid *> solid;
+        for (std::size_t i = 0; i < scene.things.size(); i++) solid.push_back(&all[i].sprite->solid);
+        shades_.fall(scene, solid, crew_);
         sink(scene, all);
     }
     cast(scene, all, all);

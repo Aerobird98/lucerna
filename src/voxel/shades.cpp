@@ -1,8 +1,7 @@
+#include "shades.hpp"
+
 #include <algorithm>
-#include <bit>
 #include <cmath>
-#include <cstring>
-#include <utility>
 
 #include "parts.hpp"
 
@@ -10,18 +9,28 @@ namespace lucerna {
 
 namespace {
 
-// The first of the blocks below a lamp; and whether something is under it, by the
-// first of its own: no farther beside it than half a cell, as whoever takes a lamp
-// along is while it goes from cell to cell.
-std::pair<int, int> below(const Lamp &lamp) { return {lamp.light.at.x * kCellBlocks, lamp.light.at.y * kCellBlocks}; }
-bool isUnder(const Lamp &lamp, const std::pair<int, int> &first) {
-    const auto [column, row] = below(lamp);
-    return std::max(std::abs(first.first - column), std::abs(first.second - row)) <= kCellBlocks / 2;
+// The first of the blocks below a lamp.
+Spot below(const Lamp &lamp) { return {lamp.light.at.x * kCellBlocks, lamp.light.at.y * kCellBlocks}; }
+
+// The cells that these blocks are on, so many each way from the first.
+Area cells(int column, int row, int many) {
+    const Point from{rounds(column, kCellBlocks), rounds(row, kCellBlocks)};
+    return {from.x, from.y, rounds(column + many - 1, kCellBlocks) - from.x + 1, rounds(row + many - 1, kCellBlocks) - from.y + 1};
 }
 
 }  // namespace
 
-std::array<double, 3> between(const Cells<std::array<float, 3>> &field, const std::pair<int, int> &first, int spot) {
+Spot block(const Placed &thing) {
+    auto nearest = [](int cell, int beside) { return (cell - 1) * kCellBlocks + (kCellVoxels + beside + kBlockVoxels / 2) / kBlockVoxels; };
+    return {nearest(thing.x, thing.dx), nearest(thing.y, thing.dy)};
+}
+
+bool isUnder(const Lamp &lamp, const Spot &first) {
+    const auto [column, row] = below(lamp);
+    return std::max(std::abs(first.first - column), std::abs(first.second - row)) <= kCellBlocks / 2;
+}
+
+std::array<double, 3> between(const Cells<std::array<float, 3>> &field, const Spot &first, int spot) {
     const int column = first.first + spot % kCellBlocks;
     const int row = first.second + spot / kCellBlocks;
     double x = (column + 0.5) / kCellBlocks - 0.5;
@@ -53,117 +62,175 @@ std::array<std::uint16_t, 3> stepped(const std::array<double, 3> &light) {
     return steps;
 }
 
-// The light on every block that something lit stands on: the level's, one of a
-// cell, runs from the middle of one to the next in steps; and less of it comes
-// down where something stands about. Sight ends softly: from the middle of a
-// cell on, the ground is more and more as it is in memory, if the next one is
-// only that.
-void Painter::shade(const Scene &scene, const std::vector<Standing> &all) {
-    shades_.clear();
+void Shades::fall(const Scene &scene, const std::vector<const Solid *> &solid, Crew &crew) {
+    const Level level = Shades::level(scene, solid);
+    light(scene);
+    for (auto &[key, one] : kept_) one.used = false;
+    // Only those of which anything is other are worked out again.
+    struct Stale {
+        Kept *one;
+        std::uint64_t about, light;
+    };
+    std::vector<Stale> stale;
     for (const Placed &thing : scene.things) {
-        if (thing.look == Look::kLit) shades_[block(thing)];
-    }
-    if (shades_.empty()) return;
-
-    // How full each block is, 64 for all of it: of a rectangle with all of
-    // these in it and, as what stands beside them shades them too, a cell more
-    // to each side.
-    auto [left, top] = shades_.begin()->first;
-    auto [right, bottom] = shades_.rbegin()->first;
-    for (const auto &[first, shade] : shades_) {
-        top = std::min(top, first.second);
-        bottom = std::max(bottom, first.second);
-    }
-    left -= kCellBlocks;
-    top -= kCellBlocks;
-    int wide = right + 2 * kCellBlocks - left;
-    int high = bottom + 2 * kCellBlocks - top;
-    std::size_t flat = static_cast<std::size_t>(wide) * high;
-    std::vector<std::uint8_t> full(flat * kLayers, 0);
-    for (const Standing &one : all) {
-        const Placed &thing = *one.thing;
-        auto [column, row] = block(thing);
-        column -= left;
-        row -= top;
-        if (thing.look == Look::kFelt || column < 0 || row < 0 || column + kCellBlocks > wide || row + kCellBlocks > high) continue;
-        int lift = (thing.z + kUnder) / kBlockVoxels;
-        for (int layer = std::max(0, -lift); layer < kLayers && layer + lift < kLayers; layer++) {
-            std::uint8_t *to = full.data() + flat * place(layer + lift) + place(row * wide + column);
-            const std::uint8_t *from = one.sprite->solid.data() + layer * kFlat;
-            for (int y = 0; y < kCellBlocks; y++, to += wide, from += kCellBlocks) {
-                for (int x = 0; x < kCellBlocks; x++) to[x] = static_cast<std::uint8_t>(std::min(64, to[x] + from[x]));
+        if (thing.look != Look::kLit) continue;
+        const Spot first = block(thing);
+        Kept &kept = kept_[key(first)];
+        if (std::exchange(kept.used, true)) continue;
+        kept.first = first;
+        Stale now{&kept, 1, 1};
+        for (Point at : cells(first.first - kCellBlocks, first.second - kCellBlocks, 3 * kCellBlocks)) {
+            now.about = mixed(now.about, level.pile(at).sum);
+            for (const Cells<std::array<float, 3>> *field : {&scene.light, &level.known}) {
+                if (!field->inside(at)) continue;
+                const auto &[one, two, three] = field->at(at);
+                now.light = mixed(summed(now.light, std::array{one, two}), std::bit_cast<std::uint32_t>(three));
             }
         }
-    }
-
-    // The light comes from above: what is solid keeps it, and with every
-    // layer the rest falls it spreads to all sides. So what is high has a
-    // wide soft shade at its foot, and what is low a narrow one.
-    std::vector<std::uint16_t> sky(flat, kBright);
-    std::vector<std::uint16_t> past(flat, kBright);
-    std::vector<std::uint16_t> line(flat, 4 * kBright);
-    for (int layer = kLayers; layer-- > 0;) {
-        const std::uint8_t *over = layer + 1 < kLayers ? full.data() + flat * place(layer + 1) : nullptr;
-        if (over != nullptr) {
-            for (std::size_t i = 0; i < flat; i++) past[i] = static_cast<std::uint16_t>(sky[i] * (64 - over[i]) >> 6);
-            for (std::size_t i = 1; i + 1 < flat; i++) line[i] = static_cast<std::uint16_t>(past[i - 1] + 2 * past[i] + past[i + 1]);
-            for (std::size_t i = place(wide); i + place(wide) < flat; i++) sky[i] = static_cast<std::uint16_t>((line[i - place(wide)] + 2 * line[i] + line[i + place(wide)]) >> 4);
+        for (const Lit &lamp : lamps_) {
+            if (lamp.gets(first)) now.light = mixed(now.light, lamp.sum);
         }
-        for (auto &[first, shade] : shades_) {
-            std::size_t corner = place((first.second - top) * wide + first.first - left);
-            for (int spot = 0; spot < kFlat; spot++) {
-                std::size_t at = corner + place(spot / kCellBlocks * wide + spot % kCellBlocks);
-                shade.open[place(layer * kFlat + spot)] = static_cast<std::uint8_t>(openness(sky[at], over == nullptr ? 0 : over[at]) * 16 - 1);
-            }
-        }
+        if (now.about != kept.about || now.light != kept.light) stale.push_back(now);
     }
+    std::erase_if(kept_, [](const auto &one) { return !one.second.used; });
+    crew.share(static_cast<int>(stale.size()), [&](int i) {
+        const auto &[one, about, light] = stale[place(i)];
+        Shade &shade = one->shade;
+        if (std::exchange(one->about, about) != about) cover(level, one->first, shade);
+        if (std::exchange(one->light, light) != light) shine(scene, level, one->first, shade);
+        shade.sum = summed(summed(summed(0, shade.light), shade.open), shade.past);
+        for (const Beam &beam : shade.beams) shade.sum = summed(shade.sum, beam.falls);
+    });
+}
 
-    // Of every cell of the level, whether it is a memory, and whether it is known.
+Shades::Level Shades::level(const Scene &scene, const std::vector<const Solid *> &solid) {
     int across = 0;
     int down = 0;
     for (const Placed &thing : scene.things) {
         across = std::max(across, thing.x + 1);
         down = std::max(down, thing.y + 1);
     }
-    Cells<std::array<float, 3>> known{across, down};
-    for (const Placed &thing : scene.things) {
-        if (thing.z <= -kUnder && known.inside({thing.x, thing.y})) known.at(thing.x, thing.y) = {thing.look == Look::kMemory ? 1.0F : 0.0F, 1.0F, 0.0F};
+    Level level{{}, {across + 2, down + 2}, {across, down}};
+    for (std::size_t i = 0; i < scene.things.size(); i++) {
+        const Placed &thing = scene.things[i];
+        if (thing.z <= -kUnder && level.known.inside(thing.x, thing.y)) level.known.at(thing.x, thing.y) = {thing.look == Look::kMemory ? 1.0F : 0.0F, 1.0F, 0.0F};
+        if (thing.look == Look::kFelt) continue;
+        const auto [column, row] = block(thing);
+        const int layer = (thing.z + kUnder) / kBlockVoxels;
+        const std::uint64_t sum = mixed(mixed(solid[i]->sum, paired(column, row)), static_cast<std::uint32_t>(layer));
+        const Area on = cells(column, row, kCellBlocks);
+        for (Point at : level.piles.part(on.x + 1, on.y + 1, on.width, on.height)) level.piles.at(at).sum = mixed(level.piles.at(at).sum, sum);
+        if (!level.piles.inside(on.x + 1, on.y + 1)) continue;
+        int &last = level.piles.at(on.x + 1, on.y + 1).last;
+        level.lying.push_back({solid[i], column, row, layer, last});
+        last = static_cast<int>(level.lying.size()) - 1;
     }
-
-    std::vector<Lit> lamps;
-    for (const Lamp &lamp : scene.lamps) {
-        const int reach = static_cast<int>(std::ceil(lamp.light.radius));
-        const Point at{lamp.light.at.x * kCellBlocks - left, lamp.light.at.y * kCellBlocks - top};
-        if (at.x < -reach * kCellBlocks || at.y < -reach * kCellBlocks || at.x > wide + reach * kCellBlocks || at.y > high + reach * kCellBlocks) continue;
-        lamps.push_back({&lamp, fieldOfView(scene.opaque, lamp.light.at, reach)});
-    }
-    std::vector<std::pair<const std::pair<int, int>, Shade> *> places;
-    for (auto &one : shades_) places.push_back(&one);
-    crew_.share(static_cast<int>(places.size()), [&](int i) {
-        auto &[first, shade] = *places[place(i)];
-        for (int spot = 0; spot < kFlat; spot++) {
-            const std::array<double, 3> about = between(known, first, spot);
-            std::uint16_t &past = shade.past[place(spot)];
-            past = static_cast<std::uint16_t>(about[1] > 0 ? std::min(256.0, std::round(512 * about[0] / about[1])) : 0);
-            shade.sum = mixed(shade.sum, past);
-            shade.light[place(spot)] = stepped(between(scene.light, first, spot));
-        }
-        shine(lamps, first, shade);
-        for (const auto &light : shade.light) shade.sum = mixed(shade.sum, (static_cast<std::uint64_t>(light[0]) << 32) | (static_cast<std::uint64_t>(light[1]) << 16) | light[2]);
-        for (std::size_t i = 0; i < shade.open.size(); i += 8) {
-            std::uint64_t eight = 0;
-            std::memcpy(&eight, shade.open.data() + i, 8);
-            shade.sum = mixed(shade.sum, eight);
-        }
-    });
+    return level;
 }
 
-// How much of the light on the blocks of a place comes from each lamp and gets to
-// each face of a voxel there: the less, the more aslant it falls on a side, and
-// none to one that looks away from it; and more than all of it to a rim, which
-// glints.
-void Painter::shine(const std::vector<Lit> &lamps, const std::pair<int, int> &first, Shade &shade) {
-    const Point cell{rounds(first.first + kCellBlocks / 2, kCellBlocks), rounds(first.second + kCellBlocks / 2, kCellBlocks)};
+const Shades::Pile &Shades::Level::pile(Point at) const {
+    static constexpr Pile kNone;
+    const Point here = at + Point{1, 1};
+    return piles.inside(here) ? piles.at(here) : kNone;
+}
+
+// (The middle of it is on a cell that the lamp gets to.)
+bool Shades::Lit::gets(const Spot &first) const {
+    const Point middle{rounds(first.first + kCellBlocks / 2, kCellBlocks), rounds(first.second + kCellBlocks / 2, kCellBlocks)};
+    return cells.inside(middle) && cells.at(middle) != 0;
+}
+
+// Finds which cells the lamps get to: only for those that are new, as long as the same is
+// in their way.
+void Shades::light(const Scene &scene) {
+    if (!opaque_.fits(scene.opaque) || !std::ranges::equal(opaque_.all(), scene.opaque.all())) {
+        opaque_ = scene.opaque;
+        lamps_.clear();
+    }
+    std::vector<Lit> lamps;
+    for (const Lamp &lamp : scene.lamps) {
+        const auto was = std::find_if(lamps_.begin(), lamps_.end(), [&](const Lit &one) { return one.lamp == lamp; });
+        if (was != lamps_.end()) {
+            lamps.push_back(std::move(*was));
+            lamps_.erase(was);
+            continue;
+        }
+        const auto &[at, radius, color] = lamp.light;
+        const std::uint64_t sum = summed(paired(at.x, at.y), std::array{lamp.x, lamp.y, radius});
+        lamps.push_back({lamp, fieldOfView(scene.opaque, at, static_cast<int>(std::ceil(radius))), mixed(sum, static_cast<std::uint64_t>(color.r << 16 | color.g << 8 | color.b))});
+    }
+    lamps_ = std::move(lamps);
+}
+
+// How much of the light from above comes down to each block: what is solid keeps it, and
+// with every layer the rest falls it spreads to all sides. So what is high has a wide soft
+// shade at its foot, and what is low a narrow one.
+void Shades::cover(const Level &level, const Spot &first, Shade &shade) {
+    // How full each block is, 64 for all of it, there and as many about it: that far what
+    // stands beside them shades them too. (Around those is room for what reaches on to them.)
+    constexpr int kRoom = 5 * kCellBlocks;
+    std::array<std::array<std::uint8_t, static_cast<std::size_t>(kRoom) * kRoom>, kLayers> full{};
+    const int left = first.first - 2 * kCellBlocks;
+    const int top = first.second - 2 * kCellBlocks;
+    int high = 0;  // (Only so many layers have anything.)
+    for (Point at : cells(left + 1, top + 1, 4 * kCellBlocks - 1)) {
+        for (int i = level.pile(at).last; i >= 0; i = level.lying[place(i)].before) {
+            const auto &[solid, column, row, lift, before] = level.lying[place(i)];
+            if (std::min(column - left, row - top) < 1 || std::max(column - left, row - top) >= 4 * kCellBlocks) continue;
+            for (int layer = std::max(0, lift); layer < std::min(kLayers, lift + solid->layers); layer++) {
+                high = std::max(high, layer + 1);
+                for (int y = 0; y < kCellBlocks; y++) {
+                    std::uint8_t *to = &full[place(layer)][place((row - top + y) * kRoom + column - left)];
+                    const Solid::Row from = solid->rows[place((layer - lift) * kCellBlocks + y)];
+                    for (std::size_t x = 0; x < from.size(); x++) to[x] = static_cast<std::uint8_t>(std::min(64, to[x] + from[x]));
+                }
+            }
+        }
+    }
+    constexpr int kWide = 3 * kCellBlocks;
+    constexpr std::size_t kAll = static_cast<std::size_t>(kWide) * kWide;
+    std::array<std::uint16_t, kAll> sky{};
+    std::array<std::uint16_t, kAll> past{};
+    std::array<std::uint16_t, kAll> line{};
+    sky.fill(kBright);
+    line.fill(4 * kBright);
+    shade.open.fill(255);
+    for (int layer = high - 1; layer-- > 0;) {
+        for (int y = 0; y < kWide; y++) {
+            const std::uint8_t *over = &full[place(layer + 1)][place((kCellBlocks + y) * kRoom + kCellBlocks)];
+            std::uint16_t *to = &past[place(y * kWide)];
+            const std::uint16_t *from = &sky[place(y * kWide)];
+            for (int x = 0; x < kWide; x++) {
+                const auto light = static_cast<std::uint16_t>(from[x] << 5);
+                const auto open = static_cast<std::uint16_t>((64 - over[x]) << 5);
+                to[x] = static_cast<std::uint16_t>((light * open) >> 16);
+            }
+        }
+        for (std::size_t i = 1; i + 1 < kAll; i++) line[i] = static_cast<std::uint16_t>(past[i - 1] + 2 * past[i] + past[i + 1]);
+        for (std::size_t i = kWide; i + kWide < kAll; i++) sky[i] = static_cast<std::uint16_t>(static_cast<std::uint16_t>(line[i - kWide] + 2 * line[i] + line[i + kWide]) >> 4);
+        for (int y = 0; y < kCellBlocks; y++) {
+            const std::uint8_t *over = &full[place(layer + 1)][place((2 * kCellBlocks + y) * kRoom + 2 * kCellBlocks)];
+            for (int x = 0; x < kCellBlocks; x++) {
+                shade.open[place((layer * kCellBlocks + y) * kCellBlocks + x)] = static_cast<std::uint8_t>(openness(sky[place((kCellBlocks + y) * kWide + kCellBlocks + x)], over[x]) * 16 - 1);
+            }
+        }
+    }
+}
+
+// How bright it is on each block: the light on the level, one of a cell, runs from the middle
+// of one to the next in steps. Sight ends softly: from the middle of a cell on, the ground
+// is more and more as it is in memory, if the next one is only that.
+//
+// And how much of that light comes from each lamp and gets to each face of a voxel: the
+// less, the more aslant it falls on a side, and none to one that looks away from it; and
+// more than all of it to a rim, which glints.
+void Shades::shine(const Scene &scene, const Level &level, const Spot &first, Shade &shade) const {
+    for (int spot = 0; spot < kFlat; spot++) {
+        const std::array<double, 3> about = between(level.known, first, spot);
+        shade.past[place(spot)] = static_cast<std::uint16_t>(about[1] > 0 ? std::min(256.0, std::round(512 * about[0] / about[1])) : 0);
+        shade.light[place(spot)] = stepped(between(scene.light, first, spot));
+    }
+
     std::array<double, kFlat> all{};
     all.fill(kStray);
     std::vector<std::array<double, kFlat>> bright;
@@ -173,19 +240,17 @@ void Painter::shine(const std::vector<Lit> &lamps, const std::pair<int, int> &fi
         const Point at{column + spot % kCellBlocks, row + spot / kCellBlocks};
         return std::pair{lamp.x - (at.x + 0.5) * kBlockVoxels, lamp.y - (at.y + 0.5) * kBlockVoxels};
     };
-    for (const auto &[lit, cells] : lamps) {
-        if (!cells.inside(cell) || cells.at(cell) == 0) continue;
-        const Lamp &lamp = *lit;
+    shade.beams.clear();
+    for (const Lit &lit : lamps_) {
+        if (!lit.gets(first)) continue;
+        const Lamp &lamp = lit.lamp;
         const double full = brightness(lamp.light.color.r, lamp.light.color.g, lamp.light.color.b) / 255.0;
-        shade.beams.push_back({&lamp});
+        shade.beams.push_back({lamp});
         std::array<double, kFlat> &from = bright.emplace_back();
         for (int spot = 0; spot < kFlat; spot++) {
             const auto [dx, dy] = way(lamp, spot);
             from[place(spot)] = full * lamp.light.strength(std::sqrt(dx * dx + dy * dy) / kCellVoxels);
             all[place(spot)] += from[place(spot)];
-        }
-        for (std::uint64_t part : {std::bit_cast<std::uint64_t>(lamp.x), std::bit_cast<std::uint64_t>(lamp.y), std::bit_cast<std::uint64_t>(lamp.light.radius), std::bit_cast<std::uint64_t>(full)}) {
-            shade.sum = mixed(shade.sum, part);
         }
     }
     for (auto &face : shade.falls) face.fill(256);
@@ -193,10 +258,10 @@ void Painter::shine(const std::vector<Lit> &lamps, const std::pair<int, int> &fi
         Beam &beam = shade.beams[i];
         // (What is right under it is lit from all about, but not what looks out of the
         // cell.)
-        const bool under = isUnder(*beam.lamp, first);
+        const bool under = isUnder(beam.lamp, first);
         for (int spot = 0; spot < kFlat; spot++) {
             const std::size_t at = place(spot);
-            const auto [dx, dy] = way(*beam.lamp, spot);
+            const auto [dx, dy] = way(beam.lamp, spot);
             const double far = std::sqrt(dx * dx + dy * dy + kHangs * kHangs);
             const double part = kDeep * bright[i][at] / all[at];
             const double shares[4] = {1, slant(dy, far, under), slant(dx, far, under), kGlint};
@@ -206,98 +271,6 @@ void Painter::shine(const std::vector<Lit> &lamps, const std::pair<int, int> &fi
             }
         }
     }
-}
-
-Place Painter::Standing::place() const { return {static_cast<double>(thing->x * kCellVoxels + thing->dx), static_cast<double>(thing->y * kCellVoxels + thing->dy), static_cast<double>(thing->z)}; }
-
-// Finds what of those that are lit a lamp does not get to, as something of all
-// stands before it: what is not known from before is worked out, voxel by voxel.
-void Painter::cast(const Scene &scene, const std::vector<Standing> &all, std::vector<Standing> &lit) {
-    std::vector<const Standing *> casters;
-    for (const Standing &one : all) {
-        const Placed &thing = *one.thing;
-        if (thing.model >= 0 && scene.models[place(thing.model)].casts && thing.look != Look::kFelt) casters.push_back(&one);
-    }
-    // Those of them that cast a shade in the light of a lamp, found once it is asked.
-    // (Not whoever is right under it.)
-    std::unordered_map<const Lamp *, std::vector<Before>> about;
-    auto near = [&](const Lamp &lamp) -> const std::vector<Before> & {
-        const auto [found, fresh] = about.try_emplace(&lamp);
-        const double reach = (lamp.light.radius + 1) * kCellVoxels;
-        const Box around{{lamp.x - reach, lamp.y - reach, 0}, {lamp.x + reach, lamp.y + reach, kHangs}};
-        for (std::size_t i = 0; fresh && i < casters.size(); i++) {
-            const auto part = shades(casters[i]->sprite->body, casters[i]->place(), {lamp.x, lamp.y, kHangs}, around);
-            if (part && !isUnder(lamp, block(*casters[i]->thing))) found->second.push_back({casters[i], *part});
-        }
-        return found->second;
-    };
-    auto told = [](std::uint64_t sum, const Standing &one) {
-        const Placed &thing = *one.thing;
-        return mixed(mixed(mixed(mixed(sum, one.sprite->key), paired(thing.x, thing.y)), paired(thing.dx, thing.dy)), static_cast<std::uint32_t>(thing.z));
-    };
-    struct Missing {
-        const Standing *one;
-        const Lamp *lamp;
-        std::vector<Before> before;
-        std::vector<bool> *facets;
-    };
-    std::vector<Missing> missing;
-    for (Standing &one : lit) {
-        const Placed &thing = *one.thing;
-        if (thing.look != Look::kLit) continue;
-        // (All places that its voxels are asked at.)
-        Box box{one.place(), one.place()};
-        for (std::size_t i = 0; i < 3; i++) {
-            box.from[i] += one.sprite->body.from[i];
-            box.to[i] += one.sprite->body.to[i] + kBefore;
-        }
-        for (Place *end : {&box.from, &box.to}) (*end)[2] = std::max((*end)[2], kBefore);
-        for (const Beam &beam : shades_.at(block(thing)).beams) {
-            const Lamp &lamp = *beam.lamp;
-            std::vector<Before> before;
-            std::uint64_t sum = mixed(mixed(told(0, one), std::bit_cast<std::uint64_t>(lamp.x)), std::bit_cast<std::uint64_t>(lamp.y));
-            for (const auto &[other, all] : near(lamp)) {
-                // (Nothing on a cell takes light from someone or something there.)
-                if (!all.meets(box) || (thing.z > -kUnder && thing.x == other->thing->x && thing.y == other->thing->y)) continue;
-                const auto part = shades(other->sprite->body, other->place(), {lamp.x, lamp.y, kHangs}, box);
-                if (!part) continue;
-                before.push_back({other, *part});
-                sum = told(sum, *other);
-            }
-            if (before.empty()) continue;
-            auto [found, fresh] = darks_.try_emplace(sum);
-            found->second.shown = paints_;
-            if (fresh) missing.push_back({&one, &lamp, std::move(before), &found->second.facets});
-            one.casts.push_back({&beam, &found->second.facets, sum});
-        }
-    }
-    crew_.share(static_cast<int>(missing.size()), [&](int i) {
-        const Missing &dark = missing[place(i)];
-        *dark.facets = behind(*dark.one, *dark.lamp, dark.before);
-    });
-}
-
-// Which facets of a thing are behind others, as a lamp shines.
-std::vector<bool> Painter::behind(const Standing &one, const Lamp &lamp, const std::vector<Before> &before) {
-    const Place corner = one.place();
-    std::vector<bool> dark;
-    dark.reserve(one.sprite->facets.size());
-    for (const Facet &facet : one.sprite->facets) {
-        // From right before its top, or before its sides if that does not show; and what
-        // is under the ground from right over that, where its light comes in.
-        Place from{corner[0] + facet.x + 0.5, corner[1] + facet.y + 0.5, corner[2] + facet.high + 0.5};
-        for (std::size_t face = 0; face < 3; face++) {
-            const bool asks = (facet.faces >> face & 1) != 0 && (face == 0 || (facet.faces & 1) == 0);
-            for (std::size_t i = 0; asks && i < 3; i++) from[i] += (0.5 + kBefore) * kToward[face][i];
-        }
-        from[2] = std::max(from[2], kBefore);
-        dark.push_back(std::any_of(before.begin(), before.end(), [&](const Before &other) {
-            if (!other.part.meets({from, from})) return false;
-            const Place at = other.one->place();
-            return stops(other.one->sprite->body, {from[0] - at[0], from[1] - at[1], from[2] - at[2]}, {lamp.x - at[0], lamp.y - at[1], kHangs - at[2]});
-        }));
-    }
-    return dark;
 }
 
 }  // namespace lucerna

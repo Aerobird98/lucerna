@@ -11,7 +11,6 @@ namespace lucerna {
 
 namespace {
 
-constexpr int kFlat = kCellBlocks * kCellBlocks;
 // How many fillings long what shows no more is kept, for when it does again.
 constexpr std::uint64_t kLong = 200;
 
