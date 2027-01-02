@@ -227,9 +227,9 @@ def MENUS = [
       host.resized();
       repaged();
     }],
-    [key = "f6", sign = "▒", text = fun() { texts.fill("menu.view", [name = texts.get("view.%(views.chosen())")]) }, act = views.following],
+    // The view can be chosen where there is more than one, and so can the language.
+    [key = "f6", sign = "▒", text = fun() { texts.fill("menu.view", [name = texts.get("view.%(views.chosen())")]) }, when = fun() { #views.ORDER > 1 }, act = views.following],
     [key = "s", sign = "∩", text = "menu.sound", act = opens("sound")],
-    // The language can be chosen where there is more than one.
     [key = "f7", sign = "A", text = fun() { texts.fill("menu.language", [name = texts.get("language")]) }, when = fun() { #texts.ORDER > 1 }, act = settings.speakNext],
     [key = "t", sign = "«", text = "menu.toTitle", act = fun() {
       current->save();
