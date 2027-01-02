@@ -14,9 +14,7 @@ namespace lucerna {
 
 namespace {
 
-constexpr std::uint32_t kNothing = 0xff05050aU;
-// How deep water shows that has nothing under it.
-constexpr int kBottomless = kCellVoxels;
+const std::uint32_t kDark = pixel({kNothing.r, kNothing.g, kNothing.b});
 // How far behind a voxel something still may be of the same figure.
 constexpr float kBehind = kCellVoxels / 2.0F;
 // What a line that is not gone along begins at.
@@ -51,8 +49,7 @@ bool Tracer::glow(const Scene &scene) {
             if (volume_.pile(cell).empty()) continue;
             const Point own = cell + corner;
             // (All places that its voxels are asked at, also before its sides.)
-            const double ground = volume_.ground(cell);
-            const Box all{{own.x * kCellVoxels - kBefore, own.y * kCellVoxels - kBefore, ground}, {(own.x + 1) * kCellVoxels + kBefore, (own.y + 1) * kCellVoxels + kBefore, ground + Volume::kStories * kCellVoxels}};
+            const Box all{{own.x * kCellVoxels - kBefore, own.y * kCellVoxels - kBefore, static_cast<double>(volume_.foot(cell))}, {(own.x + 1) * kCellVoxels + kBefore, (own.y + 1) * kCellVoxels + kBefore, volume_.top(cell) + kBefore}};
             const std::size_t slot = volume_.slot(cell);
             Glow &glow = glows_[slot];
             glow.shade = &shades_.at({own.x * kCellBlocks, own.y * kCellBlocks});
@@ -114,7 +111,7 @@ std::uint64_t Tracer::toward(Point cell) const {
     const float along = across ? x : y;
     const float aside = (across ? y : x) / std::abs(along);
     const float rises = up / std::abs(along) * kCellVoxels;
-    const int foot = volume_.ground(cell) - kEarth + volume_.pile(cell).foot;
+    const int foot = volume_.foot(cell);
     std::uint64_t sum = 0;
     for (int far = 1; far < Volume::kWide; far++) {
         const float least = static_cast<float>(foot) + static_cast<float>(far - 1) * rises;
@@ -141,6 +138,7 @@ Place Tracer::before(const Volume::Hit &hit, bool above) const {
     const int *way = kToward[above ? kTop : hit.face];
     Place at{hit.x + 0.5, hit.y + 0.5, hit.z + 0.5};
     for (std::size_t i = 0; i < 3; i++) at[i] += (0.5 + kBefore) * way[i];
+    at[2] = std::max<double>(at[2], volume_.foot({hit.x >> 5, hit.y >> 5}));
     return at;
 }
 
@@ -227,11 +225,11 @@ std::uint32_t Tracer::tone(const Volume::Hit &hit, bool raised) const {
 // light on it is the same.
 std::uint32_t Tracer::known(const Volume::Hit &hit, bool raised) {
     // So many bits has the number of a side, and the rest are the age of the light there.
-    constexpr int kSides = 34;
-    static_assert(Volume::kCells == 1 << 12 && Volume::kStories * kCellVoxels <= 1 << 8);
+    constexpr int kSides = 36;
+    static_assert(Volume::kCells == 1 << 12);
     const std::size_t slot = volume_.slot({hit.x >> 5, hit.y >> 5});
     const std::uint64_t cell = static_cast<std::uint64_t>(slot) << 10 | static_cast<std::uint64_t>((hit.y & 31) << 5 | (hit.x & 31));
-    const std::uint64_t side = ((cell << 8 | static_cast<std::uint64_t>(hit.over + kEarth)) << 3 | static_cast<std::uint64_t>(hit.face)) << 1 | (raised ? 1 : 0);
+    const std::uint64_t side = ((cell << 10 | static_cast<std::uint64_t>(hit.z & 1023)) << 3 | static_cast<std::uint64_t>(hit.face)) << 1 | (raised ? 1 : 0);
     const std::uint64_t number = static_cast<std::uint64_t>(ages_[slot]) << kSides | side;
     // That is spread over all bits, so that no two come to the same: the first of these are
     // where the tone is kept, and the others are kept with it.
@@ -258,7 +256,7 @@ struct Tracer::Sight {
     std::optional<Volume::Hit> water, solid;
     bool raised = false;  // Whether that is an upper edge.
     Wave wave;
-    std::uint32_t image = kNothing, mirrored = 0;
+    std::uint32_t image = kDark, mirrored = 0;
 
     void add(std::uint32_t color, int share) {
         for (int c = 0; c < 3; c++) sum[c] += static_cast<int>(color >> (16 - 8 * c) & 0xff) * (left * share >> 8);
@@ -364,11 +362,11 @@ Tracer::Row Tracer::seen(const std::array<float, 3> &from, const std::array<Volu
     Row row{};
     for (std::size_t line = 0; line < Volume::kLines; line++) {
         Sight &sight = sights[line];
-        std::uint32_t color = sight.solid ? far(known(*sight.solid, sight.raised), from, *sight.solid) : kNothing;
+        std::uint32_t color = sight.solid ? far(known(*sight.solid, sight.raised), from, *sight.solid) : kDark;
         if (air_ && !sight.solid && !sight.water) color = air_->sky({ways[0][line], ways[1][line], ways[2][line]});
         if (sight.water) {
             const Volume::Hit &face = *sight.water;
-            const int deep = sight.solid ? std::max(0, face.z - sight.solid->z) : kBottomless;
+            const int deep = sight.solid ? std::max(0, face.z - sight.solid->z) : kEarth;
             const std::uint32_t keeps = glows_[volume_.slot({face.x >> 5, face.y >> 5})].keeps[spotOf(face)];
             color = far(drowned(color, static_cast<std::uint32_t>(deep), known(face), keeps, sight.wave, sight.image, sight.mirrored), from, face);
         }

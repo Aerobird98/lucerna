@@ -56,6 +56,13 @@ Paint worn(const Placed &thing, Paint paint) {
 }  // namespace
 
 const Volume::Cube Volume::kAir;
+const Volume::Cube Volume::kDark = [] {
+    Cube cube;
+    cube.shown.fill(~std::uint64_t{0});
+    cube.solid = cube.shown;
+    cube.paints.resize(64, kNothing);  // (The same for all blocks.)
+    return cube;
+}();
 
 void Volume::Shape::take(const Model &model, int frame, int turn) {
     // (Over the highest there is one layer of air, if there is room.)
@@ -265,7 +272,6 @@ bool Volume::fill(const Scene &scene, Point middle, long tick, Crew &crew) {
             std::uint64_t any = 0;
             for (int spot = 0; spot < kFlat; spot++) any |= cube->solid[place(layer % kCellBlocks * kFlat + spot)] | cube->shown[place(layer % kCellBlocks * kFlat + spot)];
             if (any == 0) continue;
-            if (layers == 0) one.pile->foot = layer * kBlockVoxels;
             layers = layer + 1;
             one.pile->top = layers * kBlockVoxels - std::countl_zero(any) / (kBlockVoxels * kBlockVoxels);
         }
@@ -307,6 +313,14 @@ bool Volume::fill(const Scene &scene, Point middle, long tick, Crew &crew) {
     return changed;
 }
 
+int Volume::foot(Point cell) const {
+    int least = columns_[index(cell)].low;
+    for (Point at : Area{cell.x - 1, cell.y - 1, 3, 3}) {
+        if (inside(at)) least = std::min(least, columns_[index(at)].low);
+    }
+    return least;
+}
+
 // Finds the blocks of a pile that have anything in them or beside them.
 void Volume::widen(Point cell) {
     constexpr int kAll = kStories * kCellBlocks;
@@ -323,10 +337,10 @@ void Volume::widen(Point cell) {
         const int lift = (column.low - columns_[index(cell)].low) / kBlockVoxels;
         const int layers = (column.top - 1) / kBlockVoxels + 1;
         near.top = std::max(near.top, (lift + layers + 1) * kBlockVoxels);
-        for (int layer = std::max(0, -1 - lift); layer < std::min(layers, kAll + 1 - lift); layer++) {
-            const Cube *cube = column.cubes[place(layer / kCellBlocks)];
+        for (int layer = -1 - lift; layer < std::min(layers, kAll + 1 - lift); layer++) {
+            const Cube *cube = cubeAt(column, layer * kBlockVoxels);
             for (int spot = 0; spot < kFlat; spot++) {
-                if (cube->shown[place(layer % kCellBlocks * kFlat + spot)] == 0) continue;
+                if (cube->shown[place(around(layer, kCellBlocks) * kFlat + spot)] == 0) continue;
                 const int x = spot % kCellBlocks + (at.x - cell.x) * kCellBlocks + 1;
                 const int y = spot / kCellBlocks + (at.y - cell.y) * kCellBlocks + 1;
                 if (x >= 0 && y >= 0 && x <= kCellBlocks + 1 && y <= kCellBlocks + 1) full[place(layer + lift + 1)][place(y)] |= 1U << x;

@@ -22,8 +22,8 @@ const Ground::Pile &Ground::pile(const Scene &scene, Point cell) {
     const auto [found, missing] = known_.try_emplace(key);
     Pile &pile = found->second;
     if (!missing) return pile;
-    // From the lowest to the highest that there can be, and then only from the first to the last
-    // that anything is in.
+    // From the earth to the highest that shows, and then only from the first to the last that
+    // anything is in.
     Rows all(static_cast<std::size_t>(3 * kMostHigh) * kCellVoxels, 0);
     for (const Placed &thing : things) {
         const Model &model = scene.models[place(thing.model)];
@@ -32,12 +32,13 @@ const Ground::Pile &Ground::pile(const Scene &scene, Point cell) {
         Rows open = model.places(thing.turn);
         for (std::uint32_t &row : open) row = ~row;
         const Rows air = aired(open);
-        for (std::size_t i = 0; i < air.size(); i++) all[place((thing.z + kMostHigh) * kCellVoxels) + i] |= ~air[i];
+        const int foot = (thing.z + kEarth) * kCellVoxels;
+        for (std::size_t i = place(std::max(0, -foot)); i < air.size() && foot + static_cast<int>(i) < static_cast<int>(all.size()); i++) all[place(foot) + i] |= ~air[i];
     }
     auto full = [](std::uint32_t row) { return row != 0; };
     const auto first = std::find_if(all.begin(), all.end(), full) - all.begin();
     const auto last = std::find_if(all.rbegin(), all.rend() - first, full).base();
-    pile.foot = static_cast<int>(first / kCellVoxels) - kMostHigh;
+    pile.foot = static_cast<int>(first / kCellVoxels) - kEarth;
     pile.rows.assign(all.begin() + first / kCellVoxels * kCellVoxels, last);
     return pile;
 }

@@ -10,12 +10,14 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <map>
 #include <numbers>
 #include <optional>
 #include <ranges>
 #include <set>
 #include <sstream>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -313,32 +315,67 @@ TEST(Lines) {
     Dice dice;
     Crew crew;
     Volume volume;
-    int met = 0, buried = 0;
+    int met = 0, buried = 0, dark = 0;
     double cleared = 0;
     for (int round = 0; round < 12; round++) {
         Scene scene = strewn(dice);
         scene.set = static_cast<std::uint64_t>(round + 1);
+        for (int i = 0; i < 40; i++) scene.things.push_back({dice.next(12), 1 + dice.next(9), 1 + dice.next(9), dice.next(30) - kEarth, dice.next(8)});
         const bool hilly = round % 2 == 1;
-        if (hilly) raise(scene, dice);
+        if (hilly) raise(scene, dice, 50);
         // (Once in a while a part of it is beyond the window.)
         const Point middle = round % 3 == 2 ? Point{dice.next(8) - 31, dice.next(8) + 32} : Point{dice.next(9), dice.next(9)};
         volume.fill(scene, middle, 0, crew);
         const Point corner = volume.corner();
         const Area window{corner.x, corner.y, Volume::kWide, Volume::kWide};
+        auto cellOf = [](const Where &voxel) { return Point{rounds(voxel[0], kCellVoxels), rounds(voxel[1], kCellVoxels)}; };
+        auto up = [&](const Where &voxel) { return voxel[2] - scene.high(cellOf(voxel)) + kEarth; };
         std::set<Where> all = voxels(scene, scene.things.size());
-        std::erase_if(all, [&](const Where &voxel) {
-            const Point cell{rounds(voxel[0], kCellVoxels), rounds(voxel[1], kCellVoxels)};
-            const int up = voxel[2] - scene.high(cell) + kEarth;
-            return !window.has(cell) || up < 0 || up >= Volume::kStories * kCellVoxels;
-        });
+        std::erase_if(all, [&](const Where &voxel) { return !window.has(cellOf(voxel)) || up(voxel) < 0 || up(voxel) >= Volume::kStories * kCellVoxels; });
+        // Under that the earth of a cell goes on as the lowest cube of it is, down to where that of the
+        // lowest cell begins; and where nothing is in that cube it is dark, as under all.
+        int lowest = 0;
+        for (Point at : window) lowest = std::min(lowest, scene.high(at) - kEarth);
+        std::map<std::pair<int, int>, int> darkFrom;
+        for (const Where &voxel : all) {
+            const Point cell = cellOf(voxel);
+            const int from = up(voxel) < kCellVoxels ? lowest : scene.high(cell) - kEarth;
+            const auto [found, fresh] = darkFrom.try_emplace({cell.x, cell.y}, from);
+            found->second = std::min(found->second, from);
+        }
+        std::vector<Where> under;
+        for (const Where &voxel : all) {
+            for (int z = voxel[2] - kCellVoxels; up(voxel) < kCellVoxels && z >= lowest; z -= kCellVoxels) under.push_back({voxel[0], voxel[1], z});
+        }
+        all.insert(under.begin(), under.end());
+        auto isDark = [&](const Where &voxel) {
+            const auto found = darkFrom.find({cellOf(voxel).x, cellOf(voxel).y});
+            return found != darkFrom.end() && voxel[2] < found->second;
+        };
+        // (Where nothing lies there is no earth, and a line is lost so deep under that.)
+        std::vector<Point> bare;
+        for (Point at : window) {
+            if (!darkFrom.contains({at.x, at.y})) bare.push_back(at);
+        }
+        auto untilDark = [&](const Place &from, const Place &way) {
+            double far = kNever;
+            for (const auto &[cell, top] : darkFrom) {
+                const double x = cell.first * kCellVoxels, y = cell.second * kCellVoxels;
+                const auto [begins, ends] = Box{{x, y, -1e6}, {x + kCellVoxels, y + kCellVoxels, static_cast<double>(top)}}.crossed(from, way);
+                if (ends - begins > 0.02) far = std::min(far, begins);
+            }
+            return far;
+        };
         for (int i = 0; i < 24; i++) {
             std::array<Place, Volume::kLines> from, way;
             std::array<Volume::Ways, 3> start, ways;
             Volume::Ways least;
             for (std::size_t line = 0; line < way.size(); line++) {
+                Where in{};
                 do {
-                    from[line] = {dice.near(500) - 100, dice.near(500) - 100, dice.near(200) - (hilly ? 20 : 80)};
-                } while (all.contains({static_cast<int>(std::floor(from[line][0])), static_cast<int>(std::floor(from[line][1])), static_cast<int>(std::floor(from[line][2]))}));
+                    from[line] = {dice.near(500) - 100, dice.near(500) - 100, dice.near(200) - (hilly ? 20 : kEarth)};
+                    for (std::size_t j = 0; j < 3; j++) in[j] = static_cast<int>(std::floor(from[line][j]));
+                } while (all.contains(in) || isDark(in));
                 way[line] = someWay(dice, from[line], all);
                 // (Every other one from farther back, but it looks only from there on.)
                 const double back = line % 2 == 0 ? 0 : dice.near(90);
@@ -355,17 +392,20 @@ TEST(Lines) {
                 return true;
             });
             for (std::size_t line = 0; line < way.size(); line++) {
-                const double nearest = until(all, from[line], way[line]);
-                const double earth = hilly ? deep(scene, window, from[line], way[line], kEarth).first : kNever;
-                CHECK(hits[line] || nearest == kNever || earth < nearest + 0.01);
-                buried += earth < nearest ? 1 : 0;
-                if (!hits[line]) continue;
+                const double nearest = std::min(until(all, from[line], way[line]), untilDark(from[line], way[line]));
+                if (!hits[line]) {
+                    CHECK(nearest == kNever || deep(scene, bare, from[line], way[line], kEarth).first < nearest + 0.01);
+                    continue;
+                }
                 met++;
                 const Volume::Hit &hit = *hits[line];
                 const double far = hit.far - least[line];
                 const Where voxel{hit.x + corner.x * kCellVoxels, hit.y + corner.y * kCellVoxels, hit.z};
-                CHECK(all.contains(voxel) && far < nearest + 0.01 && far < earth + 0.01 && volume.solid(hit.x, hit.y, hit.z));
-                CHECK(hit.over == hit.z - scene.high({rounds(voxel[0], kCellVoxels), rounds(voxel[1], kCellVoxels)}));
+                buried += hit.over < -kEarth ? 1 : 0;
+                dark += isDark(voxel) ? 1 : 0;
+                CHECK((all.contains(voxel) || isDark(voxel)) && far < nearest + 0.01 && volume.solid(hit.x, hit.y, hit.z));
+                const Paint &paint = hit.cube->paint(hit.block, hit.bit);
+                CHECK((Color{paint.r, paint.g, paint.b} == Color{kNothing.r, kNothing.g, kNothing.b}) == isDark(voxel) && hit.over == hit.z - scene.high(cellOf(voxel)));
                 // It is on the side that it is said to be, and goes into it.
                 const Place at = along(from[line], way[line], far);
                 const std::size_t by = hit.face % 3 == 0 ? 2 : hit.face % 3 == 1 ? 1
@@ -381,10 +421,14 @@ TEST(Lines) {
                 CHECK(std::none_of(all.begin(), all.end(), [&](const Where &voxel) {
                     return std::abs(at[0] - voxel[0] - 0.5) < 4.49 && std::abs(at[1] - voxel[1] - 0.5) < 4.49 && std::abs(at[2] - voxel[2] - 0.5) < 4.49;
                 }));
+                CHECK(std::ranges::none_of(darkFrom, [&](const auto &earth) {
+                    const double x = earth.first.first * kCellVoxels, y = earth.first.second * kCellVoxels;
+                    return at[0] > x - 3.99 && at[0] < x + kCellVoxels + 3.99 && at[1] > y - 3.99 && at[1] < y + kCellVoxels + 3.99 && at[2] < earth.second + 3.99;
+                }));
             }
         }
     }
-    CHECK(met > 800 && met < 2000 && buried > 10 && cleared > 20000);
+    CHECK(met > 800 && met < 2200 && buried > 100 && dark > 50 && buried > dark + 30 && cleared > 20000);
 
     // What is closed in on all sides is as solid as those, and glass is not.
     Scene scene;
@@ -734,10 +778,18 @@ TEST(Sunny) {
         const Air air(*scene.time);
         const Sight seen = anew(scene);
         const std::set<Where> all = voxels(scene, 81);
-        std::vector<Box> floors;
-        for (const Placed &thing : scene.things | std::views::drop(81) | std::views::take(81)) {
-            const double x = thing.x * kCellVoxels, y = thing.y * kCellVoxels;
-            floors.push_back({{x, y, static_cast<double>(thing.z)}, {x + kCellVoxels, y + kCellVoxels, static_cast<double>(thing.z + kUnder)}});
+        // The floors, and the earth under each cell that anything reaches on to.
+        std::vector<Box> solids;
+        std::set<std::pair<int, int>> lies;
+        for (const Where &voxel : all) lies.emplace(voxel[0] >> 5, voxel[1] >> 5);
+        for (const Placed &floor : scene.things | std::views::drop(81) | std::views::take(81)) {
+            const double x = floor.x * kCellVoxels, y = floor.y * kCellVoxels;
+            solids.push_back({{x, y, static_cast<double>(floor.z)}, {x + kCellVoxels, y + kCellVoxels, static_cast<double>(floor.z + kUnder)}});
+            lies.emplace(floor.x, floor.y);
+        }
+        for (const auto &[column, row] : lies) {
+            const double x = column * kCellVoxels, y = row * kCellVoxels;
+            solids.push_back({{x, y, -1e6}, {x + kCellVoxels, y + kCellVoxels, static_cast<double>(scene.high({column, row}) - kEarth)}});
         }
         Volume volume;
         volume.fill(scene, scene.eye->cell(), 0, crew);
@@ -771,10 +823,14 @@ TEST(Sunny) {
             const int *side = kToward[above ? kTop : hit->face], *looks = kToward[hit->face];
             const Place at{corner.x * kCellVoxels + x + 0.5 + 0.75 * side[0], corner.y * kCellVoxels + y + 0.5 + 0.75 * side[1], z + 0.5 + 0.75 * side[2]};
             const Place there{sun[0], sun[1], sun[2]};
-            const bool dark = until(all, at, there, 1e-3) < kNever || std::ranges::any_of(floors, [&](const Box &floor) {
-                                  const auto [begins, ends] = floor.crossed(at, there);
-                                  return ends > std::max(begins, 0.0) + 1e-3;
-                              });
+            const auto stopped = [&](double well) {
+                return until(all, at, there, well) < kNever || std::ranges::any_of(solids, [&](const Box &one) {
+                           const auto [begins, ends] = one.crossed(at, there);
+                           return ends > std::max(begins, 0.0) + well;
+                       });
+            };
+            const bool dark = stopped(1e-3);
+            if (stopped(-5e-3) != dark) return;  // (It but grazes something.)
             // (How open it is there to the sky is for the other tests, and where an edge is raised.)
             auto is = [&](bool lit) {
                 for (int i = 0; i < 2 * (Air::kOpen + 1); i++) {
@@ -791,6 +847,65 @@ TEST(Sunny) {
         });
     }
     CHECK(many[0] > 1000 && many[1] > 500 && many[2] > 1000 && many[3] > 500);
+}
+
+// Under what lies on a cell the earth goes on as its lowest 32 voxels: a high cliff looks the same
+// all the way down. Where nothing is in those it is dark, under a sky too, and where nothing lies at
+// all there is none.
+TEST(Cliffs) {
+    Scene scene;
+    enum : std::uint8_t { kRed,
+                          kGreen,
+                          kFloor };
+    scene.models = {Pool::made({{0, 32, 0, 16}}), Pool::made({{0, 32, 0, 16}}, false, "\x32\xc8\x64\xff"), Pool::made({{0, 32, 0, 12}})};
+    constexpr int kLevel = 20, kHigh = 400, kBrink = 9;
+    std::vector<int> grounds;
+    scene.heights = {kLevel, kLevel, 0};
+    for (const Point at : Area{kBrink, 0, kLevel - kBrink, kLevel}) scene.heights.at(at) = kHigh;
+    auto with = [&](const std::vector<int> &layers, int from, int z) {
+        scene.things.clear();
+        for (const Point at : scene.heights.area()) {
+            const int high = scene.high(at);
+            scene.things.push_back({kFloor, at.x, at.y, high - kUnder});
+            for (int up = high + from; const int layer : layers) scene.things.push_back({layer, at.x, at.y, std::exchange(up, up + 16)});
+        }
+        for (Placed &thing : scene.things) thing.ground = scene.high({thing.x, thing.y});
+        scene.eye = Eye{5 * kCellVoxels, 10 * kCellVoxels, static_cast<double>(z), 0, 0, 2 * std::atan(0.5)};
+        scene.changes++;
+        return anew(scene);
+    };
+    for (const std::optional<double> time : {std::optional<double>{}, {0.35}, {0.65}}) {
+        scene.time = time;
+        const std::vector<int> bands{kRed, kGreen, kRed, kGreen};
+        const Sight seen = with(bands, -kEarth, 300);
+        CHECK(std::set(seen.pixels.begin(), seen.pixels.end()).size() > 1);
+        for (const int z : {268, 236, 204, 172, 140}) CHECK(with(bands, -kEarth, z).pixels == seen.pixels);
+        CHECK(with(bands, -kEarth, 220).pixels != seen.pixels);
+        const Sight hollow = with({}, 0, 200);
+        eachPixel([&](int right, int down) { CHECK(std::ranges::max(hollow.at(right, down)) < 40); });
+        // (The sun does not come through that either, from behind the cliff.)
+        scene.eye->up = -kQuarter;
+        grounds.push_back(std::ranges::max(anew(scene).at(0, 0)));
+        scene.eye->up = 0;
+        std::erase_if(scene.things, [&](const Placed &thing) { return thing.x >= kBrink; });
+        scene.changes++;
+        const int beyond = std::ranges::max(anew(scene).at(0, 0));
+        CHECK(time ? beyond > 100 : beyond == 10);
+    }
+    CHECK(grounds[1] + 20 < grounds[2]);
+
+    // A lamp on the ground before it throws the shade of a post on its foot.
+    scene.time = std::nullopt;
+    scene.opaque = Field{kLevel, kLevel};
+    scene.lamps = {hung(scene.opaque, {{5, 10}, 8, {255, 255, 255}})};
+    scene.models.push_back(Pool::made({{12, 8, 0, 36}}));
+    scene.models.back().casts = true;
+    with({kRed, kGreen, kRed, kGreen}, -kEarth, 8);
+    std::tie(scene.eye->y, scene.eye->turn) = std::pair{12.5 * kCellVoxels, std::atan2(-2, 4)};
+    const Sight bright = anew(scene);
+    scene.things.push_back({3, 7, 10});
+    scene.changes++;
+    CHECK(std::ranges::max(anew(scene).at(0, 0)) < std::ranges::max(bright.at(0, 0)) - 20);
 }
 
 // What is as far off as the level is laid shows as the sky does there, be it solid, glass or water,
@@ -967,11 +1082,11 @@ TEST(Depths) {
         });
         CHECK(tones.size() > 10);
     }
-    // Where nothing is under it, it shows as if that were deep.
+    // Where nothing is under it, it goes down to the earth.
     pool.scene.water.fill({0.5F, 0.5F, 0.5F});
     pool.shows({Pool::kWater});
     const Tone own = lit({100, 50, 25}, kGlass, kTop, {{256, 256, 256}, 256, 0, 255});
-    CHECK(std::abs(anew(pool.scene).at(0, 0)[0] - own[0] * 37 / 43) < 2);
+    CHECK(std::abs(anew(pool.scene).at(0, 0)[0] - own[0] * (kEarth + 5) / (kEarth + 11)) < 2);
 }
 
 // It mirrors what stands about, as far under its face as that is over it, and the more the flatter
@@ -1042,7 +1157,7 @@ TEST(Mirrored) {
     pool.scene.water.fill({0.5F, 0.5F, 0.5F});
     pool.shows({Pool::kBed, Pool::kHigher});
     pool.scene.eye = about(0, 100, 4.5);
-    CHECK(std::abs(anew(pool.scene).at(0, 0)[0] - side({100, 50, 25}, kFromX)[0] * 37 / 43) < 2);
+    CHECK(std::abs(anew(pool.scene).at(0, 0)[0] - side({100, 50, 25}, kFromX)[0] * (kEarth + 5) / (kEarth + 11)) < 2);
 }
 
 // A ring runs on the water that it begins on, over all cells of that, and stirs what it mirrors;
@@ -1174,17 +1289,19 @@ TEST(Anew) {
 TEST(Shaded) {
     Dice dice;
     Scene scene;
-    scene.models = {Pool::made({{0, 32, 0, 12}}), Pool::made({{10, 12, 0, 20}}), Pool::made({{6, 20, 0, 60}}), Pool::made({{2, 28, 40, 44}}), Pool::made({{4, 8, 0, 8}, {20, 8, 30, 50}})};
+    scene.models = {Pool::made({{0, 32, 0, 12}}), Pool::made({{10, 12, 0, 20}}), Pool::made({{6, 20, 0, 60}}), Pool::made({{2, 28, 40, 44}}), Pool::made({{4, 8, 0, 8}, {20, 8, 30, 50}}), Pool::made({{0, 32, 0, 52}}), Pool::made({{8, 16, 0, 52}}), Pool::made({{0, 32, 40, 52}})};
     constexpr int kLevel = 24, kPosts = 20;
     scene.heights = {kLevel, kLevel, 0};
     for (const Point at : Area{0, 0, kLevel, kLevel}) scene.things.push_back({0, at.x, at.y, -kUnder});
+    // (Some of it on rock, whole or with holes in it, which goes on under that where it is high.)
+    for (const Point at : Area{0, 0, kLevel, kLevel}) scene.things.push_back({5 + dice.next(3), at.x, at.y, -kEarth});
     for (int i = 0; i < kPosts; i++) scene.things.push_back({1 + i % 4, dice.next(kLevel), dice.next(kLevel), 0, 0, 0, Look::kLit, -1, dice.next(40) - 20, dice.next(40) - 20});
     scene.eye = Eye{12 * kCellVoxels, 12 * kCellVoxels, 800, 0, -kQuarter, 2 * std::atan(0.5)};
     Tracer kept;
     std::set<std::vector<std::uint32_t>> all;
     for (int i = 0; i < 90; i++) {
         if (i % 15 == 0) scene.time = i == 0 ? 0.3 : dice.next(1000) / 1000.0;
-        Placed &post = scene.things[static_cast<std::size_t>(kLevel * kLevel + dice.next(kPosts))];
+        Placed &post = scene.things[scene.things.size() - kPosts + static_cast<std::size_t>(dice.next(kPosts))];
         const Point cell{post.x, post.y};
         switch (i % 5) {
             case 0:
@@ -1214,6 +1331,25 @@ TEST(Shaded) {
         all.insert(seen.pixels);
     }
     CHECK(all.size() > 60);
+
+    // Through a hole in the earth one may see deeper than light comes: behind a thin pillar there is
+    // another, and something before the sun that is too low to take light from what is higher up.
+    scene.models = {Pool::made({{0, 32, 0, 12}}), Pool::made({{8, 16, 0, 52}}), Pool::made({{0, 8, 0, 52}}), Pool::made({{4, 24, 0, 26}})};
+    scene.set++;
+    scene.things.clear();
+    for (const Point at : Area{0, 0, kLevel, kLevel}) {
+        const int high = scene.heights.at(at) = at.x < 10 ? 80 : 0;
+        scene.things.push_back({0, at.x, at.y, high - kUnder});
+        if (high > 0) scene.things.push_back({at.x == 9 ? 2 : 1, at.x, at.y, high - kEarth});
+    }
+    for (Placed &thing : scene.things) thing.ground = scene.high({thing.x, thing.y});
+    scene.time = 0.27;
+    scene.eye = Eye{11.5 * kCellVoxels, 12.5 * kCellVoxels, 8, 2 * kQuarter, 0, 2 * std::atan(0.25)};
+    scene.changes++;
+    sight(kept, scene);
+    for (int y = 8; y < 16; y++) scene.things.push_back({3, 12, y});
+    scene.changes++;
+    CHECK(sight(kept, scene).pixels == anew(scene).pixels);
 }
 
 // What is kept from picture to picture is as if it were all found anew, whatever changes,
@@ -1381,6 +1517,33 @@ TEST(Bodies) {
         }
     }
     CHECK(fitted > 2000 && fitted < 5000 && stopped > 200 && stopped < 1400);
+
+    // What stops them is what shows, also of things that lie farther up or down than that.
+    Crew crew;
+    int stops = 0, passes = 0;
+    for (int round = 0; round < 6; round++) {
+        Ground ground;
+        Volume volume;
+        Scene scene = strewn(dice);
+        scene.piles = {10, 10};
+        for (Placed &thing : scene.things) {
+            std::tie(thing.dx, thing.dy, thing.z) = std::tuple{0, 0, dice.next(257) - 128};
+            scene.piles.at({thing.x, thing.y}).push_back(thing);
+        }
+        if (round % 2 == 1) raise(scene, dice);
+        volume.fill(scene, {5, 5}, 0, crew);
+        const Point corner = volume.corner();
+        for (const Where &voxel : voxels(scene, scene.things.size())) {
+            for (int up = -1; up <= 1; up++) {
+                const Where at{voxel[0], voxel[1], voxel[2] + up};
+                if (at[2] < scene.high({at[0] >> 5, at[1] >> 5}) - kEarth) continue;
+                const bool solid = volume.solid(at[0] - corner.x * kCellVoxels, at[1] - corner.y * kCellVoxels, at[2]);
+                CHECK(ground.fits(scene, at, 1, 1) != solid);
+                (solid ? stops : passes)++;
+            }
+        }
+    }
+    CHECK(stops > 2000 && passes > 2000);
 
     // What moves is in nobody's way, and what is closed in on all sides is.
     std::string error;

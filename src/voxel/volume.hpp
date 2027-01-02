@@ -20,6 +20,9 @@
 
 namespace lucerna {
 
+// What shows where there is nothing, as deep in the earth.
+inline constexpr Paint kNothing{5, 5, 10};
+
 // How a thing looks (Look) is told by the bits from this one on of the matter of its voxels; and
 // by the one before, that it lies in the ground. What that has of glass is water.
 inline constexpr int kLookShift = 4;
@@ -34,7 +37,8 @@ class Volume {
     static constexpr int kWide = 2 * kFarthest;
     static constexpr int kCells = kWide * kWide;
     // All that is on a cell of the level is a pile: so many cubes one over another, each as high
-    // as a cell is wide, and the lowest of them on the earth.
+    // as a cell is wide, and the lowest of them on the earth. That goes on down as this cube is, and
+    // is dark where there is nothing in it.
     static constexpr int kStories = 6;
     static constexpr int kBlocks = kCellBlocks * kCellBlocks * kCellBlocks;
     using Masks = std::array<std::uint64_t, kBlocks>;
@@ -53,8 +57,7 @@ class Volume {
     };
     struct Pile {
         std::array<std::unique_ptr<Cube>, kStories> cubes;  // None where there is but air.
-        int top = 0;                                        // How many voxels of it there are up to the highest,
-        int foot = 0;                                       // and up to the block that the lowest is in.
+        int top = 0;                                        // How many voxels of it there are up to the highest.
         Solid solid;                                        // How much of it keeps the light from above.
         std::optional<int> water;                           // How high the face of the water on it is over the ground,
         std::optional<Color> mark;                          // and the colour that it stands out in.
@@ -93,6 +96,9 @@ class Volume {
     const Cube *cube(Point cell, int story) const { return columns_[index(cell)].cubes[static_cast<std::size_t>(story)]; }
     // How high the ground of a cell is; of one beyond the window it is that of the lowest.
     int ground(Point cell) const { return (inside(cell) ? columns_[index(cell)].low : lowest_) + kEarth; }
+    // From how low on light comes to what is on a cell, and to the earth under it: from the lowest
+    // pile beside it on, for there is hardly a hole in the earth that lets it deeper.
+    int foot(Point cell) const;
     // From how high on there is nothing but air over a cell, and over all of them.
     int top(Point cell) const { return columns_[index(cell)].low + columns_[index(cell)].top; }
     int highest() const { return highest_; }
@@ -106,7 +112,7 @@ class Volume {
     // Goes along lines from one place each, from so far on as `least` says, one voxel after
     // another, but at once over empty blocks and cubes and over all that is on a cell: each voxel
     // that is shown is given to visit(line, hit), until that says to stop or the line leaves the
-    // window or goes into the earth.
+    // window.
     template <typename Visit>
     void along(const std::array<Ways, 3> &from, const std::array<Ways, 3> &ways, const Ways &least, Visit visit) const;
 
@@ -129,7 +135,8 @@ class Volume {
         const Placed *thing;
         const Shape *shape;
     };
-    static const Cube kAir;  // What there is where nothing is.
+    static const Cube kAir;   // What there is where nothing is,
+    static const Cube kDark;  // and deep in the earth.
     // How high a place is that has nothing but air over it up to the sky.
     static constexpr int kSky = 1 << 20;
     // All that a line has to know of a pile, in one line of the cache: its cubes, how high the
@@ -139,6 +146,12 @@ class Volume {
         int low = 0;
         int top = 0;
     };
+    // The cube of a pile that a place so many voxels over its lowest is in, or so deep in the
+    // earth under that, as far down as the earth of any is.
+    const Cube *cubeAt(const Column &column, int high) const {
+        if (high >= 0) return column.cubes[static_cast<std::size_t>(high >> 5)];
+        return column.cubes[0] == &kAir || column.low + high < lowest_ ? &kDark : column.cubes[0];
+    }
     // The blocks of a pile that have anything in them or beside them, a bit for each, layer by
     // layer, and from how many voxels over its lowest on none has.
     struct Near {
@@ -178,9 +191,9 @@ inline bool Volume::solid(int x, int y, int z) const {
     if (!inside(cell)) return false;
     const Column &column = columns_[index(cell)];
     const int up = z - column.low;
-    if (up < 0 || up >= column.top) return up < 0 && column.top > 0;
+    if (column.top == 0 || up >= column.top) return false;
     const int block = ((up >> 2 & 7) * 8 + (y >> 2 & 7)) * 8 + (x >> 2 & 7);
-    return (column.cubes[static_cast<std::size_t>(up >> 5)]->solid[static_cast<std::size_t>(block)] >> ((up & 3) * 16 + (y & 3) * 4 + (x & 3)) & 1) != 0;
+    return (cubeAt(column, up)->solid[static_cast<std::size_t>(block)] >> ((up & 3) * 16 + (y & 3) * 4 + (x & 3)) & 1) != 0;
 }
 
 template <typename Visit>
@@ -245,7 +258,8 @@ void Volume::along(const std::array<Ways, 3> &from, const std::array<Ways, 3> &w
             }
             const Column &column = columns[static_cast<std::size_t>(down) * kWide + across];
             const int high = z + lowest_ - column.low;
-            if (high < 0 || (z >= all[2] && up[2][line] != 0)) {
+            // (Where nothing lies there is no earth either.)
+            if ((high < 0 && column.top == 0) || (z >= all[2] && up[2][line] != 0)) {
                 ends();
                 continue;
             }
@@ -255,7 +269,7 @@ void Volume::along(const std::array<Ways, 3> &from, const std::array<Ways, 3> &w
                 head[line] = kSky;
                 continue;
             }
-            const Cube *cube = column.cubes[static_cast<std::size_t>(high >> 5)];
+            const Cube *cube = cubeAt(column, high);
             const int block = ((high >> 2 & 7) * 8 + (y >> 2 & 7)) * 8 + (x >> 2 & 7);
             const int bit = (high & 3) * 16 + (y & 3) * 4 + (x & 3);
             const std::uint64_t mask = cube->shown[static_cast<std::size_t>(block)];

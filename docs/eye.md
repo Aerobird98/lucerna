@@ -33,7 +33,7 @@ Water takes twice as long: what it mirrors is found, too.
 That is what a `grain` is for: with 3, a window of 1920 by 1080 pixels is painted as 640 by 360.
 
 The eye sees 32 cells far each way, and on each what is from 64 voxels under its ground to 128 over it.
-Deeper there is but earth.
+Deeper the earth goes on as the lowest 32 voxels of that, and is dark where nothing is in them.
 Whoever builds a level for it puts what the other picture leaves out: all walls at their full height, and what is behind them.
 
 Three things are not as they are from afar:
