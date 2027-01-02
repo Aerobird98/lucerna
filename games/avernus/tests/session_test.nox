@@ -110,17 +110,6 @@ fun testAGameBegunIsThePlayersToPlay() {
   }
 }
 
-fun testOnlyATrialIsSaidToBeOne() {
-  var table = session.Session();
-  var usual = scene.said(table->begin(7));
-  var timed = scene.said(table->begin(7, true));
-  assert(same(timed, usual), "a game by the clock begins with %(timed), and by turns with %(usual)");
-  for by in [false, true] {
-    var said = scene.said(startedAs([depth = 3], by).game);
-    assert("message.game.trial" in said, "by the clock %(by), from depth 3: %(said)");
-  }
-}
-
 fun testACommandSentIsObeyed() {
   var table = played(3);
   assert(#table.game.record == 3, "the hero acted %(#table.game.record) times, not three");

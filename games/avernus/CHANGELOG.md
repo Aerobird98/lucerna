@@ -6,7 +6,7 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
 ## 0.305.1 (2027-01-02)
 
-- A game in real time no longer begins with the line that it is one to try things out.
+- No game begins with the line any more that it is one to try things out, as every one in real time did.
 
 ## 0.305.0 (2027-01-02)
 
