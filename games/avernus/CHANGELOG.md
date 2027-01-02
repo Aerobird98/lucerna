@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.304.1 (2027-01-02)
+
+- A new game with a creature in sight no longer ends at once with an error, as it could where `Enter` followed the `n` of the title within one picture.
+
 ## 0.304.0 (2027-01-02)
 
 - After a jump in a replay the voxel view shows all that is known, where the edge of it was missing until the next step.
