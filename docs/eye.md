@@ -14,7 +14,6 @@ voxel.look(0, 0, screen.cols(), screen.rows(), ..behind, 50, hero.turn, -0.4, 1,
 | `voxel.look(left, top, width, height, x, y, z, turn, up, high?, grain?)` | Shows the picture in this part of the grid, as an eye at this place sees it that looks there. |
 | `voxel.heights(heights)` | The ground of each cell is so many voxels up, by fours: all that is told of a cell is from there. |
 | `voxel.sky(time?)` | There is a [sky](#the-sky) over it all, as it is when so much of the day is gone, or none if that is left out. |
-| `voxel.fits(x, y, z, wide, high)` | Whether a [body](#bodies) so many voxels wide and high has room in the middle of a cell, or beside it, its foot `z` voxels up. |
 | `voxel.free(x, y, z, toX, toY, toZ)` | How much of the way from one place to another is free, until something that lies there is in it: 1 for all of it. |
 
 ## The picture
@@ -63,15 +62,8 @@ An eye gets used to the light, and so does this one.
 By day a lamp hardly shows, and at night it does; no lamp has to be told otherwise for that.
 With every new time all the light is found anew, so a day goes by in steps, such as a thousandth of it.
 
-## Bodies
+## What is in the way
 
-Whoever moves by voxels and not by cells asks what is in the way.
-That is all that lies on the level, but for what moves, such as grass and water.
-
-```
-if voxel.fits(x, y, voxel.ground(x, y), 12, 24) { ... }
-```
-
-A body is as deep as it is wide, and does not turn.
-`voxel.free` is for a line, such as that from a figure to the eye behind it: where it ends, the eye has to come nearer.
-What is put on the level is in nobody's way, and nothing is outside of it.
+`voxel.free` is for the eye behind a figure: where the line from that to it ends, the eye has to come nearer.
+What lies on the level is in its way, but for what moves, such as grass.
+What is put there is in nobody's way, and nothing is outside of the level.

@@ -43,25 +43,6 @@ const Ground::Pile &Ground::pile(const Scene &scene, Point cell) {
     return pile;
 }
 
-bool Ground::fits(const Scene &scene, const std::array<int, 3> &at, int wide, int high) {
-    const auto [x, y, z] = at;
-    for (int row = rounds(y, kCellVoxels); row * kCellVoxels < y + wide; row++) {
-        for (int column = rounds(x, kCellVoxels); column * kCellVoxels < x + wide; column++) {
-            const Pile &pile = this->pile(scene, {column, row});
-            const int foot = z - scene.high({column, row});
-            const int left = std::max(0, x - column * kCellVoxels);
-            const int right = std::min(kCellVoxels, x + wide - column * kCellVoxels);
-            const std::uint32_t over = ~0U >> (kCellVoxels - (right - left)) << left;
-            for (int layer = foot; layer < foot + high; layer++) {
-                for (int line = std::max(0, y - row * kCellVoxels); line < std::min(kCellVoxels, y + wide - row * kCellVoxels); line++) {
-                    if ((pile.row(line, layer) & over) != 0) return false;
-                }
-            }
-        }
-    }
-    return true;
-}
-
 double Ground::free(const Scene &scene, const Place &from, const Place &to) {
     std::array<int, 3> at{};
     std::array<double, 3> next{}, each{};

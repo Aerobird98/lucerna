@@ -205,10 +205,8 @@ assert(same(voxel.cells(known), known->cells(nil, 0, 0, 31, 38)));
 for wrong in [[1 / 0, 0, 0, 0, 0], [0, 0, "high", 0, 0], [0, 0, 0, 0 / 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 4], [0, 0, 0, 0, 0, 1, 1000]] {
   fails(fun() { voxel.look(0, 0, 20, 10, ..wrong); });
 }
-// What moves is not in the way of a body or of a line, as the cube is not.
-assert(voxel.fits(corner, corner, 0, 4, 4) and voxel.free(4, corner, 1, 6, corner, 1) == 1);
-fails(fun() { voxel.fits(5, 5, 0, 33, 4); });
-fails(fun() { voxel.fits(5, "5", 0, 4, 4); });
+// What moves is not in the way of a line, as the cube is not.
+assert(voxel.free(4, corner, 1, 6, corner, 1) == 1);
 fails(fun() { voxel.free(1, 1, 1, 1, 1, 1 / 0); });
 // Another level is empty, and all of it in sight.
 voxel.show(0, 0, 20, 10, 5, 5, 4);

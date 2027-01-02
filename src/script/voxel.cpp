@@ -537,21 +537,6 @@ struct Script::Voxel {
         return 0;
     }
 
-    // voxel.fits(x, y, z, wide, high): whether a body so many voxels wide and high is all
-    // in the air that stands in the middle of a cell, or beside it, z voxels over the
-    // ground, or in something that lies there and rests.
-    static int fits(NoxVM *vm, int) {
-        const Spot spot = spotArg(vm, 1);
-        const int z = within(vm, 3, kFar);
-        const int wide = within(vm, 4, kCellVoxels);
-        const int high = within(vm, 5, kMostHigh);
-        if (nox_has_error(vm)) return 0;
-        Script &script = of(vm);
-        const int first = (kCellVoxels - wide) / 2;
-        pushValue(vm, script.ground_.fits(script.scene_, {spot.cell.x * kCellVoxels + spot.beside.x + first, spot.cell.y * kCellVoxels + spot.beside.y + first, z}, wide, high));
-        return 1;
-    }
-
     // voxel.free(x, y, z, toX, toY, toZ): how much of the way from one place of the level
     // to another is free, until something that lies there and rests is in it: 1 for all of it.
     static int free(NoxVM *vm, int) {
@@ -642,7 +627,6 @@ const NoxFunction Script::kVoxel[] = {
     {"rings", Voxel::rings, 1, 1},
     {"show", Voxel::show, 7, 7},
     {"look", Voxel::look, 9, 11},
-    {"fits", Voxel::fits, 5, 5},
     {"free", Voxel::free, 6, 6},
     {"shown", Voxel::shown, 2, 3},
     {"under", Voxel::under, 2, 2},

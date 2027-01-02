@@ -311,7 +311,7 @@ TEST(Aimed) {
 // A line ends at the first voxel in its way, at the side by which it gets in, from wherever
 // it comes and however far on it begins, or in the earth under a cell; as long as nothing is near
 // it goes on at once.
-TEST(Lines) {
+TEST(InTheWay) {
     Dice dice;
     Crew crew;
     Volume volume;
@@ -1464,11 +1464,10 @@ TEST(Kept) {
     }
 }
 
-// A body fits where no voxel of what lies on the level is in its way, and a line goes on until
-// it is in one. What is put there besides is in nobody's.
-TEST(Bodies) {
+// A line goes on until it is in a voxel of what lies on the level. What is put there besides is in
+// nobody's way.
+TEST(LinesOverALevel) {
     Dice dice;
-    int fitted = 0;
     int stopped = 0;
     for (int round = 0; round < 8; round++) {
         Ground ground;
@@ -1491,34 +1490,26 @@ TEST(Bodies) {
                 scene.piles.at(cells.back()).push_back(low[i]);
             }
             const std::set<Where> all = voxels(scene, lie);
-            for (int i = 0; i < 400; i++) {
-                const Where &near = *std::next(all.begin(), dice.next(static_cast<int>(all.size())));
-                const Where at{near[0] + 2 - dice.next(20), near[1] + 2 - dice.next(20), near[2] + 2 - dice.next(36)};
-                const int wide = 1 + dice.next(14), high = 1 + dice.next(30);
-                const bool fits = std::none_of(all.begin(), all.end(), [&](const Where &voxel) {
-                                      return voxel[0] >= at[0] && voxel[0] < at[0] + wide && voxel[1] >= at[1] && voxel[1] < at[1] + wide && voxel[2] >= at[2] && voxel[2] < at[2] + high;
-                                  }) &&
-                                  std::none_of(cells.begin(), cells.end(), [&](Point cell) {
-                                      return at[0] + wide > cell.x * kCellVoxels && at[0] < (cell.x + 1) * kCellVoxels && at[1] + wide > cell.y * kCellVoxels && at[1] < (cell.y + 1) * kCellVoxels && at[2] < scene.high(cell) - kEarth;
-                                  });
-                CHECK(ground.fits(scene, at, wide, high) == fits);
-                fitted += fits ? 1 : 0;
-            }
             for (int i = 0; i < 100; i++) {
                 const Place from{dice.near(330), dice.near(330), dice.near(round % 2 == 1 ? 160 : 60) - 20};
                 const Place way = someWay(dice, from, all);
                 const double far = 20 + dice.near(200);
                 const double free = ground.free(scene, from, along(from, way, far)) * far;
-                const Place at = along(from, way, free + 0.001);
                 const double earth = deep(scene, cells, from, way, kEarth).first;
-                CHECK(free < until(all, from, way) + 0.01 && free < earth + 0.01 && (free >= far || free > earth - 0.01 || all.contains({static_cast<int>(std::floor(at[0])), static_cast<int>(std::floor(at[1])), static_cast<int>(std::floor(at[2]))})));
+                // (It may stop at a voxel that it hardly touches.)
+                const double least = until(all, from, way, -1e-9);
+                CHECK(free < until(all, from, way) + 0.01 && free < earth + 0.01 && free > std::min({far, earth, least}) - 0.01);
                 stopped += free < far ? 1 : 0;
             }
         }
     }
-    CHECK(fitted > 2000 && fitted < 5000 && stopped > 200 && stopped < 1400);
+    CHECK(stopped > 200 && stopped < 1400);
 
     // What stops them is what shows, also of things that lie farther up or down than that.
+    auto stands = [](Ground &ground, const Scene &scene, const Where &at) {
+        const Place middle{at[0] + 0.5, at[1] + 0.5, at[2] + 0.5};
+        return ground.free(scene, middle, middle) == 1;
+    };
     Crew crew;
     int stops = 0, passes = 0;
     for (int round = 0; round < 6; round++) {
@@ -1538,14 +1529,14 @@ TEST(Bodies) {
                 const Where at{voxel[0], voxel[1], voxel[2] + up};
                 if (at[2] < scene.high({at[0] >> 5, at[1] >> 5}) - kEarth) continue;
                 const bool solid = volume.solid(at[0] - corner.x * kCellVoxels, at[1] - corner.y * kCellVoxels, at[2]);
-                CHECK(ground.fits(scene, at, 1, 1) != solid);
+                CHECK(stands(ground, scene, at) != solid);
                 (solid ? stops : passes)++;
             }
         }
     }
     CHECK(stops > 2000 && passes > 2000);
 
-    // What moves is in nobody's way, and what is closed in on all sides is.
+    // What moves is in no line's way, and what is closed in on all sides is.
     std::string error;
     Ground ground;
     Scene scene;
@@ -1553,20 +1544,16 @@ TEST(Bodies) {
     scene.piles = {3, 3};
     scene.piles.at({1, 1}) = {{0, 1, 1}};
     scene.piles.at({2, 2}) = {{1, 2, 2}};
-    CHECK(ground.fits(scene, {32, 32, 0}, 1, 1) && !ground.fits(scene, {64 + 5, 64 + 5, 5}, 1, 1) && ground.fits(scene, {64 + 10, 64, 0}, 1, 1));
+    CHECK(stands(ground, scene, {32, 32, 0}) && !stands(ground, scene, {64 + 5, 64 + 5, 5}) && stands(ground, scene, {64 + 10, 64, 0}));
 }
 
-// A script asks for cells and for parts of them, of a body by its middle; and it says what
-// time of the day it is.
-TEST(BodiesOfAScript) {
+// A script asks for cells and for parts of them, and it says what time of the day it is.
+TEST(LinesOfAScript) {
     const std::string main = R"(
 import voxel;
 var post = voxel.model("post.vox");
 voxel.level(9, 9);
 voxel.lay(4, 4, [[post, 2]]);
-var fits = fun(x, y, z) { voxel.fits(4 + x / 32, 4 + y / 32, z, 4, 6) };
-assert(not fits(0, 0, 2) and not fits(3, -3, 2) and not fits(-3, 3, 2) and fits(4, 0, 2) and fits(-4, 0, 2) and fits(0, 4, 2) and fits(0, -4, 2));
-assert(not fits(0, 0, 25) and fits(0, 0, 26) and not fits(0, 0, -3) and fits(0, 0, -4));
 var near = fun(one, other) { assert(-0.001 < one - other < 0.001, one); };
 near(voxel.free(3, 4, 5, 5, 4, 5), 30 / 64);
 near(voxel.free(4, 5, 5, 4, 3, 5), 30 / 64);
@@ -1574,7 +1561,7 @@ near(voxel.free(4, 4, 46, 4, 4, 6), 20 / 40);
 assert(voxel.free(3, 4, 5, 5, 4.5, 5) == 1);
 // Another level begins with nothing in the way.
 voxel.level(9, 9);
-assert(fits(0, 0, 2) and voxel.free(3, 4, 5, 5, 4, 5) == 1);
+assert(voxel.free(3, 4, 5, 5, 4, 5) == 1);
 voxel.sky(0.25);
 )";
     Grid grid;

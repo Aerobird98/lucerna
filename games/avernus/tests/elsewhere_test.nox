@@ -187,7 +187,7 @@ fun testALevelThatSlidesStaysLaid() {
       });
       for at in laid { kept["%(at)"] = beside.lies(place, ..at); }
       var cells = place->layer("tile")->blank(1)->cells(1, x + RIM, y + RIM, width - 2 * RIM, height - 2 * RIM);
-      steps->push([= laid = #laid, lies = for at in cells { [at, kept["%(at)"], voxel.ground(..at), voxel.fits(..at, 0, 30, 30), voxel.fits(..at, 20, 30, 50)] }]);
+      steps->push([= laid = #laid, lies = for at in cells { [at, kept["%(at)"], voxel.ground(..at), voxel.free(..at, 60, ..at, 0)] }]);
       if not slides {
         beside.begin(land, [], within);
         for at in cells { assert(same(kept["%(at)"], beside.lies(land, ..at)), "within %(within), from %(x), %(y) on: on %(at) lies what does not in the whole land"); }

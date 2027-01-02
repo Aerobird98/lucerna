@@ -1,5 +1,5 @@
-// What a body does not go through: the voxels of all that lies on a level (scene.hpp)
-// and rests. For whoever moves by voxels, not by cells. Knows nothing of a picture.
+// What is in the way of a line: the voxels of all that lies on a level (scene.hpp) and
+// rests. Knows nothing of a picture.
 #pragma once
 
 #include <cstdint>
@@ -12,12 +12,8 @@ namespace lucerna {
 
 class Ground {
    public:
-    // Whether a body fits in on the level of a scene, all of it in the air: so many voxels
-    // wide each way and so many high, the first of them at this place, from the corner of
-    // the level and a height of 0.
-    bool fits(const Scene &scene, const std::array<int, 3> &at, int wide, int high);
-    // How much of a line from one place there to another is in the air, until it meets
-    // something: 1 for all of it.
+    // How much of a line from one place of the level to another is in the air, in voxels from
+    // the corner of that and a height of 0, until it meets something: 1 for all of it.
     double free(const Scene &scene, const Place &from, const Place &to);
 
    private:
