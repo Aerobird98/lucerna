@@ -18,8 +18,9 @@ constexpr std::uint32_t kNothing = 0xff05050aU;
 }  // namespace
 
 // The light on all cells of the window that anything is on. Where that is another, or
-// anything is there or about it or stands before a lamp, its tones are to be found again.
-void Tracer::glow(const Scene &scene) {
+// anything else is there or about it or stands before a lamp, its tones are to be found again.
+// Whether there is any such cell.
+bool Tracer::glow(const Scene &scene) {
     const Point corner = volume_.corner();
     std::vector<Lying> lying;
     std::vector<Spot> places;
@@ -33,6 +34,7 @@ void Tracer::glow(const Scene &scene) {
 
     const Casts casts(scene.lamps, volume_.casters());
     std::atomic<bool> old = scene.dark != std::exchange(dark_, scene.dark);
+    std::atomic<bool> changed = old.load();
     crew_.share(Volume::kWide, [&](int row) {
         for (int column = 0; column < Volume::kWide; column++) {
             const Point cell{column, row};
@@ -50,15 +52,19 @@ void Tracer::glow(const Scene &scene) {
                 glow.before.push_back(casts.before(beam.lamp, all));
                 for (const Before &other : glow.before.back()) sum = mixed(sum, other.one.key);
             }
+            if (std::exchange(glow.sum, sum) == sum) continue;
+            changed = true;
             // (Ages go round: then no tone may be left of the last time.)
-            if (std::exchange(glow.sum, sum) != sum && ++ages_[slot] == 0) {
+            if (++ages_[slot] == 0) {
                 ages_[slot] = 1;
                 old = true;
             }
         }
     });
-    if (!old) return;
-    for (auto &tone : tones_) tone.store(0, std::memory_order_relaxed);
+    if (old) {
+        for (auto &tone : tones_) tone.store(0, std::memory_order_relaxed);
+    }
+    return changed;
 }
 
 // Whether something stands between a voxel and a lamp: from right over it, or before the
@@ -170,10 +176,11 @@ Tracer::Row Tracer::seen(const std::array<float, 3> &from, const std::array<Volu
 
 bool Tracer::paint(const Scene &scene, int width, int height, long tick) {
     const Eye eye = scene.eye.value_or(Eye{});
-    const bool changed = volume_.fill(scene, eye.cell(), tick, crew_) || scene.changes != changes_;
+    // (What changes may show nowhere, as where all that was taken away is put back.)
+    const bool told = std::exchange(changes_, scene.changes) != scene.changes;
+    bool changed = volume_.fill(scene, eye.cell(), tick, crew_);
+    if (changed || told) changed = glow(scene) || changed;
     if (!changed && eye == eye_ && width == width_ && height == height_) return false;
-    if (changed) glow(scene);
-    changes_ = scene.changes;
     eye_ = eye;
     width_ = width;
     height_ = height;

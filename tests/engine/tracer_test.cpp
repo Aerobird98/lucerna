@@ -78,6 +78,15 @@ Model shell(bool glass) {
     return Model::read(voxFile(kCellVoxels, voxels, 1, glass), error).value_or(Model::pane());
 }
 
+// A cube of 4 voxels for a tick, and then of 8 for three.
+Model moving() {
+    std::ifstream in(scripts / "cube.vox", std::ios::binary);
+    std::stringstream cube;
+    cube << in.rdbuf();
+    std::string error;
+    return Model::read(cube.str(), error).value_or(Model::pane());
+}
+
 // The voxels of the first so many things of a scene.
 std::set<Where> voxels(const Scene &scene, std::size_t many) {
     std::set<Where> all;
@@ -243,12 +252,8 @@ TEST(Shapes) {
     Crew crew;
     Volume volume;
     Scene scene;
-    std::string error;
-    std::ifstream in(scripts / "cube.vox", std::ios::binary);
-    std::stringstream cube;
-    cube << in.rdbuf();
     constexpr int kWide = 5;
-    scene.models = {shell(false).part(Rows(static_cast<std::size_t>(kCellVoxels * kMostHigh), (1U << kWide) - 1)), Model::read(cube.str(), error).value_or(Model::pane())};
+    scene.models = {shell(false).part(Rows(static_cast<std::size_t>(kCellVoxels * kMostHigh), (1U << kWide) - 1)), moving()};
     // How many voxels of the cell in the middle are solid, and how many are to be seen.
     auto count = [&](long tick) {
         volume.fill(scene, {0, 0}, tick, crew);
@@ -269,7 +274,6 @@ TEST(Shapes) {
             CHECK(volume.solid(middle + lies.x, middle + lies.y, Volume::kDown + lies.z) == (x < kWide));
         }
     }
-    // (A cube of 4 voxels for a tick, and then of 8 for three.)
     scene.things = {{1, 0, 0}};
     for (const long tick : {0L, 1L, 3L, 4L}) CHECK(count(tick).first == (tick % 4 == 0 ? 64 : 512));
 }
@@ -474,6 +478,34 @@ TEST(Glass) {
     for (std::size_t c = 0; c < 3; c++) CHECK(std::abs(both[c] - glass[c] - (plain[c] - nothing[c]) * (256 - kVeil) / 256) <= 2);
 }
 
+// A picture is painted anew for whatever makes it another, be it the only thing that does, and
+// for nothing else.
+TEST(Anew) {
+    Scene scene;
+    scene.models = {Pool::made({{0, 32, 0, 24}}), moving()};
+    scene.things = {{1, 4, 4}, {0, 4, 4, -24}, {0, 5, 5, 0, 0, 0, Look::kMemory}};
+    scene.eye = about(0, 80, 12);
+    Tracer kept;
+    auto painted = [&](long tick, int wide = Sight::kWide) {
+        Tracer fresh;
+        const bool is = kept.paint(scene, wide, Sight::kHigh, tick);
+        fresh.paint(scene, wide, Sight::kHigh, tick);
+        CHECK(kept.picture().pixels() == fresh.picture().pixels());
+        return is;
+    };
+    CHECK(painted(0) && !painted(0) && painted(0, Sight::kWide - 8) && painted(0));
+    CHECK(painted(1) && !painted(3) && painted(4));
+    scene.dark = {90, 150, 188};
+    scene.changes++;
+    CHECK(painted(4) && !painted(4));
+    scene.things.pop_back();
+    scene.changes++;
+    CHECK(painted(4) && !painted(4));
+    scene.things.clear();
+    scene.changes++;
+    CHECK(painted(4) && !painted(4));
+}
+
 // What is kept from picture to picture is as if it were all found anew, whatever changes,
 // and the same wherever on the level it is.
 TEST(Kept) {
@@ -532,6 +564,9 @@ TEST(Kept) {
         }
         scene.changes++;
         const Sight seen = sight(kept, scene);
+        CHECK(!kept.paint(scene, Sight::kWide, Sight::kHigh, 0));
+        // (It is no other picture where something has changed, but nothing that shows.)
+        scene.changes++;
         CHECK(!kept.paint(scene, Sight::kWide, Sight::kHigh, 0));
         CHECK(seen.pixels == anew(scene).pixels);
         CHECK(seen.pixels == sight(elsewhere, moved(scene, {1 + i % 7, 90 - i})).pixels);

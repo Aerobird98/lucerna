@@ -40,7 +40,7 @@ class Tracer {
     };
     using Row = std::array<std::uint32_t, Volume::kLines>;  // Pixels side by side.
 
-    void glow(const Scene &scene);
+    bool glow(const Scene &scene);
     std::uint32_t tone(const Volume::Hit &hit) const;
     Tone fallen(const Volume::Hit &hit, const Paint &paint) const;
     bool dark(const Volume::Hit &hit, const Lamp &lamp, const std::vector<Before> &before, bool above) const;
