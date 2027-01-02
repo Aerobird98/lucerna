@@ -33,9 +33,9 @@ fun stands(world, one) {
   // (The farther it is on its way out of a cell, the less counts what is there.)
   var here = math.max(0, 1 - 2 * math.max(math.abs(at[0] - x), math.abs(at[1] - y)));
   for i, off in beside.clear(world, one, x, y) { at[i] += off * here / SPAN; }
-  if forms.has(one, "floating") { rise = math.max(rise, beside.lift(world, x, y) + if one.kind == "hero" { LIFT } else { 0 }); }
+  if forms.has(one, "floating") { rise = math.max(rise, beside.aloft(world, x, y) + if one.kind == "hero" { LIFT } else { 0 }); }
   var lies = wounds.lies(one);
-  if lies != nil { rise = math.max(-forms.sunk("chasm"), rise - lies[1]); }
+  if lies != nil { rise = math.max(beside.high(world, x, y) - forms.sunk("chasm"), rise - lies[1]); }
   var hero = eye.home(world);
   var side = if one.mind in ["hunting", "kept"] { forms.toward(hero.x - one.x, hero.y - one.y) } else { poses.facing(one) };
   var out = beside.leans(world, one, side);
@@ -47,14 +47,14 @@ fun stands(world, one) {
 }
 
 // All the models that stand for someone or something, each with what voxel.put is
-// told of it.
-fun shows(world, one) {
+// told of it, for an eye over the level or `among` its walls (forms.turned).
+fun shows(world, one, among = false) {
   if one.kind == "item" {
     var lies = forms.lies(one, one.x, one.y);
     return [[model = lies[0], x = one.x, y = one.y, z = beside.rise(world, one), turn = lies[1], look = if one.seen { "lit" } else { "memory" }]];
   }
   var [atX, atY, atZ, side, blazes] = stands(world, one);
-  var turn = forms.turned(side);
+  var turn = forms.turned(side, among);
   var lies = wounds.lies(one);
   var [figure, pose, what] = if lies == nil { poses.posed(one) } else { [forms.figureOf(one, "fall"), lies[0], "fall"] };
   // (One that cannot move does not breathe either.)

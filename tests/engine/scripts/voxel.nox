@@ -30,7 +30,7 @@ voxel.lay(5, 5, [[cube]]);
 voxel.lay(6, 5, [[cube, -12]]);
 voxel.lay(9, 8, [[cube, -64, 0, -3, 1], [cube, 64]]);
 voxel.lay(9, 8, []);
-for wrong in [[10, 5, []], [5, -1, []], [5, 5, cube], [5, 5, [cube]], [5, 5, [[cube + 1]]], [5, 5, [[-1]]], [5, 5, [[]]], [5, 5, [[cube, 65]]], [5, 5, [[cube, 0, 0, 0, 1.5]]], [5, 5, [[cube, 0, 0, 0, -1]]], [5, 5, [[cube, 0, 0, 0, 0, 0]]], [5, 5, [[cube], ["x"]]]] {
+for wrong in [[10, 5, []], [5, -1, []], [5, 5, cube], [5, 5, [cube]], [5, 5, [[cube + 1]]], [5, 5, [[-1]]], [5, 5, [[]]], [5, 5, [[cube, 129]]], [5, 5, [[cube, 0, 0, 0, 1.5]]], [5, 5, [[cube, 0, 0, 0, -1]]], [5, 5, [[cube, 0, 0, 0, 0, 0]]], [5, 5, [[cube], ["x"]]]] {
   fails(fun() { voxel.lay(..wrong); });
 }
 voxel.sight(rl.field(10, 9));
@@ -132,6 +132,7 @@ for wrong in [7, [7], [[1, 2]], [[1, 2, 0]], [[1, 2, 1.5]], [[1, 2, 1, 0.5]], [[
 }
 fails(fun() { voxel.mark(1, 1, nil); });
 for call in [voxel.shown, voxel.under, voxel.seen] { fails(fun() { call(1 << 30, 0); }); }
+fails(fun() { voxel.shown(5, 5, 1 << 30); });
 fails(fun() { voxel.cells(100); });
 fails(fun() { voxel.mark(0, 1 << 30, "#ff0000"); });
 for wide in [0, 0.0001, 100000, 0 / 0] { fails(fun() { voxel.show(0, 0, 20, 10, 5, 5, wide); }); }
@@ -144,6 +145,8 @@ voxel.mark(5, 5, "#ff0000");
 meets(voxel.shown(5, 5), [10, 5]);
 meets(voxel.shown(6, 5), [12, 6]);
 meets(voxel.shown(5, 6), [8, 6]);
+// (A cell is half as high as wide, and so is what stands as high as that is wide.)
+meets(voxel.shown(5, 5, 32), [10, 3]);
 assert(voxel.shown(30, 5) == nil);
 for y in range(4, 7) {
   for x in range(4, 7) {
@@ -165,7 +168,68 @@ assert(20 < #cells < 400 and #voxel.cells(rl.field(100, 100, 0)) == 0);
 for [x, y] in cells { assert(x < 40 and y < 40); }
 known->set(5, 5, 0);
 assert(#voxel.cells(known) == #cells - 1);
+// An eye that is among them sees the same scene, in a part of the grid, and as far each way.
+voxel.look(0, 0, 20, 10, 2.5, 5, 14, 0, -0.1);
+meets(voxel.shown(5, 5), [10, 5]);
+meets(voxel.shown(5, 5, 15), [10, 3]);
+meets(voxel.under(10, 5), [5, 5]);
+// The ground of each cell may be higher, or lower, and with it all that is told of that cell.
+var hills = rl.field(10, 9);
+hills->set(5, 5, 12);
+voxel.heights(hills);
+meets(voxel.shown(5, 5, 3), [10, 3]);
+meets(voxel.under(10, 4), [5, 5]);
+fails(fun() { voxel.heights([12]); });
+for wrong in [6, 1 / 0, 1 << 30] {
+  hills->set(5, 5, wrong);
+  fails(fun() { voxel.heights(hills); });
+}
+voxel.heights(rl.field(10, 9));
+meets(voxel.shown(5, 5), [10, 5]);
+// There is a sky over it at any time of any day, or none.
+for time in [0.5, -3, 7.25] { voxel.sky(time); }
+voxel.sky();
+for wrong in [1 / 0, 0 / 0, "noon"] { fails(fun() { voxel.sky(wrong); }); }
+// (Of what is there only that which lies and moves is not told: it hides nothing.)
+voxel.look(0, 0, 20, 10, 2.5, 5, 14, 0, -0.1, 0.25);
+var found = [=];
+for row in range(10) {
+  for column in range(20) {
+    for one in voxel.seen(column, row) { found[one->join(" ")] = true; }
+  }
+}
+meets(found->keys()->sort(), ["5 6 1", "6 5 3", "6 6 2", "7 5 4"]);
+voxel.look(0, 0, 20, 10, -2.5, 5, 14, 7, 1.5, 0.9, 3);
+assert(voxel.shown(5, 5) == nil and voxel.under(10, 5) == nil and #voxel.seen(10, 5) == 0);
+assert(same(voxel.cells(known), known->cells(nil, 0, 0, 31, 38)));
+for wrong in [[1 / 0, 0, 0, 0, 0], [0, 0, "high", 0, 0], [0, 0, 0, 0 / 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 4], [0, 0, 0, 0, 0, 1, 1000]] {
+  fails(fun() { voxel.look(0, 0, 20, 10, ..wrong); });
+}
+// What moves is not in the way of a line, as the cube is not.
+assert(voxel.free(4, corner, 1, 6, corner, 1) == 1);
+fails(fun() { voxel.free(1, 1, 1, 1, 1, 1 / 0); });
 // Another level is empty, and all of it in sight.
+voxel.show(0, 0, 20, 10, 5, 5, 4);
 voxel.level(10, 9);
 assert(voxel.count() == 0 and #voxel.seen(10, 4) == 0);
+// One may begin at any cell, and slide on to another: what lies on a cell stays there for as long
+// as the level has that.
+for wrong in [[1 << 30, 0], [0, -(1 << 30)], ["x", 0]] {
+  fails(fun() { voxel.level(10, 9, ..wrong); });
+  fails(fun() { voxel.slide(..wrong); });
+}
+voxel.level(10, 9, -104, 1000);
+fails(fun() { voxel.lay(5, 5, [[cube]]); });
+for [x, y] in [[-100, 1004], [-104, 1000], [-95, 1008]] { voxel.lay(x, y, [[cube]]); }
+fun lies(x, y) {
+  voxel.show(0, 0, 20, 10, x, y, 4);
+  return voxel.seen(10, 4)->first(fun(one) { same(one, [x, y, nil]) }) != nil;
+}
+assert(lies(-100, 1004) and lies(-104, 1000) and lies(-95, 1008) and not lies(-101, 1004));
+voxel.slide(-101, 1003);
+assert(lies(-100, 1004) and not lies(-104, 1000) and lies(-95, 1008));
+fails(fun() { voxel.lay(-104, 1000, [[cube]]); });
+voxel.lay(-92, 1011, [[cube]]);
+voxel.slide(-104, 1000);
+assert(lies(-100, 1004) and not lies(-104, 1000) and lies(-95, 1008) and not lies(-92, 1011));
 screen.print(0, 0, "ok");

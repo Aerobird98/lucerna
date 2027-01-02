@@ -21,6 +21,7 @@
 #include "../core/grid.hpp"
 #include "../font/atlas.hpp"
 #include "../voxel/painter.hpp"
+#include "../voxel/tracer.hpp"
 
 namespace lucerna {
 
@@ -80,7 +81,9 @@ class View {
     std::optional<Atlas> atlas_;
     std::string error_;
     Painter painter_;
-    SDL_Texture *under_ = nullptr;  // The painter's canvas, and its size.
+    Tracer tracer_;                 // For an eye that is among the voxels.
+    SDL_Texture *under_ = nullptr;  // The canvas of either, and its size.
+    bool among_ = false;            // (Whether it is the tracer's.)
     int underWidth_ = 0;
     int underHeight_ = 0;
     std::string keep_;  // Where the next frame goes; empty: nowhere.

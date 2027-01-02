@@ -30,15 +30,22 @@ bool isTest(const std::filesystem::path &file);
 // was packed with. `lucerna pack` writes the file; a game's folder may
 // hold one with a name and a title of its choosing. A package without it
 // is called after its file.
+//
+// That of a folder may name another game's as its `base`, by the way there from it:
+// whatever file it has none of is that one's. What it has in the stead of one of the
+// base goes by the name of the base's folder too (avernus/core/rules.nox).
 struct PackageInfo {
     std::string name;
     std::string title;
     std::string engine;
+    std::string base;
 };
 PackageInfo parseInfo(const std::string &text);
 std::string infoText(const PackageInfo &info);
 // Whether version [a] is later than [b], as numbers between dots.
 bool laterVersion(const std::string &a, const std::string &b);
+// What the folder of a game is called, by whatever way it is found.
+std::filesystem::path folderName(const std::filesystem::path &folder);
 
 class Package {
    public:
@@ -64,9 +71,9 @@ class Package {
 bool packFiles(const std::vector<std::pair<std::string, std::string>> &files, std::string &out, std::string &error);
 
 // The files of a game's folder as a package: everything under it but what
-// begins with a dot and the folder `tools`, by name, and first package.txt
-// with the engine's version (and the folder's name, if it gives none). The
-// folder must hold main.nox.
+// begins with a dot and the folder `tools`, by name, those of its base, and first
+// package.txt with the engine's version (and the folder's name, if it gives none).
+// The folder must hold main.nox.
 bool packFolder(const std::filesystem::path &folder, const std::string &engine, std::string &out,
                 std::string &error);
 

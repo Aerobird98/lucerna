@@ -247,7 +247,7 @@ class Run {
             }
             failure();
             if (testRun_ || !options_.screens.empty()) screens.frame(frame, grid_);
-            if (!options_.picture.empty() && (frame + 1 == options_.frames || !running_)) view_.keepNext(options_.picture.string());
+            keepPicture(frame, frame + 1 == options_.frames || !running_);
             if (!view_.draw(grid_, script_.animations(), script_.letters(), script_.scene(), script_.time())) {
                 std::cerr << view_.error() << "\n";
                 status_ = 1;
@@ -354,6 +354,19 @@ class Run {
         applyConfig(window_.window, config, view_.unit());
     }
 
+    // The picture that is asked for is kept: of the `last` frame, or of each where a # in
+    // its name stands for the number of that.
+    void keepPicture(long frame, bool last) {
+        std::string name = options_.picture.string();
+        const std::size_t at = name.rfind('#');
+        if (name.empty() || (at == std::string::npos && !last)) return;
+        if (at != std::string::npos) {
+            const std::string number = std::to_string(frame);
+            name.replace(at, 1, std::string(number.size() < 5 ? 5 - number.size() : 0, '0') + number);
+        }
+        view_.keepNext(name);
+    }
+
     // What the system tells of since the last frame: of it, the game is
     // given what a player did; while a proof plays, that waits.
     void events(bool replaying) {
@@ -393,7 +406,11 @@ class Run {
                 if (!script_.failed()) give(tape::away());
                 break;
             case SDL_EVENT_KEY_DOWN:
+                if (!event.key.repeat) hold(keyName(SDL_GetKeyName(event.key.key)), true);
                 keyDown(event.key);
+                break;
+            case SDL_EVENT_KEY_UP:
+                hold(keyName(SDL_GetKeyName(event.key.key)), false);
                 break;
             case SDL_EVENT_KEYMAP_CHANGED:
                 if (Keys now = keysLaidOut(); now != laid_) {
@@ -414,11 +431,20 @@ class Run {
             case SDL_EVENT_GAMEPAD_AXIS_MOTION:
                 if (auto axis = padAxis(event.gaxis.axis)) pressFrom(event.gaxis.which, pad_.axis(*axis, event.gaxis.value / 32767.0));
                 break;
-            case SDL_EVENT_MOUSE_MOTION:
+            case SDL_EVENT_MOUSE_MOTION: {
                 SDL_ConvertEventToRenderCoordinates(window_.renderer, &event);
-                // (SDL makes a mouse of the first finger.)
-                send(hands_.move(at(event.motion.x, event.motion.y), event.motion.which == SDL_TOUCH_MOUSEID));
+                if (taken_) {
+                    turnedX_ += event.motion.xrel;
+                    turnedY_ += event.motion.yrel;
+                    break;
+                }
+                // (SDL makes a mouse of the first finger. And as a script gives the pointer back,
+                // it is only put somewhere: nobody has moved it there.)
+                const bool finger = event.motion.which == SDL_TOUCH_MOUSEID;
+                if (!finger && event.motion.xrel == 0 && event.motion.yrel == 0) break;
+                send(hands_.move(at(event.motion.x, event.motion.y), finger));
                 break;
+            }
             case SDL_EVENT_MOUSE_WHEEL:
                 send(hands_.wheel(event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -event.wheel.y : event.wheel.y));
                 break;
@@ -445,6 +471,10 @@ class Run {
             default:
                 break;
         }
+    }
+    // A key goes down or comes up, for a script that asks which are held.
+    void hold(const std::string &name, bool down) {
+        if (script_.asksDown() && !name.empty()) give(down ? tape::down(name) : tape::up(name));
     }
     void keyDown(const SDL_KeyboardEvent &key) {
         if (key.key == SDLK_F5) {
@@ -475,6 +505,12 @@ class Run {
                              : mouse.button == SDL_BUTTON_MIDDLE ? "middle"
                                                                  : nullptr;
         if (button == nullptr) return;
+        if (taken_) {
+            const std::string name = std::string("mouse_") + button;
+            hold(name, mouse.down);
+            if (mouse.down) give(tape::key(name));
+            return;
+        }
         send(mouse.down ? hands_.down(place, button, finger) : hands_.up(place, button, finger));
     }
     // The error screen's buttons answer on letting go.
@@ -505,6 +541,15 @@ class Run {
     void live(double seconds) {
         send(hands_.tick(seconds));
         press(pad_.tick(seconds));
+        // (The pointer that a script has taken, and how far it went in a frame.)
+        if (const bool takes = script_.takes() && !script_.failed(); takes != taken_) {
+            taken_ = takes;
+            SDL_SetWindowRelativeMouseMode(window_.window, taken_);
+            turnedX_ = turnedY_ = 0;
+        }
+        if (taken_ && (turnedX_ != 0 || turnedY_ != 0) && view_.cellSize() > 0) {
+            give(tape::slide(std::exchange(turnedX_, 0) / view_.cellSize(), std::exchange(turnedY_, 0) / view_.cellSize()));
+        }
         if (Display now = shownOn(); !(now == given_)) {
             given_ = now;
             give(tape::display(now));
@@ -575,10 +620,13 @@ class Run {
     Keys laid_;
     ScreenConfig shown_;
     Hands hands_;
+    double turnedX_ = 0;  // How far the pointer was moved since the last frame, in pixels, while
+    double turnedY_ = 0;  // it is taken.
     Pad pad_;
     Pace pace_;
-    bool told_ = false;  // Whether the script was given more than its frame since the last.
-    std::string kind_;   // The kind of the controller that pressed last.
+    bool taken_ = false;  // Whether the pointer is the script's (Script::takes).
+    bool told_ = false;   // Whether the script was given more than its frame since the last.
+    std::string kind_;    // The kind of the controller that pressed last.
     Uint64 last_ = 0;
     Uint64 looked_ = 0;
     std::filesystem::file_time_type loaded_{};

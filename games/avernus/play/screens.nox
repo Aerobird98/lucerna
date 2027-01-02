@@ -75,6 +75,8 @@ fun whose() {
   var foes = wording.foes(now());
   return if menu.who < #foes { foes[menu.who] };
 }
+// The cell of the level that the view goes to, if it is not seen: the one aimed at, or that one's.
+fun sought() { if aims() { menu } else { whose() } }
 // Whether a press is the replay's: while a game is watched again, to its end
 // and with that before it, but not with any other screen over it.
 fun watches() { current->state().watching and (menu == nil or ended()) }
@@ -221,7 +223,7 @@ def MENUS = [
   ],
   // What is chosen for a new game beside its seed: that holds for the next one too.
   seed = [
-    [key = "t", sign = "►", text = fun() { texts.fill("title.pace", [name = texts.get(if settings.get("clock") { "pace.clock" } else { "pace.turns" })]) }, act = fun() {
+    [key = "t", sign = "►", text = fun() { texts.fill("title.pace", [name = texts.get(if settings.get("clock") { "pace.clock" } else { "pace.turns" })]) }, when = fun() { not current->paced() }, act = fun() {
       settings.set("clock", not settings.get("clock"));
     }]
   ],
@@ -240,9 +242,9 @@ def MENUS = [
       host.resized();
       repaged();
     }],
-    [key = "f6", sign = "▒", text = fun() { texts.fill("menu.view", [name = texts.get("view.%(views.chosen())")]) }, act = views.following],
+    // The view can be chosen where there is more than one, and so can the language.
+    [key = "f6", sign = "▒", text = fun() { texts.fill("menu.view", [name = texts.get("view.%(views.chosen())")]) }, when = fun() { #views.ORDER > 1 }, act = views.following],
     [key = "s", sign = "∩", text = "menu.sound", act = opens("sound")],
-    // The language can be chosen where there is more than one.
     [key = "f7", sign = "A", text = fun() { texts.fill("menu.language", [name = texts.get("language")]) }, when = fun() { #texts.ORDER > 1 }, act = settings.speakNext],
     [key = "t", sign = "«", text = "menu.toTitle", act = fun() {
       current->save();
@@ -349,8 +351,9 @@ def SCREENS = [
   target = [list = false, command = fun(command) {
     var move = bindings.WAYS[command];
     if move != nil {
-      menu.x = math.clamp(menu.x + move[0], 0, now().width - 1);
-      menu.y = math.clamp(menu.y + move[1], 0, now().height - 1);
+      var to = eye.within(now(), menu.x + move[0], menu.y + move[1]);
+      menu.x = to.x;
+      menu.y = to.y;
       return;
     }
     match command {
@@ -918,7 +921,7 @@ fun draw(time, simulation) {
   var state = current->state();
   // (By what was drawn last: the camera may have moved under a still one.)
   var pointer = pointed();
-  eye.follows(now(), views.now(), if aims() { menu } else { whose() }, seen, lower);
+  eye.follows(now(), views.now(), sought(), seen, lower);
   screen.clear();
   var world = heard();
   lately.begin(time);
@@ -1027,4 +1030,4 @@ fun hover(x, y) {
 // moves again.
 fun unpoint() { mouse = nil; }
 
-return [= begin, update, front, show, level, still, heard, titled, settle, playing, key, click, hold, drag, dragging, pointed, slide, hover, unpoint, draw, monkey];
+return [= begin, update, front, show, level, still, heard, titled, settle, playing, aims, sought, seen, key, click, hold, drag, dragging, pointed, slide, hover, unpoint, draw, monkey];

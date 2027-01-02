@@ -297,8 +297,8 @@ class Percept {
   var met;                             // The creatures the hero has known of on this level, each known again: see number.
   var where;                           // The level they were met on.
 
-  fun init(self, width, height) {
-    self.world = world.World(width, height);
+  fun init(self) {
+    self.world = world.World();
     for kind, tile in level.TILES {
       self.tiles[kind] = self.world->number(tile.key);
       if level.opaque(kind) { self.solid[kind] = 1; }
@@ -506,7 +506,8 @@ class Percept {
 
   // What is known, made anew: each part of it a method below.
   fun fill(self, game) {
-    self.world->renew();
+    var map = game.level;
+    self.world->renew(map.width, map.height, map.x, map.y);
     self->cells(game);
     self->things(game);
     self->told(game);
@@ -628,7 +629,7 @@ class Percept {
       at = route.key(map.stop), title = route.title(map.stop), where = route.where(map.stop),
       depth = map.stop.home, depths = game.depths, comes = if map.stop.step > 0 { map.stop.home + 1 },
       mood = map.mood, style = if hero != nil { map->styleAt(hero.x, hero.y) },
-      stairs = map.stairs != nil and map->known(..map.stairs), traps = #map.tiles->cells(level.TRAP),
+      stairs = map->leads(), traps = #map.tiles->cells(level.TRAP),
       // (The side branch that opens here, a name, and whether its way in is known.)
       opens = route.named(map.stop.opens), branch = map.branch != nil and map->known(..map.branch),
       candle = candle(map)

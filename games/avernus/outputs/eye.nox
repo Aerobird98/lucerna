@@ -8,7 +8,7 @@ var moved = nil;  // Where to, if it is: [world, home, x, y, lent].
 
 // Where it looks by itself: at the hero, or at the middle of a world that has
 // none.
-fun home(world) { world.facts.hero or [x = world.width \ 2, y = world.height \ 2] }
+fun home(world) { world.facts.hero or [x = world.x + world.width \ 2, y = world.y + world.height \ 2] }
 
 // Whether it is moved. Once the hero is elsewhere it is back.
 fun away(world) {
@@ -21,11 +21,14 @@ fun moves(world, x, y, lent = false) {
   var from = home(world);
   moved = [= world, home = [x = from.x, y = from.y], lent, x, y];
 }
+// The place on the level that is the nearest to one that may be beside it.
+fun within(world, x, y) { [x = math.clamp(x, world.x, world.x + world.width - 1), y = math.clamp(y, world.y, world.y + world.height - 1)] }
 // What a view shows is moved by so many cells of the grid, or parts of them.
 fun slides(world, view, dx, dy) {
   var from = view.centre(world);
   var [across, down] = view.way(dx, dy);
-  moves(world, math.clamp(from.x - across, 0, world.width - 1), math.clamp(from.y - down, 0, world.height - 1));
+  var to = within(world, from.x - across, from.y - down);
+  moves(world, to.x, to.y);
 }
 
 // A cursor on the level is followed, a cell a frame, until it is `seen` (a
@@ -44,4 +47,4 @@ fun follows(world, view, cursor, seen, lower) {
   moves(world, step(from.x, cursor.x + dx), step(from.y, cursor.y + dy), true);
 }
 
-return [= home, away, at, slides, follows];
+return [= home, away, at, within, slides, follows];

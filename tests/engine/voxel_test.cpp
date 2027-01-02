@@ -23,6 +23,7 @@
 #include "voxel/painter.hpp"
 #include "voxel/rays.hpp"
 #include "voxel/scene.hpp"
+#include "voxels.hpp"
 
 using namespace lucerna;
 
@@ -57,38 +58,21 @@ TEST(Air) {
     }
 }
 
-// The bytes of a .vox file: a model of so many equal frames, `side` by `side`
-// voxels wide, all of it of one colour and solid, or else glass. Each voxel is
-// x | y << 8 | z << 16.
-static std::string voxFile(int side, const std::vector<std::uint32_t> &voxels, int frames, bool glass = false, const std::string &color = "\xc8\x64\x32\xff") {
-    auto number = [](std::size_t value) {
-        std::string bytes;
-        for (int i = 0; i < 4; i++) bytes += static_cast<char>(value >> 8 * i & 255);
-        return bytes;
-    };
-    auto word = [&](const std::string &text) { return number(text.size()) + text; };
-    const auto wide = static_cast<std::size_t>(side);
-    std::string frame = "SIZE" + number(12) + number(0) + number(wide) + number(wide) + number(kMostHigh);
-    frame += "XYZI" + number(4 + 4 * voxels.size()) + number(0) + number(voxels.size());
-    for (std::uint32_t voxel : voxels) frame += number(voxel | 1U << 24);
-    std::string all;
-    for (int i = 0; i < frames; i++) all += frame;
-    all += "RGBA" + number(1024) + number(0);
-    for (int i = 0; i < 256; i++) all += color;
-    const std::string kind = number(1) + number(1) + word("_type") + word("_glass");
-    if (glass) all += "MATL" + number(kind.size()) + number(0) + kind;
-    return "VOX " + number(150) + "MAIN" + number(0) + number(all.size()) + all;
-}
-
-// The pixels of a picture, but for so many at every edge.
-static std::vector<std::uint32_t> inside(const Picture &picture, int margin) {
-    const std::vector<std::uint32_t> pixels = picture.pixels();
-    std::vector<std::uint32_t> all;
-    for (int y = margin; y < picture.height - margin; y++) {
-        auto from = pixels.begin() + static_cast<std::ptrdiff_t>(y) * picture.width;
-        all.insert(all.end(), from + margin, from + picture.width - margin);
+// Rows turn as each of the voxels in them does.
+TEST(Turned) {
+    std::uint32_t dice = 5;
+    Rows rows(static_cast<std::size_t>(kCellVoxels) * 3, 0);
+    for (std::uint32_t &row : rows) row = dice = dice * 1664525 + 1013904223;
+    for (int turn = 0; turn < 8; turn++) {
+        Rows all(rows.size(), 0);
+        for (int i = 0; i < static_cast<int>(rows.size()) * kCellVoxels; i++) {
+            const Voxel voxel{static_cast<std::uint8_t>(i % kCellVoxels), static_cast<std::uint8_t>(i / kCellVoxels % kCellVoxels), static_cast<std::uint8_t>(i / kCellVoxels / kCellVoxels)};
+            if ((rows[rowOf(voxel)] >> voxel.x & 1) == 0) continue;
+            const Voxel lies = turned(voxel, turn);
+            all[rowOf(lies)] |= 1U << lies.x;
+        }
+        CHECK(turned(rows, turn) == all);
     }
-    return all;
 }
 
 // Models of voxels are read from .vox files, move by their ticks, and are
@@ -338,6 +322,26 @@ TEST(Voxels) {
             }));
         }
         CHECK(held(wall.atop(rough, 0)).size() < held(wall).size() && held(legs.atop(rough, 0)).size() == 3);
+        // A stain lands on the highest voxel of each column that it is over, turned as it is.
+        Rows solid(static_cast<std::size_t>(kCellVoxels * kMostHigh));
+        for (const Voxel &voxel : held(rough)) {
+            for (const int part : {1, 2, 4}) solid[rowOf({voxel.x, voxel.y, static_cast<std::uint8_t>(voxel.z / part)})] |= 1U << voxel.x;
+        }
+        int landed = 0;
+        for (int turn = 0; turn < 8; turn++) {
+            std::map<std::pair<int, int>, int> right;
+            for (const Voxel &voxel : wall.voxels(0)) {
+                const Voxel at = turned(voxel, turn);
+                for (int z = 0; z < kMostHigh; z++) {
+                    if ((solid[rowOf({at.x, at.y, static_cast<std::uint8_t>(z)})] >> at.x & 1U) != 0) right[{at.x, at.y}] = z;
+                }
+            }
+            std::map<std::pair<int, int>, int> there;
+            for (const Voxel &drop : wall.landed(turn, solid)) there[{drop.x, drop.y}] = drop.z;
+            CHECK(there == right);
+            landed += static_cast<int>(there.size());
+        }
+        CHECK(landed > 30);
         // And each is seen where it is.
         parted.things = {{2, 2, 3, -12}, {3, 2, 3, -12}, {4, 2, 3, -12}};
         std::map<int, int> shows;
@@ -625,85 +629,6 @@ TEST(Voxels) {
     }
 }
 
-// A pool of 5 by 5 cells in a floor of 9 by 9, its middle in the middle of the
-// picture, with things about it and rings on it.
-struct Pool {
-    enum : std::uint8_t { kFloor,
-                          kBed,
-                          kWater,
-                          kHigher,
-                          kPost,
-                          kPlate,
-                          kStain,
-                          kTable,
-                          kBlock,
-                          kHung,
-                          kPond,
-                          kPuddle,
-                          kPane,
-                          kWeed };
-    static constexpr int kWide = 640;
-    static constexpr int kMiddle = 200;
-    using Pixels = std::vector<std::uint32_t>;
-    Scene scene;
-    Painter painter;
-    Look look = Look::kLit;  // How the pool and the floor show.
-
-    static constexpr std::uint32_t kRock = 2U << 24;  // From here a box is of rock amid glass.
-
-    // Boxes of voxels: from where along both sides, how wide, and between which heights.
-    static Model made(const std::vector<std::array<std::uint32_t, 4>> &boxes, bool glass = false, const std::string &color = "\xc8\x64\x32\xff") {
-        std::string error;
-        std::vector<std::uint32_t> all;
-        for (const auto &[from, side, bottom, top] : boxes) {
-            for (std::uint32_t i = side * side * bottom; i < side * side * top; i++) all.push_back((from + i % side) | (from + i / side % side) << 8 | i / side / side << 16);
-        }
-        return Model::read(voxFile(kCellVoxels, all, 1, glass, color), error).value_or(Model::pane());
-    }
-    Pool() {
-        scene.models = {made({{0, 32, 11, 12}}), made({{0, 32, 2, 3}}), made({{0, 32, 10, 11}}, true), made({{0, 32, 16, 17}}, true),
-                        made({{14, 4, 0, 24}}), made({{14, 4, 0, 1}}), made({{10, 12, 0, 1}}, false, "\x20\xff\x40\xff"),
-                        made({{14, 4, 0, 10}, {10, 12, 10, 12}}), made({{0, 32, 0, 24}}), made({{14, 4, 12, 24}}),
-                        made({{kRock, 32, 0, 14}, {0, 32, 16, 17}}, true), made({{0, 32, 12, 13}}, true), made({{0, 4, 28, 30}}, true),
-                        made({{14, 4, 0, 8}}, true)};
-        scene.water = {9, 9, {0.5F, 0.6F, 0.9F}};
-        scene.eyeX = scene.eyeY = 4;
-    }
-
-    // The picture with these layers in the pool, dry if that is only its bed.
-    Pixels shows(const std::vector<int> &layers, const std::vector<Placed> &things = {}, const std::vector<Ring> &rings = {}, long tick = 0) {
-        scene.things = things;
-        scene.rings = rings;
-        for (int i = 0; i < 81; i++) {
-            const Point at{i % 9, i / 9};
-            const bool wet = std::abs(at.x - 4) < 3 && std::abs(at.y - 4) < 3;
-            for (int layer : wet ? layers : std::vector<int>{kFloor}) scene.things.push_back({layer, at.x, at.y, -12, 0, 0, look});
-        }
-        scene.changes++;
-        return at(tick);
-    }
-    Pixels at(long tick) {
-        painter.paint(scene, kWide, 2 * kMiddle, 2, tick);
-        return painter.picture().pixels();
-    }
-    // The same by a painter that has painted nothing before.
-    Pixels anew(long tick) const {
-        Painter fresh;
-        fresh.paint(scene, kWide, 2 * kMiddle, 2, tick);
-        return fresh.picture().pixels();
-    }
-    // Where two pictures differ: so many pixels right of the middle and under it, row
-    // by row.
-    static std::vector<Point> other(const Pixels &one, const Pixels &two) {
-        std::vector<Point> all;
-        for (int i = 0; i < 2 * kMiddle * kWide; i++) {
-            if (one[static_cast<std::size_t>(i)] != two[static_cast<std::size_t>(i)]) all.push_back({i % kWide - kWide / 2, i / kWide - kMiddle});
-        }
-        return all;
-    }
-    static int red(const Pixels &one, Point at) { return static_cast<int>(one[static_cast<std::size_t>((at.y + kMiddle) * kWide + at.x + kWide / 2)] >> 16 & 255); }
-};
-
 // The ground is as high as what is firm there: under whoever stands on a cell, and
 // step by step under one on its way to another.
 TEST(Ground) {
@@ -816,6 +741,15 @@ TEST(Gathered) {
         CHECK(gathered(0) == should([](Point) { return true; }));
         CHECK(scene.zoom == 4 || scene.things.size() > many);
     }
+    // An eye among them is over a cell of its own, and it is enough that this is another.
+    scene.eye = Eye{45 * kCellVoxels, 10 * kCellVoxels};
+    CHECK(gathered(0) == should([](Point) { return true; }) && scene.things.back().x == 1 && scene.lying == 2 * 47 * 43);
+    scene.eye->x -= 1;
+    CHECK(gathered(0) == should([](Point) { return true; }) && scene.lying == 2 * 48 * 43);
+    scene.eye->y -= 1;
+    CHECK(gathered(0) == should([](Point) { return true; }) && scene.lying == 2 * 48 * 42);
+    scene.eye->y = -1;
+    CHECK((scene.eye->cell() == Point{44, -1}) && gathered(0) == should([](Point) { return true; }) && scene.lying == 2 * 48 * 32);
 }
 
 // What a script lays on a level, puts there and stirs is in the scene that the picture is
@@ -842,7 +776,18 @@ var does = [
     voxel.put(cube, 5, 4);
     voxel.rings([[4, 4, 1, 2, 7]]);
   },
-  clears = fun() { voxel.clear(); }
+  clears = fun() { voxel.clear(); },
+  moves = fun() {
+    voxel.level(9, 9, -20, 70);
+    voxel.show(0, 0, 40, 20, -16, 74, 4);
+    voxel.lay(-16, 74, [[cube, -12]]);
+    var field = rl.field(9, 9, 8, -20, 70);
+    field->set(-16, 74, 20);
+    voxel.heights(field);
+    voxel.water(field, [(20) = "#ff0000"]);
+    voxel.light(rl.light(field->blank(), [[-16, 74, 1, "#00ff00"]]));
+  },
+  slides = fun() { voxel.slide(-15, 70); }
 ];
 screen.run([key = fun(name) { does[name](); }]);
 )";
@@ -884,6 +829,17 @@ screen.run([key = fun(name) { does[name](); }]);
     after("puts");
     CHECK(after("begins").empty());
     CHECK(after("changes") == "lies 4 4 0, turn 0, late 0, stain -1 0\n");
+    // So it is on a level that begins elsewhere: what is told of a cell is so there, until the level
+    // has gone on from it.
+    CHECK(after("moves") == "lies -16 74 8, turn 0, late 0, stain -1 0\n");
+    const Scene &scene = script.scene();
+    const Area level{-20, 70, 9, 9};
+    CHECK(scene.piles.area() == level && scene.heights.area() == level && scene.water.area() == level && scene.light.area() == level);
+    for (Point at : level) {
+        const bool is = at == Point{-16, 74};
+        CHECK(scene.high(at) == (is ? 20 : 8) && scene.water.at(at)[1] == (is ? 0 : 1) && (scene.light.at(at)[1] > scene.light.at(-20, 70)[1]) == (std::abs(at.x + 16) + std::abs(at.y - 74) < 2));
+    }
+    CHECK(after("slides").empty() && (scene.piles.area() == Area{-15, 70, 9, 9}));
 }
 
 // What is only felt shows through all that is before it: a wall, and the water it is in.
@@ -1210,6 +1166,13 @@ TEST(Lamps) {
     high.x--;
     high.dx += kCellVoxels;
     CHECK(dims());
+    // The shade on a tile is its own, however it and those about it are turned.
+    lamps({{1, 2}});
+    const Pool::Pixels even = pool.shows(floor, {{Pool::kPost, 3, 4}});
+    for (Placed &thing : pool.scene.things) thing.turn = thing.y % 4;
+    pool.scene.changes++;
+    CHECK(pool.at(0) == even);
+    lamps({{1, 4}});
     const std::vector<Point> laid = casts(Pool::kPost, {{Pool::kBlock, 4, 4, -12}, {Pool::kPost, 4, 4, 12}});
     CHECK(std::any_of(laid.begin(), laid.end(), [](Point at) { return at.x > 9 && at.y > -24 && at.y < -4; }));
 
@@ -1387,7 +1350,12 @@ TEST(Kept) {
     for (std::size_t i = 0; i < 20 * changes.size(); i++) {
         changes[i % changes.size()]();
         scene.changes++;
-        CHECK(pool.at(0) == pool.anew(0));
+        const Pool::Pixels now = pool.at(0);
+        CHECK(now == pool.anew(0));
+        // It is that wherever the level lies.
+        Pool there;
+        there.scene = moved(scene, somewhere(static_cast<int>(i)));
+        CHECK(now == there.at(0));
     }
 
     // The soft shade is the same wherever on their cells all things are.

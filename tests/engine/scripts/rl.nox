@@ -54,6 +54,37 @@ assert(opaque->count(1, 1, 1, 1) == 5 and opaque->count(0, 0, 1, 1) == 3 and opa
 assert(opaque->count(4, 2, 9, 1) == #walls and opaque->count(2147483647, 2, 2147483647, 1) == #walls);
 assert(opaque->count(-9, 2, 3, 1) == 0 and opaque->count(4, 2, -1, 1) == 0);
 
+// One may begin at any cell of a map, and go on to another: what it has of that stays.
+var part = rl.field(4, 3, 5, -3, 7);
+assert(part.x == -3 and part.y == 7 and part.width == 4 and part.height == 3 and cost.x == 0 and cost.y == 0 and part.z == nil);
+assert(part->get(-3, 7) == 5 and part->get(0, 9) == 5 and part->get(1, 7) == nil and part->get(0, 0) == nil);
+part->set(0, 8, 1);
+assert(same(part->cells(1), [[0, 8]]) and same(part->cells(5, -1, 8), [[-1, 8], [-1, 9], [0, 9]]) and part->count(0, 8, 1, 5) == 5);
+var blank = part->blank(2);
+assert(#blank->cells(2) == 12 and blank.x == -3 and blank.y == 7 and #part->blank()->cells(0) == 12 and same(part->changed(part->blank(5)), [[0, 8]]));
+part->slide(-1, 8, 9);
+assert(part.x == -1 and part.y == 8 and part.width == 4 and part.height == 3);
+assert("%(for y in range(8, 11) { for x in range(-1, 3) { part->get(x, y) } })" == "[[5, 1, 9, 9], [5, 5, 9, 9], [9, 9, 9, 9]]");
+part->slide(-2, 7);
+assert(part->get(-1, 8) == 5 and part->get(0, 8) == 1 and part->get(1, 9) == 9 and #part->cells(0) == 6);
+// It takes over what another holds, on the cells that both have.
+part->fill(blank);
+assert("%(for y in range(7, 10) { for x in range(-2, 2) { part->get(x, y) } })" == "[[2, 2, 2, 0], [2, 2, 2, 9], [2, 2, 2, 9]]");
+// Noise goes by the seed and the cell alone: so do two fields that have the same cells. It is added to
+// what is there, and as much as is said.
+var hills = rl.field(20, 20, 0, -10, -10)->noise("hills", 7);
+var beyond = rl.field(20, 20, 0, -2, 4)->noise("hills", 7);
+var high = rl.field(20, 20, 5, -10, -10)->noise("hills", 7, 8);
+var others = for name in ["knolls", 3] { rl.field(20, 20, 0, -10, -10)->noise(name, 7) };
+for at in rl.around(0, 0, 9) {
+  assert(beyond->get(..at) in [nil, hills->get(..at)] and high->get(..at) == 5 + 8 * hills->get(..at));
+}
+assert(#beyond->cells() > 380 and #hills->changed(others[0]) > 380 and #others[0]->changed(others[1]) > 380);
+// (Another has other cells, though it is as large.)
+for wrong in [fun() { hills->noise("hills", 0.5); }, fun() { hills->noise(nil, 7); }, fun() { hills->noise(0.5, 7); }, fun() { part->changed(blank); }, fun() { rl.field(4, 3, 0, 1 << 30, 0); }, fun() { rl.field(4, 3, 0, 0, 1 << 30); }, fun() { part->slide(0, -(1 << 30)); }, fun() { rl.light(part, [], rl.light(blank, [])); }] {
+  try { wrong(); assert(false); } else e { assert(e.kind == "argument"); }
+}
+
 // What @ at (2, 2) sees: the pillar hides the cell behind it.
 var seen = rl.fov(opaque, 2, 2, 8);
 for y in range(5) {
@@ -293,6 +324,16 @@ var back = serial.decode(text);
 assert(back.same == back.cost and back.cost.width == 9 and back.cost->get(0, 0) == 0);
 assert(back.toGoal->get(0, 0) == toGoal->get(0, 0) and back.toGoal->get(1, 3) == toGoal->get(1, 3));
 assert(back.dice->int(1, 100) == state.dice->int(1, 100));
+// So is the cell that a field begins at; an older snapshot has none, but 0, 0.
+var written = serial.encode(rl.field(2, 2, 7, -4, 1000));
+var fourth = serial.decode(written);
+assert(fourth.x == -4 and fourth.y == 1000 and fourth->get(-3, 1001) == 7 and clone(fourth).x == -4);
+assert(written->find("2,2,7,4,-4,1000") != nil);
+var older = serial.decode(written->replace("2,2,7,4,-4,1000", "2,2,7,4"));
+assert(older.x == 0 and older.y == 0 and older->get(1, 1) == 7);
+for wrong in ["2,2,7,3", "2,2,7,5", "2,2,7,4,-4", "2,2,7,4,-4,1000,1", "2,2,7,4,-4,1073741824", "2,2,7,0", "0,2"] {
+  try { serial.decode(written->replace("2,2,7,4,-4,1000", wrong)); assert(false, wrong); } else e { assert(e.kind == "argument", "%(wrong): %(e.kind)"); }
+}
 
 // Whether a way leads from the first room to all that is open.
 fun whole(made) {

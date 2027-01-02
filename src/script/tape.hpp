@@ -16,6 +16,8 @@ struct PointerEvent;
 // A line of a tape is one call of the script:
 //
 //   key NAME                 a key (bare NAME too, as tests/engine/scripts/*.keys)
+//   down NAME | up NAME      a key goes down, or comes up: for a script that
+//                            asks which are held (screen.down)
 //   click X Y BUTTON         the mouse or a finger (core/pointer.hpp)
 //   hover X Y | leave | hold X Y
 //   dragging FROMX FROMY X Y | drag FROMX FROMY X Y
@@ -36,6 +38,8 @@ struct PointerEvent;
 namespace tape {
 
 std::string key(std::string_view name);
+std::string down(std::string_view name);
+std::string up(std::string_view name);
 std::string click(int x, int y, std::string_view button);
 std::string hover(int x, int y);
 std::string leave();

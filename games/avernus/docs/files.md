@@ -40,16 +40,19 @@ A folder is a layer (see below the table).
 | `outputs/comers.nox` | The light that runs over the floor to whoever comes in sight. |
 | `outputs/captions.nox` | What is heard, written in the corner of the map. |
 | `outputs/voxels.nox`, `outputs/forms.nox`, `voxels/` | The voxel view of a level: how it shows, which model stands for a thing, the models. |
+| `outputs/scenery.nox` | What stands in the scene of the voxels for a level, from wherever it is seen. |
 | `outputs/beside.nox`, `outputs/figures.nox` | Which models lie on a cell, by what lies beside it; how whoever and whatever is on it shows. |
 | `outputs/poses.nox`, `outputs/wounds.nox`, `outputs/moments.nox` | The steps and blows of its figures, what a blow leaves, and the clock these go by. |
 | `outputs/happens.nox`, `outputs/passing.nox` | What the voxel view shows of an event, and what of it is in the air for a moment. |
 | `play/backdrop.nox` | What is behind the title: a game with no hero in it, seen through all its creatures at once. |
 | `core/log.nox` | The messages of a game: the game keeps the newest (`rules.pace.messages`) for the interface, and those of `STORY` for its end. |
 | `outputs/layout.nox` | How the screen is shared out among the map and the parts, for each kind of input. |
+| `outputs/window.nox` | The window: how large the cells of the grid are, and how many there are of them. |
 | `outputs/widgets.nox` | What the screens are built of: hints, lines to choose, the focus of a controller, a box, a list and a card. |
 | `outputs/lately.nox` | What the interface drew a moment ago, to show where something has changed. |
 | `outputs/side.nox` | The parts around the map: where the hero is, the hero, what is in sight, the messages and the commands. |
 | `outputs/ui.nox` | The screens over the map, every one a box of lines. |
+| `outputs/logo.nox` | The name of the game, and how its first screen writes it. |
 | `outputs/descent.nox` | The way down as it is drawn on the sheet of a level and at the end of a game. |
 | `inputs/bindings.nox` | What a press is for: the layout of the keys, of a controller and of the mouse, and the player's changes to it. |
 | `sheet.png`, `font.COPYRIGHT`, `art/` | The font and the tiles in one picture, the notice of the font, and what makes them, the sounds and the models (not packed). |

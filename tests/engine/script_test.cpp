@@ -127,6 +127,7 @@ TEST(ReloadAndCheck) {
     // somewhere as a value may be read anyhow.
     CHECK(!script.check("use.nox", {"kit_test.nox"}));
     CHECK(script.error() == "kit:4: Module 'kit' exports 'c', which no script uses.\n");
+    CHECK(script.check("use.nox", {}, {}, [](const std::string &file) { return file != "kit.nox"; }));
     CHECK(script.check("loose.nox"));
     // A mistake in a module is told once, however many scripts import it.
     CHECK(!script.check("typed.nox", {"typed.nox", "typed.nox"}));
@@ -176,6 +177,35 @@ TEST(Letters) {
     script.load("bad.nox");
     CHECK(script.failed());
     CHECK(script.letters().empty());
+}
+
+// A script that asks which keys are held is told from then on, and one that takes the pointer
+// has it until it gives it back or another is loaded.
+TEST(Held) {
+    Played played(
+        "import screen;\n"
+        "screen.run([key = fun(name) {\n"
+        "  if name == \"m\" { screen.take(true); } else if name == \"n\" { screen.take(false); }\n"
+        "  screen.print(0, 0, (for key in [\"w\", \"left_shift\", \"mouse_left\"] { if screen.down(key) { \"+\" } else { \"-\" } })->join(\"\"));\n"
+        "}]);\n");
+    Script &script = played.script;
+    auto held = [&] {
+        script.key("x");
+        return std::u32string{played.grid.at(0, 0).glyph, played.grid.at(1, 0).glyph, played.grid.at(2, 0).glyph};
+    };
+    CHECK(!script.asksDown() && !script.takes());
+    CHECK(held() == U"---" && script.asksDown());
+    CHECK(tape::feed(script, tape::down("w")) && held() == U"+--");
+    CHECK(tape::feed(script, tape::down("left_shift")) && tape::feed(script, tape::down("mouse_left")) && held() == U"+++");
+    CHECK(tape::feed(script, tape::down("w")) && tape::feed(script, tape::up("w")) && held() == U"-++");
+    CHECK(tape::feed(script, tape::up("q")) && !tape::feed(script, "down") && !tape::feed(script, "up") && held() == U"-++");
+    script.key("m");
+    CHECK(script.takes());
+    script.key("n");
+    CHECK(!script.takes());
+    script.key("m");
+    script.load("main.nox");
+    CHECK(!script.takes() && !script.failed());
 }
 
 // A script that fails is still asked to close, as a game saves what led

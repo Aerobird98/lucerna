@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -11,6 +12,7 @@
 #include "core/cells.hpp"
 #include "core/color.hpp"
 #include "core/dungeon.hpp"
+#include "core/noise.hpp"
 #include "core/rng.hpp"
 #include "core/sight.hpp"
 #include "core/ways.hpp"
@@ -35,6 +37,75 @@ TEST(Cells) {
     constexpr int kMost = std::numeric_limits<int>::max();
     CHECK(cells(map.about({0, 0}, 1)).size() == 4 && cells(map.about({2, 1}, 0)).size() == 1);
     CHECK(cells(map.about({kMost, kMost}, kMost)).size() == 12 && cells(map.about({-kMost, 0}, 5)).empty() && cells(map.about({1, 1}, -1)).empty());
+    CHECK((Area{1, 2, 3, 4}.with({-1, 3, 3, 5}) == Area{-1, 2, 5, 6}) && (Area{1, 2, 3, 4}.with({2, 3, 1, 1}) == Area{1, 2, 3, 4}));
+
+    // One that begins elsewhere: each cell of it has a number, row by row, and a value of its own.
+    Cells<int> part(Area{-3, 7, 4, 3}, 5);
+    CHECK(part.width() == 4 && part.height() == 3 && (part.area() == Area{-3, 7, 4, 3}) && part.all().size() == 12);
+    CHECK(part.inside(-3, 7) && part.inside({0, 9}) && !part.inside(-4, 7) && !part.inside({1, 9}) && !part.inside(0, 10) && !part.inside(-3, 6));
+    int next = 0;
+    for (Point at : part.area()) {
+        CHECK(part.index(at) == next && part.cell(next) == at && part.at(at) == 5);
+        part.at(at) = next++;
+    }
+    CHECK(part.at(-2, 8) == 5 && part.all()[5] == 5 && part.all()[11] == 11);
+    CHECK((part.part(-9, 8, 8, 1) == Area{-3, 8, 2, 1}) && (part.part({-1, 8, 9, 9}) == Area{-1, 8, 2, 2}) && (part.about({0, 7}, 1) == Area{-1, 7, 2, 2}));
+    CHECK(part.fits(Cells<int>(Area{-3, 7, 4, 3})) && !part.fits(Cells<int>(4, 3)) && !part.fits(Cells<int>(Area{-3, 7, 3, 4})));
+    Cells<int> other(5, 20, 1);
+    other.fill(part, [](int value) { return value == 7 ? std::nullopt : std::optional(10 + value); });
+    CHECK(other.at(0, 7) == 13 && other.at(0, 8) == 1 && other.at(0, 9) == 21 && other.at(1, 7) == 1);
+}
+
+// A map slides over a larger one: of every cell that it has it knows the last that was told of it
+// since that came in, wherever it is.
+TEST(Slides) {
+    Rng rng(3);
+    Cells<int> map(Area{-4, 2, 9, 7}, -1);
+    std::map<std::pair<int, int>, int> told;
+    for (Point at : map.area()) told[{at.x, at.y}] = -1;
+    for (int i = 0; i < 400; i++) {
+        const Point at{static_cast<int>(rng.between(-20, 20)), static_cast<int>(rng.between(-20, 20))};
+        if (map.inside(at)) told[{at.x, at.y}] = map.at(at) = i;
+        if (i % 5 == 0) {
+            // (Now and then so far that it has nothing of what it had.)
+            const Point first = i % 60 == 0 ? Point{-4, 2} : map.cell(0) + Point{static_cast<int>(rng.between(-3, 3)), static_cast<int>(rng.between(-3, 3))};
+            map.slide(first, -2 - i);
+            CHECK((map.area() == Area{first.x, first.y, 9, 7}));
+            std::erase_if(told, [&](const auto &one) { return !map.inside(one.first.first, one.first.second); });
+            for (Point cell : map.area()) told.try_emplace({cell.x, cell.y}, -2 - i);
+        }
+        CHECK(told.size() == 63 && std::ranges::all_of(told, [&](const auto &one) { return map.at(one.first.first, one.first.second) == one.second; }));
+    }
+}
+
+// Noise runs softly over a plane without an end: at a corner of its grid it is 0, over an edge of
+// that it goes on as it was, and everywhere it is the same again, but not for another seed.
+TEST(Noise) {
+    double most = 0, steepest = 0, sum = 0, squares = 0;
+    int alike = 0, many = 0;
+    constexpr double kStep = 1.0 / 16;
+    for (Point at : Area{-160, -160, 320, 320}) {
+        const double x = at.x * kStep, y = at.y * kStep;
+        const double here = noise(7, x, y);
+        CHECK(here == noise(7, x, y));
+        if (at.x % 16 == 0 && at.y % 16 == 0) CHECK(here == 0);
+        most = std::max(most, std::abs(here));
+        steepest = std::max({steepest, std::abs(noise(7, x + kStep, y) - here), std::abs(noise(7, x, y + kStep) - here)});
+        sum += here;
+        squares += here * here;
+        alike += here == noise(8, x, y) ? 1 : 0;
+        many++;
+    }
+    CHECK(most > 0.5 && most <= 1 && steepest < 2.5 * kStep);
+    CHECK(std::abs(sum / many) < 0.02 && std::abs(std::sqrt(squares / many) - 0.17) < 0.02);
+    CHECK(alike == 400);  // (The corners alone.)
+    // No square is as another one, in no direction, and far off it is as near by.
+    for (Point other : {Point{1, 0}, Point{0, 1}, Point{1, 1}, Point{-1, 0}, Point{0, -1}, Point{1 << 20, 0}, Point{0, -(1 << 20)}}) {
+        CHECK(std::abs(noise(7, 0.5, 0.5) - noise(7, 0.5 + other.x, 0.5 + other.y)) > 1e-3);
+        CHECK(noise(7, 0.25 + other.x, 0.75 + other.y) != noise(7, 0.75 + other.y, 0.25 + other.x));
+    }
+    // On every system these are the numbers.
+    CHECK(noise(7, 0.5, 0.25) == -0.037562438133818432 && noise(1ULL << 63, -1234567.875, 7654321.125) == 0.017535064050163592);
 }
 
 // Whether every open cell of a level is reached from its first room, by
@@ -369,4 +440,48 @@ TEST(Rl) {
     std::vector<Point> cells = line({0, 0}, {4, 2});
     CHECK(cells.size() == 5 && cells.front() == (Point{0, 0}) && cells.back() == (Point{4, 2}));
     CHECK(line({3, 3}, {3, 3}).size() == 1);
+}
+
+// Sight, light and ways are the same on a map that begins elsewhere, each on its own cells.
+TEST(Elsewhere) {
+    Rng rng(11);
+    int ways = 0;
+    for (int round = 0; round < 60; round++) {
+        Field cost(19, 14, 0), opaque(19, 14, 0), from(19, 14, std::numeric_limits<double>::infinity());
+        for (Point at : cost.area()) {
+            if (rng.unit() < 0.75) cost.at(at) = rng.between(1, 3);
+            if (rng.unit() < 0.2) opaque.at(at) = 1;
+            if (rng.unit() < 0.05) from.at(at) = rng.between(-4, 9);
+        }
+        const auto far = [&] { return static_cast<int>(rng.between(-1, 1) * (1 << 23) + rng.between(-40, 40)); };
+        const Point by{far(), far()};
+        const auto on = [&](const Field &field) {
+            Field all(Area{by.x, by.y, 19, 14});
+            std::ranges::copy(field.all(), all.all().begin());
+            return all;
+        };
+        const auto same = [&](const Field &here, const Field &there) { return (there.area() == Area{by.x, by.y, 19, 14}) && std::ranges::equal(here.all(), there.all()); };
+        const auto back = [&](std::vector<Point> cells) {
+            for (Point &cell : cells) cell = cell - by;
+            return cells;
+        };
+        const auto some = [&] { return Point{static_cast<int>(rng.between(0, 18)), static_cast<int>(rng.between(0, 13))}; };
+        const Point a = some(), b = some();
+        const Field there = on(opaque);
+        CHECK(same(fieldOfView(opaque, a, 9), fieldOfView(there, a + by, 9)));
+        std::vector<Light> lights{{a, 4.5, Color::fromHex(0xff8000)}, {b, 7, Color::fromHex(0x3060ff)}};
+        const Lighting lit = lighting(opaque, lights, Color::fromHex(0x202020));
+        CHECK(same(fieldOfView(opaque, a, 9, lit.brightness, 0.4, 2), fieldOfView(there, a + by, 9, on(lit.brightness), 0.4, 2)));
+        for (Light &light : lights) light.at = light.at + by;
+        const Lighting shines = lighting(there, lights, Color::fromHex(0x202020));
+        CHECK(same(lit.red, shines.red) && same(lit.green, shines.green) && same(lit.blue, shines.blue) && same(lit.brightness, shines.brightness));
+        const Field open = on(cost), one = dijkstra(cost, {{a, 0}, {b, 3}});
+        CHECK(same(one, dijkstra(open, {{a + by, 0}, {b + by, 3}})) && same(dijkstra(cost, from), dijkstra(open, on(from))) && same(chokes(cost), chokes(open)));
+        const std::optional<Point> down = downhill(one, b), step = downhill(on(one), b + by);
+        CHECK(down.has_value() == step.has_value() && (!down || *step == *down + by));
+        const std::vector<Point> way = path(cost, a, b);
+        CHECK(way == back(path(open, a + by, b + by)) && path(cost, a, b, true) == back(path(open, a + by, b + by, true)));
+        ways += way.size() > 4 ? 1 : 0;
+    }
+    CHECK(ways > 20);
 }

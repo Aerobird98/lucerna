@@ -49,8 +49,9 @@ fun signs(world, waiting = []) {
   return [above, along, under, names];
 }
 
-// The rows of it there is something in, for a box (see widgets.box).
+// The rows of it there is something in, for a box (see widgets.box): none where no way is told of.
 fun rows(world, waiting = []) {
+  if world.facts.descent == nil { return []; }
   return for row in signs(world, waiting) if #row > 0 {
     [" "->rep(IN + row[-1][0] + texts.wide(row[-1][1])), fun(x, y, open) {
       if open { for [at, what, color] in row { screen.print(x + IN + at, y, what, color); } }

@@ -62,7 +62,7 @@ class Tile:
         x, y, z = int(round(x)), int(round(y)), int(round(z))
         if fam in QUIET:
             jitter = min(jitter, 0.15)  # the creatures' small jitter and no more: never speckle
-        if 0 <= x < N and 0 <= y < N and 0 <= z < H:
+        if 0 <= x < N and 0 <= y < N and 0 <= z < self.occ.shape[2]:
             self.occ[x, y, z] = True
             self.glow[x, y, z] = glow
             self.rgb[x, y, z] = (
@@ -255,34 +255,46 @@ def wall(seed=0):
     return stone.wall(Tile(seed), CTX)
 
 
-def plain(seed=0):
-    return stone.wall(Tile(seed), CTX, plain=True)
+def over_wall(seed=0):
+    return stone.wall(Tile(seed), CTX, over=N)
+
+
+def plain(seed=0, over=0):
+    return stone.wall(Tile(seed), CTX, plain=True, over=over)
 
 
 def low_wall(seed=0):
     return stone.low_wall(Tile(seed), CTX)
 
 
-def doorway(seed=0, low=False):
+SPRING, HIGH = 16, 30  # how high a doorway goes up until its sides bend to an arch, half a circle: and that which an eye among the walls sees
+
+
+def doorway(seed=0, low=False, high=False, over=0):
     """A wall that goes on as those beside it, along x, with an arched passage through it, or cut `low` as they are. What shuts that is
-    laid over it, near its brink. So the arch comes out to there where the wall stands further back."""
-    t, fam = low_wall(seed) if low else plain(seed), stone.WALLS[CTX.style]
+    laid over it, near its brink. So the arch comes out to there where the wall stands further back. One that is `high` goes on in
+    what is `over` the wall: where that has fallen in the arch still stands, and has a course of bricks on its shoulders."""
+    t, fam, spring = low_wall(seed) if low else plain(seed, over), stone.WALLS[CTX.style], HIGH if high else SPRING
     brink = range(3, 12) if CTX.style in stone.HEWN else (1,)
     arch = [abs(y - d) for k, y in (("-y", 0), ("+y", N - 1)) if CTX.side(k) != "wall" for d in brink]
     for x in range(N):
         ax = x - 15.5
-        for z in range(0, 31):
-            r2 = ax * ax + (z - 16) ** 2
-            if abs(ax) <= 10.5 and (z <= 16 or r2 <= 10.5**2):
+        for z in range(over, over + N):
+            r2 = ax * ax + (z - spring) ** 2
+            if abs(ax) <= 10.5 and (z <= spring or r2 <= 10.5**2):
                 for y in range(N):
-                    t.cut(x, y, G + z)
+                    t.cut(x, y, G + z - over)
                 if z == 0:
                     for y in range(N):  # the threshold
                         t.put(x, y, G - 1, 2.1 + min(y, N - 1 - y, 9) * 0.05 - 0.8 * (y in (0, N - 1)), fam, 0.15)
-            elif (z <= 16 and abs(ax) <= 13.5) or (z > 16 and r2 <= 13.6**2):
-                k = z // 5 if z <= 16 else int((np.degrees(np.arctan2(z - 16, ax)) + 7) // 26)
+            elif (z <= spring and abs(ax) <= 13.5) or (z > spring and r2 <= 13.6**2):
+                k = z // 5 if z <= spring else int((np.degrees(np.arctan2(z - spring, ax)) + 7) // 26)
                 for y in arch if z >= 4 and not low else ():
-                    t.put(x, y, G + z, 2.7 + (k % 2) * 0.5, fam, 0.15)
+                    t.put(x, y, G + z - over, 2.7 + (k % 2) * 0.5, fam, 0.15)
+            elif over and CTX.style not in stone.OVER and (x < 8 or z >= over + 8):
+                t.occ[x, :, G + z - over] = False
+    if over and CTX.style not in stone.OVER:
+        stone.tops(t, G)
     return t
 
 
@@ -2457,6 +2469,10 @@ TILES = {
     "passage": doorway,
     "lowdoorway": lambda seed=0: doorway(seed, low=True),
     "lowpassage": lambda seed=0: doorway(seed, low=True),
+    "highdoorway": lambda seed=0: doorway(seed, high=True),
+    "highpassage": lambda seed=0: doorway(seed, high=True),
+    "overdoorway": lambda seed=0: doorway(seed, high=True, over=N),
+    "overpassage": lambda seed=0: doorway(seed, high=True, over=N),
     "barrel": barrel,
     "broken": lambda s=0: barrel(s, True),
     "lowbroken": lambda s=0: barrel(s, True, True),

@@ -1,0 +1,231 @@
+// A level may begin at any cell (level.Level): a game whose levels all lie elsewhere goes the
+// same, but for where that is, and so does all that is told of it.
+import core.caution;
+import core.level;
+import core.play;
+import outputs.beside;
+import outputs.eye;
+import outputs.prose;
+import outputs.scenery;
+import outputs.tiles;
+import play.pointing;
+import play.screens;
+import play.session;
+import rl;
+import screen;
+import tests.scene;
+import voxel;
+import world;
+
+def BY = [-1003, 377];  // So far off they lie.
+
+// A level as the architect left it, so far off.
+fun moved(map) {
+  var at = fun(cell) { (for axis, by in BY { cell[axis] + by }) .. cell[2:] };
+  var all = fun(cells) { for cell in cells { at(cell) } };
+  var there = level.Level(map.stop, map.width, map.height, map.mood, ..BY);
+  var field = fun(from) {
+    var to = there.cost->blank();
+    for cell in from->cells() { to->set(..at(cell), from->get(..cell)); }
+    return to;
+  };
+  there.quarters = map.quarters;
+  there.quarter = field(map.quarter);
+  there->dug(field(map.tiles), for room in map.rooms { room .. [x = room.x + BY[0], y = room.y + BY[1]] });
+  for name in ["start", "stairs", "branch"] if map[name] != nil { there[name] = at(map[name]); }
+  for name in ["lights", "worts", "caches"] { there[name] = all(map[name]); }
+  there.flames = for light in there.lights if map.flames->first(fun(flame) { same(at(flame), light) }) != nil { light };
+  there.seeps = for cells in map.seeps { all(cells) };
+  for i, mark in map.marks { there->setMark(..at(map->cell(i)), mark); }
+  return there;
+}
+class Moved is play.Game {
+  fun dig(self, stop, mood) {
+    play.Game.dig(self, stop, mood);
+    self.level = moved(self.level);
+  }
+}
+// The same game on levels that lie here, and on others that lie there.
+fun both(seed, start) { [play.unwatched(seed, start), play.unwatched(seed, start, Moved)] }
+
+// What there is to tell a game by, each place in it as it lies from the first cell of its level.
+fun from(map, x, y) { [x - map.x, y - map.y] }
+fun state(game) {
+  var map = game.level;
+  return [
+    heroes = for one in game.heroes { [from(map, one.x, one.y), one.hp, #one.backpack] },
+    monsters = for one in game.monsters { [one.breed.key, from(map, one.x, one.y), one.hp, one.asleep] },
+    items = for one in game.items { [one.key, from(map, one.x, one.y)] },
+    fires = #map.fire, gas = #map.gas, stains = #map.stains, stop = map.stop, said = scene.said(game)
+  ];
+}
+// Both go on for so many frames and are the same after each.
+fun go(games, frames, name) {
+  for frame in range(frames) {
+    var [here, there] = for game in games { state(game) };
+    for what, one in here { assert(same(one, there[what]), "%(name), frame %(frame): other %(what)"); }
+    for game in games { if game.hero == nil { game.loop->update(10); } else if not game->ended() { game->playOn(); } }
+  }
+}
+
+fun testAGameGoesTheSameWhereverItsLevelsLie() {
+  // (In two of these it burns, in three the pilot looks for hidden doors, and in one shades keep off
+  // the light, each as long as that takes.)
+  for [seed, depth, frames] in [[4, 1, 500], [2, 8, 80], [8, 8, 110], [10, 8, 230], [48, 2, 40], [12, 8, 40]] {
+    var games = both(seed, [= depth]);
+    assert(same(from(games[1].level, 0, 0), from(games[0].level, ..for by in BY { -by })), "the levels do not lie elsewhere");
+    go(games, frames, "seed %(seed)");
+  }
+  // And shut in beside a room that it only knows of by a map it looks for the door to that.
+  var games = both(3, nil);
+  for game in games {
+    var [hero, map] = [game.hero, game.level];
+    scene.clear(game);
+    [hero.x, hero.y] = [map.x + 50, map.y + 30];
+    scene.ground(game, 2, true);
+    for at in rl.around(hero.x + 3, hero.y, 1) { map->setTile(..at, level.WALL); }
+    for at in rl.around(hero.x, hero.y, 2) .. rl.around(hero.x + 3, hero.y, 1) { map->remember(..at); }
+    map->setTile(hero.x + 3, hero.y, level.FLOOR);
+    game->look();
+  }
+  go(games, 20, "shut in");
+  assert(games[0].hero.x == 51, "it does not look beside that");
+}
+
+// The signs of a world, when the eye is moved so far from where it is by itself, and which cell of
+// the world one of them shows.
+fun signs(world, dx, dy) {
+  var draw = fun() { tiles.draw(world, 0, 0, screen.cols(), screen.rows(), 0); };
+  draw();  // (By how much it can show an eye is moved.)
+  eye.slides(world, tiles, dx, dy);
+  screen.clear();
+  draw();
+  return [scene.written(), for at in tiles.onLevel(world, 9, 9) { from(world, at.x, at.y) }];
+}
+// Both are told the same: by the layers of their worlds, in signs, and if they have a hero in words.
+fun told(games, name) {
+  var worlds = for game in games { scene.seen(game) };
+  assert(same(..for world in worlds { world->data().layers }), "%(name): the layers differ");
+  for [dx, dy] in [[0, 0], [500, 500], [-500, 90], [-900, -900]] {
+    assert(same(..for world in worlds { signs(world, dx, dy) }), "%(name): the signs differ, %(dx), %(dy) from the middle");
+  }
+  if games[0].hero != nil { assert(same(..for world in worlds { prose.Prose(world)->look() }), "%(name): the words differ"); }
+}
+
+fun testItIsToldTheSame() {
+  scene.desk();
+  var games = both(5, [depth = 3]);
+  var steps = 0;
+  for time in range(3) {
+    go(games, 60, "before %(time)");
+    told(games, "after %(time)");
+    // (Sent to where no way leads the hero goes as near as it gets.)
+    for [dx, dy] in [[30, 9], [-40, 20], [5, -60]] {
+      var ways = for game in games { for at in caution.near(game, game.hero, game.hero.x + dx, game.hero.y + dy) or [] { from(game.level, ..at) } };
+      assert(same(..ways), "sent %(dx), %(dy) off it goes %(#ways[0]) and %(#ways[1]) steps");
+      steps += #ways[0];
+    }
+  }
+  assert(steps > 20, "it never goes near");
+  // In a pool, with the whole level known.
+  for game in games {
+    var pools = game.level.tiles->cells(level.DEEP);
+    assert(#pools > 9, "there is no pool");
+    [game.hero.x, game.hero.y] = pools[5];
+    game->map(game.hero);
+    game->look();
+  }
+  told(games, "in a pool");
+  // And with no hero, by all its creatures at once.
+  games = both(3, [depth = 5, hero = false]);
+  for game in games {
+    for one in game.monsters { one.asleep = false; }
+    game->look();
+  }
+  for time in range(3) {
+    told(games, "with no hero, after %(time)");
+    go(games, 20, "with no hero");
+  }
+}
+
+// Who looks around there gets to all of its cells, and to none beside it.
+fun corners(kind) {
+  scene.desk();
+  var played = session.Session(kind);
+  played->begin(7);
+  screens.begin(played, [=], false);
+  played->offer();
+  var goes = fun(key) {
+    for _ in range(150) { screens.key(key); }
+    return from(played.game.level, screens.front().x, screens.front().y);
+  };
+  screens.show(pointing.look(played, played.game.hero.x, played.game.hero.y));
+  return for key in ["w", "a", "s", "d"] { goes(key) }[1:];
+}
+fun testAllOfItIsLookedOver() {
+  var wanted = [[0, 0], [0, 58], [118, 58]];
+  for kind in [play.Game, Moved] {
+    var found = corners(kind);
+    assert(same(found, wanted), "it gets to %(found)");
+  }
+}
+
+// Of a land without an end a world has what is near, and slides over it: what was laid on the cells
+// that it had already stays there, but for where something else is known now. So it is the same
+// as if it were laid anew each time, and as if all of the land were laid, but for the cells at its
+// rim, of which something beside them may be gone.
+def RIM = 7;
+def SIDE = 64;
+def [WIDE, TALL] = [32, 28];
+fun testALevelThatSlidesStaysLaid() {
+  var facts = scene.seen(scene.alone(2)).facts;
+  // So it goes over such a land, which changes, for an eye over it or `within` its walls: what
+  // lies on each of its cells each time, and on how many something was laid.
+  fun goes(within, slides) {
+    var dice = rl.rng(8);
+    var any = fun(list) { list[dice->int(0, #list - 1)] };
+    var land = world.World(SIDE, SIDE);
+    var change = fun(x, y) { land->put("tile", x, y, any(["wall", "wall", "floor", "floor", "grass", "water", "deep", "door", "table"])); };
+    for at in rl.field(SIDE, SIDE, 1)->cells() {
+      change(..at);
+      land->put("style", ..at, any(["halls", "crypt"]));
+    }
+    var itself = [=];
+    for number, _ in land.names { itself[number] = number; }
+    var place = nil;
+    var kept = [=];
+    var steps = [];
+    for [x, y, width, height] in [
+      [0, 1, WIDE, TALL], [3, 1, WIDE, TALL], [3, 8, WIDE, TALL], [2, 5, WIDE, TALL], [2, 5, WIDE, TALL], [32, 34, WIDE, TALL], [22, 36, WIDE, TALL], [22, 30, TALL, WIDE]
+    ] {
+      for _ in range(9) { change(dice->int(0, SIDE - 1), dice->int(0, SIDE - 1)); }
+      if place == nil or not slides { place = world.World(); }
+      [place.names, place.numbers] = [land.names, land.numbers];
+      place.facts = facts;
+      place->renew(width, height, x, y);
+      for name, field in land.layers { place->layer(name)->fill(itself, field); }
+      scenery.goes(place, 0, within);
+      var laid = nil;
+      scenery.lay(place, fun(field) {
+        laid = field->cells();
+        return laid;
+      });
+      for at in laid { kept["%(at)"] = beside.lies(place, ..at); }
+      var cells = place->layer("tile")->blank(1)->cells(1, x + RIM, y + RIM, width - 2 * RIM, height - 2 * RIM);
+      steps->push([= laid = #laid, lies = for at in cells { [at, kept["%(at)"], voxel.ground(..at), voxel.free(..at, 60, ..at, 0)] }]);
+      if not slides {
+        beside.begin(land, [], within);
+        for at in cells { assert(same(kept["%(at)"], beside.lies(land, ..at)), "within %(within), from %(x), %(y) on: on %(at) lies what does not in the whole land"); }
+      }
+    }
+    return steps;
+  }
+  for within in [false, true] {
+    var [slid, anew] = for slides in [true, false] { goes(within, slides) };
+    for i, step in slid {
+      for j, one in step.lies { assert(same(one, anew[i].lies[j]), "within %(within), step %(i): on %(one[0]) lies something else"); }
+      // (At first, after a leap and of another size it is laid anew as a whole.)
+      assert((step.laid == WIDE * TALL) == (i in [0, 5, 7]) and anew[i].laid == WIDE * TALL, "step %(i): %(step.laid) laid, and anew %(anew[i].laid)");
+    }
+  }
+}

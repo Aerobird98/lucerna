@@ -89,6 +89,13 @@ class Loop {
   }
 
   fun add(self, actor) { self.actors->push(actor); }
+  // One that goes on living somewhere else has no more turns here. (It is sent there in the turn
+  // of another.)
+  fun leave(self, actor) {
+    var at = self.actors->find(actor);
+    self.actors->remove(at);
+    if at < self.current { self.current -= 1; }
+  }
 
   // For a snapshot of a game (Nox's clone or serial), which cannot hold
   // the fiber the turns run in, nor functions: lets go of the fiber, onFail,

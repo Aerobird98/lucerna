@@ -330,6 +330,33 @@ fun testAGameByTheClockIsKeptByWholeTicks() {
   assert(table->replaying().next == 0, "the steps back end at %(table->replaying().next)");
 }
 
+// A game built on this one has a class of its own: that is what it is whenever it is begun, taken
+// up from what was kept or from its start, watched, or gone back in.
+fun testAGameOfAnotherClassIsOneForGood() {
+  saver.forget();
+  var table = session.Session(scene.Other);
+  table->begin(7);
+  goes(table, 60, true);
+  var was = state(table.game);
+  var at = table.game.next;
+  table->save();
+  for kept in [true, false] {
+    if not kept { store.remove("avernus.snapshot"); }
+    table = session.Session(scene.Other);
+    table->resume();
+    for i in range(200) if not table->mine() { table->advance(turn.TICK); }
+    assert(table.game is scene.Other and table.game.loop.round == 16 and table.game.next == at, "taken up, with a copy %(kept), it is %(table.game)");
+    if kept { assert(state(table.game) == was, "%(state(table.game)) / %(was)"); }
+    table->watchReplay();
+    watch(table, "end");
+    assert(table.game is scene.Other and table->replayDone(), "watched again it is %(table.game)");
+    watch(table, "start");
+    assert(table.game is scene.Other, "gone back in to its start it is %(table.game)");
+  }
+  table->unwatched(7, nil);
+  assert(table.game is scene.Other, "played unwatched it is %(table.game)");
+}
+
 // What the store has of a game is never long behind it, whoever gives the orders: in the turn of
 // the hero, or between two ticks; and also of one that came over from another version, far into it.
 fun testAGameIsSavedNowAndThen() {
@@ -356,7 +383,7 @@ fun testAGameIsSavedNowAndThen() {
 fun testAGameOfAnOlderVersionIsPlayedOn() {
   var table = played(5);
   table->save();
-  scene.aged(saver.SINCE);
+  scene.aged(rules.saves.since);
   var later = resumed();
   assert(#later.game.record == 0 and state(later.game) == state(table.game), "%(state(later.game)) / %(state(table.game))");
   assert(scene.said(later.game)->join(" ") == "message.game.back message.game.carried", "it is not told: %(scene.said(later.game))");
@@ -384,7 +411,7 @@ fun testAGameOfAnOlderVersionIsPlayedOn() {
 fun testAGameOfAnOlderVersionGivenUpCounts() {
   var table = played(5);
   table->save();
-  scene.aged(saver.SINCE);
+  scene.aged(rules.saves.since);
   var before = saver.record();
   resumed()->leaveBehind();
   assert(saver.record().left == (before.left or 0) + 1, "it does not count");

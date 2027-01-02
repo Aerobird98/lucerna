@@ -15,13 +15,14 @@
 
 namespace lucerna {
 
-// The sides toward which the three faces look.
-inline constexpr int kToward[3][3] = {{0, 0, 1}, {0, 1, 0}, {1, 0, 0}};
+// The way that each side of a voxel looks (Face).
+inline constexpr int kToward[6][3] = {{0, 0, 1}, {0, 1, 0}, {1, 0, 0}, {0, 0, -1}, {0, -1, 0}, {-1, 0, 0}};
 
 // A place in a list, worked out of whole numbers.
 inline std::size_t place(int index) { return static_cast<std::size_t>(index); }
 
-// What two numbers come to, mixed so that either tells (FNV-1a, by words).
+// What a sum comes to with one more number, so that either tells (FNV-1a, by words). It
+// begins with 0: of two numbers that are no sums yet, others come to the same.
 inline std::uint64_t mixed(std::uint64_t sum, std::uint64_t value) {
     sum = (sum ^ value) * 0x100000001b3U;
     return sum ^ (sum >> 29);
@@ -43,8 +44,8 @@ inline int brightness(int r, int g, int b) { return (r * 77 + g * 151 + b * 28) 
 inline int around(int number, int many) { return ((number % many) + many) % many; }
 inline int rounds(int number, int many) { return (number - around(number, many)) / many; }
 
-// How many voxels over the ground lamps hang.
-inline constexpr double kHangs = 48;
+// How far before a voxel the light there is asked for.
+inline constexpr double kBefore = 0.25;
 // What a block has of a field of the level, which runs on between the middles
 // of the four cells around it (shades.cpp).
 std::array<double, 3> between(const Cells<std::array<float, 3>> &field, const Spot &first, int spot);

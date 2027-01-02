@@ -120,6 +120,24 @@ struct Script::Screen {
         return 1;
     }
 
+    // screen.down(key): whether a key is held down, by its name as it is pressed alone
+    // ("w", "left_shift"): for a game that goes on by itself meanwhile.
+    static int down(NoxVM *vm, int) {
+        const std::string key(textArg(vm, 1));
+        if (nox_has_error(vm)) return 0;
+        of(vm).asksDown_ = true;
+        pushValue(vm, of(vm).down_.contains(key));
+        return 1;
+    }
+
+    // screen.take(taken): the pointer is the game's, or the player's again: taken it is
+    // not to be seen, wherever it is moved comes as a slide, without end, and its buttons
+    // are keys: "mouse_left", "mouse_right" and "mouse_middle".
+    static int take(NoxVM *vm, int) {
+        of(vm).takes_ = nox_to_bool(vm, 1);
+        return 0;
+    }
+
     // screen.placeOf(name): where the key `name` is, as the name of the key a
     // US keyboard has there: the other way of screen.keyAt.
     static int placeOf(NoxVM *vm, int) {
@@ -380,6 +398,8 @@ const NoxFunction Script::kScreen[] = {
     {"display", Screen::display, 0, 0},
     {"keyAt", Screen::keyAt, 1, 1},
     {"placeOf", Screen::placeOf, 1, 1},
+    {"down", Screen::down, 1, 1},
+    {"take", Screen::take, 1, 1},
     {"kept", Screen::kept, 0, 0},
     {"animate", Screen::animate, 3, 4},
     {"letter", Screen::letter, 2, 2},

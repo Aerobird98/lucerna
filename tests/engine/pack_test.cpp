@@ -64,6 +64,47 @@ TEST(Pack) {
         }
         std::filesystem::remove_all(folder);
     }
+    // One built on another holds what that one has too, by the name of its folder where it
+    // has the same itself; and so on, if that is built on a third.
+    {
+        const std::filesystem::path all = std::filesystem::temp_directory_path() / "lucerna_base_test";
+        std::filesystem::remove_all(all);
+        auto write = [&](const std::string &name, const std::string &text) {
+            std::filesystem::create_directories((all / name).parent_path());
+            std::ofstream(all / name) << text;
+        };
+        write("own/package.txt", "name: own\nbase: ../other\n");
+        write("own/main.nox", "own");
+        write("own/words.nox", "own");
+        write("own/extern/words.nox", "a library of it");
+        write("other/package.txt", "name: other\ntitle: The other\nbase: ../third\n");
+        write("other/main.nox", "other");
+        write("other/words.nox", "other");
+        write("other/rules.nox", "other");
+        write("other/tests/words.nox", "a test of it");
+        write("third/main.nox", "third");
+        write("third/rules.nox", "third");
+        write("third/more/deep.nox", "third");
+        std::string packed;
+        std::optional<Package> whole;
+        CHECK(packFolder(all / "own", "0", packed, error) && (whole = Package::open(packed, error)));
+        if (whole) {
+            std::vector<std::string> names = whole->names();
+            std::sort(names.begin(), names.end());
+            CHECK(names == std::vector<std::string>({"main.nox", "more/deep.nox", "other/main.nox", "other/words.nox", "package.txt", "rules.nox", "third/main.nox", "third/rules.nox", "words.nox"}));
+            auto text = [&](const char *name) {
+                std::string out;
+                whole->read(name, out);
+                return out;
+            };
+            CHECK(text("main.nox") == "own" && text("words.nox") == "own" && text("rules.nox") == "other" && text("more/deep.nox") == "third");
+            CHECK(text("other/main.nox") == "other" && text("other/words.nox") == "other" && text("third/rules.nox") == "third");
+            CHECK(whole->info().name == "own" && whole->info().base.empty());
+        }
+        write("own/package.txt", "name: own\nbase: ../none\n");
+        CHECK(!packFolder(all / "own", "0", packed, error) && error.find("none") != std::string::npos);
+        std::filesystem::remove_all(all);
+    }
     // What a package says of itself.
     PackageInfo info = parseInfo("name: avernus\r\ntitle:  Lucerna: Avernus \nengine: 0.99.40\nother: x\n");
     CHECK(info.name == "avernus" && info.title == "Lucerna: Avernus" && info.engine == "0.99.40");

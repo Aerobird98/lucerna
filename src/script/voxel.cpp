@@ -70,7 +70,8 @@ int turnArg(NoxVM *vm, int arg) { return nox_opt_integer(vm, arg, 0) & 7; }
 // Arguments [arg] and the next: a cell that the level has, or an error.
 std::optional<Point> levelArg(NoxVM *vm, const Scene &scene, int arg) {
     const Point at = cellArg(vm, arg);
-    if (!scene.piles.inside(at)) nox_error_argument(vm, arg, "no cell %d, %d on a level of %d by %d", at.x, at.y, scene.piles.width(), scene.piles.height());
+    const Area level = scene.piles.area();
+    if (!level.has(at)) nox_error_argument(vm, arg, "no cell %d, %d on a level of %d by %d from %d, %d on", at.x, at.y, level.width, level.height, level.x, level.y);
     return nox_has_error(vm) ? std::nullopt : std::optional(at);
 }
 
@@ -184,16 +185,50 @@ struct Script::Voxel {
         return 1;
     }
 
-    // voxel.level(width, height): a level of so many cells begins: nothing lies or stands
-    // on it yet, and all of it is in sight.
+    // voxel.level(width, height, x?, y?): a level of so many cells begins, from the cell x, y on
+    // (0, 0 if that is left out): nothing lies or stands on it yet, and all of it is in sight.
     static int level(NoxVM *vm, int) {
         const auto [width, height] = sizeArg(vm);
+        const Point first = given(vm, 3) ? cellNear(vm, 3) : Point{};
         if (nox_has_error(vm)) return 0;
         Scene &scene = of(vm).scene_;
-        scene.piles = {width, height};
+        scene.piles = Cells<std::vector<Placed>>(Area{first.x, first.y, width, height});
+        scene.heights = {0, 0};
         scene.sight = Field{0, 0};
         scene.stirred.clear();
+        of(vm).ground_ = {};
         return clear(vm, 0);
+    }
+
+    // voxel.slide(x, y): the level begins at another cell from now on, as large as it is: what
+    // lies on the cells that it had already stays there, and nothing lies on the others yet.
+    static int slide(NoxVM *vm, int) {
+        const Point first = cellNear(vm, 1);
+        if (nox_has_error(vm)) return 0;
+        Scene &scene = of(vm).scene_;
+        scene.piles.slide(first);
+        scene.changes++;
+        return 0;
+    }
+
+    // voxel.heights(field): how many voxels up the ground of each cell of the level is, in
+    // whole blocks of 4, instead of 0. All that is said of a cell is told from there (what lies
+    // on it, its stain and mark, and where it is shown), and every other height from 0.
+    static int heights(NoxVM *vm, int) {
+        const Field *field = fieldArg(vm, 1);
+        if (nox_has_error(vm)) return 0;
+        Scene &scene = of(vm).scene_;
+        Cells<int> heights(field->area());
+        for (Point at : field->area()) {
+            const double high = field->at(at);
+            if (!(std::abs(high) <= kFar) || std::fmod(high, kBlockVoxels) != 0) {
+                return nox_error_argument(vm, 1, "%.14g at %d, %d is no height of whole blocks of %d voxels", high, at.x, at.y, kBlockVoxels);
+            }
+            heights.at(at) = static_cast<int>(high);
+        }
+        scene.heights = std::move(heights);
+        scene.changes++;
+        return 0;
     }
 
     // voxel.lay(x, y, models): these lie on a cell of the level, in place of all that did,
@@ -209,7 +244,7 @@ struct Script::Voxel {
             Placed &thing = all.emplace_back(Placed{-1, at->x, at->y});
             const bool read = itemsAt(vm, item, 1, thing.model, thing.z, thing.turn, thing.late, thing.rings);
             thing.turn &= 7;
-            return read && thing.model >= 0 && static_cast<std::size_t>(thing.model) < scene.models.size() && std::abs(thing.z) <= kMostHigh &&
+            return read && thing.model >= 0 && static_cast<std::size_t>(thing.model) < scene.models.size() && std::abs(thing.z) <= 2 * kMostHigh &&
                    std::abs(thing.late) <= kFar && thing.rings >= 0 && thing.rings <= 1;
         });
         if (!fine) return 0;
@@ -260,7 +295,7 @@ struct Script::Voxel {
         Placed thing{model, spot.cell.x, spot.cell.y};
         thing.dx = spot.beside.x;
         thing.dy = spot.beside.y;
-        if (given(vm, 4)) thing.z = within(vm, 4, kMostHigh);
+        if (given(vm, 4)) thing.z = within(vm, 4, kFar);
         thing.turn = turnArg(vm, 5);
         if (given(vm, 6)) {
             const std::string_view look = textArg(vm, 6);
@@ -347,7 +382,7 @@ struct Script::Voxel {
         constexpr std::array<double, 3> kNone{};
         Scene &scene = of(vm).scene_;
         scene.dark = said.value_or(Scene{}.dark);
-        scene.light = {light->front()->width(), light->front()->height(), shines(kNone)};
+        scene.light = Cells<std::array<float, 3>>(light->front()->area(), shines(kNone));
         for (Point at : scene.light.area()) {
             std::array<double, 3> value{};
             for (std::size_t i = 0; i < 3; i++) value[i] = std::max(0.0, (*light)[i]->at(at));
@@ -369,8 +404,22 @@ struct Script::Voxel {
         Scene &scene = of(vm).scene_;
         scene.opaque = *opaque;
         scene.lamps.clear();
-        for (const Light &light : *lights) scene.lamps.push_back(hung(*opaque, light));
+        for (const Light &light : *lights) {
+            scene.lamps.push_back(hung(*opaque, light));
+            scene.lamps.back().z += scene.high(light.at);
+        }
         scene.changes++;
+        return 0;
+    }
+
+    // voxel.sky(time?): there is a sky over it all, for an eye among the voxels, as it is when so
+    // much of the day is gone: at 0 it is midnight, and at 0.5 noon. Left out, there is none.
+    static int sky(NoxVM *vm, int) {
+        std::optional<double> time;
+        if (given(vm, 1)) time = nox_check_number(vm, 1);
+        if (nox_has_error(vm)) return 0;
+        if (time && !std::isfinite(*time)) return nox_error_argument(vm, 1, "%.14g is no time of a day", *time);
+        of(vm).scene_.time = time;
         return 0;
     }
 
@@ -389,9 +438,9 @@ struct Script::Voxel {
             return color ? std::optional(Through{color->r / 255.0F, color->g / 255.0F, color->b / 255.0F, 1}) : std::nullopt;
         });
         if (nox_has_error(vm)) return 0;
-        Cells<Through> own{kinds->width(), kinds->height()};
+        Cells<Through> own(kinds->area());
         Scene &scene = of(vm).scene_;
-        scene.water = {kinds->width(), kinds->height(), {1, 1, 1}};
+        scene.water = Cells<std::array<float, 3>>(kinds->area(), {1, 1, 1});
         for (Point at : own.area()) {
             if (const Through *through = colours.find(kinds->at(at))) own.at(at) = *through;
         }
@@ -446,18 +495,73 @@ struct Script::Voxel {
         scene.eyeX = eye.cell.x + static_cast<double>(eye.beside.x) / kCellVoxels;
         scene.eyeY = eye.cell.y + static_cast<double>(eye.beside.y) / kCellVoxels;
         scene.zoom = zoom;
+        scene.eye.reset();
         scene.marks.clear();
         script.grid_.open(left, top, width, height);
         return 0;
     }
 
-    // voxel.shown(x, y): the cell of the grid a cell of the level shows on, as
-    // [column, row], and voxel.under(column, row): the cell of the level under a
-    // cell of the grid, as [x, y]; nil outside the picture.
+    // voxel.look(left, top, width, height, x, y, z, turn, up, high?, grain?): the same
+    // as an eye among the voxels sees it, near and far: at x, y of the level, by any part
+    // of a cell, z voxels over the ground. It looks `turn` from x to y and `up`, and sees
+    // an angle `high` from the top of the picture to its foot, all in radians; a pixel
+    // of that is `grain` pixels of the screen wide.
+    static int look(NoxVM *vm, int) {
+        int left = within(vm, 1, 1000);
+        int top = within(vm, 2, 1000);
+        int width = within(vm, 3, 1000);
+        int height = within(vm, 4, 1000);
+        auto number = [&](int arg, double least, double most) {
+            const double value = nox_check_number(vm, arg);
+            if (!(value >= least && value <= most)) nox_error_argument(vm, arg, "%.14g is out of range", value);
+            return value;
+        };
+        Eye eye;
+        eye.x = (number(5, -kFar, kFar) + 0.5) * kCellVoxels;
+        eye.y = (number(6, -kFar, kFar) + 0.5) * kCellVoxels;
+        eye.z = number(7, -kFar, kFar);
+        eye.turn = number(8, -kFar, kFar);
+        eye.up = number(9, -kFar, kFar);
+        if (given(vm, 10)) eye.high = number(10, 0.01, 3);
+        if (given(vm, 11)) eye.grain = std::max(1, within(vm, 11, 64));
+        if (nox_has_error(vm)) return 0;
+        Script &script = of(vm);
+        Scene &scene = script.scene_;
+        scene.left = left;
+        scene.top = top;
+        scene.width = std::max(0, width);
+        scene.height = std::max(0, height);
+        scene.eye = eye;
+        scene.marks.clear();
+        script.grid_.open(left, top, width, height);
+        return 0;
+    }
+
+    // voxel.free(x, y, z, toX, toY, toZ): how much of the way from one place of the level
+    // to another is free, until something that lies there and rests is in it: 1 for all of it.
+    static int free(NoxVM *vm, int) {
+        Place ends[2];
+        for (int end = 0; end < 2; end++) {
+            for (int i = 0; i < 3; i++) {
+                const double value = nox_check_number(vm, 1 + 3 * end + i);
+                if (!(value >= -kFar && value <= kFar)) nox_error_argument(vm, 1 + 3 * end + i, "%.14g is out of range", value);
+                ends[end][static_cast<std::size_t>(i)] = i < 2 ? (value + 0.5) * kCellVoxels : value;
+            }
+        }
+        if (nox_has_error(vm)) return 0;
+        Script &script = of(vm);
+        pushValue(vm, script.ground_.free(script.scene_, ends[0], ends[1]));
+        return 1;
+    }
+
+    // voxel.shown(x, y, z?): the cell of the grid a cell of the level shows on, or what is z
+    // voxels over its ground, as [column, row], and voxel.under(column, row): the cell of the
+    // level whose ground is under a cell of the grid, as [x, y]; nil outside the picture.
     static int shown(NoxVM *vm, int) {
         const auto [x, y] = cellNear(vm, 1);
+        const int z = given(vm, 3) ? within(vm, 3, kFar) : 0;
         if (nox_has_error(vm)) return 0;
-        return pushPoint(vm, of(vm).scene_.shown(x, y));
+        return pushPoint(vm, of(vm).scene_.shown(x, y, z));
     }
 
     static int under(NoxVM *vm, int) {
@@ -467,8 +571,9 @@ struct Script::Voxel {
     }
 
     // voxel.seen(column, row): what shows in a cell of the grid, that of which
-    // the most does first: each as [x, y, which], the cell of the level it is
-    // on, or nearest to, and how many were put before it, nil for what lies there.
+    // the most does first (or what is the nearest in its middle, for an eye among the voxels):
+    // each as [x, y, which], the cell of the level it is on, or nearest to, and how many were
+    // put before it, nil for what lies there.
     static int seen(NoxVM *vm, int) {
         const auto [column, row] = cellNear(vm, 1);
         if (nox_has_error(vm)) return 0;
@@ -504,7 +609,9 @@ const NoxFunction Script::kVoxel[] = {
     {"atop", Voxel::atop, 2, 3},
     {"layer", Voxel::layer, 2, 3},
     {"ticks", Voxel::ticks, 1, 1},
-    {"level", Voxel::level, 2, 2},
+    {"level", Voxel::level, 2, 4},
+    {"slide", Voxel::slide, 2, 2},
+    {"heights", Voxel::heights, 1, 1},
     {"lay", Voxel::lay, 3, 3},
     {"sight", Voxel::sight, 0, 1},
     {"clear", Voxel::clear, 0, 0},
@@ -515,10 +622,13 @@ const NoxFunction Script::kVoxel[] = {
     {"mark", Voxel::mark, 3, 3},
     {"light", Voxel::light, 1, 2},
     {"lamps", Voxel::lamps, 2, 2},
+    {"sky", Voxel::sky, 0, 1},
     {"water", Voxel::water, 2, 3},
     {"rings", Voxel::rings, 1, 1},
     {"show", Voxel::show, 7, 7},
-    {"shown", Voxel::shown, 2, 2},
+    {"look", Voxel::look, 9, 11},
+    {"free", Voxel::free, 6, 6},
+    {"shown", Voxel::shown, 2, 3},
     {"under", Voxel::under, 2, 2},
     {"seen", Voxel::seen, 2, 2},
     {"cells", Voxel::cells, 1, 1},

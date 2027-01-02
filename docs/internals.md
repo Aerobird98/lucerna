@@ -16,8 +16,8 @@ For whoever changes the engine itself: what `ctest` runs, the sanitizers and fuz
   `click x y button` and `hover x y` lines are the mouse.
   Its grid must then match `name.grid`, and its error `name.error`, if there is one.
 - The steps of [the tutorial](tutorial.md), in `tests/tutorial`, the same way; `tutorial` (`tools/tutorial.py`) checks that the page shows them as they are.
-- The smoke tests (`tests/smoke`) open the window with no display and run a few frames of three games.
-  Those are Avernus, a game with a font of its own and the small game of the README.
+- The smoke tests (`tests/smoke`) open the window with no display and run a few frames of four games.
+  Those are Avernus, a game with a font of its own, the small game of the README and one built on another.
 - The tests of the engine's library (`tests/lib/`) and of each game (`*_test.nox`).
 - The proofs and the old saved games in a game's `tests` folder.
 - `lucerna check` on Avernus.
@@ -70,7 +70,7 @@ What it finds is fixed with a test beside the others.
 | `src/script` | The Nox VM and the modules it gives a game: `screen`, `rl`, `store`, `sound`, `voxel` and more. |
 | `src/app` | The program: the window, the frame loop, the font, the drawing and the sounds, with SDL3. |
 | `src/font` | Pixel fonts, sheets of tiles, and the one picture that all glyphs are drawn from. No SDL and no Nox. |
-| `src/voxel` | The voxel view: models of cubes, the scene they stand in, and what paints it. No SDL and no Nox. |
+| `src/voxel` | The voxel view: models of cubes, the scene they stand in, and what paints it, from afar or among them. No SDL, no Nox. |
 | `src/pack` | Games in one file: packages, and programs with one fused to them. No SDL and no Nox. |
 | `lib` | The engine's modules written in Nox, built into the program: `turn`, and its own first screen, `launcher`. |
 | `extern/nox` | Nox, as a submodule. |

@@ -1,5 +1,6 @@
-// The tone that a face of a voxel shows in: by its own colour, which of the three it is,
-// and the light there.
+// The tone that a side of a voxel shows in, the same whoever paints it (painter.hpp,
+// tracer.hpp): by its own colour, which side it is, how the thing looks that it is of, and the
+// light there.
 #pragma once
 
 #include <algorithm>
@@ -9,16 +10,18 @@
 #include "../core/color.hpp"
 #include "model.hpp"
 #include "parts.hpp"
+#include "scene.hpp"
 
 namespace lucerna {
 
 // Red, green and blue, each up to 255.
 using Tone = std::array<int, 3>;
 
-// How bright the three faces the eye sees are, in hundredths: the top, the one toward y and
-// the one toward x; and of what glows or drifts, which has no hard faces.
-inline constexpr std::array<int, 3> kFaces{100, 80, 62};
-inline constexpr std::array<int, 3> kSoftFaces{100, 96, 90};
+// How bright the sides of a voxel are, in hundredths: the top, the one toward y and the one
+// toward x, which are all that is seen from above, and those that look away from these; and
+// of what glows or drifts, which has no hard sides.
+inline constexpr std::array<int, 6> kFaces{100, 80, 62, 50, 80, 62};
+inline constexpr std::array<int, 6> kSoftFaces{100, 96, 90, 84, 96, 90};
 // How much of glass, a cloud or shade shows before what is behind it, in 256ths.
 inline constexpr int kVeil = 141;
 // How many blocks above the ground there would be no light left.
@@ -54,7 +57,16 @@ inline Tone remembered(const Tone &own, const Color &dark) {
     return {dim(dark.r, own[0]), dim(dark.g, own[1]), dim(dark.b, own[2])};
 }
 
-// The light on a face: how much of each colour there is, 256 for it as it is, and how much of
+// The ground of a marked cell: it takes the hue of the mark, as bright whether that is a dark or
+// a light one of it.
+inline Tone marked(Tone tone, const Color &mark) {
+    const Tone hue{mark.r, mark.g, mark.b};
+    const int most = std::max({1, hue[0], hue[1], hue[2]});
+    for (std::size_t c = 0; c < 3; c++) tone[c] = (tone[c] + hue[c] * 230 / most) / 2;
+    return tone;
+}
+
+// The light on a side: how much of each colour there is, 256 for it as it is, and how much of
 // that gets there, of 256; how high it is, in blocks over the ground; and how open it is there
 // to the light from above, 255 where nothing stands about.
 struct Falling {
@@ -63,9 +75,8 @@ struct Falling {
     int high;
     int open;
 };
-// Its own colour in the light; `strong` is how many times as much of that an edge takes, in
-// halves.
-inline Tone lit(const Tone &own, std::uint8_t matter, int face, const Falling &falling, int strong) {
+// Its own colour in the light, of which the upper edges of a figure take half as much again.
+inline Tone lit(const Tone &own, std::uint8_t matter, int face, const Falling &falling, bool raised = false) {
     int lr = falling.light[0] * falling.falls >> 8;
     int lg = falling.light[1] * falling.falls >> 8;
     int lb = falling.light[2] * falling.falls >> 8;
@@ -78,7 +89,7 @@ inline Tone lit(const Tone &own, std::uint8_t matter, int face, const Falling &f
         lb = mean + (lb - mean) / 3;
         strength = kSoftFaces[static_cast<std::size_t>(face)];
     }
-    strength = strength * strong / 2;
+    if (raised) strength = strength * 3 / 2;
     // Lamps are carried low: the higher, the less light, so that the tops of walls do not
     // outshine the ground.
     strength = strength * (kReach - std::max(0, falling.high)) / kReach;
@@ -86,6 +97,21 @@ inline Tone lit(const Tone &own, std::uint8_t matter, int face, const Falling &f
     strength = strength * (falling.open + 1) / 100;
     const int cool = (256 - std::min(256, strength)) / 8;
     return {std::min(255, (own[0] * lr * std::max(0, strength - cool / 3)) >> 16), std::min(255, (own[1] * lg * strength) >> 16), std::min(255, (own[2] * lb * (strength + cool)) >> 16)};
+}
+
+// A side of a thing that looks so, of which so much, of 256, is only as it is remembered: the
+// rest glows, or is as `fallen` finds it in the light.
+template <typename Fallen>
+Tone shownAs(Look look, const Tone &own, std::uint8_t matter, int face, int past, const Color &dark, const Fallen &fallen) {
+    if (look == Look::kFelt) return felt(brightness(own));
+    if (look == Look::kStruck) return shared(struck(brightness(own)), kSoftFaces[place(face)]);
+    if (look == Look::kMemory) past = 256;
+    Tone tone{};
+    if (past < 256) tone = (matter & kGlow) != 0 ? shared(own, kSoftFaces[place(face)]) : fallen();
+    if (past == 0) return tone;
+    const Tone dim = shared(remembered(own, dark), kFaces[place(face)]);
+    for (std::size_t c = 0; c < 3; c++) tone[c] = dim[c] + (tone[c] - dim[c]) * (256 - past) / 256;
+    return tone;
 }
 
 }  // namespace lucerna

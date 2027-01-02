@@ -33,6 +33,16 @@ enum Matter : std::uint8_t { kSolid = 0,
                              kGlass = 2,
                              kCloud = 4 };
 
+// The sides of a voxel: the top, toward y and toward x, which are the three that are seen
+// from above; those that look away from them; and any of one on a rim, where light glints.
+enum Face : std::uint8_t { kTop = 0,
+                           kToY = 1,
+                           kToX = 2,
+                           kBottom = 3,
+                           kFromY = 4,
+                           kFromX = 5,
+                           kRimmed = 6 };
+
 struct Voxel {
     std::uint8_t x = 0, y = 0, z = 0;
     std::uint8_t color = 0;  // Its place in the model's palette.
@@ -53,6 +63,9 @@ Voxel turned(Voxel voxel, int turn);
 // The voxels of a cell as bits: a word for each row along x, row beside row
 // along y, and layer over layer.
 using Rows = std::vector<std::uint32_t>;
+// The row that a voxel is in; and all rows turned, as a voxel is.
+inline std::size_t rowOf(const Voxel &voxel) { return static_cast<std::size_t>(voxel.z) * kCellVoxels + voxel.y; }
+Rows turned(Rows rows, int turn);
 
 // Where air gets to from the four sides of a cell, through all that is open.
 Rows aired(const Rows &open);
@@ -83,6 +96,10 @@ class Model {
     Model atop(const Model &other, int turn) const;
     // Where it has a voxel at rest, turned by so many quarters.
     Rows places(int turn) const;
+    // Where the colours of a flat one, turned by so many quarters, land as it falls from above on
+    // what is solid: in each column on the highest voxel it can, a blade of grass, a step or the
+    // ground. Each of these in its colour.
+    std::vector<Voxel> landed(int turn, const Rows &solid) const;
 
     // The frame that shows at a tick, counted from any time.
     int frameAt(long tick) const;
@@ -94,6 +111,7 @@ class Model {
     // is as solid as it is in the whole.
     const std::vector<Voxel> &voxels(int frame) const { return frames_[static_cast<std::size_t>(frame)]; }
     bool holds(const Voxel &voxel) const;
+    const Rows &held() const { return part_; }  // Nothing for the whole.
     // Only those of the part, turned by so many quarters: visit(voxel) for each.
     template <typename Visit>
     void each(int frame, int turn, Visit visit) const {

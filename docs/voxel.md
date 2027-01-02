@@ -2,6 +2,7 @@
 
 A picture of a level built of small cubes, under the grid.
 The script says which models lie and stand on which cell and in what light; the engine paints them and moves what moves.
+It shows them from afar, or as [an eye among them](eye.md) sees them.
 The grid stays on top: a cell with a glyph or a background colour hides the picture, one left clear shows it.
 
 ```
@@ -37,7 +38,8 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 | `voxel.atop(model, other, turn?)` | The number of a model that is a model raised, or let down, until it stands right on another, turned as `put` says. |
 | `voxel.layer(model, z, turn?)` | Where a model, turned as `put` says, has a voxel so high at rest, each as `[x, y]`. |
 | `voxel.ticks(model)` | How many ticks a model moves for until it begins again, 1 for one that does not. |
-| `voxel.level(width, height)` | A level of so many cells begins: nothing lies or stands on it yet, and all of it is in sight. |
+| `voxel.level(width, height, x?, y?)` | A level of so many cells begins, from `x`, `y` on (0, 0 if left out): empty, and all in sight. |
+| `voxel.slide(x, y)` | The level begins at another cell from now on. What lies on the cells that it had already stays there. |
 | `voxel.lay(x, y, models)` | These lie on a cell, in place of all that did, until others do: each `[model, z?, turn?, late?, rings?]`. |
 | `voxel.stain(model, x, y, turn?)` | The colours of a flat model lie on the ground that lies on a cell: on what is highest there, seen from above. |
 | `voxel.ground(x, y)` | How high a foot stands in the middle of a cell, or beside it: on the `firm` models that lie there, or at 0. |
@@ -50,14 +52,16 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 | `voxel.water(kinds, colours, reach?)` | The colour that the water on each cell lets through: that which the map `colours` has for its number in a field. |
 | `voxel.rings(rings)` | These rings run out on the water, in place of those that did: each is `[x, y, strength, late?, from?]`. |
 | `voxel.show(left, top, width, height, x, y, wide)` | Shows the picture in this part of the grid, with the cell `x`, `y` in its middle (or a voxel beside it, by a fraction). |
-| `voxel.mark(x, y, colour)` | The ground of a cell takes a colour, or a pane of dark glass does where there is none, until `show` is called again. |
-| `voxel.shown(x, y)` | The `[column, row]` of the grid over the middle of a cell of the level, `nil` outside the picture. |
-| `voxel.under(column, row)` | The cell of the level under one of the grid, `nil` outside the picture. |
+| `voxel.mark(x, y, colour)` | The ground of a cell takes a colour, or a pane of dark glass does where there is none, until the next `show` or `look`. |
+| `voxel.shown(x, y, z?)` | The `[column, row]` of the grid over the middle of a cell of the level, or over what is `z` voxels up there. |
+| `voxel.under(column, row)` | The cell of the level whose ground is under one of the grid. |
 | `voxel.seen(column, row)` | What shows in a cell of the grid, the most first, as `[x, y, before]`: its cell, and how many were put before it (`nil`: it lies). |
 | `voxel.cells(field)` | The cells that are not 0 in a field of the level and of which anything can be in the picture, each as `[x, y]`. |
 
 A cell is 32 voxels wide.
 A fraction of `x` or `y` stands a model so far beside its cell: at `5.25` it is 8 voxels on.
+
+Outside the picture `voxel.shown` and `under` are `nil`, and `voxel.seen` is empty.
 
 A `turn` from 4 to 7 is the model as in a mirror, left and right changed, turned by 4 quarters fewer.
 So one model lies in eight ways, and a floor made of a few shows no pattern.
@@ -91,7 +95,7 @@ The sides that look away from a lamp are darker too, and the rim of a voxel's to
 A lamp hangs 48 voxels over the middle of its cell, or before a wall that is open at one side.
 Whoever is right under it is lit from all about, as is the middle of the tile, and casts no shade in its light.
 Nor does anyone cast one on what is on the same cell.
-Light comes into the ground from right above, so water and pits have no dark sides.
+Light comes into the ground from right above, so water and pits have no dark sides, but hills do.
 What stands beside its cell is in the light and shade of where it is.
 
 ## Water

@@ -1,0 +1,161 @@
+// What is in the scene of the engine's voxel module for a world: the level, all who
+// and what is on it, and the light it is in. From where it is seen is for a view to say
+// (voxels.nox), which has this filled and looks at it.
+//
+// A cell is laid anew only when the world has changed there, and those on the level stand
+// anew then and when one changes its pose (the Dirty Flag pattern).
+
+import rl;
+import voxel;
+import outputs.beside;
+import outputs.figures;
+import outputs.forms;
+import outputs.happens;
+import outputs.moments;
+import outputs.passing;
+import outputs.poses;
+import outputs.wounds;
+
+def RUNS = 2;  // How many cells the water of a style runs into the next one's.
+
+var within = false;  // Whether the eye is among the walls of the level, or over them,
+var made = [nil];    // what that was last laid of, its world first (see goes),
+var hidden = [];     // on which cells something was kept from sight then,
+var styles = nil;    // and in which styles they were built, as far as that was known.
+var stale = nil;     // 1 for each cell on which something else may lie than is laid there.
+var whose = [];      // Whose each of the models is that were put on it, nil for no one's.
+var shines = nil;    // The light that it is told to be in (see beside.light), until that is there.
+
+// Whoever or whatever is on the level is put there.
+fun thing(world, one) {
+  for part in figures.shows(world, one, within) { voxel.put(part.model, part.x, part.y, part.z, part.turn, part.look, part.late, part.still); }
+}
+
+// The light that the level is told to be in is there.
+fun shine() {
+  voxel.light(shines.fields, shines.dark);
+  voxel.lamps(shines.stops, shines.lamps);
+  shines = nil;
+}
+
+// All that lies on a cell, as voxel.lay is told it: what that is built of, and what burns
+// or drifts over it.
+fun lies(world, x, y) {
+  if passing.hidden(x, y) { return []; }
+  var pile = beside.lies(world, x, y);
+  var over = fun([model, turn], late) { pile->push([model, beside.lift(world, x, y), turn, late]); };
+  var fire = world->layer("fire");
+  var gas = world->at("gas", x, y);
+  if fire->get(x, y) == 1 and not passing.hidden(x, y, "fire") {
+    var burns = 0;
+    for [dx, dy] in forms.SIDES { burns += fire->get(x + dx, y + dy) or 0; }
+    over(if burns > 2 { forms.blaze(x, y) } else { forms.fire(x, y) }, x * 5 + y * 3);
+  } else if gas != nil {
+    over(forms.gas(gas, world->layer("volume")->get(x, y), x, y), x * 3 + y);
+  }
+  return pile;
+}
+
+// The level is to be shown as it is now: the light on it, what of it is in sight, and where
+// something else may lie. (An eye among its walls sees all as it is: no memory of the hero's
+// says what is before it.)
+fun begin(world) {
+  // (Light that is still on its way is late by one step, and no more.)
+  if shines != nil { shine(); }
+  shines = beside.light(world);
+  voxel.sight(if within { nil } else { world->layer("seen") });
+  if world.layers.height != nil { voxel.heights(world.layers.height); }
+  var style = world->layer("style");
+  if styles == nil or #style->changed(styles) > 0 {
+    var waters = [=];
+    for name, colour in forms.WATERS { waters[world->number(name)] = colour; }
+    voxel.water(style, waters, RUNS);
+    styles = style->copy();
+  }
+  var hides = passing.hiding();
+  for at in beside.begin(world, world.things .. wounds.gone(), within) .. hidden .. hides { stale->set(..at, 1); }
+  hidden = hides;
+}
+
+// The world is seen `time` seconds from the first, by an eye over it or `among` its walls:
+// whoever has come to another cell is on the way there. Whether anything of it shows other
+// than before.
+fun goes(world, time, among = false) {
+  if made[0] != world or within != among or stale.width != world.width or stale.height != world.height {
+    within = among;
+    made = [world, nil];
+    styles = nil;
+    stale = rl.field(world.width, world.height, 1, world.x, world.y);
+    moments.forget();
+    voxel.level(world.width, world.height, world.x, world.y);
+  } else if stale.x != world.x or stale.y != world.y {
+    // (Of a land without an end other cells are near now.)
+    styles = nil;
+    stale->slide(world.x, world.y);
+    voxel.slide(world.x, world.y);
+  }
+  var changed = moments.goes(time);
+  if made[1] != world.changes {
+    for one in poses.sees(world.things) if not forms.has(one, "floating") { happens.comes(world, one.x, one.y, poses.arrives(one)); }
+  }
+  var now = [world, world.changes, #wounds.gone(), passing.hiding(), #beside.left(world, world.things)];
+  if same(now, made) { return changed; }
+  begin(world);
+  made = now;
+  return true;
+}
+
+// What lies where something else may is laid, but only on those cells that are `near`, a
+// fun(field) which gives them: however much is known, it costs the same. Gives on how many.
+fun lay(world, near) {
+  var cells = near(stale);
+  var blood = world->layer("blood");
+  for [x, y] in cells {
+    stale->set(x, y, 0);
+    voxel.lay(x, y, lies(world, x, y));
+    // (Blood lies on whatever the tile is.)
+    if blood->get(x, y) == 1 and not passing.hidden(x, y, "blood") {
+      var [model, turn] = forms.blood(x, y);
+      voxel.stain(model, x, y, turn);
+    }
+  }
+  return #cells;
+}
+// The cells that someone is seen to stand on. (Who floats is over them.)
+fun trodden(world) {
+  var cells = [=];
+  for one in world.things .. wounds.gone() if one.kind != "item" and one.seen != false and not forms.has(one, "floating") {
+    var [x, y] = poses.over(one);
+    cells[y * world.width + x] = true;
+  }
+  return cells;
+}
+// Whoever and whatever is on it, and what is in the air. (What lies under someone
+// is not seen: it would stick out of them. An eye that is where the hero's are sees no
+// hero, `own`.)
+fun stand(world, own = false) {
+  if shines != nil and not poses.brings(world) { shine(); }
+  voxel.clear();
+  whose = [];
+  var are = fun(one) { for #whose < voxel.count() { whose->push(one); } };
+  var under = trodden(world);
+  for one in world.things .. wounds.gone() if not (one.kind == "item" and under[one.y * world.width + one.x]) and not (own and one.kind == "hero") {
+    thing(world, one);
+    are(one);
+  }
+  passing.put(fun(x, y) { beside.aloft(world, x, y) });
+  are(nil);
+  voxel.rings(passing.rings());
+}
+
+// From the screen to the level: the cells of that which show in one of the grid. What stands up does
+// before the ground behind it, so those come first whose things or creatures are seen there
+// (voxel.seen), and the one whose ground is there the last. (The hero is in no one's way.)
+fun onLevel(world, x, y) {
+  var at = for [cx, cy, id] in voxel.seen(x, y) { if id == nil { [x = cx, y = cy] } else { whose[id] } };
+  var ground = voxel.under(x, y);
+  if ground != nil { at->push([x = ground[0], y = ground[1]]); }
+  return for one in at if one != nil and one.kind != "hero" and world->has(one.x, one.y) { [x = one.x, y = one.y] };
+}
+
+return [= goes, lay, stand, onLevel];

@@ -73,7 +73,7 @@ add_subdirectory(extern/nox EXCLUDE_FROM_ALL)
 # The core: the grid and what goes with it. Knows nothing of SDL or Nox.
 find_package(Threads REQUIRED)
 add_library(lucerna_core STATIC src/core/core.cpp src/core/animation.cpp src/core/crew.cpp src/core/disk.cpp src/core/overdraw.cpp
-    src/core/pad.cpp src/core/pointer.cpp src/core/rng.cpp src/core/sight.cpp src/core/ways.cpp src/core/dungeon.cpp)
+    src/core/noise.cpp src/core/pad.cpp src/core/pointer.cpp src/core/rng.cpp src/core/sight.cpp src/core/ways.cpp src/core/dungeon.cpp)
 target_include_directories(lucerna_core PUBLIC src)
 target_link_libraries(lucerna_core PUBLIC Threads::Threads)
 target_compile_options(lucerna_core PRIVATE ${LUCERNA_WARNINGS})
@@ -81,7 +81,8 @@ target_compile_options(lucerna_core PRIVATE ${LUCERNA_WARNINGS})
 # The voxel view: models of cubes, the scene they stand in and its picture.
 # Knows nothing of SDL or Nox.
 add_library(lucerna_voxel STATIC src/voxel/model.cpp src/voxel/scene.cpp src/voxel/rays.cpp src/voxel/painter.cpp
-            src/voxel/sprites.cpp src/voxel/shades.cpp src/voxel/casts.cpp src/voxel/waters.cpp)
+            src/voxel/sprites.cpp src/voxel/shades.cpp src/voxel/casts.cpp src/voxel/waters.cpp src/voxel/ground.cpp
+            src/voxel/volume.cpp src/voxel/air.cpp src/voxel/tracer.cpp)
 target_include_directories(lucerna_voxel PUBLIC src)
 target_link_libraries(lucerna_voxel PUBLIC lucerna_core)
 target_compile_options(lucerna_voxel PRIVATE ${LUCERNA_WARNINGS})
@@ -215,9 +216,10 @@ endif()
 
 if(LUCERNA_BUILD_TESTS)
     enable_testing()
-    add_executable(lucerna_test tests/engine/test_main.cpp tests/engine/core_test.cpp tests/engine/map_test.cpp
-                   tests/engine/input_test.cpp tests/engine/font_test.cpp tests/engine/pack_test.cpp
-                   tests/engine/script_test.cpp tests/engine/tape_test.cpp tests/engine/voxel_test.cpp)
+    add_executable(lucerna_test tests/engine/test_main.cpp tests/engine/air_test.cpp tests/engine/core_test.cpp
+                   tests/engine/map_test.cpp tests/engine/input_test.cpp tests/engine/font_test.cpp
+                   tests/engine/pack_test.cpp tests/engine/script_test.cpp tests/engine/tape_test.cpp
+                   tests/engine/tracer_test.cpp tests/engine/voxel_test.cpp)
     target_link_libraries(lucerna_test PRIVATE lucerna_script lucerna_font lucerna_pack)
     target_compile_options(lucerna_test PRIVATE ${LUCERNA_WARNINGS})
     add_test(NAME lucerna_test COMMAND lucerna_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/engine/scripts
@@ -258,6 +260,7 @@ if(LUCERNA_BUILD_TESTS)
         # The checks a program built with no window runs too come first in
         # each part; those of the window are left out of it (LUCERNA_TEXT_ONLY).
         add_test(NAME check_avernus COMMAND lucerna check ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus)
+        add_test(NAME check_based COMMAND lucerna check ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/based)
         if(NOT LUCERNA_TEXT_ONLY)
             # Opens the window with no display and runs a few frames.
             add_test(NAME smoke_avernus COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus/main.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
@@ -267,6 +270,13 @@ if(LUCERNA_BUILD_TESTS)
             add_test(NAME smoke_models COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus/art/voxels/look.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
             # The small game of the README.
             add_test(NAME smoke_lantern COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/lantern.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
+            # A game built on another one, and a picture kept of each of its frames.
+            add_test(NAME smoke_based COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/based --frames 3 --store ${CMAKE_CURRENT_BINARY_DIR}/store
+                     --picture "${CMAKE_CURRENT_BINARY_DIR}/based-#.png")
+            add_test(NAME smoke_pictures COMMAND ${CMAKE_COMMAND} -E compare_files ${CMAKE_CURRENT_BINARY_DIR}/based-00000.png ${CMAKE_CURRENT_BINARY_DIR}/based-00002.png)
+            set_tests_properties(smoke_based PROPERTIES FIXTURES_SETUP based)
+            set_tests_properties(smoke_pictures PROPERTIES FIXTURES_REQUIRED based)
+            add_test(NAME nox_based_test COMMAND lucerna --test ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/based/based_test.nox)
             # Sounds whose device is not there at first (tests/engine/audio_test.cpp).
             add_executable(audio_test tests/engine/audio_test.cpp src/app/audio.cpp src/app/files.cpp)
             target_link_libraries(audio_test PRIVATE lucerna_core SDL3::SDL3)
@@ -376,7 +386,7 @@ if(LUCERNA_BUILD_TESTS)
         if(NOT LUCERNA_TEXT_ONLY)
             set_tests_properties(smoke_package PROPERTIES FIXTURES_REQUIRED package)
             set_tests_properties(smoke_fused PROPERTIES FIXTURES_REQUIRED fused)
-            set_tests_properties(smoke_avernus smoke_font smoke_models smoke_lantern smoke_sound smoke_package smoke_fused smoke_launcher ${LUCERNA_PROOF_TESTS} ${LUCERNA_SAVE_TESTS} PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIO_DRIVER=dummy")
+            set_tests_properties(smoke_avernus smoke_font smoke_models smoke_lantern smoke_based smoke_sound smoke_package smoke_fused smoke_launcher ${LUCERNA_PROOF_TESTS} ${LUCERNA_SAVE_TESTS} PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIO_DRIVER=dummy")
         endif()
     endif()
 endif()

@@ -27,6 +27,8 @@ A module imported only for what it does when it runs, not for its value, is name
 
 The scripts of the game's `tools` folder count as users.
 Their own mistakes are not reported, as they are pieces put into another script.
+What its [base](package.md) exports is not reported either: that is another game's.
+
 A module that only returns a table (no variable, no function, such as `outputs/palette.nox`) counts as used as a whole.
 So does one that a script hands on as a value.
 A test that walks a whole module does not count as using all of it.
@@ -48,7 +50,7 @@ The fourth is the folder of the engine's modules written in Nox (`lib`, where `t
 {
     "nox.path": "C:\\tools\\nox\\nox.exe",
     "nox.modules": ["screen", "store", "games", "sound", "rl", "terminal", "voxel"],
-    "nox.documents": ["docs/screen.md", "docs/store.md", "docs/sound.md", "docs/rl.md", "docs/package.md", "docs/terminal.md", "docs/voxel.md"],
+    "nox.documents": ["docs/screen.md", "docs/store.md", "docs/sound.md", "docs/rl.md", "docs/package.md", "docs/terminal.md", "docs/voxel.md", "docs/eye.md"],
     "nox.libraries": ["lib"],
     "nox.testCommand": "C:\\lucerna\\build\\lucerna.exe"
 }

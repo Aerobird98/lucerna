@@ -28,6 +28,7 @@ def THROUGH_STEPS = rules.pace.through;  // Frames a line of the text view may t
 // sights, and `cleared()` when the game is another and what played over
 // the last one is gone.
 class Session {
+  var kind;            // What class its games are of: play.Game, or one built on that.
   var game;            // The game played now.
   var known;           // What the hero knows of it: what the outputs show.
   var attended;        // The game the sights are of.
@@ -47,8 +48,9 @@ class Session {
   var course;             // What is kept of its course (replay.Course).
   var saved = true;       // Whether the game is the saver's to keep.
 
-  fun init(self) {
-    self.known = percept.Percept(rules.levels.width, rules.levels.height);
+  fun init(self, kind = play.Game) {
+    self.kind = kind;
+    self.known = percept.Percept();
     // What the player asks of the hero goes to the game's world as a
     // command (the Command pattern: player.COMMANDS), as any other input's
     // would; the game takes the commands at its next update (obey).
@@ -97,7 +99,7 @@ class Session {
   // nothing is kept of that one's course. (Before the game is made, which
   // is heard from its first level on.)
   fun fresh(self, saved) {
-    self.course = replay.Course(self->ears());
+    self.course = replay.Course(self->ears(), self.kind);
     self.saved = saved;
   }
   // Plays a game made elsewhere, which the session hears from now on;
@@ -110,7 +112,7 @@ class Session {
   // A game played unwatched (sim.nox): nobody hears it.
   fun unwatched(self, seed, start) {
     self->fresh(false);
-    return self->take(play.unwatched(seed, start));
+    return self->take(play.unwatched(seed, start, self.kind));
   }
 
   // The candle lit on a level of the main way is for one of the player's own that fell
@@ -134,6 +136,9 @@ class Session {
     if copy != nil and self.saved and self.replay == nil { saver.keep(game, at, copy); }
   }
 
+  // Whether its games go at a pace of their own, whatever is chosen for them.
+  fun paced(self) { self.game->tempo(nil) != nil }
+
   // A new game: of a seed, or as the store's start says (saver.start),
   // to try things out; and by the clock if it is `timed`.
   fun begin(self, seed, timed = false) {
@@ -141,7 +146,7 @@ class Session {
     var start = if seed == nil { saver.start() };
     if start != nil and start.seed is "number" { seed = math.floor(start.seed); }
     if timed { start = [round = rules.pace.round] .. (start or [=]); }
-    return self->take(play.Game(seed, start, self->ears()));
+    return self->take(self.kind(seed, start, self->ears()));
   }
 
   // The saved game, played again at once if there is one; a new game if
@@ -164,7 +169,7 @@ class Session {
     } else {
       // (What a game says as it is made was said when it began: it is
       // not heard again of one that is taken up.)
-      restored = play.begun(saved.seed, saved.start, []);
+      restored = play.begun(saved.seed, saved.start, [], self.kind);
       for ear in self->ears() { restored->listen(ear); }
     }
     restored.replay = saved.actions;

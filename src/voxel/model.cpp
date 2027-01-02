@@ -11,9 +11,6 @@ namespace {
 
 constexpr int kMostTicks = 1 << 16;
 
-// Which of the Rows of a cell a voxel is in.
-std::size_t rowOf(const Voxel &voxel) { return static_cast<std::size_t>(voxel.z) * kCellVoxels + voxel.y; }
-
 // The bytes of a chunk, read from the front. What is not there reads as
 // nothing and leaves the reader failed.
 class Bytes {
@@ -211,6 +208,22 @@ Rows Model::places(int turn) const {
     return rows;
 }
 
+std::vector<Voxel> Model::landed(int turn, const Rows &solid) const {
+    std::vector<Voxel> all;
+    // (No higher above its foot than a cell is wide.)
+    const int tall = std::min(kCellVoxels, static_cast<int>(solid.size()) / kCellVoxels - 1);
+    for (Voxel drop : voxels(0)) {
+        drop = turned(drop, turn);
+        for (int z = tall - 1; z >= 0; z--) {
+            drop.z = static_cast<std::uint8_t>(z);
+            if (((solid[rowOf(drop)] & ~solid[rowOf(drop) + kCellVoxels]) >> drop.x & 1U) == 0) continue;
+            all.push_back(drop);
+            break;
+        }
+    }
+    return all;
+}
+
 bool Model::holds(const Voxel &voxel) const {
     return part_.empty() || (part_[rowOf(voxel)] >> voxel.x & 1U) != 0;
 }
@@ -219,6 +232,30 @@ Voxel turned(Voxel voxel, int turn) {
     if (turn >= 4) std::swap(voxel.x, voxel.y);
     for (int i = turn % 4; i > 0; i--) voxel = {static_cast<std::uint8_t>(kCellVoxels - 1 - voxel.y), voxel.x, voxel.z, voxel.color};
     return voxel;
+}
+
+// (Layer by layer: for a quarter its rows take each other's places, the last that of the first,
+// and then x and y change, half the bits of half the rows at once, and half of these.)
+Rows turned(Rows rows, int turn) {
+    static_assert(kCellVoxels == 32);
+    for (auto layer = rows.begin(); layer != rows.end(); layer += kCellVoxels) {
+        auto across = [&] {
+            std::uint32_t low = 0x0000FFFF;
+            for (int half = kCellVoxels / 2; half > 0; half /= 2, low ^= low << half) {
+                for (int i = 0; i < kCellVoxels; i = (i + half + 1) & ~half) {
+                    const std::uint32_t other = (layer[i] >> half ^ layer[i + half]) & low;
+                    layer[i] ^= other << half;
+                    layer[i + half] ^= other;
+                }
+            }
+        };
+        if (turn >= 4) across();
+        for (int i = turn % 4; i > 0; i--) {
+            std::reverse(layer, layer + kCellVoxels);
+            across();
+        }
+    }
+    return rows;
 }
 
 // (It goes over the rows until it gets no farther, through a whole one at once.)

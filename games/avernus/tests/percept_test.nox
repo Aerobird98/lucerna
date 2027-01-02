@@ -13,6 +13,7 @@ import core.deeds;
 import core.texts;
 import core.caution;
 import core.elements;
+import core.percept;
 import core.terrain;
 import core.rules;
 import core.route;
@@ -49,7 +50,7 @@ fun testACellNeverSeenIsEmpty() {
 
 fun testTheHeroIsAThingWhileAlive() {
   var g = scene.alone(3);
-  var one = scene.eye(g);
+  var one = percept.Percept();
   var heroes = things(one->update(g), "hero");
   assert(#heroes == 1 and heroes[0].x == g.hero.x and heroes[0].y == g.hero.y, "the hero is not where it is");
   assert(heroes[0].hp == g.hero.hp and heroes[0].maxHp == g.hero.maxHp, "the hero's health is not told");
@@ -84,7 +85,7 @@ fun testACreatureFeltFromAfarIsThereUnseen() {
   var felt = things(scene.seen(g), "monster");
   assert(#felt == 1 and felt[0].breed == "jackal" and not felt[0].seen and felt[0].mind == "unaware" and felt[0].hp == nil, "the creature felt is not known as felt");
   // Pointed at, it is told as that, and it is the same one once it is in sight.
-  var eye = scene.eye(g);
+  var eye = percept.Percept();
   assert(texts.say(eye->describe(g, ..far)) == "You sense a jackal there. It has not noticed you.", "it is told as %(texts.say(eye->describe(g, ..far)))");
   var id = things(eye->update(g), "monster")[0].id;
   var one = g.monsters[0];
@@ -119,7 +120,7 @@ fun testAnItemIsKnownOnceSeenAndByWhatItSeems() {
 
 fun testTheWorldIsMadeAnewOnlyWhenTheGameChanged() {
   var g = scene.alone(3);
-  var one = scene.eye(g);
+  var one = percept.Percept();
   var w = one->update(g);
   var made = w.changes;
   one->update(g);
@@ -140,7 +141,7 @@ fun testTheWorldIsMadeAnewOnlyWhenTheGameChanged() {
 
 // What a listener of the world hears when the game tells of something.
 fun heard(g, what, actor, about) {
-  var one = scene.eye(g);
+  var one = percept.Percept();
   one->update(g);
   var events = [];
   one.world->listen(fun(name, told) { events->push([= name, told]); });
@@ -235,7 +236,7 @@ fun testAnItemOfAnEventIsWhatItSeemsAndAnActorOnlyIfKnown() {
 
 fun testTheHeroIsLocatedAtOnce() {
   var g = scene.alone(3);
-  var one = scene.eye(g);
+  var one = percept.Percept();
   one->update(g);
   g.hero.x += 1;
   one->tell(g, "heals", g.hero, nil);
@@ -549,7 +550,7 @@ fun testACellIsDescribedAsTheHeroKnowsIt() {
   var g = scene.alone(3);
   var hero = g.hero;
   var map = g.level;
-  var one = scene.eye(g);
+  var one = percept.Percept();
   var x = hero.x + 1;
   var y = hero.y;
   var i = y * map.width + x;
@@ -589,7 +590,7 @@ fun testKnownHarmIsSaidBeforeAStep() {
   var g = scene.alone(3);
   var hero = g.hero;
   var map = g.level;
-  var one = scene.eye(g);
+  var one = percept.Percept();
   assert(one->harm(g, hero.x + 1, hero.y) == nil and one->harm(g, -1, 0) == nil, "bare floor or no cell harms");
   map->setTile(hero.x - 1, hero.y, level.TRAP);
   map.traps[hero.y * map.width + hero.x - 1] = "fire";
@@ -615,7 +616,7 @@ fun testAStepIsHarmOnlyToWhomItHarms() {
   var g = scene.alone(3);
   var hero = g.hero;
   var map = g.level;
-  var one = scene.eye(g);
+  var one = percept.Percept();
   var x = hero.x + 1;
   var warned = fun() {
     var line = one->harm(g, x, hero.y);
@@ -656,7 +657,7 @@ fun testTheWayOfWhatIsAimedIsHowItFlies() {
   var map = g.level;
   for dx in range(1, 13) { for dy in [-1, 0, 1] { map->setTile(hero.x + dx, hero.y + dy, level.FLOOR); } }
   g->look();
-  var one = scene.eye(g);
+  var one = percept.Percept();
   var shot = fun(dx, does = "throw", what = 0) { one->shot(g, hero.x + dx, hero.y, does, what) };
   var far = rules.combat.throwRange;
   assert(#shot(12).cells == 12 and shot(12).reached == far and shot(12).ends == "far", "a throw does not end where one does: %(shot(12).reached) %(shot(12).ends)");
@@ -696,7 +697,7 @@ fun testWhatIsAimedSaysHowOftenItLandsAndWhereItBursts() {
   var place = fun(key) { hero.backpack->find(g->give(hero, items.Item(key))) };
   var [javelin, potion, scroll] = [place("javelins"), place("healing"), place("mapping")];
   g->look();
-  var eye = scene.eye(g);
+  var eye = percept.Percept();
   var shot = fun(dx, does, what) { eye->shot(g, hero.x + dx, hero.y, does, what) };
   // With no one there, there is no one to miss.
   assert(shot(4, "throw", javelin).chance == nil and #shot(4, "throw", javelin).area == 0, "a javelin at no one: %(shot(4, "throw", javelin))");
@@ -742,7 +743,7 @@ fun testWhatIsAimedSaysHowOftenItLandsAndWhereItBursts() {
 fun testTheWayGoesAsFarAsTheHeroKnows() {
   var g = scene.alone(3);
   var hero = g.hero;
-  var one = scene.eye(g);
+  var one = percept.Percept();
   var near = one->way(g, hero.x + 2, hero.y);
   assert(near != nil and near[-1][0] == hero.x + 2 and near[-1][1] == hero.y, "no way to a cell in sight");
   var [x, y] = unseen(g);
@@ -772,7 +773,7 @@ fun testAWayKeepsToTheGroundTheHeroKnows() {
     map->remember(2, y);
     map->remember(16, y);
   }
-  var one = scene.eye(g);
+  var one = percept.Percept();
   var path = one->way(g, 16, 4);
   assert(path != nil and same(path[-1], [16, 4]), "no way by known ground: %(path)");
   for at in path { assert(map->known(..at), "the way leads over %(at), never seen"); }
@@ -796,7 +797,7 @@ fun testWhatIsNearIsHeardWhereItIs() {
   var g = scene.alone(3);
   var hero = g.hero;
   var map = g.level;
-  var one = scene.eye(g);
+  var one = percept.Percept();
   var near = one->update(g).facts.near;
   assert(near.fire == nil, "fire is heard where none burns");
   map.fire[hero.y * map.width + hero.x + 2] = 3;

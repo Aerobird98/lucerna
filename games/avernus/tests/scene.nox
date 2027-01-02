@@ -85,9 +85,8 @@ fun played(game, frames) {
   return game;
 }
 
-// An eye on a game, and the world as its hero knows it to one that is new.
-fun eye(game) { percept.Percept(game.level.width, game.level.height) }
-fun seen(game) { eye(game)->update(game) }
+// The world as the hero of a game knows it.
+fun seen(game) { percept.Percept()->update(game) }
 
 // The screen of a desk, as large as it is laid out for.
 fun desk() {
@@ -140,14 +139,19 @@ fun went(game, one, turns) {
 // What the log says, by the keys of its texts.
 fun said(game) { for line in game.log.lines { line.line.key } }
 
+// A game built on this one, all of which go by the clock at a pace of their own.
+class Other is play.Game {
+  fun tempo(self, chosen) { 16 }
+}
+
 // Makes the saved game one of another version, in which some words of its
 // files were others (`was`).
 fun aged(version, was = [=]) {
   for name in ["avernus.save", "avernus.snapshot"] {
-    var text = store.read(name)->replace("\"%(play.VERSION)\"", "\"%(version)\"");
+    var text = store.read(name)->replace("\"%(rules.saves.version)\"", "\"%(version)\"");
     for now, then in was { text = text->replace("\"%(now)\"", "\"%(then)\""); }
     store.write(name, text);
   }
 }
 
-return [= clear, ground, alone, put, story, aside, played, eye, seen, desk, settled, written, rests, walks, paces, went, said, aged];
+return [= clear, ground, alone, put, story, aside, played, seen, desk, settled, written, rests, walks, paces, went, said, Other, aged];

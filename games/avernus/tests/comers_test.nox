@@ -1,5 +1,6 @@
 // The light that runs to whoever comes in sight (comers.nox).
 import core.level;
+import core.percept;
 import outputs.comers;
 import outputs.lately;
 import outputs.sights;
@@ -13,7 +14,7 @@ fun begun() {
   for time in [0, 0] { lately.begin(time); }  // (What was drawn before is forgotten.)
   var game = scene.alone(8);
   var hero = game.hero;
-  var eye = scene.eye(game);
+  var eye = percept.Percept();
   var world = eye->update(game);
   sights.Sights(world);
   var comes = fun(dx, dy, one = nil) {

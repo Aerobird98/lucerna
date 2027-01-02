@@ -29,7 +29,7 @@ struct Options {
     bool proofOnly = false;                   // And quit at its end (--proof).
     std::optional<std::uint64_t> monkey;      // Played by chance from this seed (--monkey).
     std::filesystem::path screens;            // Write what each frame showed there (--screens); empty: don't.
-    std::filesystem::path picture;            // Write the last frame there as a PNG (--picture); empty: don't.
+    std::filesystem::path picture;            // Write the last frame there as a PNG, or every one (--picture); empty: don't.
     bool text = false;                        // Play the game in words on the console (--text).
     bool plain = false;                       // And leave its lines to the terminal: no line editor (--plain).
 };

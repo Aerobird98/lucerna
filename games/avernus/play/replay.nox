@@ -16,7 +16,8 @@ def LEAD = rules.pace.lead;                     // Seconds of what led to a mome
 // or watched again.
 class Course {
   var snapshots = [=];  // Copies of the game by action (see keep).
-  var ears;             // Who hears the games made of it (Game.listen).
+  var ears;             // Who hears the games made of it (Game.listen),
+  var kind;             // and of what class they are (play.begun).
 
   // Before an action of the hero, a copy of the game (Game.snapshot), if the
   // last is SNAPSHOT_EVERY of them ago and it can be copied: given when it is a
@@ -36,7 +37,7 @@ class Course {
   // before an action, to go on from there by the actions.
   fun again(self, seed, start, actions, action) {
     var at = self->before(action);
-    var game = if at > 0 { play.fromSnapshot(self.snapshots[at], actions, self.ears) } else { play.begun(seed, start, self.ears) };
+    var game = if at > 0 { play.fromSnapshot(self.snapshots[at], actions, self.ears) } else { play.begun(seed, start, self.ears, self.kind) };
     game.replay = actions;
     return game;
   }

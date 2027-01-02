@@ -43,12 +43,8 @@ def DEPTHS = rules.levels.depths;
 def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or armour is known.
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.303.0";                    // A game saved by another version is not
-// played again, as the same actions may not do
-// the same there: it goes on from its last copy
-// (saver.carried).
-def SAVE_EVERY = rules.pace.saveEvery;  // Actions between two saves, besides on quitting.
-def SPILL = rules.terrain.spill;        // How much gas a potion lets out.
+def SAVE_EVERY = rules.pace.saveEvery;      // Actions between two saves, besides on quitting.
+def SPILL = rules.terrain.spill;            // How much gas a potion lets out.
 
 // The game's static data by name: the tables that the modules of the rules
 // give out, and what each holds (`items.KINDS.sword`). A copy of a game
@@ -258,9 +254,13 @@ class Game {
     return true;
   }
 
-  // How many ticks a round takes, for a game that goes by the clock: one to try things out may
-  // begin with them. Else nil, and it goes by turns.
-  fun tempo(self) { if self.start != nil and self.start.round is "number" { self.start.round } }
+  // How many ticks a round takes, for a game that goes by the clock: as many as it begins
+  // with (`chosen`). Else nil, and it goes by turns.
+  fun tempo(self, chosen) { if chosen is "number" { chosen } }
+
+  // The level at a stop, and what there is on it.
+  fun dig(self, stop, mood) { self.level = architect.build(stop, LEVEL_WIDTH, LEVEL_HEIGHT, self.dice, mood); }
+  fun furnish(self) { furnish.furnish(self); }
 
   // A new level, with a new loop for whoever lives on it, and the heroes
   // come to it: the stop of the way down that these two name (route.stop).
@@ -276,11 +276,11 @@ class Game {
       architect.moodFor(self.dice, stop, if not first { self.level.mood })
     };
     self->happen("mood", nil, [= mood]);
-    self.level = architect.build(stop, LEVEL_WIDTH, LEVEL_HEIGHT, self.dice, mood);
+    self->dig(stop, mood);
     // Whoever held the old loop holds the new one (see play/session.nox).
     var old = self.loop;
     if old != nil { old->stop(); }
-    var round = self->tempo();
+    var round = self->tempo(if self.start != nil { self.start.round });
     self.loop = if round != nil { turn.Clock(self, round, if old != nil { old.time } else { 0 }) } else { turn.Loop(self) };
     if old != nil {
       self.loop.held = old.held;
@@ -296,7 +296,7 @@ class Game {
     self.monsters = [];
     self.ways = ways.Ways();
     self.items = [];
-    furnish.furnish(self);
+    self->furnish();
     self->look();
     // (Where they are is told before what there is.)
     if first { self->say("message.welcome"); } else { self->put(route.reached(stop), "part"); }
@@ -1028,10 +1028,11 @@ class Game {
     terrain.spring(self, actor);
   }
 
-  // The doors shut that no one and nothing holds open.
+  // Whether someone or something holds the door of a cell open; and the doors shut that are not.
+  fun holds(self, x, y) { self->actorAt(x, y) != nil or self->itemAt(x, y) != nil }
   fun shut(self) {
     var open = self.ways->get("open doors", self.level.version, fun() { self.level.tiles->cells(level.OPEN_DOOR) });
-    for [x, y] in open if self->actorAt(x, y) == nil and self->itemAt(x, y) == nil { self.level->setTile(x, y, level.DOOR); }
+    for [x, y] in open if not self->holds(x, y) { self.level->setTile(x, y, level.DOOR); }
   }
 
   // What a bolt does to whoever it meets, if that one is still alive when it is there (see flies).
@@ -1812,9 +1813,10 @@ fun fromSnapshot(snapshot, actions, listeners) {
 fun cameOver(start) { start != nil and start.copy != nil }
 
 // A game from its beginning, to be played or to be played again: made of its
-// seed, or of the copy it came over with.
-fun begun(seed, start, listeners) {
-  if not cameOver(start) { return Game(seed, start, listeners); }
+// seed, or of the copy it came over with. (`kind`: what is made of it, for a game
+// that is built on this one and has a class of its own.)
+fun begun(seed, start, listeners, kind = Game) {
+  if not cameOver(start) { return kind(seed, start, listeners); }
   var game = fromSnapshot(serial.decode(start.copy, KNOWN), [], listeners);
   game.start = start;
   return game;
@@ -1823,8 +1825,8 @@ fun begun(seed, start, listeners) {
 // A game played unwatched, by the autopilot (sim.nox, the tests): never
 // saved, and the same game for the same seed every time, the hero's
 // choices too.
-fun unwatched(seed, start) {
-  var game = begun(seed, start, []);
+fun unwatched(seed, start, kind = Game) {
+  var game = begun(seed, start, [], kind);
   game.whims = rl.rng(seed + 1);
   return game;
 }
@@ -1842,7 +1844,4 @@ fun again(seed, start, actions) {
   return game;
 }
 
-return [=
-  Game, cameOver, begun, unwatched, again, fromSnapshot, KNOWN,
-  VERSION
-];
+return [= Game, cameOver, begun, unwatched, again, fromSnapshot, KNOWN];

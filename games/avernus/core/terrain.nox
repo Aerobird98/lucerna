@@ -54,7 +54,7 @@ fun lay(game) {
     kinds[key] = trap;
   }
   for n in range(count) {
-    var at = chance.tried(rules.levels.trapTries, fun() { [game.dice->int(1, map.width - 2), game.dice->int(1, map.height - 2)] }, fun(at) { open(map, ..at) });
+    var at = chance.tried(rules.levels.trapTries, fun() { [map.x + game.dice->int(1, map.width - 2), map.y + game.dice->int(1, map.height - 2)] }, fun(at) { open(map, ..at) });
     if at != nil { map.traps[map->index(..at)] = chance.pick(game.dice, kinds); }
   }
 }

@@ -24,6 +24,10 @@ std::string words(std::string word, Numbers... numbers) {
 
 std::string key(std::string_view name) { return "key " + std::string(name); }
 
+std::string down(std::string_view name) { return "down " + std::string(name); }
+
+std::string up(std::string_view name) { return "up " + std::string(name); }
+
 std::string click(int x, int y, std::string_view button) { return words("click", x, y) + " " + std::string(button); }
 
 std::string hover(int x, int y) { return words("hover", x, y); }
@@ -103,6 +107,10 @@ bool feed(Script &script, std::string_view line) {
         std::string name;
         if (!(words >> name)) return false;
         script.key(name);
+    } else if (word == "down" || word == "up") {
+        std::string name;
+        if (!(words >> name)) return false;
+        script.setDown(name, word == "down");
     } else if (word == "click") {
         std::string button;
         if (!(words >> x >> y >> button)) return false;

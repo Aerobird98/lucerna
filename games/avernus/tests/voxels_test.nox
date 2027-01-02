@@ -19,6 +19,7 @@ import outputs.happens;
 import outputs.moments;
 import outputs.passing;
 import outputs.beside;
+import outputs.scenery;
 import outputs.views;
 import outputs.tiles;
 import outputs.settings;
@@ -80,6 +81,8 @@ fun testEveryTileHasAModel() {
   }
   assert(#named > 20, "%(named)");
   shows("tile", named .. ["drop", "lowtorch", "doorway", "passage", "lowdoorway", "lowpassage", "brink"]);
+  // (What only an eye among the walls sees.)
+  shows("tile", for kind in ["doorway", "passage", "door", "openDoor", "locked"] { "high%(kind)" } .. ["overdoorway", "overpassage"]);
   every("side of a chasm", [2, 3], fun(side) { around(fun(x, y) { assert(forms.sideOf(0, forms.cliff(side, x, y)[1]) == side); }); });
   shows("decor", for key in level.DECOR->keys() if key not in forms.WALLS { key });
   every("trap", terrain.TRAPS->keys(), fun(key) { forms.tile("trap", key, 0, 0); });
@@ -193,21 +196,63 @@ fun own(those) { (for name, all in OWN if #all == #those and #(for one in all if
 
 // A wall has a model whichever of its sides are open, also with something in it,
 // and a bridge whichever it leads to, turned so that the sides of the model are
-// those.
+// those; and all there are of each are shown.
 fun testEveryWallAndBridgeHasAModel() {
   // (What is in a wall is there at a side; but a torch burns before the unknown.)
-  for kind, from in [wall = 0, lowwall = 0, dampwall = 1, niche = 0, hole = 1, lowhole = 1, bridge = 0] {
+  for kind, from in [wall = 0, lowwall = 0, overwall = 0, dampwall = 1, niche = 0, hole = 1, lowhole = 1, bridge = 0] {
     var about = forms.about(kind);
     for style in about.only or architect.STYLES->keys() {
+      var shown = [=];
       every("%(kind) in the %(style)", for bits in range(from, 16) { some(bits) }, fun(open) {
         around(fun(x, y) {
           var [model, turn] = forms.sided(kind, open, x, y, style);
           var known = own(for side in range(4) if forms.sideOf(side, turn) in open { side });
           var name = "voxels/tiles/%(if about.built { "%(style)/" } else { "" })%(kind)-%(known)";
-          var many = if kind == "wall" { [one = 6, two = 3][known] or 1 } else { about.many or 1 };
-          assert(model in for i in range(many) { voxel.model("%(name)%(i + 1).vox") }, "it is turned by %(turn)");
+          var many = if kind in ["wall", "overwall"] { [one = 6, two = 3][known] or 1 } else { about.many or 1 };
+          var all = for i in range(many) { voxel.model("%(name)%(i + 1).vox") };
+          assert(model in all, "it is turned by %(turn)");
+          shown[name] = (for other in shown[name] or all if other != model { other });
         });
       });
+      for name, left in shown { assert(#left == 0, "%(#left) of %(name) are never shown"); }
+    }
+  }
+}
+
+// For an eye among the walls a doorway goes on in what is over them: as wide all the way that who
+// goes through is high, and then an arch. Its door fills that, and hangs in the middle, for it is
+// seen from both sides: each of them lies in a block of four voxels that is at least half full, or
+// the shade of the level would lie on it.
+fun testADoorwayGoesOnOverItsWall() {
+  def FLOOR = 12;  // So many voxels of a model are under it,
+  def HIGH = 29;   // and so high is a hero who walks.
+  for style in architect.STYLES->keys() {
+    // Where a part has voxels so high over the floor.
+    var layer = fun(name, z) { voxel.layer(voxel.model("voxels/tiles/%(style)/%(name).vox"), FLOOR + z) };
+    for name in ["doorway", "passage"] {
+      // How far it is open from its middle on, at each height until it closes.
+      var wide = [];
+      for z in range(1, 2 * forms.COURSE) {
+        var taken = for [x, _] in layer(if z < forms.COURSE { "high%(name)" } else { "over%(name)" }, z % forms.COURSE) if x >= 16 { x };
+        if 16 in taken { break; }
+        wide->push(math.min(..taken, 32) - 16);
+      }
+      assert(#wide > forms.COURSE and wide[0] == wide[HIGH - 1], "the %(name) in the %(style) is open %(wide)");
+      for i in range(1, #wide) { assert(wide[i] <= wide[i - 1], "it grows wider at %(i): %(wide)"); }
+      var top = 0;
+      for z in range(1, 64 - FLOOR) {
+        var thick = [=];
+        for [x, y] in layer("highdoor", z) { thick[x] = (thick[x] or []) .. [y]; }
+        for x, all in thick {
+          assert(z <= #wide and 16 - wide[z - 1] <= x < 16 + wide[z - 1], "the door in the %(style) goes into its wall at %(x) %(z)");
+          // (A model holds only what can be seen: what lies between its faces is solid.)
+          var [front, back] = [math.min(..all), math.max(..all)];
+          assert(12 <= front < back < 20, "the door in the %(style) hangs at %(all)");
+          assert(front % 4 < 3 and back % 4 > 0, "the door in the %(style) is thin at %(x) %(z): %(all)");
+          top = z;
+        }
+      }
+      assert(#wide - top < 4, "there is a gap of %(#wide - top) over the door in the %(style)");
     }
   }
 }
@@ -377,6 +422,33 @@ fun testALevelShows() {
     eye.x += 1;
     world.changes += 1;
   }
+}
+
+// The same level is there for an eye that is among its walls, but that these are as high as they
+// are, before what is behind them too; and no hero is before it if it is where the hero's own are.
+// Whom it sees past the hero a press there is for.
+fun testTheSceneIsThereForAnEyeAmongItsWalls() {
+  var g = scene.alone(4);
+  var hero = g.hero;
+  g.level->setTile(hero.x + 2, hero.y, level.WALL);
+  scene.put(g, "goblin", hero.x - 2, hero.y);
+  g->look();
+  var world = scene.seen(g);
+  var near = fun(field) { field->cells(nil, hero.x - 4, hero.y - 4, 9, 9) };
+  var found = [];
+  for among in [false, true, false] {
+    assert(scenery.goes(world, 50, among) and scenery.lay(world, near) > 20);
+    assert(not scenery.goes(world, 50, among) and scenery.lay(world, near) == 0);
+    scenery.stand(world, among);
+    var free = for z in [30, 50, 70] { voxel.free(hero.x, hero.y, z, hero.x + 3, hero.y, z) == 1 };
+    found->push([free, voxel.count()]);
+    voxel.look(0, 0, 20, 20, hero.x + 1, hero.y, 14, math.pi, 0);
+    var cells = scenery.onLevel(world, 10, 10);
+    assert(same(cells[0], [x = hero.x - 2, y = hero.y]), "the goblin is not seen there first, but %(cells)");
+  }
+  var [over, within, again] = found;
+  assert(same(over[0], [true, true, true]) and same(within[0], [false, false, true]) and same(again, over), "%(found)");
+  assert(0 < within[1] < over[1], "%(found)");
 }
 
 // The dark has a colour of its own on every level, all of them as bright, and
@@ -691,6 +763,29 @@ fun testWhoHasNotMovedShowsItsFace() {
   assert(poses.facing(rat) == 2, "it turned round out of sight");
 }
 
+// One that goes by itself is where whoever moves it says, walks by what it has gone, and
+// still turns to what it strikes.
+fun testOneGoesByItself() {
+  var rat = stood("rat", 31);
+  var at = [= x = 5.25, y = 7, z = 13, side = 2, steps = 8];
+  poses.goesBy(fun(one) { if one == rat { at } });
+  rat.x = 6;
+  poses.sees([rat]);
+  assert(same(poses.walks(rat), [5.25, 7]) and same(poses.over(rat), [5, 7]), "it is at %(poses.walks(rat)), over %(poses.over(rat))");
+  assert(beside.rise(nil, rat) == 13, "its foot is %(beside.rise(nil, rat)) up");
+  var [goes, pose, what] = poses.posed(rat);
+  assert(what == "move" and pose == 8 % voxel.ticks(goes), "it stands in pose %(pose) of %(what)");
+  at.steps = nil;
+  assert(poses.posed(rat)[2] == "idle" and poses.facing(rat) == 2);
+  poses.strikes(rat, 6, 8);
+  moments.goes(31.1);
+  assert(poses.posed(rat)[2] == "strike" and poses.facing(rat) == 1, "it does %(poses.posed(rat)[2]) to side %(poses.facing(rat))");
+  // (Of the others nobody says where they are.)
+  var other = [kind = "monster", id = 8, breed = "rat", x = 3, y = 3];
+  assert(same(poses.walks(other), [3, 3]) and poses.rises(other) == nil);
+  poses.goesBy(fun(one) { nil });
+}
+
 // Whoever is hurled slides off as it stands, once the blow is felt, and does not walk.
 fun testWhoIsHurledDoesNotWalk() {
   var rat = [kind = "monster", id = 0, breed = "rat", x = 5, y = 7];
@@ -702,7 +797,7 @@ fun testWhoIsHurledDoesNotWalk() {
   var way = poses.facing(rat);
   moments.goes(31);
   poses.strikes(bear, 5, 7);
-  assert(happens.happens(percept.Percept(9, 9).world, "hurled", [who = rat, by = bear]));
+  assert(happens.happens(percept.Percept().world, "hurled", [who = rat, by = bear]));
   rat.x = 7;
   moments.goes(31.01);
   poses.sees([rat, bear]);
@@ -848,7 +943,7 @@ fun testARunIsEven() {
 fun testLightOnItsWayStaysAsItIs() {
   var g = scene.alone(6);
   var x = g.hero.x;
-  var eye = scene.eye(g);
+  var eye = percept.Percept();
   var light = beside.light(eye->update(g));
   var fields = light.fields->values() .. [light.stops];
   var were = for field in fields { field->copy() };
@@ -883,7 +978,7 @@ fun testBlowsInARowAreOneMotion() {
 // in those of the strike; then the figure stands again.
 fun testStepsAndBlowsAreMadeInPoses() {
   var g = play.unwatched(3, nil);
-  var known = scene.eye(g);
+  var known = percept.Percept();
   g->look();
   var world = known->update(g);
   var hero = oneOf(world, "hero");
@@ -1010,11 +1105,8 @@ fun testWhatFliesShowsUntilItIsThere() {
     screens.key("enter");
     var pictures = 0;
     for frame in range(40) {
-      played->attend();
-      played->obey();
-      played->advance(step);
       time += step;
-      screens.settle();
+      screens.update(step, time);
       screens.draw(time, nil);
       if not played->state().acting { continue; }
       pictures += 1;
@@ -1184,7 +1276,7 @@ fun row(keys) {
     for tile, kind in level.TILES if kind.key == key or (mark != nil and mark.on[0] == tile) { g.level->setTile(hero.x + 1 + i, hero.y, tile); }
     if mark != nil { g.level.marks[g.level->index(hero.x + 1 + i, hero.y)] = key; }
   }
-  var eye = scene.eye(g);
+  var eye = percept.Percept();
   var shows = fun(time) {
     g->look();
     voxels.draw(eye->update(g), 10, 0, 60, 34, time);
@@ -1294,7 +1386,7 @@ fun testWhoGoesStaysOnTheGround() {
 fun testTheLevelLiesWhereverTheEyeGoes() {
   var g = scene.alone(24);
   g.level.remembered->fill(1);
-  var knows = scene.eye(g);
+  var knows = percept.Percept();
   var shows = fun(time) { voxels.draw(knows->update(g), 0, 0, 60, 34, time); };
   moments.forget();
   shows(0);

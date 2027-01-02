@@ -764,7 +764,7 @@ class Monster is stats.Actor {
       return actions.Rest();
     }
     if not map->wards(self, self.x, self.y) { return nil; }
-    var dark = rl.field(map.width, map.height, math.inf);
+    var dark = map.firelight->blank(math.inf);
     dark->fill(0, map.firelight, 0);
     return tactics.downhill(game, self, rl.dijkstra(map->costAfter(self), dark), nil);
   }

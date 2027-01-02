@@ -24,6 +24,9 @@ struct Source {
     std::filesystem::path folder;  // A game read from a folder: watched for changes.
 };
 
+// Files of the folder of a game, or, where it has none of that name, of the one that it
+// says is its base (PackageInfo), and so on.
+Reader folderReader(const std::filesystem::path &folder);
 // The source's reader as the script reads: by paths.
 Script::FileReader scriptReader(Reader read);
 // The time of the newest script under a folder.

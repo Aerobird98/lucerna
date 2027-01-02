@@ -24,8 +24,8 @@ fun centre(world) {
   var at = eye.at(world);
   if eye.away(world) { return at; }
   return [
-    x = math.clamp(at.x, part.width \ 2, world.width - part.width + part.width \ 2),
-    y = math.clamp(at.y, part.height \ 2, world.height - part.height + part.height \ 2)
+    x = math.clamp(at.x, world.x + part.width \ 2, world.x + world.width - part.width + part.width \ 2),
+    y = math.clamp(at.y, world.y + part.height \ 2, world.y + world.height - part.height + part.height \ 2)
   ];
 }
 // How far on the level it is so many cells across the grid and down, or parts of
@@ -57,7 +57,7 @@ fun onLevel(world, x, y) {
   var from = camera(world);
   x += from.x;
   y += from.y;
-  return if 0 <= x < world.width and 0 <= y < world.height { [[= x, y]] } else { [] };
+  return if world->has(x, y) { [[= x, y]] } else { [] };
 }
 // Something happened (an event of the world): the signs of sights.nox alone
 // show it here.

@@ -48,7 +48,7 @@ struct Uses {
 }  // namespace
 
 bool Script::check(const std::filesystem::path &main, const std::vector<std::filesystem::path> &tests,
-                   const std::vector<std::filesystem::path> &tools) {
+                   const std::vector<std::filesystem::path> &tools, const std::function<bool(const std::string &)> &own) {
     std::string source;
     if (!open(main, source)) return false;
     std::string chunk = main.filename().string();
@@ -81,12 +81,13 @@ bool Script::check(const std::filesystem::path &main, const std::vector<std::fil
         auto module = uses.imports.find(declared);
         if (module != uses.imports.end() && uses.fields.count(end) == 0) escaped.insert(module->second);
     }
-    // Only the game's own modules: the engine's serve every game. A module
-    // that is no more than the table it returns (palette.nox: no variable,
-    // no function) is read as a whole, like a file of data.
+    // Only the game's own modules: the engine's serve every game, and those of
+    // its base another one. A module that is no more than the table it returns
+    // (palette.nox: no variable, no function) is read as a whole, like a file
+    // of data.
     for (const auto &[place, name] : uses.exports) {
         auto file = files_.find(place.first);
-        if (file == files_.end() || file->second.starts_with("lib/") || place.first == chunk) continue;
+        if (file == files_.end() || file->second.starts_with("lib/") || !own(file->second) || place.first == chunk) continue;
         if (uses.declaring.count(place.first) == 0) continue;
         if (escaped.count(place.first) != 0 || uses.used.count(place) != 0) continue;
         std::string text;

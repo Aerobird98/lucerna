@@ -74,6 +74,8 @@ It returns `true` if the game went back a step, and calls `debug.break()` where 
 | `screen.animate(glyph, frames, seconds, scatter?)` | From now on, a cell with `glyph` shows it and the `frames - 1` characters after it in turn, each for `seconds`. |
 | `screen.letter(character, drawn)` | From now on, a cell with `character` is drawn with the glyph of `drawn`. |
 | `screen.display()` | Where the grid is shown: `[width, height, density, touch, platform, cell]`, the last the pixels a cell of the grid is wide. |
+| `screen.down(name)` | Whether a key is held down now: `"w"`, `"left_shift"`, `"mouse_left"`. |
+| `screen.take(taken)` | Hides the pointer, or shows it again: hidden, it turns an eye. Its moves come as a `slide` without end, its buttons as keys (`mouse_left`). |
 | `screen.keyAt(place)`, `screen.placeOf(name)` | The key that is where a US keyboard has the key `place`, and the place of the key `name` (see [Keys](#keys)). |
 | `screen.lay(x, y, width, height, field, fx, fy, mask, looks, ground?)` | Draws a field over a rectangle, each cell as `looks` has it for its number. |
 | `screen.shade(x, y, width, height, light, lx, ly, mask?, least?)` | Tints the colours of a rectangle of cells by a light from `rl.light`. |

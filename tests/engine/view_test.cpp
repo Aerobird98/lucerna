@@ -4,6 +4,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <fstream>
@@ -92,6 +93,31 @@ static void look(SDL_Window *window, SDL_Renderer *&renderer, const std::string 
     expect(changes() && bright > 0 && std::abs(brightest() - bright / 2) <= 3, "a dimmed cube is half as bright");
     grid = whole;
     changes();
+
+    // An eye that is among the voxels has the same place under the grid, here one that looks
+    // at the cube; each pixel of what it sees is as many of the window's wide as it says.
+    time = 0;
+    changes();
+    const std::vector<std::uint8_t> afar = pixels(renderer);
+    scene.eye = Eye{.x = 12, .y = 10, .z = 9, .turn = 3.9, .up = -0.5};
+    expect(changes() && !changes() && brightest() > 0, "what an eye among them sees is new, once");
+    // So many pixels side by side are alike at the least where any are not.
+    auto wide = [&] {
+        const std::vector<std::uint8_t> shown = pixels(renderer);
+        int least = 320, run = 0;
+        for (std::size_t at = 4; at < shown.size(); at += 4) {
+            run++;
+            if (std::equal(&shown[at], &shown[at] + 3, &shown[at - 4])) continue;
+            least = std::min(least, run);
+            run = 0;
+        }
+        return least;
+    };
+    expect(wide() == 1, "its pixels are as fine as the window's");
+    scene.eye->grain = 5;
+    expect(changes() && !changes() && wide() == 5, "or wider, also where they do not fit it evenly");
+    scene.eye.reset();
+    expect(changes() && !changes() && pixels(renderer) == afar, "and the picture from afar is there again");
 
     // What the window lost, or has another size for, is drawn anew.
     view.renew();

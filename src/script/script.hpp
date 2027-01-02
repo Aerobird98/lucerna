@@ -24,6 +24,7 @@
 #include "../core/grid.hpp"
 #include "../core/overdraw.hpp"
 #include "../core/splitmix.hpp"
+#include "../voxel/ground.hpp"
 #include "../voxel/scene.hpp"
 
 struct NoxVM;
@@ -95,11 +96,11 @@ class Script {
     // Looks for mistakes in the main script, the [tests] beside it and
     // every module they import, running none of them, with the engine's
     // modules there as when it runs (nox_check); and for what a module of
-    // the game exports that no script uses. The [tools] are pieces of
-    // scripts that use the game's modules too: what they use counts, their mistakes are not told. True
-    // if there was nothing to report; error() has what there was.
-    bool check(const std::filesystem::path &main, const std::vector<std::filesystem::path> &tests = {},
-               const std::vector<std::filesystem::path> &tools = {});
+    // the game exports that no script uses, if its file is the game's [own].
+    // The [tools] are pieces of scripts that use the game's modules too: what
+    // they use counts, their mistakes are not told. True if there was nothing
+    // to report; error() has what there was.
+    bool check(const std::filesystem::path &main, const std::vector<std::filesystem::path> &tests = {}, const std::vector<std::filesystem::path> &tools = {}, const std::function<bool(const std::string &)> &own = [](const std::string &) { return true; });
 
     // The callbacks given to screen.run. Each does nothing once the script
     // has failed, and returns false when this call made it fail.
@@ -137,6 +138,20 @@ class Script {
     // The pixels a cell of the grid is wide and high in the font it is drawn
     // in, for screen.display().
     void setUnit(int unit) { unit_ = unit; }
+    // A key goes down, by its name alone with no other held, or comes up: for
+    // screen.down, which tells whether it is. Nobody has to say so to a script that
+    // has never asked.
+    void setDown(const std::string &name, bool down) {
+        if (down) {
+            down_.insert(name);
+        } else {
+            down_.erase(name);
+        }
+    }
+    bool asksDown() const { return asksDown_; }
+    // Whether the script has taken the pointer (screen.take): it is not to be seen, and
+    // wherever it is moved comes as a slide, its buttons as keys.
+    bool takes() const { return takes_; }
     // How the keyboard is laid out.
     void setKeys(const Keys &keys) { keys_ = keys; }
 
@@ -378,6 +393,7 @@ class Script {
     double time_ = 0;
     int unit_ = 8;
     Keys keys_;
+    std::set<std::string> down_;  // The keys that are held (see asksDown_).
     Animations animations_;
     std::unordered_map<char32_t, char32_t> letters_;
     std::filesystem::path storeDir_;
@@ -413,6 +429,7 @@ class Script {
     std::function<void(const char *)> printer_;
     LineEditor editor_;                  // How a line is typed at a terminal: see setLineEditor.
     Scene scene_;                        // What the voxel view shows,
+    Ground ground_;                      // what of its level is in the way of a body,
     std::map<std::string, int> models_;  // and the numbers of its models by their files, or by what they are a part of.
     LineSource source_;                  // The lines of a run played again: see setLineSource.
     LineTap tap_;                        // Who is told the lines typed: see setLineTap.
@@ -422,6 +439,8 @@ class Script {
     bool aside_ = false;
     bool quit_ = false;
     bool echo_ = true;
+    bool asksDown_ = false;  // Whether the script has ever asked for the keys held.
+    bool takes_ = false;
     // How the terminal module's lines are met (see setTerminal).
     bool typed_ = false;
     bool styled_ = false;

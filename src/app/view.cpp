@@ -71,16 +71,27 @@ void View::measure() {
 }
 
 bool View::picture(const Scene &scene, double time) {
-    // A cell of a level is a diamond, two pixels wide for each voxel of its
-    // side.
-    int scale = std::max(1, static_cast<int>(std::lround(scene.zoom * cellSize_ / (2 * kCellVoxels))));
-    bool another = painter_.paint(scene, scene.width * cellSize_, scene.height * cellSize_, scale, static_cast<long>(time / kTick));
-    changed_ = changed_ || another;
-    // The texture is the painter's canvas: only what was painted goes to it.
-    Picture picture = painter_.picture();
+    const int width = scene.width * cellSize_;
+    const int height = scene.height * cellSize_;
+    const long tick = static_cast<long>(time / kTick);
+    const bool among = scene.eye.has_value();
+    bool another = false;
     std::vector<Part> parts;
-    if (another) parts = painter_.painted();
-    if (under_ == nullptr || underWidth_ != picture.wide || underHeight_ != picture.high) {
+    if (among) {
+        // (So many pixels that they get to the edges.)
+        const int grain = scene.eye->grain;
+        another = tracer_.paint(scene, (width + grain - 1) / grain, (height + grain - 1) / grain, tick);
+        if (another) parts = {{0, 0, tracer_.picture().wide, tracer_.picture().high}};
+    } else {
+        // A cell of a level is a diamond, two pixels wide for each voxel of its
+        // side.
+        int scale = std::max(1, static_cast<int>(std::lround(scene.zoom * cellSize_ / (2 * kCellVoxels))));
+        another = painter_.paint(scene, width, height, scale, tick);
+        if (another) parts = painter_.painted();
+    }
+    // The texture is the canvas of whichever painted: only what was painted goes to it.
+    Picture picture = among ? tracer_.picture() : painter_.picture();
+    if (under_ == nullptr || among_ != among || underWidth_ != picture.wide || underHeight_ != picture.high) {
         if (under_ != nullptr) SDL_DestroyTexture(under_);
         under_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, picture.wide, picture.high);
         if (under_ == nullptr) {
@@ -89,10 +100,13 @@ bool View::picture(const Scene &scene, double time) {
         }
         SDL_SetTextureScaleMode(under_, SDL_SCALEMODE_NEAREST);
         SDL_SetTextureBlendMode(under_, SDL_BLENDMODE_NONE);
+        among_ = among;
         underWidth_ = picture.wide;
         underHeight_ = picture.high;
+        another = true;
         parts = {{0, 0, picture.wide, picture.high}};
     }
+    changed_ = changed_ || another;
     for (const Part &part : parts) {
         SDL_Rect where{part.x, part.y, part.width, part.height};
         SDL_UpdateTexture(under_, &where, picture.canvas + static_cast<std::ptrdiff_t>(part.y) * picture.wide + part.x, picture.wide * 4);
@@ -179,12 +193,13 @@ bool View::draw(const Grid &grid, const Animations &animations, const std::unord
     if (open) {
         // The canvas goes round, so it lies side by side four times, and the
         // picture is a window on that.
-        Picture shown = painter_.picture();
-        SDL_Rect window{left_ + scene.left * cellSize, top_ + scene.top * cellSize, shown.width, shown.height};
+        const Picture shown = among_ ? tracer_.picture() : painter_.picture();
+        const int grain = among_ ? scene.eye->grain : 1;
+        SDL_Rect window{left_ + scene.left * cellSize, top_ + scene.top * cellSize, scene.width * cellSize, scene.height * cellSize};
         SDL_SetRenderClipRect(renderer_, &window);
         for (int y : {0, shown.high}) {
             for (int x : {0, shown.wide}) {
-                SDL_FRect where{static_cast<float>(window.x - shown.left + x), static_cast<float>(window.y - shown.top + y), static_cast<float>(shown.wide), static_cast<float>(shown.high)};
+                SDL_FRect where{static_cast<float>(window.x + (x - shown.left) * grain), static_cast<float>(window.y + (y - shown.top) * grain), static_cast<float>(shown.wide * grain), static_cast<float>(shown.high * grain)};
                 SDL_RenderTexture(renderer_, under_, nullptr, &where);
             }
         }

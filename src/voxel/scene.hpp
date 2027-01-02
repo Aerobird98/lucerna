@@ -16,6 +16,7 @@
 #include "../core/color.hpp"
 #include "../core/sight.hpp"
 #include "model.hpp"
+#include "rays.hpp"
 
 namespace lucerna {
 
@@ -27,13 +28,15 @@ enum class Look : std::uint8_t { kLit,
                                  kFelt,
                                  kStruck };
 
-// What reaches so many voxels under the ground is the ground itself.
+// What reaches so many voxels under the ground is the ground itself; and deeper than so many
+// there is only earth.
 inline constexpr int kUnder = 12;
+inline constexpr int kEarth = 2 * kCellVoxels;
 
 struct Placed {
     int model = 0;
     int x = 0, y = 0;  // The cell of the level.
-    int z = 0;         // How many voxels its foot is above the ground.
+    int z = 0;         // How many voxels up its foot is.
     int turn = 0;      // By how many quarters it is turned, from x to y; from 4 on its mirror image is.
     int late = 0;      // By how many ticks it moves after the others.
     Look look = Look::kLit;
@@ -43,7 +46,9 @@ struct Placed {
     int stain = -1;                            // The model whose colours lie on it, seen from above, below 0 for none,
     int stainTurn = 0;                         // and how that is turned.
     double rings = 0;                          // How strong a ring it makes each time its round begins, 0 for none (Ring).
+    int ground = 0;                            // How many voxels up the ground of its cell is.
 
+    bool isGround() const { return z - ground <= -kUnder; }
     // How many voxels nearer to the eye it shows than it stands: what is only felt
     // shows through all that is before it.
     int nearer() const { return look == Look::kFelt ? 1 << 18 : 0; }
@@ -66,18 +71,44 @@ struct Ring {
     long late = 0;
     long every = 0;
     double from = 0;
+
+    Point cell() const;
 };
 
+// How many voxels over the ground a lamp hangs.
+inline constexpr double kHangs = 48;
 // A light that hangs over the level: where, in voxels from the corner of that.
 struct Lamp {
     Light light;
-    double x = 0, y = 0;
+    double x = 0, y = 0, z = kHangs;
 
     friend bool operator==(const Lamp &, const Lamp &) = default;
 };
 // One as it hangs where some cells are opaque: over the middle of its own, or, if
 // that is one of them, right before the only side of it that is open.
 Lamp hung(const Field &opaque, const Light &light);
+
+// An eye among the voxels, which sees them as they are near and far: where it is, in
+// voxels from the corner of the level and over the ground; the way it looks, as angles:
+// from x to y, and up; how much it sees from top to bottom; and how many pixels of the
+// screen one of its picture is wide.
+struct Eye {
+    double x = 0, y = 0, z = 0;
+    double turn = 0, up = 0;
+    double high = 1;
+    int grain = 1;
+
+    // The cell of the level that it is over.
+    Point cell() const;
+    // The ways ahead of it, to its right and above it, each a voxel long; and how high, so far
+    // ahead, is one of so many rows of its picture.
+    std::array<Place, 3> ways() const;
+    double row(int rows) const;
+    friend bool operator==(const Eye &, const Eye &) = default;
+};
+
+// So many cells far it sees, each way.
+inline constexpr int kFarthest = 32;
 
 class Scene {
    public:
@@ -92,6 +123,10 @@ class Scene {
     // the level: what lies on any other is a memory.
     Cells<std::vector<Placed>> piles{0, 0};
     Field sight{0, 0};
+    // How many voxels up the ground of each cell is, whole blocks, or 0 where none is said: what
+    // lies there is told from that, and all else from 0.
+    Cells<int> heights{0, 0};
+    int high(Point cell) const { return heights.inside(cell) ? heights.at(cell) : 0; }
     // What is on it besides, and the rings that run there.
     std::vector<Placed> put;
     std::vector<Ring> stirred;
@@ -114,6 +149,8 @@ class Scene {
     Cells<std::array<float, 3>> water{0, 0};
     // The colour of what no light falls on, and of what is remembered.
     Color dark{138, 150, 188};
+    // How much of the day is gone, 0 at midnight and 0.5 at noon, where there is a sky (air.hpp).
+    std::optional<double> time;
 
     // The part of the grid the picture is in, in cells of the grid, the
     // cell of the level in its middle, and how many cells of the grid a
@@ -121,6 +158,7 @@ class Scene {
     int left = 0, top = 0, width = 0, height = 0;
     double eyeX = 0, eyeY = 0;
     double zoom = 4;
+    std::optional<Eye> eye;  // One that is among them instead, if there is one.
 
     // Counts the changes but those of the marks, so that a picture is
     // painted again only then (the Dirty Flag pattern).
@@ -129,20 +167,21 @@ class Scene {
     // Everything as it was at first, for a set of models of another game.
     void renew();
 
-    // The cell of the grid under which the middle of a level's cell lies,
-    // and the level's cell under the middle of a cell of the grid; nothing
-    // outside the picture.
-    std::optional<Point> shown(int x, int y) const;
+    // The cell of the grid under which the middle of a level's cell lies, or what is so
+    // many voxels over that, and the level's cell whose ground is under the middle of a cell
+    // of the grid; nothing outside the picture.
+    std::optional<Point> shown(int x, int y, int z = 0) const;
     std::optional<Point> under(int column, int row) const;
 
     // What shows in a cell of the grid, as the places of it in `things`: first
     // that of which the most does. What is seen through does not count, and
-    // what moves is taken as it is at first.
+    // what moves is taken as it is at first. For an eye among them it is what is before it in
+    // the middle of that cell, the nearest first, until something that lies there and rests.
     std::vector<int> seen(int column, int row) const;
 
     // How high the ground is under a foot in the middle of a cell, or beside that
     // by so many voxels: so high that a quarter of it at the least stands on what is
-    // firm of all that lies there, at rest. 0 where less of it does.
+    // firm of all that lies there, at rest. Where less of it does it is that of the cell.
     int ground(Point cell, Point beside) const;
 
     // Whether anything on a cell can be in the picture, however high it is, as
@@ -152,15 +191,22 @@ class Scene {
     template <typename Value>
     std::vector<Point> reached(const Cells<Value> &level) const {
         // (Along a side of the level it is no farther than across and down.)
-        const int far = static_cast<int>((width + 2.0 * height) / zoom) + 4;
+        const int far = eye ? kFarthest : static_cast<int>((width + 2.0 * height) / zoom) + 4;
         std::vector<Point> all;
-        for (Point at : level.about({static_cast<int>(eyeX), static_cast<int>(eyeY)}, far)) {
+        for (Point at : level.about(eye ? eye->cell() : Point{static_cast<int>(eyeX), static_cast<int>(eyeY)}, far)) {
             if (reaches(at)) all.push_back(at);
         }
         return all;
     }
 
    private:
+    // Whether the picture is in a cell of the grid.
+    bool holds(double column, double row) const;
+    // The way from the eye among the voxels to what shows in the middle of one, and what it goes
+    // through, one thing after another.
+    Place toward(int column, int row) const;
+    std::vector<int> before(int column, int row) const;
+
     std::array<double, 6> gathered_{};  // What gather() last went by.
 };
 

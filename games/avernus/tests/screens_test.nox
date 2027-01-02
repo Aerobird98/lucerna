@@ -341,16 +341,18 @@ fun testTheEndOfAGameLeadsOn() {
   assert(screens.front() == nil and played->state().watching and #played.game.replay == 1, "the game gone by is not watched: %(screens.front())");
 }
 
+// Whether the screen of a new game says that it goes this way.
+fun shown(way) {
+  screens.draw(1, nil);
+  return texts.fill("title.pace", [name = texts.get("pace.%(way)")]) in scene.written();
+}
+
 // A new game goes by turns, or by the clock if that is chosen for one: so do the next, whether from
 // the title or from the end of another, until it is chosen otherwise. The seed stays as it is meanwhile.
 fun testANewGameGoesAsIsChosen() {
   grid = [80, 34];
   arrange("keys", true);
   var played = table();
-  var shown = fun(way) {
-    screens.draw(1, nil);
-    return texts.fill("title.pace", [name = texts.get("pace.%(way)")]) in scene.written();
-  };
   begun(played, true);
   press(["n", "1", "2"]);
   assert(shown("turns") and not shown("clock"), "before it is chosen it is%(scene.written())");
@@ -365,6 +367,19 @@ fun testANewGameGoesAsIsChosen() {
   // (With the focus of a controller, which begins on the line under it.)
   press(["t", "n", "pad_up", "pad_a", "pad_down", "pad_a"]);
   assert(screens.front() == nil and not played.game->timed(), "it cannot be chosen otherwise again: %(screens.front())");
+}
+
+// Where all games go at a pace of their own nobody is asked for one.
+fun testThereIsNoChoiceWhereAllGoAtOnePace() {
+  grid = [80, 34];
+  arrange("keys", true);
+  var played = session.Session(scene.Other);
+  played->begin(7);
+  begun(played, true);
+  press(["n", "1", "t", "2"]);
+  assert(not shown("turns") and not shown("clock") and screens.front().text == "12", "it is asked for:%(scene.written())");
+  press(["enter"]);
+  assert(screens.front() == nil and played.game.seed == 12 and played.game.loop.round == 16 and not settings.get("clock"), "a round takes %(played.game.loop.round) ticks");
 }
 
 // The title and what it leads to are a scene apart: a game neither goes on under them nor is seen,

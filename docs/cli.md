@@ -33,10 +33,12 @@ With no game named, the program runs:
 | `--text` | Plays the game in words on the console, with no window (see [tools](tools.md#a-game-in-words)). |
 | `--plain` | With `--text`: the lines typed are left to the terminal, with no line editor (see [the terminal module](terminal.md)). |
 | `--screens FILE` | Writes what every frame showed (see [proofs](proofs.md#played-by-chance)). |
-| `--picture FILE.png` | Writes the last frame of the run as a picture, with `--frames`, `--proof` or `--monkey`. |
+| `--picture FILE.png` | Writes the last frame of the run as a picture, with `--frames`, `--proof` or `--monkey`; with `#` in the name, every frame. |
 | `--test`, `check` | Test and check a game: see [checking and testing](tools.md). |
 | `--profile`, `--coverage FILE`, `--debug`, `--dap` | Profile and debug a game: see [profiling and debugging](debugging.md). |
 | `pack`, `fuse` | Make a game one file, or a program of its own (see [packages](package.md)). |
 | `--font-picture FILE.png` | Writes the built-in font as a picture and quits (see [sheets](screen.md#sheets)). |
+
+The `#` in the name of a picture is the number of its frame: `walk/#.png` makes `walk/00001.png` and so on.
 
 What the engine does while a game runs (F5, errors, resizing) is in [writing a game](game.md#while-it-runs).

@@ -13,6 +13,8 @@ namespace {
 
 // The colour of the shade around a figure.
 constexpr std::uint32_t kDark = 0xff0a0a12U;
+// How much of what stands behind it water mirrors, of 256.
+constexpr std::uint32_t kMirror = 120;
 // How many sprites are kept whatever they are, and for how many paintings
 // one that does not show is, when there are more.
 constexpr std::size_t kMany = 800;
@@ -32,10 +34,10 @@ std::uint32_t laid(std::uint32_t behind, std::uint32_t over, std::uint32_t share
 int Painter::falls(const Dot &dot, const Facet &facet, const Shown &one) const {
     // (Into the ground light comes from right over it. All faces of a voxel on a rim
     // are as bright.)
-    std::size_t face = (dot.matter & kRim) != 0 ? 3 : (dot.depth - 1) & 3;
-    if (facet.high + one.thing->z < 0) face = 0;
+    std::size_t face = (dot.matter & kRim) != 0 ? kRimmed : (dot.depth - 1) & 3;
+    if (facet.high + one.thing->z < one.thing->ground) face = 0;
     // (And whoever stands on a cell is lit as its middle is.)
-    const std::size_t spot = place(one.thing->z > -kUnder ? kFlat / 2 + kCellBlocks / 2 : facet.spot());
+    const std::size_t spot = place(one.thing->isGround() ? facet.spot() : kFlat / 2 + kCellBlocks / 2);
     int falls = one.shade->falls[face][spot];
     for (const Cast &cast : *one.casts) {
         if ((*cast.facets)[dot.facet]) falls -= cast.beam->falls[face][spot];
@@ -53,38 +55,16 @@ std::uint32_t Painter::shown(const Dot &dot, const Shown &one) const {
     const Facet &facet = one.sprite->facets[dot.facet];
     const std::size_t spot = place(facet.spot());
     int face = (dot.depth - 1) & 3;
-    int layer = std::clamp((facet.high + thing.z + kUnder) / kBlockVoxels, 0, kLayers - 1);
+    int layer = std::clamp((facet.high + thing.z - thing.ground + kUnder) / kBlockVoxels, 0, kLayers - 1);
     Tone own{dot.r, dot.g, dot.b};
     if (isWater(dot, thing)) {
         for (int c = 0; c < 3; c++) own[place(c)] = own[place(c)] * kept(one.water->keeps[spot], c) >> 8;
     }
-    Tone tone{};
-    // How much of it is as it is remembered.
-    const int past = thing.look == Look::kMemory ? 256 : shade != nullptr && thing.z <= -kUnder ? shade->past[spot]
-                                                                                                : 0;
-    if (thing.look == Look::kFelt) {
-        tone = felt(brightness(own));
-    } else if (thing.look == Look::kStruck) {
-        tone = shared(struck(brightness(own)), kSoftFaces[place(face)]);
-    } else if (past < 256) {
-        if (thing.tint) own = tinted(own, *thing.tint);
-        if ((dot.matter & kGlow) != 0) {
-            tone = shared(own, kSoftFaces[place(face)]);
-        } else {
-            tone = lit(own, dot.matter, face, {shade->light[spot], falls(dot, facet, one), layer - kUnder / kBlockVoxels, shade->open[place(layer * kFlat) + spot]}, (dot.matter & kEdge) != 0 ? 3 : 2);
-        }
-    }
-    if (past > 0) {
-        const Tone dim = shared(remembered(own, dark_), kFaces[place(face)]);
-        for (std::size_t c = 0; c < 3; c++) tone[c] = dim[c] + (tone[c] - dim[c]) * (256 - past) / 256;
-    }
-    // The ground of a marked cell takes the hue of the mark, as bright
-    // whether the mark is a dark or a light one of it.
-    if (mark != nullptr && face == 0 && thing.z < 0 && thing.z >= -kUnder) {
-        const Tone hue{mark->r, mark->g, mark->b};
-        const int most = std::max({1, hue[0], hue[1], hue[2]});
-        for (std::size_t c = 0; c < 3; c++) tone[c] = (tone[c] + hue[c] * 230 / most) / 2;
-    }
+    if (thing.tint) own = tinted(own, *thing.tint);
+    Tone tone = shownAs(thing.look, own, dot.matter, face, shade != nullptr && thing.isGround() ? shade->past[spot] : 0, dark_, [&] {
+        return lit(own, dot.matter, face, {shade->light[spot], falls(dot, facet, one), layer - kUnder / kBlockVoxels, shade->open[place(layer * kFlat) + spot]}, (dot.matter & kEdge) != 0);
+    });
+    if (mark != nullptr && face == 0 && thing.z < thing.ground && thing.z >= thing.ground - kUnder) tone = marked(tone, *mark);
     return pixel(tone);
 }
 
@@ -219,18 +199,28 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
     // (A mark lies on the ground of its cell, and lower than any ground on a
     // pane of glass, which shows over a chasm or where nothing is known.)
     std::vector<Placed> panes;
-    for (const Mark &one : marks_) panes.push_back({-1, one.x, one.y, -kBlockVoxels, 0, 0, Look::kMemory});
+    for (const Mark &one : marks_) {
+        Placed &pane = panes.emplace_back(Placed{-1, one.x, one.y, 0, 0, 0, Look::kMemory});
+        pane.ground = scene.high({one.x, one.y});
+        pane.z = pane.ground - kBlockVoxels;
+    }
     std::vector<Standing> all;
     for (std::size_t i = 0; i < scene.things.size(); i++) all.push_back({&scene.things[i], frames_[i]});
     for (const Placed &pane : panes) all.push_back({&pane, 0});
     find(scene, all);
     if (changed || moved) {
-        std::vector<const Solid *> solid;
-        for (std::size_t i = 0; i < scene.things.size(); i++) solid.push_back(&all[i].sprite->solid);
-        shades_.fall(scene, solid, crew_);
+        std::vector<Lying> lying;
+        std::vector<Spot> places;
+        for (std::size_t i = 0; i < scene.things.size(); i++) {
+            const Placed &thing = scene.things[i];
+            if (thing.look != Look::kFelt) lying.push_back({&all[i].sprite->solid, block(thing), (thing.z - thing.ground + kUnder) / kBlockVoxels + thing.ground / kBlockVoxels});
+            if (thing.look == Look::kLit) places.push_back(block(thing));
+        }
+        shades_.fall(scene, lying, places, crew_);
         sink(scene, all);
     }
-    cast(scene, all, all);
+    const Casts casts(scene.lamps, casters(scene, all));
+    cast(casts, all);
     changes_ = scene.changes;
     for (const Standing &one : all) farthest_ = std::min(farthest_, one.thing->x + one.thing->y);
     follow(width, height, left, top);
@@ -287,7 +277,7 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
                 if (wet_[at] != 0) sums[at] = mixed(sums[at], sum);
             });
         } else {
-            const int deep = body.clear < 0 || thing.z > -kUnder ? -1 : imageOf(body.clear + thing.z);
+            const int deep = body.clear < 0 || !thing.isGround() ? -1 : imageOf(body.clear + thing.z);
             under = std::max(under, deep);
             eachPatch(x + body.left, x + body.right, y + body.top, y + body.bottom, [&](std::size_t at) {
                 sums[at] = mixed(sums[at], sum);
@@ -313,7 +303,7 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
         if (wet) images.push_back({&thing, one.frame, true});
     }
     find(scene, images);
-    cast(scene, all, images);
+    cast(casts, images);
     for (const Standing &one : images) show(one);
     // And rings run over it.
     swells_ = swells(scene);
@@ -397,13 +387,17 @@ void Painter::paintRow(int row, const std::vector<Shown> &shown) {
                 Wave wave;
                 Image image;
                 if (((one.water.near - 1) & 3) == 0) {
-                    wave = this->wave((firstX_ + column) * kPatch + i % kPatch, (firstY_ + row) * kPatch + i / kPatch, one.water.near, near);
-                    const int own = ownOf(wave.under);
+                    const auto [x, y, z] = face((firstX_ + column) * kPatch + i % kPatch, (firstY_ + row) * kPatch + i / kPatch, one.water.near);
+                    wave = waveAt(x, y, z, near);
+                    if (wave.crest > 0) wave.light = shining(x, y);
+                    const int under = imageOf(z);
+                    const int own = ownOf(under);
                     const auto mirror = std::find_if(mirrors.begin(), mirrors.end(), [&](const Mirror &that) { return that.under == own; });
-                    if (mirror != mirrors.end()) image = mirror->images[place((i / kPatch + (wave.under - own) * scale_) * wide + column * kPatch + i % kPatch + aside + wave.aside * scale_)];
-                    if (image.near + 4 * wave.under >= one.water.near) image = {};
+                    if (mirror != mirrors.end()) image = mirror->images[place((i / kPatch + (under - own) * scale_) * wide + column * kPatch + i % kPatch + aside + wave.aside * scale_)];
+                    if (image.near + 4 * under >= one.water.near) image = {};
                 }
-                color = drowned(one, wave, image);
+                // (One voxel straight down is three on the way from the eye.)
+                color = drowned(one.solid.color, static_cast<std::uint32_t>(one.water.near - one.solid.near) / 12, one.water.color, one.keeps, wave, image.color, image.near != 0 ? kMirror : 0);
             }
             // (What else is seen through shows in the face of water, but not under it.)
             if (one.veil.near > one.solid.near && one.veil.near >= one.water.near) color = laid(color, one.veil.color, kVeil);

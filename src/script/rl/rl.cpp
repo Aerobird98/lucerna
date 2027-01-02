@@ -25,6 +25,13 @@ Point sizeArg(NoxVM *vm, int least) {
     return size;
 }
 
+Point firstArg(NoxVM *vm, int arg) {
+    if (!given(vm, arg)) return {};
+    const Point first = cellArg(vm, arg);
+    if (!canBegin(first)) nox_error_argument(vm, arg, "%d, %d is too far", first.x, first.y);
+    return first;
+}
+
 int pushPoint(NoxVM *vm, std::optional<Point> point) {
     if (!point) return 0;
     nox_new_list(vm);
@@ -46,7 +53,7 @@ void openRl(NoxVM *vm) {
     setFieldMethods(vm);
     setRngMethods(vm);
     static const NoxFunction functions[] = {
-        {"field", newField, 2, 3},
+        {"field", newField, 2, 5},
         {"rng", newRng, 0, 1},
         {"fov", fov, 4, 7},
         {"light", light, 2, 3},

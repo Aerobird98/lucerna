@@ -102,11 +102,11 @@ def PILOTS = [=
   // them. (A way into a side branch is no stairs: one goes there oneself.)
   stairs = fun(game) {
     var map = game.level;
-    var stairs = map.stairs;
-    if game.hero->at(stairs) { return game.hero->obey("descend", []); }
-    if map->known(..stairs) { return travel(game, ..stairs); }
-    game->say("message.command.noStairs");
-    return false;
+    if not map->leads() {
+      game->say("message.command.noStairs");
+      return false;
+    }
+    return if game.hero->at(map.stairs) { game.hero->obey("descend", []) } else { travel(game, ..map.stairs) };
   },
   // Fights the creature in sight on a cell.
   fight = fun(game, x, y) {
@@ -267,11 +267,8 @@ class Hero is stats.Actor {
     self.accuracy = rules.hero.accuracy;
     self.defense = rules.hero.defense;
     self.damage = rules.hero.damage->copy();
-    // The hero's lamp: the light it carries everywhere.
-    self.base = [
-      accuracy = rules.hero.accuracy, damage = rules.hero.damage->copy(), defense = rules.hero.defense, speed = turn.NORMAL,
-      curiosity = rules.hero.curiosity, strength = rules.hero.strength, light = rules.hero.light, glow = lights.HERO
-    ];
+    // (Its light is the lamp that it carries everywhere.)
+    self.base = [speed = turn.NORMAL, glow = lights.HERO] .. rules.hero .. [damage = rules.hero.damage->copy()];
     self.curiosity = 0;
     self.moves = [];
     self.slots = [];
