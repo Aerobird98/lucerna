@@ -382,6 +382,7 @@ fun testALevelShows() {
 
 // The same level is there for an eye that is among its walls, but that these are as high as they
 // are, before what is behind them too; and no hero is before it if it is where the hero's own are.
+// Whom it sees past the hero a press there is for.
 fun testTheSceneIsThereForAnEyeAmongItsWalls() {
   var g = scene.alone(4);
   var hero = g.hero;
@@ -396,11 +397,14 @@ fun testTheSceneIsThereForAnEyeAmongItsWalls() {
     assert(not scenery.goes(world, 50, among) and scenery.lay(world, near) == 0);
     scenery.stand(world, among);
     var free = for z in [30, 50, 70] { voxel.free(hero.x, hero.y, z, hero.x + 3, hero.y, z) == 1 };
-    found->push([free, for id in range(voxel.count()) { scenery.of(id).kind }]);
+    found->push([free, voxel.count()]);
+    voxel.look(0, 0, 20, 20, hero.x + 1, hero.y, 14, math.pi, 0);
+    var cells = scenery.onLevel(world, 10, 10);
+    assert(same(cells[0], [x = hero.x - 2, y = hero.y]), "the goblin is not seen there first, but %(cells)");
   }
   var [over, within, again] = found;
   assert(same(over[0], [true, true, true]) and same(within[0], [false, false, true]) and same(again, over), "%(found)");
-  assert("hero" in over[1] and "hero" not in within[1] and "monster" in within[1], "%(found)");
+  assert(0 < within[1] < over[1], "%(found)");
 }
 
 // The dark has a colour of its own on every level, all of them as bright, and

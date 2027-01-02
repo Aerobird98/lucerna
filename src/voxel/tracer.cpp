@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <utility>
 
@@ -14,6 +15,15 @@ namespace lucerna {
 namespace {
 
 constexpr std::uint32_t kNothing = 0xff05050aU;
+// How deep water shows that has nothing under it.
+constexpr int kBottomless = kCellVoxels;
+// How far behind a voxel something still may be of the same figure.
+constexpr float kBehind = kCellVoxels / 2.0F;
+// What a line that is not gone along begins at.
+constexpr float kNever = std::numeric_limits<float>::infinity();
+
+// Which block of its cell a voxel is on.
+std::size_t spotOf(const Volume::Hit &hit) { return place((hit.y >> 2 & 7) * kCellBlocks + (hit.x >> 2 & 7)); }
 
 }  // namespace
 
@@ -52,17 +62,49 @@ bool Tracer::glow(const Scene &scene) {
                 glow.before.push_back(casts.before(beam.lamp, all));
                 for (const Before &other : glow.before.back()) sum = mixed(sum, other.one.key);
             }
+            if (volume_.pile(cell).water) {
+                std::uint64_t water = 1;
+                for (Point at : Area{own.x - 1, own.y - 1, 3, 3}) {
+                    const auto [red, green, blue] = scene.water.inside(at) ? scene.water.at(at) : std::array{-1.0F, 0.0F, 0.0F};
+                    water = mixed(mixed(water, std::bit_cast<std::uint64_t>(std::array{red, green})), std::bit_cast<std::uint32_t>(blue));
+                }
+                if (std::exchange(glow.water, water) != water) glow.keeps = keeps(scene, {own.x * kCellBlocks, own.y * kCellBlocks});
+                sum = mixed(sum, water);
+            }
             if (std::exchange(glow.sum, sum) == sum) continue;
             changed = true;
-            // (Ages go round: then no tone may be left of the last time.)
-            if (++ages_[slot] == 0) {
-                ages_[slot] = 1;
-                old = true;
-            }
+            if (++ages_[slot] == 1 << kAges) old = true;
         }
     });
+    // (Where no age is left all begin anew, and no tone is kept.)
     if (old) {
+        std::fill(ages_.begin(), ages_.end(), 1);
         for (auto &tone : tones_) tone.store(0, std::memory_order_relaxed);
+    }
+    return changed;
+}
+
+// The rings that run now on the water in the window, and over which cells they do. Whether any of
+// that is other than before.
+bool Tracer::stir(const Scene &scene, long tick) {
+    const Point corner = volume_.corner();
+    std::vector<Swell> swells;
+    for (const Ring &ring : scene.rings) {
+        const int step = stepOf(ring, tick);
+        const Point cell = ring.cell() - corner;
+        if (step >= 0 && Volume::inside(cell) && volume_.pile(cell).water) swells.push_back(swell(scene, ring, step, *volume_.pile(cell).water));
+    }
+    const bool changed = !std::ranges::equal(swells, swells_, {}, &Swell::sum, &Swell::sum);
+    if (swells.empty() && !changed) return false;
+    swells_ = std::move(swells);
+    for (auto &cell : stirs_) cell.clear();
+    for (const Swell &swell : swells_) {
+        auto cell = [&](double at) { return static_cast<int>(std::floor(at / kCellVoxels)); };
+        const Point first = Point{cell(swell.x - swell.front), cell(swell.y - swell.front)} - corner;
+        const Point last = Point{cell(swell.x + swell.front), cell(swell.y + swell.front)} - corner;
+        for (Point at : Area{first.x, first.y, last.x - first.x + 1, last.y - first.y + 1}) {
+            if (Volume::inside(at)) stirs_[volume_.slot(at)].push_back(&swell);
+        }
     }
     return changed;
 }
@@ -87,10 +129,10 @@ bool Tracer::dark(const Volume::Hit &hit, const Lamp &lamp, const std::vector<Be
 }
 
 // A side of a voxel in the light that falls on it.
-Tone Tracer::fallen(const Volume::Hit &hit, const Paint &paint) const {
+Tone Tracer::fallen(const Volume::Hit &hit, const Paint &paint, const Tone &own, bool raised) const {
     const Glow &glow = glows_[volume_.slot({hit.x >> 5, hit.y >> 5})];
     const Shade &shade = *glow.shade;
-    const std::size_t spot = place((hit.y >> 2 & 7) * kCellBlocks + (hit.x >> 2 & 7));
+    const std::size_t spot = spotOf(hit);
     // (Into the ground light comes from right over it. All sides of a voxel at an edge glint,
     // as does the bevel of a stone, whichever way the lamp is.)
     const bool above = !volume_.solid(hit.x, hit.y, hit.z + 1);
@@ -104,71 +146,163 @@ Tone Tracer::fallen(const Volume::Hit &hit, const Paint &paint) const {
     }
     const int high = rounds(hit.z - Volume::kDown, kBlockVoxels);
     const int layer = std::clamp(high + kUnder / kBlockVoxels, 0, kLayers - 1);
-    return lit({paint.r, paint.g, paint.b}, paint.matter, hit.face, {shade.light[spot], falls, high, shade.open[place(layer * kFlat) + spot]});
+    return lit(own, paint.matter, hit.face, {shade.light[spot], falls, high, shade.open[place(layer * kFlat) + spot]}, raised);
 }
 
 // The colour a side of a voxel shows in: by how the thing looks that it is of, what it is
-// made of there, and the light on it.
-std::uint32_t Tracer::tone(const Volume::Hit &hit) const {
+// made of there, and the light on it; and by the mark of its cell, if it is of the ground or in
+// that.
+std::uint32_t Tracer::tone(const Volume::Hit &hit, bool raised) const {
     const Paint &paint = hit.cube->paint(hit.block, hit.bit);
-    const Tone own{paint.r, paint.g, paint.b};
-    const std::size_t face = place(hit.face);
-    switch (lookOf(paint)) {
-        case Look::kFelt:
-            return pixel(shared(felt(brightness(own)), kSoftFaces[face]));
-        case Look::kStruck:
-            return pixel(shared(struck(brightness(own)), kSoftFaces[face]));
-        case Look::kMemory:
-            return pixel(shared(remembered(own, dark_), kFaces[face]));
-        default:
-            return pixel((paint.matter & kGlow) != 0 ? shared(own, kSoftFaces[face]) : fallen(hit, paint));
+    const Point cell{hit.x >> 5, hit.y >> 5};
+    const Glow &glow = glows_[volume_.slot(cell)];
+    Tone own{paint.r, paint.g, paint.b};
+    if (isWater(paint)) {
+        for (int c = 0; c < 3; c++) own[place(c)] = own[place(c)] * kept(glow.keeps[spotOf(hit)], c) >> 8;
     }
+    const int past = (paint.matter & kLies) != 0 ? glow.shade->past[spotOf(hit)] : 0;
+    Tone tone = shownAs(lookOf(paint), own, paint.matter, hit.face, past, dark_, [&] { return fallen(hit, paint, own, raised); });
+    const std::optional<Color> &mark = volume_.pile(cell).mark;
+    if (mark && ((paint.matter & kLies) != 0 || hit.z < Volume::kDown) && hit.z >= Volume::kDown - kUnder) tone = marked(tone, *mark);
+    return pixel(tone);
 }
 
 // The tone of a side, found once for all pixels that see it, and all pictures in which the
 // light on it is the same.
-std::uint32_t Tracer::known(const Volume::Hit &hit) {
+std::uint32_t Tracer::known(const Volume::Hit &hit, bool raised) {
     static_assert(Volume::kCells == 1 << 12 && Volume::kStories * kCellVoxels == 1 << 7);
     const std::size_t slot = volume_.slot({hit.x >> 5, hit.y >> 5});
     const std::uint64_t voxel = ((static_cast<std::uint64_t>(slot) << 5 | static_cast<std::uint64_t>(hit.y & 31)) << 5 | static_cast<std::uint64_t>(hit.x & 31)) << 7 | static_cast<std::uint64_t>(hit.z);
-    const std::uint64_t key = (voxel << 3 | static_cast<std::uint64_t>(hit.face)) << 8 | ages_[slot];
+    const std::uint64_t key = ((voxel << 3 | static_cast<std::uint64_t>(hit.face)) << 1 | (raised ? 1 : 0)) << kAges | ages_[slot];
     std::atomic<std::uint64_t> &kept = tones_[(key * 0x9e3779b97f4a7c15U) >> (64 - kTones)];
     const std::uint64_t there = kept.load(std::memory_order_relaxed);
     if (there >> 24 == key) return 0xff000000U | static_cast<std::uint32_t>(there & 0xffffffU);
-    const std::uint32_t color = tone(hit);
+    const std::uint32_t color = tone(hit, raised);
     kept.store(key << 24 | (color & 0xffffffU), std::memory_order_relaxed);
     return color;
 }
 
-// What lines out of the eye meet: something solid, and what it is seen through before.
-Tracer::Row Tracer::seen(const std::array<float, 3> &from, const std::array<Volume::Ways, 3> &ways, float least) {
-    struct Sight {
-        int sum[3] = {0, 0, 0};
-        int left = 256;
-        int x = -2, y = 0, z = 0;  // The last voxel that it went through.
-    };
-    std::array<Sight, Volume::kLines> sights;
-    auto add = [](Sight &sight, std::uint32_t color, int share) {
-        for (int c = 0; c < 3; c++) sight.sum[c] += static_cast<int>(color >> (16 - 8 * c) & 0xff) * (sight.left * share >> 8);
-        sight.left -= sight.left * share >> 8;
-    };
-    volume_.along(from, ways, least, [&](std::size_t line, const Volume::Hit &hit) {
+// What a line out of the eye meets: something solid, and what it is seen through before.
+struct Tracer::Sight {
+    int sum[3] = {0, 0, 0};
+    int left = 256;
+    int x = -2, y = 0, z = 0;  // The last voxel that it went through.
+    std::optional<Volume::Hit> water, solid;
+    bool raised = false;  // Whether that is an upper edge.
+    Wave wave;
+    std::uint32_t image = kNothing, mirrored = 0;
+
+    void add(std::uint32_t color, int share) {
+        for (int c = 0; c < 3; c++) sum[c] += static_cast<int>(color >> (16 - 8 * c) & 0xff) * (left * share >> 8);
+        left -= left * share >> 8;
+    }
+};
+
+// What stands on the ground stands out from what is behind it, whatever the colours of both: lit
+// are its upper edges, all voxels right over which the eye sees that and nothing more of it. What
+// glows needs none.
+void Tracer::raise(const std::array<float, 3> &from, Sights &sights) const {
+    std::array<Volume::Ways, 3> eyes, over{};
+    Volume::Ways least, most{};
+    for (std::size_t i = 0; i < 3; i++) eyes[i].fill(from[i]);
+    least.fill(kNever);
+    bool any = false;
+    for (std::size_t line = 0; line < Volume::kLines; line++) {
+        const std::optional<Volume::Hit> &hit = sights[line].solid;
+        if (!hit) continue;
+        if ((hit->cube->paint(hit->block, hit->bit).matter & kLies) != 0 || volume_.solid(hit->x, hit->y, hit->z + 1)) continue;
+        // (Through the middle of the voxel over it, and on for as far as it may reach.)
+        const std::array<float, 3> at{static_cast<float>(hit->x) + 0.5F, static_cast<float>(hit->y) + 0.5F, static_cast<float>(hit->z) + 1.5F};
+        for (std::size_t i = 0; i < 3; i++) over[i][line] = at[i] - from[i];
+        least[line] = 1;
+        most[line] = 1 + kBehind / std::hypot(over[0][line], over[1][line], over[2][line]);
+        any = true;
+    }
+    if (!any) return;
+    volume_.along(eyes, over, least, [&](std::size_t line, const Volume::Hit &hit) {
+        const Paint &paint = hit.cube->paint(hit.block, hit.bit);
+        if (through(paint.matter)) return false;
+        sights[line].raised = (paint.matter & kLies) != 0 || hit.far > most[line];
+        return true;
+    });
+}
+
+// From the face of water a line goes on as from a mirror: as if the eye were as far under that as it
+// is over it, and looked up through the middle of the voxel.
+void Tracer::mirror(const std::array<float, 3> &from, Sights &sights) {
+    const Point corner = volume_.corner();
+    std::array<Volume::Ways, 3> eyes, up{};
+    Volume::Ways least;
+    for (std::size_t i = 0; i < 3; i++) eyes[i].fill(from[i]);
+    least.fill(kNever);
+    for (std::size_t line = 0; line < Volume::kLines; line++) {
         Sight &sight = sights[line];
-        if (!hit.cube->clear || !through(hit.cube->paint(hit.block, hit.bit).matter)) {
-            add(sight, known(hit), 256);
+        if (!sight.water || sight.water->face != kTop) continue;
+        const auto [x, y, z] = std::array{sight.water->x, sight.water->y, sight.water->z};
+        const std::size_t slot = volume_.slot({x >> 5, y >> 5});
+        sight.wave = waveAt(x + corner.x * kCellVoxels, y + corner.y * kCellVoxels, z - Volume::kDown, stirs_[slot]);
+        sight.wave.light = glows_[slot].shade->light[spotOf(*sight.water)];
+        const float aside = static_cast<float>(sight.wave.aside) / 2;
+        const float top = static_cast<float>(z) + 1;
+        eyes[2][line] = 2 * top - from[2];
+        const std::array<float, 3> at{static_cast<float>(x) + 0.5F + aside, static_cast<float>(y) + 0.5F - aside, top};
+        for (std::size_t i = 0; i < 3; i++) up[i][line] = at[i] - eyes[i][line];
+        // (What it meets it does no nearer than there.)
+        least[line] = 1.001F;
+        // (The flatter it is looked at, the more it does.)
+        const float flat = 1 - up[2][line] / std::hypot(up[0][line], up[1][line], up[2][line]);
+        sight.mirrored = static_cast<std::uint32_t>(256 * flat * flat * flat);
+    }
+    volume_.along(eyes, up, least, [&](std::size_t line, const Volume::Hit &hit) {
+        const Paint &paint = hit.cube->paint(hit.block, hit.bit);
+        if (through(paint.matter) || lookOf(paint) == Look::kFelt) return false;
+        sights[line].image = known(hit);
+        return true;
+    });
+}
+
+// The colours of what lines out of the eye meet, from so far on.
+Tracer::Row Tracer::seen(const std::array<float, 3> &from, const std::array<Volume::Ways, 3> &ways, float least) {
+    Sights sights;
+    std::array<Volume::Ways, 3> eyes;
+    for (std::size_t i = 0; i < 3; i++) eyes[i].fill(from[i]);
+    Volume::Ways first;
+    first.fill(least);
+    bool wet = false;
+    volume_.along(eyes, ways, first, [&](std::size_t line, const Volume::Hit &hit) {
+        Sight &sight = sights[line];
+        const Paint *paint = hit.cube->clear ? &hit.cube->paint(hit.block, hit.bit) : nullptr;
+        if (paint == nullptr || !through(paint->matter)) {
+            sight.solid = hit;
             return true;
         }
+        // (What else is seen through shows before the face of water, but not under it.)
+        if (sight.water) return false;
+        if (isWater(*paint)) {
+            sight.water = hit;
+            wet = true;
+            return false;
+        }
         // (Glass shows where the line comes into it, and not again at every voxel.)
-        if (std::abs(hit.x - sight.x) + std::abs(hit.y - sight.y) + std::abs(hit.z - sight.z) != 1) add(sight, known(hit), kVeil);
+        if (std::abs(hit.x - sight.x) + std::abs(hit.y - sight.y) + std::abs(hit.z - sight.z) != 1) sight.add(known(hit), kVeil);
         sight.x = hit.x;
         sight.y = hit.y;
         sight.z = hit.z;
         return sight.left < 8;
     });
+    raise(from, sights);
+    if (wet) mirror(from, sights);
     Row row{};
     for (std::size_t line = 0; line < Volume::kLines; line++) {
         Sight &sight = sights[line];
-        add(sight, kNothing, 256);
+        std::uint32_t color = sight.solid ? known(*sight.solid, sight.raised) : kNothing;
+        if (sight.water) {
+            const Volume::Hit &face = *sight.water;
+            const int deep = sight.solid ? std::max(0, face.z - sight.solid->z) : kBottomless;
+            const std::uint32_t keeps = glows_[volume_.slot({face.x >> 5, face.y >> 5})].keeps[spotOf(face)];
+            color = drowned(color, static_cast<std::uint32_t>(deep), known(face), keeps, sight.wave, sight.image, sight.mirrored);
+        }
+        sight.add(color, 256);
         row[line] = 0xff000000U | static_cast<std::uint32_t>(sight.sum[0] >> 8 << 16 | sight.sum[1] >> 8 << 8 | sight.sum[2] >> 8);
     }
     return row;
@@ -180,23 +314,22 @@ bool Tracer::paint(const Scene &scene, int width, int height, long tick) {
     const bool told = std::exchange(changes_, scene.changes) != scene.changes;
     bool changed = volume_.fill(scene, eye.cell(), tick, crew_);
     if (changed || told) changed = glow(scene) || changed;
+    changed = stir(scene, tick) || changed;
     if (!changed && eye == eye_ && width == width_ && height == height_) return false;
     eye_ = eye;
     width_ = width;
     height_ = height;
     pixels_.resize(static_cast<std::size_t>(width) * height);
 
-    const double ahead[3] = {std::cos(eye.turn) * std::cos(eye.up), std::sin(eye.turn) * std::cos(eye.up), std::sin(eye.up)};
-    const double right[3] = {-std::sin(eye.turn), std::cos(eye.turn), 0};
-    const double above[3] = {-std::cos(eye.turn) * std::sin(eye.up), -std::sin(eye.turn) * std::sin(eye.up), std::cos(eye.up)};
-    const double pixel = 2 * std::tan(eye.high / 2) / height;
+    const std::array<Place, 3> ways = eye.ways();
+    const double pixel = eye.row(height);
     const Point corner = volume_.corner();
     const std::array<float, 3> from{static_cast<float>(eye.x - corner.x * kCellVoxels), static_cast<float>(eye.y - corner.y * kCellVoxels), static_cast<float>(eye.z + Volume::kDown)};
     // By squares of so many pixels: no line of one is farther from that through its middle
     // than half of it, so that all go as far at once as nothing is that near.
     constexpr int kSquare = Volume::kLines;
     auto way = [&](std::size_t i, double x, double y) {
-        return static_cast<float>(ahead[i] + right[i] * ((x - width / 2.0) * pixel) + above[i] * ((height / 2.0 - y) * pixel));
+        return static_cast<float>(ways[0][i] + ways[1][i] * ((x - width / 2.0) * pixel) + ways[2][i] * ((height / 2.0 - y) * pixel));
     };
     const auto apart = static_cast<float>(kBlockVoxels / (kSquare / 2.0 * pixel * std::numbers::sqrt2));
     crew_.share((height + kSquare - 1) / kSquare, [&](int band) {
@@ -205,11 +338,11 @@ bool Tracer::paint(const Scene &scene, int width, int height, long tick) {
             const double x = left + kSquare / 2.0, y = top + kSquare / 2.0;
             const float least = volume_.clear(from, {way(0, x, y), way(1, x, y), way(2, x, y)}, apart);
             for (int y = top; y < std::min(height, top + kSquare); y++) {
-                std::array<Volume::Ways, 3> ways;
+                std::array<Volume::Ways, 3> lines;
                 for (std::size_t i = 0; i < 3; i++) {
-                    for (std::size_t line = 0; line < Volume::kLines; line++) ways[i][line] = way(i, left + static_cast<int>(line) + 0.5, y + 0.5);
+                    for (std::size_t line = 0; line < Volume::kLines; line++) lines[i][line] = way(i, left + static_cast<int>(line) + 0.5, y + 0.5);
                 }
-                const Row row = seen(from, ways, least);
+                const Row row = seen(from, lines, least);
                 std::copy_n(row.begin(), std::min(kSquare, width - left), pixels_.begin() + static_cast<std::ptrdiff_t>(y) * width + left);
             }
         }

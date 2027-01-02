@@ -142,7 +142,14 @@ fun stand(world, own = false) {
   voxel.rings(passing.rings());
 }
 
-// Whose the model of a number is (voxel.seen), nil for no one's.
-fun of(id) { whose[id] }
+// From the screen to the level: the cells of that which show in one of the grid. What stands up does
+// before the ground behind it, so those come first whose things or creatures are seen there
+// (voxel.seen), and the one whose ground is there the last. (The hero is in no one's way.)
+fun onLevel(world, x, y) {
+  var at = for [cx, cy, id] in voxel.seen(x, y) { if id == nil { [x = cx, y = cy] } else { whose[id] } };
+  var ground = voxel.under(x, y);
+  if ground != nil { at->push([x = ground[0], y = ground[1]]); }
+  return for one in at if one != nil and one.kind != "hero" and 0 <= one.x < world.width and 0 <= one.y < world.height { [x = one.x, y = one.y] };
+}
 
-return [= goes, lay, stand, of];
+return [= goes, lay, stand, onLevel];

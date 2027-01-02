@@ -208,6 +208,22 @@ Rows Model::places(int turn) const {
     return rows;
 }
 
+std::vector<Voxel> Model::landed(int turn, const Rows &solid) const {
+    std::vector<Voxel> all;
+    // (No higher above its foot than a cell is wide.)
+    const int tall = std::min(kCellVoxels, static_cast<int>(solid.size()) / kCellVoxels - 1);
+    for (Voxel drop : voxels(0)) {
+        drop = turned(drop, turn);
+        for (int z = tall - 1; z >= 0; z--) {
+            drop.z = static_cast<std::uint8_t>(z);
+            if (((solid[rowOf(drop)] & ~solid[rowOf(drop) + kCellVoxels]) >> drop.x & 1U) == 0) continue;
+            all.push_back(drop);
+            break;
+        }
+    }
+    return all;
+}
+
 bool Model::holds(const Voxel &voxel) const {
     return part_.empty() || (part_[rowOf(voxel)] >> voxel.x & 1U) != 0;
 }

@@ -21,6 +21,7 @@
 #include "rays.hpp"
 #include "scene.hpp"
 #include "shades.hpp"
+#include "waters.hpp"
 
 namespace lucerna {
 
@@ -107,7 +108,7 @@ class Painter {
     // And what water does: how much of each colour it keeps there; how high its face
     // is; and in what light, nullptr for one that is only remembered.
     struct Water {
-        std::array<std::uint32_t, kFlat> keeps{};
+        Keeps keeps{};
         int face = 0;
         const Shade *shade = nullptr;
         std::uint64_t sum = 0;
@@ -140,24 +141,6 @@ class Painter {
         bool mirrored;
     };
 
-    // A ring on the water as it is now: its middle and how far from there it has
-    // run, in voxels, how far behind that the water is stirred, how bright it is
-    // and to which side the most, into how many parts it falls, which of them are
-    // missing, 0 for none, else one of so many, and how high that water is.
-    struct Swell {
-        double x, y, front, stirs;
-        double crest, toX, toY;
-        int parts, gaps, face;
-        std::uint64_t sum;
-    };
-    // The face of the water at a voxel: how many voxels aside and under it is what
-    // it mirrors, and how much of the light there, of 256, a ring throws back.
-    struct Wave {
-        int aside = 0;
-        int under = 0;
-        int crest = 0;
-        std::array<std::uint16_t, 3> light{};
-    };
     // What shows at a pixel, and how near that is, 0 for nothing.
     struct Image {
         std::int32_t near = 0;
@@ -193,10 +176,10 @@ class Painter {
     template <typename Visit>
     void eachDot(const Shown &one, int from, int to, Visit visit) const;
     void blit(const Shown &one, int from, const std::vector<int> &lines, std::vector<Seen> &seen) const;
-    std::uint32_t drowned(const Seen &one, const Wave &wave, const Image &image) const;
     std::vector<Swell> swells(const Scene &scene) const;
     bool stirs(const Swell &swell, int column, int row) const;
-    Wave wave(int x, int y, std::int32_t near, const std::vector<const Swell *> &swells) const;
+    std::array<int, 3> face(int x, int y, std::int32_t near) const;
+    std::array<std::uint16_t, 3> shining(int x, int y) const;
 
     // The canvas: whole patches, on which the level goes round and round, so
     // that each patch of it has its own place there.

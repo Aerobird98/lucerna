@@ -96,6 +96,10 @@ class Model {
     Model atop(const Model &other, int turn) const;
     // Where it has a voxel at rest, turned by so many quarters.
     Rows places(int turn) const;
+    // Where the colours of a flat one, turned by so many quarters, land as it falls from above on
+    // what is solid: in each column on the highest voxel it can, a blade of grass, a step or the
+    // ground. Each of these in its colour.
+    std::vector<Voxel> landed(int turn, const Rows &solid) const;
 
     // The frame that shows at a tick, counted from any time.
     int frameAt(long tick) const;

@@ -521,13 +521,14 @@ struct Script::Voxel {
         return 1;
     }
 
-    // voxel.shown(x, y): the cell of the grid a cell of the level shows on, as
-    // [column, row], and voxel.under(column, row): the cell of the level under a
-    // cell of the grid, as [x, y]; nil outside the picture.
+    // voxel.shown(x, y, z?): the cell of the grid a cell of the level shows on, or what is z
+    // voxels over its ground, as [column, row], and voxel.under(column, row): the cell of the
+    // level whose ground is under a cell of the grid, as [x, y]; nil outside the picture.
     static int shown(NoxVM *vm, int) {
         const auto [x, y] = cellNear(vm, 1);
+        const int z = given(vm, 3) ? within(vm, 3, kFar) : 0;
         if (nox_has_error(vm)) return 0;
-        return pushPoint(vm, of(vm).scene_.shown(x, y));
+        return pushPoint(vm, of(vm).scene_.shown(x, y, z));
     }
 
     static int under(NoxVM *vm, int) {
@@ -537,8 +538,9 @@ struct Script::Voxel {
     }
 
     // voxel.seen(column, row): what shows in a cell of the grid, that of which
-    // the most does first: each as [x, y, which], the cell of the level it is
-    // on, or nearest to, and how many were put before it, nil for what lies there.
+    // the most does first (or what is the nearest in its middle, for an eye among the voxels):
+    // each as [x, y, which], the cell of the level it is on, or nearest to, and how many were
+    // put before it, nil for what lies there.
     static int seen(NoxVM *vm, int) {
         const auto [column, row] = cellNear(vm, 1);
         if (nox_has_error(vm)) return 0;
@@ -591,7 +593,7 @@ const NoxFunction Script::kVoxel[] = {
     {"look", Voxel::look, 9, 11},
     {"fits", Voxel::fits, 5, 5},
     {"free", Voxel::free, 6, 6},
-    {"shown", Voxel::shown, 2, 2},
+    {"shown", Voxel::shown, 2, 3},
     {"under", Voxel::under, 2, 2},
     {"seen", Voxel::seen, 2, 2},
     {"cells", Voxel::cells, 1, 1},

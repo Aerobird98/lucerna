@@ -322,6 +322,26 @@ TEST(Voxels) {
             }));
         }
         CHECK(held(wall.atop(rough, 0)).size() < held(wall).size() && held(legs.atop(rough, 0)).size() == 3);
+        // A stain lands on the highest voxel of each column that it is over, turned as it is.
+        Rows solid(static_cast<std::size_t>(kCellVoxels * kMostHigh));
+        for (const Voxel &voxel : held(rough)) {
+            for (const int part : {1, 2, 4}) solid[rowOf({voxel.x, voxel.y, static_cast<std::uint8_t>(voxel.z / part)})] |= 1U << voxel.x;
+        }
+        int landed = 0;
+        for (int turn = 0; turn < 8; turn++) {
+            std::map<std::pair<int, int>, int> right;
+            for (const Voxel &voxel : wall.voxels(0)) {
+                const Voxel at = turned(voxel, turn);
+                for (int z = 0; z < kMostHigh; z++) {
+                    if ((solid[rowOf({at.x, at.y, static_cast<std::uint8_t>(z)})] >> at.x & 1U) != 0) right[{at.x, at.y}] = z;
+                }
+            }
+            std::map<std::pair<int, int>, int> there;
+            for (const Voxel &drop : wall.landed(turn, solid)) there[{drop.x, drop.y}] = drop.z;
+            CHECK(there == right);
+            landed += static_cast<int>(there.size());
+        }
+        CHECK(landed > 30);
         // And each is seen where it is.
         parted.things = {{2, 2, 3, -12}, {3, 2, 3, -12}, {4, 2, 3, -12}};
         std::map<int, int> shows;

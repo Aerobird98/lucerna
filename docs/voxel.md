@@ -52,9 +52,9 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 | `voxel.rings(rings)` | These rings run out on the water, in place of those that did: each is `[x, y, strength, late?, from?]`. |
 | `voxel.show(left, top, width, height, x, y, wide)` | Shows the picture in this part of the grid, with the cell `x`, `y` in its middle (or a voxel beside it, by a fraction). |
 | `voxel.look(left, top, width, height, x, y, z, turn, up, high?, grain?)` | Shows it there as an eye among the voxels sees it, near and far (see [An eye among the voxels](#an-eye-among-the-voxels)). |
-| `voxel.mark(x, y, colour)` | The ground of a cell takes a colour, or a pane of dark glass does where there is none, until `show` is called again. |
-| `voxel.shown(x, y)` | The `[column, row]` of the grid over the middle of a cell of the level, `nil` outside the picture. |
-| `voxel.under(column, row)` | The cell of the level under one of the grid, `nil` outside the picture. |
+| `voxel.mark(x, y, colour)` | The ground of a cell takes a colour, or a pane of dark glass does where there is none, until the next `show` or `look`. |
+| `voxel.shown(x, y, z?)` | The `[column, row]` of the grid over the middle of a cell of the level, or over what is `z` voxels up there. |
+| `voxel.under(column, row)` | The cell of the level whose ground is under one of the grid. |
 | `voxel.seen(column, row)` | What shows in a cell of the grid, the most first, as `[x, y, before]`: its cell, and how many were put before it (`nil`: it lies). |
 | `voxel.cells(field)` | The cells that are not 0 in a field of the level and of which anything can be in the picture, each as `[x, y]`. |
 | `voxel.fits(x, y, z, wide, high)` | Whether a [body](#bodies) so many voxels wide and high has room in the middle of a cell, or beside it, its foot `z` voxels up. |
@@ -62,6 +62,8 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 
 A cell is 32 voxels wide.
 A fraction of `x` or `y` stands a model so far beside its cell: at `5.25` it is 8 voxels on.
+
+Outside the picture `voxel.shown` and `under` are `nil`, and `voxel.seen` is empty.
 
 A `turn` from 4 to 7 is the model as in a mirror, left and right changed, turned by 4 quarters fewer.
 So one model lies in eight ways, and a floor made of a few shows no pattern.
@@ -151,15 +153,20 @@ That tone is found once, and kept until something changes that it goes by.
 
 For every pixel a line goes out to the first voxel that it meets.
 So the time of a picture grows with its pixels, and hardly with what stands on the level.
-On four cores of 2.1 GHz, 640 by 360 pixels take about 6 milliseconds, and 1280 by 720 about 23.
+On four cores of 2.1 GHz, 640 by 360 pixels take about 7 milliseconds, and 1280 by 720 about 20.
+Water takes twice as long: what it mirrors is found, too.
 That is what a `grain` is for: with 3, a window of 1920 by 1080 pixels is painted as 640 by 360.
 
 The eye sees 32 cells far each way, and from a cell under the ground to three over it.
 Whoever builds a level for it puts what the other picture leaves out: all walls at their full height, and what is behind them.
 
-For now it shows neither the mirror, the rings and the colours of water, nor marks and stains.
-What stands on the ground has no lit upper edges and no film of shade there, and sight ends at the edge of a cell.
-No cell of the grid is over one of the level then: `voxel.shown` and `under` are `nil`, and `voxel.seen` is empty.
+Three things are not as they are from afar:
+
+- Water mirrors the more, the flatter it is looked at, and so the most far off.
+- An upper edge is lit only where something else shows over it, which is farther off or the ground.
+  No film of shade is around what stands there, for that would be of pixels and not of voxels.
+- `voxel.seen` tells what is in the middle of a cell of the grid: the nearest first, until something that lies there.
+  What waves, such as grass, is not in the way.
 
 ## Bodies
 

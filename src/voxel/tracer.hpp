@@ -1,7 +1,7 @@
 // Paints a scene of voxels (scene.hpp) as an eye among them sees it, near and far:
 // for every pixel a line goes out until it meets a voxel. That shows in one tone at
-// each of its sides, by the same light as in the other picture of it (painter.hpp):
-// bright as its cell is, softer shade by blocks, hard shade by voxels.
+// each of its sides, by the same light as in the other picture of it (painter.hpp).
+// From the face of water (waters.hpp) the line goes on as from a mirror.
 //
 // As that light is the same from wherever it is seen, the tone of a side is found once, and
 // kept until something changes that it goes by (the Dirty Flag pattern, for every cell its own).
@@ -10,6 +10,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "../core/crew.hpp"
@@ -19,6 +20,7 @@
 #include "shades.hpp"
 #include "tones.hpp"
 #include "volume.hpp"
+#include "waters.hpp"
 
 namespace lucerna {
 
@@ -30,21 +32,29 @@ class Tracer {
     Picture picture() const { return {width_, height_, 0, 0, width_, height_, pixels_.data()}; }
 
    private:
-    static constexpr int kTones = 18;  // So many bits has the number of a tone that is kept.
-    // The light on a cell, what stands there before each of the lamps that it is of, and the
-    // sum of both and of what is there and about it.
+    static constexpr int kTones = 18;  // So many bits has the number of a tone that is kept,
+    static constexpr int kAges = 7;    // and so many the age of the light on a cell.
+    // The light on a cell, what stands there before each of the lamps that it is of, what the
+    // water there keeps of it, and the sum of it all and of what is there and about it.
     struct Glow {
         const Shade *shade = nullptr;
         std::vector<std::vector<Before>> before;
+        Keeps keeps{};
+        std::uint64_t water = 0;  // The sum of what that goes by.
         std::uint64_t sum = 0;
     };
-    using Row = std::array<std::uint32_t, Volume::kLines>;  // Pixels side by side.
+    struct Sight;
+    using Sights = std::array<Sight, Volume::kLines>;       // Along lines side by side,
+    using Row = std::array<std::uint32_t, Volume::kLines>;  // and the pixels of these.
 
     bool glow(const Scene &scene);
-    std::uint32_t tone(const Volume::Hit &hit) const;
-    Tone fallen(const Volume::Hit &hit, const Paint &paint) const;
+    bool stir(const Scene &scene, long tick);
+    std::uint32_t tone(const Volume::Hit &hit, bool raised) const;
+    Tone fallen(const Volume::Hit &hit, const Paint &paint, const Tone &own, bool raised) const;
     bool dark(const Volume::Hit &hit, const Lamp &lamp, const std::vector<Before> &before, bool above) const;
-    std::uint32_t known(const Volume::Hit &hit);
+    std::uint32_t known(const Volume::Hit &hit, bool raised = false);
+    void raise(const std::array<float, 3> &from, Sights &sights) const;
+    void mirror(const std::array<float, 3> &from, Sights &sights);
     Row seen(const std::array<float, 3> &from, const std::array<Volume::Ways, 3> &ways, float least);
 
     Volume volume_;
@@ -52,6 +62,9 @@ class Tracer {
     std::vector<std::uint8_t> ages_ = std::vector<std::uint8_t>(Volume::kCells, 0);  // and which one it is, as they change.
     Shades shades_;
     Color dark_;
+    // The rings on the water, as they are now, and those that run over each cell, by its slot.
+    std::vector<Swell> swells_;
+    std::vector<std::vector<const Swell *>> stirs_ = std::vector<std::vector<const Swell *>>(Volume::kCells);
     int width_ = 0, height_ = 0;
     std::vector<std::uint32_t> pixels_;
     // The tones found already, each with the side of the voxel it is of, and the age of the

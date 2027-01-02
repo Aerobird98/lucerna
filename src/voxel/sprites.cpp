@@ -9,9 +9,6 @@ namespace lucerna {
 
 namespace {
 
-// How high above a model's foot what stains it can land.
-constexpr int kSpill = kCellVoxels;
-
 // The pixels of the three faces of a voxel, from the top corner of its top
 // face. A pixel is of the face its middle is in, so that voxels side by side
 // leave no gap and share no pixel. A voxel may stand on half a pixel where
@@ -145,18 +142,9 @@ Painter::Sprite Painter::draw(const Scene &scene, const Standing &one) const {
     sprite.solid.layers = (tall - 1) / kBlockVoxels + 1;
     sprite.solid.sum = summed(0, sprite.solid.rows);
 
-    // A stain falls from above: in each column it colours the highest voxel
-    // it can land on, a blade of grass, a step or the ground.
     std::vector<std::uint8_t> stained(body.size(), 0);
     if (stain != nullptr) {
-        for (Voxel drop : stain->voxels(0)) {
-            drop = turned(drop, thing.stainTurn);
-            for (int z = std::min(kSpill, tall - 1) - 1; z >= 0; z--) {
-                if (((~air[row(drop.y, z)] & air[row(drop.y, z + 1)]) >> drop.x & 1) == 0) continue;
-                stained[spot(drop.x, drop.y, z)] = drop.color;
-                break;
-            }
-        }
+        for (const Voxel &drop : stain->landed(thing.stainTurn, sprite.body.solid)) stained[spot(drop.x, drop.y, drop.z)] = drop.color;
     }
 
     // The dots, the nearest of each pixel: solid ones and those seen through.

@@ -16,6 +16,7 @@
 #include "../core/color.hpp"
 #include "../core/sight.hpp"
 #include "model.hpp"
+#include "rays.hpp"
 
 namespace lucerna {
 
@@ -66,6 +67,8 @@ struct Ring {
     long late = 0;
     long every = 0;
     double from = 0;
+
+    Point cell() const;
 };
 
 // A light that hangs over the level: where, in voxels from the corner of that.
@@ -91,6 +94,10 @@ struct Eye {
 
     // The cell of the level that it is over.
     Point cell() const;
+    // The ways ahead of it, to its right and above it, each a voxel long; and how high, so far
+    // ahead, is one of so many rows of its picture.
+    std::array<Place, 3> ways() const;
+    double row(int rows) const;
     friend bool operator==(const Eye &, const Eye &) = default;
 };
 
@@ -148,15 +155,16 @@ class Scene {
     // Everything as it was at first, for a set of models of another game.
     void renew();
 
-    // The cell of the grid under which the middle of a level's cell lies,
-    // and the level's cell under the middle of a cell of the grid; nothing
-    // outside the picture, or for an eye that is among them.
-    std::optional<Point> shown(int x, int y) const;
+    // The cell of the grid under which the middle of a level's cell lies, or what is so
+    // many voxels over that, and the level's cell whose ground is under the middle of a cell
+    // of the grid; nothing outside the picture.
+    std::optional<Point> shown(int x, int y, int z = 0) const;
     std::optional<Point> under(int column, int row) const;
 
     // What shows in a cell of the grid, as the places of it in `things`: first
     // that of which the most does. What is seen through does not count, and
-    // what moves is taken as it is at first.
+    // what moves is taken as it is at first. For an eye among them it is what is before it in
+    // the middle of that cell, the nearest first, until something that lies there and rests.
     std::vector<int> seen(int column, int row) const;
 
     // How high the ground is under a foot in the middle of a cell, or beside that
@@ -180,6 +188,13 @@ class Scene {
     }
 
    private:
+    // Whether the picture is in a cell of the grid.
+    bool holds(double column, double row) const;
+    // The way from the eye among the voxels to what shows in the middle of one, and what it goes
+    // through, one thing after another.
+    Place toward(int column, int row) const;
+    std::vector<int> before(int column, int row) const;
+
     std::array<double, 6> gathered_{};  // What gather() last went by.
 };
 

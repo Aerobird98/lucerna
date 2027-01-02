@@ -4,6 +4,7 @@
 
 #include <array>
 #include <optional>
+#include <utility>
 
 #include "model.hpp"
 
@@ -14,6 +15,9 @@ using Place = std::array<double, 3>;
 struct Box {
     Place from, to;
     bool meets(const Box &other) const;
+    // From which part of a way on, that begins at a place, it goes through this, and until
+    // which: none that is more, if it never does.
+    std::pair<double, double> crossed(const Place &start, const Place &way) const;
 };
 
 // A body in a cell: which of its voxels stop light, and the box that all of it is

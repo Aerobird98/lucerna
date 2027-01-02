@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -19,9 +20,12 @@
 
 namespace lucerna {
 
-// How a thing looks (Look) is told by the bits from this one on of the matter of its voxels.
+// How a thing looks (Look) is told by the bits from this one on of the matter of its voxels; and
+// by the one before, that it lies in the ground. What that has of glass is water.
 inline constexpr int kLookShift = 4;
+inline constexpr std::uint8_t kLies = 8;
 inline Look lookOf(const Paint &paint) { return static_cast<Look>(paint.matter >> kLookShift); }
+inline bool isWater(const Paint &paint) { return (paint.matter & ~(~0U << kLookShift)) == (kGlass | kLies); }
 
 class Volume {
    public:
@@ -51,6 +55,8 @@ class Volume {
     struct Pile {
         std::array<std::unique_ptr<Cube>, kStories> cubes;  // None where there is but air.
         Solid solid;                                        // How much of it keeps the light from above.
+        std::optional<int> water;                           // How high the face of the water on it is over the ground,
+        std::optional<Color> mark;                          // and the colour that it stands out in.
         std::uint64_t key = 0;
         std::uint64_t used = 0;  // By which change it last was.
 
@@ -89,14 +95,15 @@ class Volume {
     bool solid(int x, int y, int z) const;
 
     // Lines that are gone along side by side, so many as a processor can keep going at once:
-    // how far each of them goes, for one of the three ways.
+    // a number for each of them.
     static constexpr std::size_t kLines = 8;
     using Ways = std::array<float, kLines>;
-    // Goes along lines from one place (in voxels from the corner and the lowest layer), one
-    // voxel after another, but over empty blocks and cubes at once: each voxel that is shown
-    // is given to visit(line, hit), until that says to stop or the line leaves the window.
+    // Goes along lines from one place (in voxels from the corner and the lowest layer) each,
+    // from so far on as `least` says, one voxel after another, but over empty blocks and cubes at
+    // once: each voxel that is shown is given to visit(line, hit), until that says to stop or the
+    // line leaves the window.
     template <typename Visit>
-    void along(const std::array<float, 3> &from, const std::array<Ways, 3> &ways, float least, Visit visit) const;
+    void along(const std::array<Ways, 3> &from, const std::array<Ways, 3> &ways, const Ways &least, Visit visit) const;
 
     // How far a line goes until anything that is shown is within a block of it, each way;
     // it may be asked from any place.
@@ -106,7 +113,8 @@ class Volume {
     // A frame of a model, turned by so many quarters.
     struct Shape {
         std::vector<Voxel> voxels;  // Those of it that can be seen,
-        Body body;                  // and what of it no air gets to.
+        Body body;                  // and what of it no air gets to;
+        std::optional<int> clear;   // and how high the highest glass of it is.
         std::uint64_t used = 0;
 
         void take(const Model &model, int frame, int turn);
@@ -130,6 +138,7 @@ class Volume {
     std::vector<std::uint64_t> about_ = std::vector<std::uint64_t>(kCells, 0);
     std::unordered_map<std::uint64_t, std::unique_ptr<Pile>> known_;
     std::unordered_map<std::uint64_t, Shape> shapes_;
+    const Model pane_ = Model::pane();  // What a mark lies on where there is no ground.
     std::uint64_t set_ = 0;
     std::uint64_t fills_ = 0;
 };
@@ -148,16 +157,15 @@ inline bool Volume::solid(int x, int y, int z) const {
 }
 
 template <typename Visit>
-void Volume::along(const std::array<float, 3> &from, const std::array<Ways, 3> &ways, float least, Visit visit) const {
+void Volume::along(const std::array<Ways, 3> &from, const std::array<Ways, 3> &ways, const Ways &least, Visit visit) const {
     static_assert(kCellVoxels == 32 && kBlockVoxels == 4);
     using Ints = std::array<int, kLines>;
     constexpr std::array<int, 3> size{kWide * kCellVoxels, kWide * kCellVoxels, kStories * kCellVoxels};
     constexpr int kFace[3][2] = {{kToX, kFromX}, {kToY, kFromY}, {kTop, kBottom}};
     std::array<Ways, 3> way, per;
     std::array<Ints, 3> at, up;  // (All bits of `up` are set if it goes up that way.)
-    Ways far;
+    Ways far = least;
     Ints by{};  // Which way the last step was.
-    far.fill(least);
     for (std::size_t i = 0; i < 3; i++) {
         for (std::size_t line = 0; line < kLines; line++) {
             // (A line along the grid is hardly off it, so that nothing has to be divided by 0.)
@@ -169,9 +177,9 @@ void Volume::along(const std::array<float, 3> &from, const std::array<Ways, 3> &
     }
     // From outside it begins where it comes in.
     for (std::size_t i = 0; i < 3; i++) {
-        if (from[i] >= 0 && from[i] <= static_cast<float>(size[i])) continue;
         for (std::size_t line = 0; line < kLines; line++) {
-            const float in = (static_cast<float>(size[i] & ~up[i][line]) - from[i]) * per[i][line];
+            if (from[i][line] >= 0 && from[i][line] <= static_cast<float>(size[i])) continue;
+            const float in = (static_cast<float>(size[i] & ~up[i][line]) - from[i][line]) * per[i][line];
             if (in <= far[line]) continue;
             far[line] = in;
             by[line] = static_cast<int>(i);
@@ -181,7 +189,7 @@ void Volume::along(const std::array<float, 3> &from, const std::array<Ways, 3> &
     std::size_t left = kLines;
     for (std::size_t i = 0; i < 3; i++) {
         for (std::size_t line = 0; line < kLines; line++) {
-            const float place = from[i] + way[i][line] * far[line];
+            const float place = from[i][line] + way[i][line] * far[line];
             over[line] = over[line] || place < -0.01F || place > static_cast<float>(size[i]) + 0.01F;
             at[i][line] = static_cast<int>(std::clamp(place, 0.0F, static_cast<float>(size[i] - 1)));
         }
@@ -222,9 +230,9 @@ void Volume::along(const std::array<float, 3> &from, const std::array<Ways, 3> &
         for (std::size_t line = 0; line < kLines; line++) {
             const int firstX = at[0][line] & ~last[line], firstY = at[1][line] & ~last[line], firstZ = at[2][line] & ~last[line];
             const int endX = firstX + ((last[line] + 1) & up[0][line]), endY = firstY + ((last[line] + 1) & up[1][line]), endZ = firstZ + ((last[line] + 1) & up[2][line]);
-            const float toX = (static_cast<float>(endX) - from[0]) * per[0][line];
-            const float toY = (static_cast<float>(endY) - from[1]) * per[1][line];
-            const float toZ = (static_cast<float>(endZ) - from[2]) * per[2][line];
+            const float toX = (static_cast<float>(endX) - from[0][line]) * per[0][line];
+            const float toY = (static_cast<float>(endY) - from[1][line]) * per[1][line];
+            const float toZ = (static_cast<float>(endZ) - from[2][line]) * per[2][line];
             const float side = std::min(toX, toY);
             const float to = std::min(side, toZ);
             const int byZ = -static_cast<int>(toZ < side);
@@ -232,9 +240,9 @@ void Volume::along(const std::array<float, 3> &from, const std::array<Ways, 3> &
             const int byY = ~(byX | byZ);
             auto within = [&](float place, int first) { return static_cast<int>(std::min(std::max(place, static_cast<float>(first)), static_cast<float>(first + last[line]))); };
             auto then = [](int over, int beyond, int inside) { return (over & beyond) | (~over & inside); };
-            at[0][line] = then(byX, endX + ~up[0][line], within(from[0] + way[0][line] * to, firstX));
-            at[1][line] = then(byY, endY + ~up[1][line], within(from[1] + way[1][line] * to, firstY));
-            at[2][line] = then(byZ, endZ + ~up[2][line], within(from[2] + way[2][line] * to, firstZ));
+            at[0][line] = then(byX, endX + ~up[0][line], within(from[0][line] + way[0][line] * to, firstX));
+            at[1][line] = then(byY, endY + ~up[1][line], within(from[1][line] + way[1][line] * to, firstY));
+            at[2][line] = then(byZ, endZ + ~up[2][line], within(from[2][line] + way[2][line] * to, firstZ));
             by[line] = (byY & 1) | (byZ & 2);
             far[line] = to;
         }

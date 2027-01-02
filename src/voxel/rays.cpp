@@ -13,6 +13,22 @@ bool Box::meets(const Box &other) const {
     return true;
 }
 
+std::pair<double, double> Box::crossed(const Place &start, const Place &way) const {
+    double part = 0;
+    double last = std::numeric_limits<double>::infinity();
+    for (std::size_t i = 0; i < 3; i++) {
+        if (way[i] == 0) {
+            if (start[i] < from[i] || start[i] >= to[i]) last = 0;
+            continue;
+        }
+        const double one = (from[i] - start[i]) / way[i];
+        const double other = (to[i] - start[i]) / way[i];
+        part = std::max(part, std::min(one, other));
+        last = std::min(last, std::max(one, other));
+    }
+    return {part, last};
+}
+
 // (Seen from the lamp, what a box hides is the box again, so many times as far and
 // as large, from 1 on: for all such numbers for which the two meet along each of
 // the three ways.)
@@ -45,21 +61,15 @@ std::optional<Box> shades(const Body &body, const Place &at, const Place &lamp, 
 }
 
 bool stops(const Body &body, const Place &from, const Place &to) {
-    // From which part of the way on it is in the box, and until which.
-    double part = 0;
-    double last = 1;
     Place way{};
+    Box box{};
     for (std::size_t i = 0; i < 3; i++) {
         way[i] = to[i] - from[i];
-        if (way[i] == 0) {
-            if (from[i] < body.from[i] || from[i] >= body.to[i]) return false;
-            continue;
-        }
-        const double one = (body.from[i] - from[i]) / way[i];
-        const double other = (body.to[i] - from[i]) / way[i];
-        part = std::max(part, std::min(one, other));
-        last = std::min(last, std::max(one, other));
+        box.from[i] = body.from[i];
+        box.to[i] = body.to[i];
     }
+    const auto [part, ends] = box.crossed(from, way);
+    const double last = std::min(ends, 1.0);
     if (part >= last) return false;
     // There it goes from row to row, over the next one of y or of the height, and
     // of each it is over so many voxels at once.

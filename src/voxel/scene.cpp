@@ -4,6 +4,8 @@
 #include <climits>
 #include <cmath>
 #include <functional>
+#include <limits>
+#include <numeric>
 #include <utility>
 
 namespace lucerna {
@@ -30,7 +32,17 @@ void Scene::renew() {
     *this = std::move(fresh);
 }
 
+Point Ring::cell() const { return {static_cast<int>(std::lround(x)), static_cast<int>(std::lround(y))}; }
+
 Point Eye::cell() const { return {static_cast<int>(std::floor(x / kCellVoxels)), static_cast<int>(std::floor(y / kCellVoxels))}; }
+
+std::array<Place, 3> Eye::ways() const {
+    return {{{std::cos(turn) * std::cos(up), std::sin(turn) * std::cos(up), std::sin(up)},
+             {-std::sin(turn), std::cos(turn), 0},
+             {-std::cos(turn) * std::sin(up), -std::sin(turn) * std::sin(up), std::cos(up)}}};
+}
+
+double Eye::row(int rows) const { return 2 * std::tan(high / 2) / rows; }
 
 void Scene::gather() {
     std::array<double, 6> now{static_cast<double>(changes), eyeX, eyeY, zoom, static_cast<double>(width), static_cast<double>(height)};
@@ -51,25 +63,81 @@ void Scene::gather() {
     rings.insert(rings.end(), stirred.begin(), stirred.end());
 }
 
-std::optional<Point> Scene::shown(int x, int y) const {
-    double across = (x - eyeX) - (y - eyeY);
-    double down = (x - eyeX) + (y - eyeY);
-    int column = static_cast<int>(std::floor(left + width / 2.0 + across * zoom / 2));
-    int row = static_cast<int>(std::floor(top + height / 2.0 + down * zoom / 4));
-    if (eye || column < left || row < top || column >= left + width || row >= top + height) return std::nullopt;
-    return Point{column, row};
+bool Scene::holds(double column, double row) const { return column >= left && row >= top && column < left + width && row < top + height; }
+
+Place Scene::toward(int column, int row) const {
+    const auto [ahead, right, above] = eye->ways();
+    const double aside = (column + 0.5 - left - width / 2.0) * eye->row(height);
+    const double up = (top + height / 2.0 - row - 0.5) * eye->row(height);
+    Place way{};
+    for (std::size_t i = 0; i < 3; i++) way[i] = ahead[i] + right[i] * aside + above[i] * up;
+    return way;
+}
+
+std::optional<Point> Scene::shown(int x, int y, int z) const {
+    double across = ((x - eyeX) - (y - eyeY)) * zoom / 2;
+    double down = ((x - eyeX) + (y - eyeY)) * zoom / 4 - z * zoom / (2 * kCellVoxels);
+    if (eye) {
+        const Place off{(x + 0.5) * kCellVoxels - eye->x, (y + 0.5) * kCellVoxels - eye->y, z - eye->z};
+        auto far = [&](const Place &way) { return std::inner_product(off.begin(), off.end(), way.begin(), 0.0); };
+        const auto [ahead, right, above] = eye->ways();
+        if (far(ahead) <= 0) return std::nullopt;
+        across = far(right) / far(ahead) / eye->row(height);
+        down = -far(above) / far(ahead) / eye->row(height);
+    }
+    const double column = std::floor(left + width / 2.0 + across);
+    const double row = std::floor(top + height / 2.0 + down);
+    if (!holds(column, row)) return std::nullopt;
+    return Point{static_cast<int>(column), static_cast<int>(row)};
 }
 
 std::optional<Point> Scene::under(int column, int row) const {
-    if (eye || column < left || row < top || column >= left + width || row >= top + height) return std::nullopt;
+    if (!holds(column, row)) return std::nullopt;
+    if (eye) {
+        const Place way = toward(column, row);
+        const double far = -eye->z / way[2];
+        if (!(far > 0 && far < kFarthest * kCellVoxels)) return std::nullopt;
+        return Eye{eye->x + way[0] * far, eye->y + way[1] * far}.cell();
+    }
     double across = (column + 0.5 - left - width / 2.0) * 2 / zoom;
     double down = (row + 0.5 - top - height / 2.0) * 4 / zoom;
     return Point{static_cast<int>(std::floor(eyeX + (down + across) / 2 + 0.5)),
                  static_cast<int>(std::floor(eyeY + (down - across) / 2 + 0.5))};
 }
 
+std::vector<int> Scene::before(int column, int row) const {
+    constexpr double kNever = std::numeric_limits<double>::infinity();
+    const Place from{eye->x, eye->y, eye->z};
+    const Place way = toward(column, row);
+    // How far on it comes into a box, if it does.
+    auto into = [&](const Place &corner, double wide, double high) {
+        const auto [part, last] = Box{corner, {corner[0] + wide, corner[1] + wide, corner[2] + high}}.crossed(from, way);
+        return part < last ? part : kNever;
+    };
+    std::vector<std::pair<double, int>> all;
+    for (int i = 0; i < static_cast<int>(things.size()); i++) {
+        const Placed &thing = things[static_cast<std::size_t>(i)];
+        const Model &model = models[static_cast<std::size_t>(thing.model)];
+        const Place corner{static_cast<double>(thing.x * kCellVoxels + thing.dx), static_cast<double>(thing.y * kCellVoxels + thing.dy), static_cast<double>(thing.z)};
+        if ((i < static_cast<int>(lying) && model.moves()) || into(corner, kCellVoxels, kMostHigh) == kNever) continue;
+        double far = kNever;
+        model.each(model.frameAt(std::max(0, thing.still)), thing.turn, [&](const Voxel &voxel) {
+            if (!through(model.paint(voxel.color).matter)) far = std::min(far, into({corner[0] + voxel.x, corner[1] + voxel.y, corner[2] + voxel.z}, 1, 1));
+        });
+        if (far < kNever) all.emplace_back(far - thing.nearer(), i);
+    }
+    std::sort(all.begin(), all.end());
+    std::vector<int> found;
+    for (const auto &[far, thing] : all) {
+        found.push_back(thing);
+        if (thing < static_cast<int>(lying)) break;
+    }
+    return found;
+}
+
 std::vector<int> Scene::seen(int column, int row) const {
-    if (!under(column, row)) return {};
+    if (!holds(column, row)) return {};
+    if (eye) return before(column, row);
     // The picture as it is at one pixel a voxel, from the far corner of the
     // level's first cell: of it, what that cell of the grid shows (of its
     // middle, were it wider than a cell of the level).
