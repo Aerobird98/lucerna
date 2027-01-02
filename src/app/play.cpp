@@ -431,16 +431,20 @@ class Run {
             case SDL_EVENT_GAMEPAD_AXIS_MOTION:
                 if (auto axis = padAxis(event.gaxis.axis)) pressFrom(event.gaxis.which, pad_.axis(*axis, event.gaxis.value / 32767.0));
                 break;
-            case SDL_EVENT_MOUSE_MOTION:
+            case SDL_EVENT_MOUSE_MOTION: {
                 SDL_ConvertEventToRenderCoordinates(window_.renderer, &event);
                 if (taken_) {
                     turnedX_ += event.motion.xrel;
                     turnedY_ += event.motion.yrel;
                     break;
                 }
-                // (SDL makes a mouse of the first finger.)
-                send(hands_.move(at(event.motion.x, event.motion.y), event.motion.which == SDL_TOUCH_MOUSEID));
+                // (SDL makes a mouse of the first finger. And as a script gives the pointer back,
+                // it is only put somewhere: nobody has moved it there.)
+                const bool finger = event.motion.which == SDL_TOUCH_MOUSEID;
+                if (!finger && event.motion.xrel == 0 && event.motion.yrel == 0) break;
+                send(hands_.move(at(event.motion.x, event.motion.y), finger));
                 break;
+            }
             case SDL_EVENT_MOUSE_WHEEL:
                 send(hands_.wheel(event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -event.wheel.y : event.wheel.y));
                 break;
