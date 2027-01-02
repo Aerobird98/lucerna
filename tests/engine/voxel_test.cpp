@@ -58,6 +58,23 @@ TEST(Air) {
     }
 }
 
+// Rows turn as each of the voxels in them does.
+TEST(Turned) {
+    std::uint32_t dice = 5;
+    Rows rows(static_cast<std::size_t>(kCellVoxels) * 3, 0);
+    for (std::uint32_t &row : rows) row = dice = dice * 1664525 + 1013904223;
+    for (int turn = 0; turn < 8; turn++) {
+        Rows all(rows.size(), 0);
+        for (int i = 0; i < static_cast<int>(rows.size()) * kCellVoxels; i++) {
+            const Voxel voxel{static_cast<std::uint8_t>(i % kCellVoxels), static_cast<std::uint8_t>(i / kCellVoxels % kCellVoxels), static_cast<std::uint8_t>(i / kCellVoxels / kCellVoxels)};
+            if ((rows[rowOf(voxel)] >> voxel.x & 1) == 0) continue;
+            const Voxel lies = turned(voxel, turn);
+            all[rowOf(lies)] |= 1U << lies.x;
+        }
+        CHECK(turned(rows, turn) == all);
+    }
+}
+
 // Models of voxels are read from .vox files, move by their ticks, and are
 // painted where the scene has them, in the light that falls there. (The
 // model is the one of scripts/voxel.nox: a cube of 4 voxels for one tick,
@@ -704,6 +721,15 @@ TEST(Gathered) {
         CHECK(gathered(0) == should([](Point) { return true; }));
         CHECK(scene.zoom == 4 || scene.things.size() > many);
     }
+    // An eye among them is over a cell of its own, and it is enough that this is another.
+    scene.eye = Eye{45 * kCellVoxels, 10 * kCellVoxels};
+    CHECK(gathered(0) == should([](Point) { return true; }) && scene.things.back().x == 1 && scene.lying == 2 * 47 * 43);
+    scene.eye->x -= 1;
+    CHECK(gathered(0) == should([](Point) { return true; }) && scene.lying == 2 * 48 * 43);
+    scene.eye->y -= 1;
+    CHECK(gathered(0) == should([](Point) { return true; }) && scene.lying == 2 * 48 * 42);
+    scene.eye->y = -1;
+    CHECK((scene.eye->cell() == Point{44, -1}) && gathered(0) == should([](Point) { return true; }) && scene.lying == 2 * 48 * 32);
 }
 
 // What a script lays on a level, puts there and stirs is in the scene that the picture is

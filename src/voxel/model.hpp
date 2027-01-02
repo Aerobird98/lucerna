@@ -63,6 +63,9 @@ Voxel turned(Voxel voxel, int turn);
 // The voxels of a cell as bits: a word for each row along x, row beside row
 // along y, and layer over layer.
 using Rows = std::vector<std::uint32_t>;
+// The row that a voxel is in; and all rows turned, as a voxel is.
+inline std::size_t rowOf(const Voxel &voxel) { return static_cast<std::size_t>(voxel.z) * kCellVoxels + voxel.y; }
+Rows turned(Rows rows, int turn);
 
 // Where air gets to from the four sides of a cell, through all that is open.
 Rows aired(const Rows &open);
@@ -104,6 +107,7 @@ class Model {
     // is as solid as it is in the whole.
     const std::vector<Voxel> &voxels(int frame) const { return frames_[static_cast<std::size_t>(frame)]; }
     bool holds(const Voxel &voxel) const;
+    const Rows &held() const { return part_; }  // Nothing for the whole.
     // Only those of the part, turned by so many quarters: visit(voxel) for each.
     template <typename Visit>
     void each(int frame, int turn, Visit visit) const {

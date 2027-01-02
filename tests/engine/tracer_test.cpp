@@ -3,14 +3,17 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <limits>
 #include <numbers>
 #include <optional>
 #include <set>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -232,6 +235,43 @@ TEST(Lines) {
         CHECK(!volume.solid(middle + 10, middle, Volume::kDown) && !volume.solid(middle, middle, Volume::kDown - 1) && !volume.solid(-1, 0, 0) && !volume.solid(0, 0, 1 << 20));
         CHECK(volume.cube(Volume::kWide / 2, Volume::kWide / 2, 1)->clear == glass);
     }
+}
+
+// What is there of a thing is what shows of it at that time, and of a part no more than that,
+// as solid as in the whole, however it is turned.
+TEST(Shapes) {
+    Crew crew;
+    Volume volume;
+    Scene scene;
+    std::string error;
+    std::ifstream in(scripts / "cube.vox", std::ios::binary);
+    std::stringstream cube;
+    cube << in.rdbuf();
+    constexpr int kWide = 5;
+    scene.models = {shell(false).part(Rows(static_cast<std::size_t>(kCellVoxels * kMostHigh), (1U << kWide) - 1)), Model::read(cube.str(), error).value_or(Model::pane())};
+    // How many voxels of the cell in the middle are solid, and how many are to be seen.
+    auto count = [&](long tick) {
+        volume.fill(scene, {0, 0}, tick, crew);
+        std::pair<int, int> all;
+        for (int story = 0; story < Volume::kStories; story++) {
+            const Volume::Cube *cube = volume.cube(Volume::kWide / 2, Volume::kWide / 2, story);
+            for (const std::uint64_t block : cube->solid) all.first += std::popcount(block);
+            for (const std::uint64_t block : cube->shown) all.second += std::popcount(block);
+        }
+        return all;
+    };
+    for (int turn = 0; turn < 8; turn++) {
+        scene.things = {{0, 0, 0, 0, turn}};
+        CHECK(count(0) == std::pair(kWide * 100, kWide * 100 - (kWide - 1) * 64));
+        const int middle = Volume::kWide / 2 * kCellVoxels;
+        for (int x = 0; x < 10; x++) {
+            const Voxel lies = turned(Voxel{static_cast<std::uint8_t>(x), 4, 4}, turn);
+            CHECK(volume.solid(middle + lies.x, middle + lies.y, Volume::kDown + lies.z) == (x < kWide));
+        }
+    }
+    // (A cube of 4 voxels for a tick, and then of 8 for three.)
+    scene.things = {{1, 0, 0}};
+    for (const long tick : {0L, 1L, 3L, 4L}) CHECK(count(tick).first == (tick % 4 == 0 ? 64 : 512));
 }
 
 // What an eye sees is where it looks: on its right hand is what is on the right of the
@@ -519,6 +559,8 @@ TEST(Kept) {
         (ground(fresh, between) < least ? dark : lit) = between;
     }
     CHECK(ground(kept, dark) < least && ground(kept, lit) > least);
+    // So it does for as long as anything casts it.
+    for (int i = 0; i < 400; i++) CHECK((ground(kept, i % 2 == 0 ? dark : lit) < least) == (i % 2 == 0));
 }
 
 // A body fits where no voxel of what lies on the level is in its way, and a line goes on until

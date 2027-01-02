@@ -170,8 +170,7 @@ Tracer::Row Tracer::seen(const std::array<float, 3> &from, const std::array<Volu
 
 bool Tracer::paint(const Scene &scene, int width, int height, long tick) {
     const Eye eye = scene.eye.value_or(Eye{});
-    const Point over{rounds(static_cast<int>(std::floor(eye.x)), kCellVoxels), rounds(static_cast<int>(std::floor(eye.y)), kCellVoxels)};
-    const bool changed = volume_.fill(scene, over, tick, crew_) || scene.changes != changes_;
+    const bool changed = volume_.fill(scene, eye.cell(), tick, crew_) || scene.changes != changes_;
     if (!changed && eye == eye_ && width == width_ && height == height_) return false;
     if (changed) glow(scene);
     changes_ = scene.changes;

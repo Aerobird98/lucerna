@@ -46,53 +46,38 @@ Paint worn(const Placed &thing, Paint paint) {
 
 const Volume::Cube Volume::kAir;
 
-const Volume::Shape &Volume::shape(const Model &model, int number, int frame, int turn) {
-    auto [found, missing] = shapes_.try_emplace(static_cast<std::uint64_t>(number) << 20 | static_cast<std::uint64_t>(frame) << 3 | static_cast<std::uint64_t>(turn));
-    Shape &shape = found->second;
-    shape.used = fills_;
-    if (!missing) return shape;
+void Volume::Shape::take(const Model &model, int frame, int turn) {
     // (Over the highest there is one layer of air, if there is room.)
     int tall = 1;
     for (const Voxel &voxel : model.voxels(frame)) tall = std::max(tall, std::min(voxel.z + 2, kMostHigh));
     Rows open(static_cast<std::size_t>(tall) * kCellVoxels, ~0U);
-    Rows part(open.size(), 0);
     for (const Voxel &voxel : model.voxels(frame)) {
         const Voxel lies = turned(voxel, turn);
-        const std::size_t row = static_cast<std::size_t>(lies.z) * kCellVoxels + lies.y;
-        if (!through(model.paint(lies.color).matter)) open[row] &= ~(1U << lies.x);
-        if (model.holds(voxel)) shape.voxels.push_back(lies);
+        if (!through(model.paint(lies.color).matter)) open[rowOf(lies)] &= ~(1U << lies.x);
+        if (model.holds(voxel)) voxels.push_back(lies);
     }
-    // What no air reaches is solid, though a file holds only the voxels that can be seen.
-    Rows &solid = shape.body.solid = aired(open);
-    for (std::uint32_t &row : solid) row = ~row;
-    // (Of a part it is so but where that is.)
-    for (int z = 0; z < tall; z++) {
-        for (int i = 0; i < kCellVoxels * kCellVoxels; i++) {
-            const Voxel whole{static_cast<std::uint8_t>(i % kCellVoxels), static_cast<std::uint8_t>(i / kCellVoxels), static_cast<std::uint8_t>(z)};
-            if (model.holds(whole)) {
-                const Voxel lies = turned(whole, turn);
-                part[static_cast<std::size_t>(lies.z) * kCellVoxels + lies.y] |= 1U << lies.x;
-            }
-        }
-    }
-    shape.body.from = {kCellVoxels, kCellVoxels, tall};
-    for (std::size_t i = 0; i < part.size(); i++) {
-        solid[i] &= part[i];
-        if (solid[i] == 0) continue;
-        const std::array<int, 3> first{std::countr_zero(solid[i]), static_cast<int>(i % kCellVoxels), static_cast<int>(i / kCellVoxels)};
-        const std::array<int, 3> last{kCellVoxels - std::countl_zero(solid[i]), first[1] + 1, first[2] + 1};
+    // What no air reaches is solid, though a file holds only the voxels that can be seen: of
+    // a part it is so but where that is.
+    body.solid = aired(open);
+    const Rows part = turned(model.held(), turn);
+    body.from = {kCellVoxels, kCellVoxels, tall};
+    for (std::size_t i = 0; i < body.solid.size(); i++) {
+        std::uint32_t &row = body.solid[i];
+        row = ~row & (part.empty() ? ~0U : part[i]);
+        if (row == 0) continue;
+        const std::array<int, 3> first{std::countr_zero(row), static_cast<int>(i % kCellVoxels), static_cast<int>(i / kCellVoxels)};
+        const std::array<int, 3> last{kCellVoxels - std::countl_zero(row), first[1] + 1, first[2] + 1};
         for (std::size_t j = 0; j < 3; j++) {
-            shape.body.from[j] = std::min(shape.body.from[j], first[j]);
-            shape.body.to[j] = std::max(shape.body.to[j], last[j]);
+            body.from[j] = std::min(body.from[j], first[j]);
+            body.to[j] = std::max(body.to[j], last[j]);
         }
     }
-    return shape;
 }
 
 // Puts a thing where it stands on a cell, or reaches on to it, over what is there.
-void Volume::put(const Lying &one, Point cell, Pile &pile) const {
+void Volume::put(const Lying &one, Point cell, Pile &pile) {
     const Placed &thing = *one.thing;
-    const Shape &shape = shapes_.at(static_cast<std::uint64_t>(thing.model) << 20 | static_cast<std::uint64_t>(one.frame) << 3 | static_cast<std::uint64_t>(thing.turn));
+    const Rows &solid = one.shape->body.solid;
     const int left = (thing.x - cell.x) * kCellVoxels + thing.dx;
     const int top = (thing.y - cell.y) * kCellVoxels + thing.dy;
     const int foot = thing.z + kDown;
@@ -101,11 +86,11 @@ void Volume::put(const Lying &one, Point cell, Pile &pile) const {
         if (!cube) cube = std::make_unique<Cube>();
         return *cube;
     };
-    for (std::size_t i = 0; i < shape.body.solid.size(); i++) {
+    for (std::size_t i = 0; i < solid.size(); i++) {
         const int y = top + static_cast<int>(i % kCellVoxels);
         const int z = foot + static_cast<int>(i / kCellVoxels);
-        if (shape.body.solid[i] == 0 || y < 0 || y >= kCellVoxels || z < 0 || z >= kStories * kCellVoxels) continue;
-        const std::uint32_t row = left >= 0 ? shape.body.solid[i] << left : shape.body.solid[i] >> -left;
+        if (solid[i] == 0 || y < 0 || y >= kCellVoxels || z < 0 || z >= kStories * kCellVoxels) continue;
+        const std::uint32_t row = left >= 0 ? solid[i] << left : solid[i] >> -left;
         if (row == 0) continue;
         Cube &cube = cubeAt(z);
         for (int column = 0; column < kCellBlocks; column++) {
@@ -129,6 +114,19 @@ bool Volume::fill(const Scene &scene, Point middle, long tick, Crew &crew) {
     casters_.clear();
     std::vector<std::uint64_t> keys(kCells, mixed(1, scene.set));
     std::vector<int> frames(scene.things.size(), 0);
+    // The shape of a thing at a frame: one that is not known yet is found before it is needed.
+    struct Unknown {
+        Shape *shape;
+        const Placed *thing;
+        int frame;
+    };
+    std::vector<Unknown> unknown;
+    auto shape = [&](const Placed &thing, int frame) -> const Shape * {
+        const auto [found, fresh] = shapes_.try_emplace(static_cast<std::uint64_t>(thing.model) << 20 | static_cast<std::uint64_t>(frame) << 3 | static_cast<std::uint64_t>(thing.turn));
+        found->second.used = fills_;
+        if (fresh) unknown.push_back({&found->second, &thing, frame});
+        return &found->second;
+    };
     auto each = [&](const Placed &thing, auto visit) {
         const Span columns = span(thing.x, thing.dx);
         const Span rows = span(thing.y, thing.dy);
@@ -146,7 +144,7 @@ bool Volume::fill(const Scene &scene, Point middle, long tick, Crew &crew) {
         key = told(mixed(key, paired(thing.stain, thing.stainTurn)), thing.tint);
         if (model.casts && thing.look != Look::kFelt && inside({thing.x - corner.x, thing.y - corner.y})) {
             const Place at{static_cast<double>(thing.x * kCellVoxels + thing.dx), static_cast<double>(thing.y * kCellVoxels + thing.dy), static_cast<double>(thing.z)};
-            casters_.push_back({&shape(model, thing.model, frames[i], thing.turn).body, {thing.x, thing.y}, at, mixed(mixed(key, paired(thing.x, thing.y)), paired(thing.dx, thing.dy))});
+            casters_.push_back({&shape(thing, frames[i])->body, {thing.x, thing.y}, at, mixed(mixed(key, paired(thing.x, thing.y)), paired(thing.dx, thing.dy))});
         }
         each(thing, [&](Point cell, std::size_t index) {
             keys[index] = mixed(mixed(keys[index], key), paired((thing.x - corner.x - cell.x) * kCellVoxels + thing.dx, (thing.y - corner.y - cell.y) * kCellVoxels + thing.dy));
@@ -177,11 +175,13 @@ bool Volume::fill(const Scene &scene, Point middle, long tick, Crew &crew) {
     for (std::size_t i = 0; !missing.empty() && i < scene.things.size(); i++) {
         const Placed &thing = scene.things[i];
         each(thing, [&](Point, std::size_t index) {
-            if (which[index] == 0) return;
-            missing[place(which[index] - 1)].all.push_back({&thing, frames[i]});
-            shape(scene.models[place(thing.model)], thing.model, frames[i], thing.turn);
+            if (which[index] != 0) missing[place(which[index] - 1)].all.push_back({&thing, shape(thing, frames[i])});
         });
     }
+    crew.share(static_cast<int>(unknown.size()), [&](int i) {
+        const auto &[shape, thing, frame] = unknown[place(i)];
+        shape->take(scene.models[place(thing->model)], frame, thing->turn);
+    });
     crew.share(static_cast<int>(missing.size()), [&](int i) {
         const Missing &one = missing[place(i)];
         // The colours, as they come to lie over one another, and then those that are left.
@@ -190,8 +190,7 @@ bool Volume::fill(const Scene &scene, Point middle, long tick, Crew &crew) {
             const Placed &thing = *lies.thing;
             if (thing.look != Look::kFelt) put(lies, one.cell, *one.pile);
             const Model &model = scene.models[place(thing.model)];
-            const Shape &shape = shapes_.at(static_cast<std::uint64_t>(thing.model) << 20 | static_cast<std::uint64_t>(lies.frame) << 3 | static_cast<std::uint64_t>(thing.turn));
-            for (const Voxel &voxel : shape.voxels) {
+            for (const Voxel &voxel : lies.shape->voxels) {
                 const int x = (thing.x - one.cell.x) * kCellVoxels + thing.dx + voxel.x;
                 const int y = (thing.y - one.cell.y) * kCellVoxels + thing.dy + voxel.y;
                 const int z = thing.z + kDown + voxel.z;

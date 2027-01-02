@@ -103,19 +103,21 @@ class Volume {
     float clear(const std::array<float, 3> &from, const std::array<float, 3> &way, float most) const;
 
    private:
+    // A frame of a model, turned by so many quarters.
     struct Shape {
-        std::vector<Voxel> voxels;  // As they are turned,
+        std::vector<Voxel> voxels;  // Those of it that can be seen,
         Body body;                  // and what of it no air gets to.
         std::uint64_t used = 0;
+
+        void take(const Model &model, int frame, int turn);
     };
-    // A thing that reaches on to a cell, at the frame it shows.
+    // A thing that reaches on to a cell, and the shape of it as it is now.
     struct Lying {
         const Placed *thing;
-        int frame;
+        const Shape *shape;
     };
     static const Cube kAir;  // What there is where nothing is.
-    const Shape &shape(const Model &model, int number, int frame, int turn);
-    void put(const Lying &one, Point cell, Pile &pile) const;
+    static void put(const Lying &one, Point cell, Pile &pile);
     void widen(Point cell);
 
     Point corner_;
