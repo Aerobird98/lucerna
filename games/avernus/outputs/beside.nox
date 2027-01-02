@@ -187,16 +187,16 @@ fun joined(world, key, x, y) {
 fun beneath(world, key, x, y, what) { if what == nil or #joined(world, key, x, y) > 0 { key } else { forms.low(key, what) } }
 // How many voxels up the floor of a cell is, where the world has hills: a layer `height`.
 fun high(world, x, y) { (if world.layers.height != nil { world.layers.height->get(x, y) }) or 0 }
-// How high on the level someone or something is, wherever it is on its way: on the ground
-// as that is laid there, but where it swims, or is over a chasm and has yet to fall.
-fun rise(world, one) {
-  var over = poses.over(one);
+// How high on the level someone or something stands in a place, and over which cell: on the
+// ground as that is laid there, but where it swims, or is over a chasm and has yet to fall.
+fun foot(world, one, over, at) {
   var key = known(world, ..over);
   if key == "deep" { return high(world, ..over) + forms.swims(one); }
   if key == "chasm" { return high(world, ..over); }
-  var at = poses.walks(one);
   return voxel.ground(..at) - if key == nil { 0 } else { forms.about(key).soft or 0 };
 }
+// How high it is, wherever it is on its way.
+fun rise(world, one) { poses.rises(one) or foot(world, one, poses.over(one), poses.walks(one)) }
 
 // How much higher than over the floor all is that is in the air over a cell, and how high
 // on the level that is.
@@ -479,4 +479,4 @@ fun light(world) {
   return [= fields = [red = copy("red"), green = copy("green"), blue = copy("blue")], dark = forms.dark(world.facts), stops, lamps = world.facts.lamps];
 }
 
-return [= light, begin, left, lies, high, rise, lift, aloft, known, leans, clear];
+return [= light, begin, left, lies, high, foot, rise, lift, aloft, known, leans, clear];

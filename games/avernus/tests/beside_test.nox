@@ -13,7 +13,7 @@ import core.monsters;
 // with a space.
 def MARKS = [
   ("#") = "wall", ("T") = "torch", (".") = "floor", ("+") = "door", ("t") = "table", ("h") = "chair", ("0") = "barrel", ("b") = "broken", ("%") = "web",
-  ("~") = "water", ("W") = "deep", ("w") = "stones", (":") = "chasm", ("=") = "bridge", ("\"") = "grass", ("P") = "statue", ("s") = "secretDoor",
+  ("~") = "water", ("W") = "deep", A = "altar", ("w") = "stones", (":") = "chasm", ("=") = "bridge", ("\"") = "grass", ("P") = "statue", ("s") = "secretDoor",
   ("x") = "floor", ("d") = "wall", ("B") = "wall", ("!") = "torch", ("k") = "statue",
   ("1") = "water", ("2") = "water", ("3") = "water", ("g") = "deep", ("m") = "mud", ("r") = "floor", ("o") = "wall", ("u") = "water"
 ];
@@ -227,6 +227,22 @@ fun testWhoSwimsIsUnderToTheNeck() {
     var one = [kind = "monster", breed = key];
     assert(if key in forms.DEEPLINGS { high(one) == -8 } else { high(one) <= -6 and high(one) + forms.top(one) >= 0 }, "%(key) is %(high(one)) high");
   }
+}
+
+// How high one stands goes by the cell it is over: in deep water and over a chasm by how high that
+// lies, and on any other by what lies right there.
+fun testWhereOneStands() {
+  var place = drawn([".W:A"]);
+  voxel.level(4, 1);
+  for x in range(4) {
+    place->layer("height")->set(x, 0, 8);
+    voxel.lay(x, 0, beside.lies(place, x, 0));
+  }
+  var rat = [kind = "monster", breed = "rat"];
+  var high = fun(x, at) { beside.foot(place, rat, [x, 0], [at, 0]) };
+  assert(high(1, 1) == 8 + forms.swims(rat) and high(1, 0.6) == high(1, 1), "in the water it is %(high(1, 1)) and %(high(1, 0.6)) high");
+  assert(high(2, 2) == 8 and high(2, 2.4) == 8, "over the chasm it is %(high(2, 2)) and %(high(2, 2.4)) high");
+  assert(high(3, 3) == voxel.ground(3, 0) and high(3, 3) > 0 and high(0, 0) == 0, "it stands %(high(3, 3)) high on an altar, and %(high(0, 0)) on the floor");
 }
 
 // Who is broad keeps clear of the rims of a pool, but where there is one at both

@@ -27,8 +27,9 @@ var afraid = false;                // whether any does.
 var struck = false;                // Whether someone struck since the last pose.
 
 // Where a figure is that goes by itself, and not from cell to cell with the game: a fun(one)
-// that gives [x, y, side, steps], in cells or parts of them, the way it looks, and how many
-// poses of its walk it has gone, nil while it stands; or nil for one of which nobody says so.
+// that gives [x, y, z, side, steps], in cells or parts of them, how many voxels up, the way it
+// looks, and how many poses of its walk it has gone, nil while it stands; or nil for one of which
+// nobody says so.
 var own = fun(one) { nil };
 fun goesBy(where) { own = where; }
 
@@ -207,6 +208,11 @@ fun walks(one) {
   var [toX, toY] = way.by[-whole];
   return [toX + (fromX - toX) * part, toY + (fromY - toY) * part];
 }
+// How high it is, if it goes by itself: else it is on the ground.
+fun rises(one) {
+  var at = own(one);
+  return if at != nil { at.z };
+}
 fun over(one) {
   var at = own(one);
   if at != nil { return [math.round(at.x), math.round(at.y)]; }
@@ -256,4 +262,4 @@ fun forget() {
 }
 moments.keeps(goes, forget);
 
-return [= SLIDE, TREMOR, named, goesBy, facing, strikes, makes, hits, throws, appears, arrives, sees, walks, over, stands, brings, posed];
+return [= SLIDE, TREMOR, named, goesBy, facing, strikes, makes, hits, throws, appears, arrives, sees, walks, rises, over, stands, brings, posed];
