@@ -89,7 +89,7 @@ Painter::Sprite Painter::draw(const Scene &scene, const Standing &one) const {
     const std::vector<Voxel> &own = model.voxels(one.frame);
     // (Seen from below nothing is stained, and nothing stands out.)
     const Model *stain = thing.stain < 0 || one.mirrored ? nullptr : &scene.models[place(thing.stain)];
-    const bool stands = thing.z > -kUnder && !one.mirrored;
+    const bool stands = !thing.isGround() && !one.mirrored;
     auto spot = [](int x, int y, int z) { return place((z * kSide + y) * kSide + x); };
     // 0 for nothing, else the colour's number; and the voxels turned. Over
     // the highest there is one layer of air, if there is room.
@@ -126,6 +126,7 @@ Painter::Sprite Painter::draw(const Scene &scene, const Standing &one) const {
     // only the voxels that can be seen.
     const Rows air = aired(open);
     for (std::uint32_t of : air) sprite.body.solid.push_back(~of);
+    sprite.solid = Solid((tall - 1) / kBlockVoxels + 1);
     for (int i = 0; i < kFlat; i++) {
         const Voxel whole{static_cast<std::uint8_t>(i % kCellBlocks * kBlockVoxels), static_cast<std::uint8_t>(i / kCellBlocks * kBlockVoxels)};
         if (!model.holds(whole)) continue;
@@ -139,8 +140,7 @@ Painter::Sprite Painter::draw(const Scene &scene, const Standing &one) const {
             }
         }
     }
-    sprite.solid.layers = (tall - 1) / kBlockVoxels + 1;
-    sprite.solid.sum = summed(0, sprite.solid.rows);
+    sprite.solid.add();
 
     std::vector<std::uint8_t> stained(body.size(), 0);
     if (stain != nullptr) {
@@ -223,7 +223,7 @@ void Painter::find(const Scene &scene, std::vector<Standing> &all) {
         const Placed &thing = *one.thing;
         // (A model has at most kMostFrames, 2^12, and there are fewer than 2^22.
         // All that reaches down to the depth of the ground is ground.)
-        std::uint64_t key = static_cast<std::uint64_t>(thing.z > -kUnder) << 63 | static_cast<std::uint64_t>(one.mirrored) << 62 |
+        std::uint64_t key = static_cast<std::uint64_t>(!thing.isGround()) << 63 | static_cast<std::uint64_t>(one.mirrored) << 62 |
                             static_cast<std::uint64_t>(thing.stain + 1) << 40 | static_cast<std::uint64_t>(thing.model + 1) << 18 |
                             static_cast<std::uint64_t>(one.frame << 6 | thing.stainTurn << 3 | thing.turn);
         auto [found, missing] = sprites_.try_emplace(key);

@@ -35,9 +35,9 @@ int Painter::falls(const Dot &dot, const Facet &facet, const Shown &one) const {
     // (Into the ground light comes from right over it. All faces of a voxel on a rim
     // are as bright.)
     std::size_t face = (dot.matter & kRim) != 0 ? kRimmed : (dot.depth - 1) & 3;
-    if (facet.high + one.thing->z < 0) face = 0;
+    if (facet.high + one.thing->z < one.thing->ground) face = 0;
     // (And whoever stands on a cell is lit as its middle is.)
-    const std::size_t spot = place(one.thing->z > -kUnder ? kFlat / 2 + kCellBlocks / 2 : facet.spot());
+    const std::size_t spot = place(one.thing->isGround() ? facet.spot() : kFlat / 2 + kCellBlocks / 2);
     int falls = one.shade->falls[face][spot];
     for (const Cast &cast : *one.casts) {
         if ((*cast.facets)[dot.facet]) falls -= cast.beam->falls[face][spot];
@@ -55,16 +55,16 @@ std::uint32_t Painter::shown(const Dot &dot, const Shown &one) const {
     const Facet &facet = one.sprite->facets[dot.facet];
     const std::size_t spot = place(facet.spot());
     int face = (dot.depth - 1) & 3;
-    int layer = std::clamp((facet.high + thing.z + kUnder) / kBlockVoxels, 0, kLayers - 1);
+    int layer = std::clamp((facet.high + thing.z - thing.ground + kUnder) / kBlockVoxels, 0, kLayers - 1);
     Tone own{dot.r, dot.g, dot.b};
     if (isWater(dot, thing)) {
         for (int c = 0; c < 3; c++) own[place(c)] = own[place(c)] * kept(one.water->keeps[spot], c) >> 8;
     }
     if (thing.tint) own = tinted(own, *thing.tint);
-    Tone tone = shownAs(thing.look, own, dot.matter, face, shade != nullptr && thing.z <= -kUnder ? shade->past[spot] : 0, dark_, [&] {
+    Tone tone = shownAs(thing.look, own, dot.matter, face, shade != nullptr && thing.isGround() ? shade->past[spot] : 0, dark_, [&] {
         return lit(own, dot.matter, face, {shade->light[spot], falls(dot, facet, one), layer - kUnder / kBlockVoxels, shade->open[place(layer * kFlat) + spot]}, (dot.matter & kEdge) != 0);
     });
-    if (mark != nullptr && face == 0 && thing.z < 0 && thing.z >= -kUnder) tone = marked(tone, *mark);
+    if (mark != nullptr && face == 0 && thing.z < thing.ground && thing.z >= thing.ground - kUnder) tone = marked(tone, *mark);
     return pixel(tone);
 }
 
@@ -199,7 +199,11 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
     // (A mark lies on the ground of its cell, and lower than any ground on a
     // pane of glass, which shows over a chasm or where nothing is known.)
     std::vector<Placed> panes;
-    for (const Mark &one : marks_) panes.push_back({-1, one.x, one.y, -kBlockVoxels, 0, 0, Look::kMemory});
+    for (const Mark &one : marks_) {
+        Placed &pane = panes.emplace_back(Placed{-1, one.x, one.y, 0, 0, 0, Look::kMemory});
+        pane.ground = scene.high({one.x, one.y});
+        pane.z = pane.ground - kBlockVoxels;
+    }
     std::vector<Standing> all;
     for (std::size_t i = 0; i < scene.things.size(); i++) all.push_back({&scene.things[i], frames_[i]});
     for (const Placed &pane : panes) all.push_back({&pane, 0});
@@ -209,7 +213,7 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
         std::vector<Spot> places;
         for (std::size_t i = 0; i < scene.things.size(); i++) {
             const Placed &thing = scene.things[i];
-            if (thing.look != Look::kFelt) lying.push_back({&all[i].sprite->solid, block(thing), (thing.z + kUnder) / kBlockVoxels});
+            if (thing.look != Look::kFelt) lying.push_back({&all[i].sprite->solid, block(thing), (thing.z - thing.ground + kUnder) / kBlockVoxels + thing.ground / kBlockVoxels});
             if (thing.look == Look::kLit) places.push_back(block(thing));
         }
         shades_.fall(scene, lying, places, crew_);
@@ -273,7 +277,7 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
                 if (wet_[at] != 0) sums[at] = mixed(sums[at], sum);
             });
         } else {
-            const int deep = body.clear < 0 || thing.z > -kUnder ? -1 : imageOf(body.clear + thing.z);
+            const int deep = body.clear < 0 || !thing.isGround() ? -1 : imageOf(body.clear + thing.z);
             under = std::max(under, deep);
             eachPatch(x + body.left, x + body.right, y + body.top, y + body.bottom, [&](std::size_t at) {
                 sums[at] = mixed(sums[at], sum);

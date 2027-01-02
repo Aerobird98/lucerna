@@ -98,7 +98,7 @@ void Painter::sink(const Scene &scene, const std::vector<Standing> &all) {
     waters_.clear();
     images_.clear();
     for (const Standing &one : all) {
-        if (one.sprite->clear < 0 || one.thing->z > -kUnder) continue;
+        if (one.sprite->clear < 0 || !one.thing->isGround()) continue;
         auto [water, missing] = waters_.try_emplace(block(*one.thing));
         if (missing) {
             water->second.keeps = keeps(scene, water->first);

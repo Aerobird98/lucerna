@@ -14,7 +14,7 @@ class Ground {
    public:
     // Whether a body fits in on the level of a scene, all of it in the air: so many voxels
     // wide each way and so many high, the first of them at this place, from the corner of
-    // the level and the ground.
+    // the level and a height of 0.
     bool fits(const Scene &scene, const std::array<int, 3> &at, int wide, int high);
     // How much of a line from one place there to another is in the air, until it meets
     // something: 1 for all of it.
@@ -22,7 +22,7 @@ class Ground {
 
    private:
     // All on a cell that is in the way, but what moves (grass, water, a flame): its first
-    // layer, so many voxels over the ground, and the rows of that one and those over it.
+    // layer, so many voxels over the ground there, and the rows of that one and those over it.
     struct Pile {
         int foot = 0;
         Rows rows;

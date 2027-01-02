@@ -44,9 +44,7 @@ inline int brightness(int r, int g, int b) { return (r * 77 + g * 151 + b * 28) 
 inline int around(int number, int many) { return ((number % many) + many) % many; }
 inline int rounds(int number, int many) { return (number - around(number, many)) / many; }
 
-// How many voxels over the ground lamps hang, and how far before a voxel their light is
-// asked for.
-inline constexpr double kHangs = 48;
+// How far before a voxel the light there is asked for.
 inline constexpr double kBefore = 0.25;
 // What a block has of a field of the level, which runs on between the middles
 // of the four cells around it (shades.cpp).

@@ -28,13 +28,15 @@ enum class Look : std::uint8_t { kLit,
                                  kFelt,
                                  kStruck };
 
-// What reaches so many voxels under the ground is the ground itself.
+// What reaches so many voxels under the ground is the ground itself; and deeper than so many
+// there is only earth.
 inline constexpr int kUnder = 12;
+inline constexpr int kEarth = 2 * kCellVoxels;
 
 struct Placed {
     int model = 0;
     int x = 0, y = 0;  // The cell of the level.
-    int z = 0;         // How many voxels its foot is above the ground.
+    int z = 0;         // How many voxels up its foot is.
     int turn = 0;      // By how many quarters it is turned, from x to y; from 4 on its mirror image is.
     int late = 0;      // By how many ticks it moves after the others.
     Look look = Look::kLit;
@@ -44,7 +46,9 @@ struct Placed {
     int stain = -1;                            // The model whose colours lie on it, seen from above, below 0 for none,
     int stainTurn = 0;                         // and how that is turned.
     double rings = 0;                          // How strong a ring it makes each time its round begins, 0 for none (Ring).
+    int ground = 0;                            // How many voxels up the ground of its cell is.
 
+    bool isGround() const { return z - ground <= -kUnder; }
     // How many voxels nearer to the eye it shows than it stands: what is only felt
     // shows through all that is before it.
     int nearer() const { return look == Look::kFelt ? 1 << 18 : 0; }
@@ -71,10 +75,12 @@ struct Ring {
     Point cell() const;
 };
 
+// How many voxels over the ground a lamp hangs.
+inline constexpr double kHangs = 48;
 // A light that hangs over the level: where, in voxels from the corner of that.
 struct Lamp {
     Light light;
-    double x = 0, y = 0;
+    double x = 0, y = 0, z = kHangs;
 
     friend bool operator==(const Lamp &, const Lamp &) = default;
 };
@@ -117,6 +123,10 @@ class Scene {
     // the level: what lies on any other is a memory.
     Cells<std::vector<Placed>> piles{0, 0};
     Field sight{0, 0};
+    // How many voxels up the ground of each cell is, whole blocks, or 0 where none is said: what
+    // lies there is told from that, and all else from 0.
+    Cells<int> heights{0, 0};
+    int high(Point cell) const { return heights.inside(cell) ? heights.at(cell) : 0; }
     // What is on it besides, and the rings that run there.
     std::vector<Placed> put;
     std::vector<Ring> stirred;
@@ -169,7 +179,7 @@ class Scene {
 
     // How high the ground is under a foot in the middle of a cell, or beside that
     // by so many voxels: so high that a quarter of it at the least stands on what is
-    // firm of all that lies there, at rest. 0 where less of it does.
+    // firm of all that lies there, at rest. Where less of it does it is that of the cell.
     int ground(Point cell, Point beside) const;
 
     // Whether anything on a cell can be in the picture, however high it is, as

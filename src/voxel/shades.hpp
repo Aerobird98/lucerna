@@ -18,8 +18,10 @@
 
 namespace lucerna {
 
-// The blocks of a cell, from those of the ground itself on up.
+// The blocks of a cell, from those of the ground itself on up; and how many layers of them
+// what is still higher takes light from, as a cliff beside it does or the crown of a tree.
 inline constexpr int kLayers = kMostHigh / kBlockVoxels;
+inline constexpr int kTallest = 3 * kLayers;
 inline constexpr int kFlat = kCellBlocks * kCellBlocks;
 
 // The first of the blocks that something stands on, as many from the level's corner both
@@ -28,17 +30,20 @@ using Spot = std::pair<int, int>;
 inline Spot block(int x, int y) { return {(x + kBlockVoxels / 2) >> 2, (y + kBlockVoxels / 2) >> 2}; }
 inline Spot block(const Placed &thing) { return block(thing.x * kCellVoxels + thing.dx, thing.y * kCellVoxels + thing.dy); }
 
-// How many voxels of each block of a thing are solid, from its foot up, in so many
-// layers; and the sum of that, another for other ones.
+// How many voxels of each block of a thing are solid, from its foot up, layer by layer;
+// and the sum of that, another for other ones.
 struct Solid {
     using Row = std::array<std::uint8_t, kCellBlocks>;
-    std::array<Row, kLayers * kCellBlocks> rows{};
-    int layers = 0;
+    std::vector<Row> rows;
     std::uint64_t sum = 0;
+
+    explicit Solid(int layers = 0) : rows(static_cast<std::size_t>(layers) * kCellBlocks) {}
+    int layers() const { return static_cast<int>(rows.size()) / kCellBlocks; }
+    void add();
 };
 
-// Something that lies there: how solid it is, and how many layers over the lowest it
-// begins.
+// Something that lies there: how solid it is, and how many layers it begins over the lowest of
+// a cell whose ground is at 0.
 struct Lying {
     const Solid *solid;
     Spot first;
@@ -114,7 +119,7 @@ class Shades {
     static std::uint64_t key(const Spot &first) { return static_cast<std::uint64_t>(static_cast<std::uint32_t>(first.first)) << 32 | static_cast<std::uint32_t>(first.second); }
     static Level level(const Scene &scene, const std::vector<Lying> &all);
     void light(const Scene &scene);
-    static void cover(const Level &level, const Spot &first, Shade &shade);
+    static void cover(const Level &level, const Spot &first, int ground, Shade &shade);
     void shine(const Scene &scene, const Level &level, const Spot &first, Shade &shade) const;
 
     std::unordered_map<std::uint64_t, Kept> kept_;

@@ -12,6 +12,7 @@
 #include <limits>
 #include <numbers>
 #include <optional>
+#include <ranges>
 #include <set>
 #include <sstream>
 #include <string>
@@ -38,7 +39,7 @@ namespace {
 constexpr double kQuarter = std::numbers::pi / 2;
 constexpr double kNever = std::numeric_limits<double>::infinity();
 
-using Where = std::array<int, 3>;  // A voxel, from the corner of the level and the ground.
+using Where = std::array<int, 3>;  // A voxel, from the corner of the level and a height of 0.
 
 // Numbers as if thrown, the same each time.
 struct Dice {
@@ -66,6 +67,16 @@ Scene strewn(Dice &dice) {
     }
     scene.changes = 1;
     return scene;
+}
+
+// Raises the cells of such a level, each by so many blocks, and all that is on it.
+void raise(Scene &scene, Dice &dice) {
+    scene.heights = {11, 11, 0};
+    for (int &high : scene.heights.all()) high = dice.next(25) * kBlockVoxels;
+    for (Placed &thing : scene.things) {
+        thing.ground = scene.high({thing.x, thing.y});
+        thing.z += thing.ground;
+    }
 }
 
 // A box of 10 voxels each way with nothing in it.
@@ -121,6 +132,17 @@ double until(const std::set<Where> &voxels, const Place &from, const Place &way,
         if (ends - begins > well && ends > 0) far = std::min(far, std::max(0.0, begins));
     }
     return far;
+}
+
+// How far it goes until it is so deep under the ground of one of some cells, and which that is.
+std::pair<double, Point> deep(const Scene &scene, const auto &cells, const Place &from, const Place &way, int under) {
+    std::pair<double, Point> first{kNever, {}};
+    for (const Point at : cells) {
+        const double x = at.x * kCellVoxels, y = at.y * kCellVoxels;
+        const auto [begins, ends] = Box{{x, y, -1e6}, {x + kCellVoxels, y + kCellVoxels, static_cast<double>(scene.high(at) - under)}}.crossed(from, way);
+        if (begins < ends && begins < first.first) first = {begins, at};
+    }
+    return first;
 }
 
 Place along(const Place &from, const Place &way, double far) { return {from[0] + way[0] * far, from[1] + way[1] * far, from[2] + way[2] * far}; }
@@ -187,6 +209,13 @@ Point over(int right, int down, int z) {
 }
 Point fromAfar(Point voxel, int top) { return {2 * (voxel.x - voxel.y), voxel.x + voxel.y - 9 * kCellVoxels - 2 * top}; }
 
+// The same number for each of some lines.
+Volume::Ways filled(double number) {
+    Volume::Ways all;
+    all.fill(static_cast<float>(number));
+    return all;
+}
+
 // Visits the pixels of a picture.
 template <typename Visit>
 void eachPixel(Visit visit) {
@@ -197,7 +226,7 @@ void eachPixel(Visit visit) {
 
 // What is told to be in a part of a picture is what is before the eye in the middle of it: each
 // thing by how near it is, until one that lies there and rests, and first of all what is only felt;
-// and the ground under it. Where a place is told to show, it does.
+// and the ground under it, however high that is. Where a place is told to show, it does.
 TEST(Aimed) {
     Dice dice;
     Scene scene;
@@ -216,10 +245,13 @@ TEST(Aimed) {
     constexpr Area kPart{3, 2, Sight::kWide / kSide, Sight::kHigh / kSide};
     std::tie(scene.left, scene.top, scene.width, scene.height) = std::tuple{kPart.x, kPart.y, kPart.width, kPart.height};
     auto through = [&](Point cell) { return toward(*scene.eye, (cell.x - kPart.x) * kSide + kSide / 2 - Sight::kWide / 2, (cell.y - kPart.y) * kSide + kSide / 2 - Sight::kHigh / 2); };
-    std::array<int, 6> many{};
+    std::array<int, 7> many{};
     for (int i = 0; i < 1000; i++) {
+        const bool hilly = i % 2 == 1;
+        scene.heights = {hilly ? 9 : 0, hilly ? 9 : 0};
+        for (int &high : scene.heights.all()) high = dice.next(20) * kBlockVoxels;
         // (It looks at one of them, or not far past it.)
-        const Place from{dice.near(300) - 30, dice.near(300) - 30, dice.near(80) - 20};
+        const Place from{dice.near(300) - 30, dice.near(300) - 30, dice.near(80) + (hilly ? 80 : -20)};
         const std::set<Where> &one = voxels[static_cast<std::size_t>(dice.next(2 * kLying))];
         const Where &to = *std::next(one.begin(), dice.next(static_cast<int>(one.size())));
         scene.eye = Eye{from[0], from[1], from[2], std::atan2(to[1] - from[1], to[0] - from[0]), std::atan2(to[2] - from[2], std::hypot(to[0] - from[0], to[1] - from[1])), 0.1 + dice.near(1) * dice.near(1)};
@@ -242,55 +274,69 @@ TEST(Aimed) {
         CHECK(scene.seen(cell.x, cell.y) == told);
         many[std::min<std::size_t>(told.size(), 3)]++;
 
-        const Place at = along(from, way, -from[2] / way[2]);
-        const bool on = in && (from[2] < 0) != (way[2] < 0) && -from[2] / way[2] < kFarthest * kCellVoxels;
-        const std::optional<Point> under = scene.under(cell.x, cell.y);
-        CHECK(under.has_value() == on && (!on || Area{under->x * kCellVoxels, under->y * kCellVoxels, kCellVoxels, kCellVoxels}.has({static_cast<int>(std::floor(at[0])), static_cast<int>(std::floor(at[1]))})));
+        // (From under the ground it is there where it comes out.)
+        const Point over = scene.eye->cell();
+        auto [far, ground] = deep(scene, Area{over.x - 40, over.y - 40, 81, 81}, from, way, 0);
+        if (from[2] < 0) {
+            far = way[2] > 0 ? -from[2] / way[2] : kNever;
+            const Place at = along(from, way, far);
+            ground = {static_cast<int>(std::floor(at[0] / kCellVoxels)), static_cast<int>(std::floor(at[1] / kCellVoxels))};
+        }
+        const bool on = in && far < kFarthest * kCellVoxels;
+        CHECK(scene.under(cell.x, cell.y) == (on ? std::optional(ground) : std::nullopt));
         many[4] += on ? 1 : 0;
+        many[6] += on && hilly ? 1 : 0;
 
         // (As far ahead as a place is, the lines through the cells of the grid are as far apart.)
         const Point level{dice.next(10), dice.next(10)};
         const int z = dice.next(40) - 10;
-        const Place place{(level.x + 0.5) * kCellVoxels, (level.y + 0.5) * kCellVoxels, static_cast<double>(z)};
+        const Place place{(level.x + 0.5) * kCellVoxels, (level.y + 0.5) * kCellVoxels, static_cast<double>(scene.high(level) + z)};
         auto less = [](const Place &one, const Place &other) { return Place{one[0] - other[0], one[1] - other[1], one[2] - other[2]}; };
         auto times = [](const Place &one, const Place &other) { return one[0] * other[0] + one[1] * other[1] + one[2] * other[2]; };
-        const double far = times(less(place, from), toward({0, 0, 0, scene.eye->turn, scene.eye->up, 1e-9}, 0, 0));
-        const Place first = along(from, through({kPart.x, kPart.y}), far);
-        const Place right = less(along(from, through({kPart.x + 1, kPart.y}), far), first);
-        const Place down = less(along(from, through({kPart.x, kPart.y + 1}), far), first);
+        const double ahead = times(less(place, from), toward({0, 0, 0, scene.eye->turn, scene.eye->up, 1e-9}, 0, 0));
+        const Place first = along(from, through({kPart.x, kPart.y}), ahead);
+        const Place right = less(along(from, through({kPart.x + 1, kPart.y}), ahead), first);
+        const Place down = less(along(from, through({kPart.x, kPart.y + 1}), ahead), first);
         auto cells = [&](const Place &way) { return static_cast<int>(std::lround(times(less(place, first), way) / times(way, way))); };
         const Point shows{kPart.x + cells(right), kPart.y + cells(down)};
-        CHECK(scene.shown(level.x, level.y, z) == (far > 0 && kPart.has(shows) ? std::optional(shows) : std::nullopt));
-        many[5] += far > 0 && kPart.has(shows) ? 1 : 0;
+        CHECK(scene.shown(level.x, level.y, z) == (ahead > 0 && kPart.has(shows) ? std::optional(shows) : std::nullopt));
+        many[5] += ahead > 0 && kPart.has(shows) ? 1 : 0;
     }
     for (const int times : many) CHECK(times > 15);
 }
 
 // A line ends at the first voxel in its way, at the side by which it gets in, from wherever
-// it comes and however far on it begins; as long as none is near it goes on at once.
+// it comes and however far on it begins, or in the earth under a cell; as long as nothing is near
+// it goes on at once.
 TEST(Lines) {
     Dice dice;
     Crew crew;
     Volume volume;
-    int met = 0;
+    int met = 0, buried = 0;
     double cleared = 0;
     for (int round = 0; round < 12; round++) {
         Scene scene = strewn(dice);
         scene.set = static_cast<std::uint64_t>(round + 1);
+        const bool hilly = round % 2 == 1;
+        if (hilly) raise(scene, dice);
         // (Once in a while a part of it is beyond the window.)
         const Point middle = round % 3 == 2 ? Point{dice.next(8) - 31, dice.next(8) + 32} : Point{dice.next(9), dice.next(9)};
         volume.fill(scene, middle, 0, crew);
         const Point corner = volume.corner();
-        const int wide = Volume::kWide * kCellVoxels;
+        const Area window{corner.x, corner.y, Volume::kWide, Volume::kWide};
         std::set<Where> all = voxels(scene, scene.things.size());
-        std::erase_if(all, [&](const Where &voxel) { return !Area{corner.x * kCellVoxels, corner.y * kCellVoxels, wide, wide}.has({voxel[0], voxel[1]}); });
+        std::erase_if(all, [&](const Where &voxel) {
+            const Point cell{rounds(voxel[0], kCellVoxels), rounds(voxel[1], kCellVoxels)};
+            const int up = voxel[2] - scene.high(cell) + kEarth;
+            return !window.has(cell) || up < 0 || up >= Volume::kStories * kCellVoxels;
+        });
         for (int i = 0; i < 24; i++) {
             std::array<Place, Volume::kLines> from, way;
             std::array<Volume::Ways, 3> start, ways;
             Volume::Ways least;
             for (std::size_t line = 0; line < way.size(); line++) {
                 do {
-                    from[line] = {dice.near(500) - 100, dice.near(500) - 100, dice.near(160) - 40};
+                    from[line] = {dice.near(500) - 100, dice.near(500) - 100, dice.near(200) - (hilly ? 20 : 80)};
                 } while (all.contains({static_cast<int>(std::floor(from[line][0])), static_cast<int>(std::floor(from[line][1])), static_cast<int>(std::floor(from[line][2]))}));
                 way[line] = someWay(dice, from[line], all);
                 // (Every other one from farther back, but it looks only from there on.)
@@ -298,7 +344,7 @@ TEST(Lines) {
                 const Place behind = along(from[line], way[line], -back);
                 least[line] = static_cast<float>(back);
                 for (std::size_t j = 0; j < 3; j++) {
-                    start[j][line] = static_cast<float>(behind[j] - std::array{corner.x * kCellVoxels, corner.y * kCellVoxels, -Volume::kDown}[j]);
+                    start[j][line] = static_cast<float>(behind[j] - std::array{corner.x * kCellVoxels, corner.y * kCellVoxels, 0}[j]);
                     ways[j][line] = static_cast<float>(way[line][j]);
                 }
             }
@@ -309,13 +355,16 @@ TEST(Lines) {
             });
             for (std::size_t line = 0; line < way.size(); line++) {
                 const double nearest = until(all, from[line], way[line]);
-                CHECK(hits[line] || nearest == kNever);
+                const double earth = hilly ? deep(scene, window, from[line], way[line], kEarth).first : kNever;
+                CHECK(hits[line] || nearest == kNever || earth < nearest + 0.01);
+                buried += earth < nearest ? 1 : 0;
                 if (!hits[line]) continue;
                 met++;
                 const Volume::Hit &hit = *hits[line];
                 const double far = hit.far - least[line];
-                const Where voxel{hit.x + corner.x * kCellVoxels, hit.y + corner.y * kCellVoxels, hit.z - Volume::kDown};
-                CHECK(all.contains(voxel) && far < nearest + 0.01 && volume.solid(hit.x, hit.y, hit.z));
+                const Where voxel{hit.x + corner.x * kCellVoxels, hit.y + corner.y * kCellVoxels, hit.z};
+                CHECK(all.contains(voxel) && far < nearest + 0.01 && far < earth + 0.01 && volume.solid(hit.x, hit.y, hit.z));
+                CHECK(hit.over == hit.z - scene.high({rounds(voxel[0], kCellVoxels), rounds(voxel[1], kCellVoxels)}));
                 // It is on the side that it is said to be, and goes into it.
                 const Place at = along(from[line], way[line], far);
                 const std::size_t by = hit.face % 3 == 0 ? 2 : hit.face % 3 == 1 ? 1
@@ -334,7 +383,7 @@ TEST(Lines) {
             }
         }
     }
-    CHECK(met > 800 && met < 2000 && cleared > 20000);
+    CHECK(met > 800 && met < 2000 && buried > 10 && cleared > 20000);
 
     // What is closed in on all sides is as solid as those, and glass is not.
     Scene scene;
@@ -344,9 +393,11 @@ TEST(Lines) {
         scene.set += 100;
         volume.fill(scene, {0, 0}, 0, crew);
         const int middle = Volume::kWide / 2 * kCellVoxels;
-        CHECK(volume.solid(middle, middle, Volume::kDown) != glass && volume.solid(middle + 5, middle + 5, Volume::kDown + 5) != glass);
-        CHECK(!volume.solid(middle + 10, middle, Volume::kDown) && !volume.solid(middle, middle, Volume::kDown - 1) && !volume.solid(-1, 0, 0) && !volume.solid(0, 0, 1 << 20));
-        CHECK(volume.cube(Volume::kWide / 2, Volume::kWide / 2, 1)->clear == glass);
+        CHECK(volume.solid(middle, middle, 0) != glass && volume.solid(middle + 5, middle + 5, 5) != glass);
+        CHECK(!volume.solid(middle + 10, middle, 0) && !volume.solid(middle, middle, -1) && !volume.solid(-1, 0, 0) && !volume.solid(0, 0, 1 << 20));
+        // (Under all that is there is earth.)
+        CHECK(!volume.solid(middle, middle, -kEarth) && volume.solid(middle, middle, -kEarth - 1) && !volume.solid(middle - 1, middle, -kEarth - 1));
+        CHECK(volume.cube({Volume::kWide / 2, Volume::kWide / 2}, kEarth / kCellVoxels)->clear == glass);
     }
 }
 
@@ -363,7 +414,7 @@ TEST(Shapes) {
         volume.fill(scene, {0, 0}, tick, crew);
         std::pair<int, int> all;
         for (int story = 0; story < Volume::kStories; story++) {
-            const Volume::Cube *cube = volume.cube(Volume::kWide / 2, Volume::kWide / 2, story);
+            const Volume::Cube *cube = volume.cube({Volume::kWide / 2, Volume::kWide / 2}, story);
             for (const std::uint64_t block : cube->solid) all.first += std::popcount(block);
             for (const std::uint64_t block : cube->shown) all.second += std::popcount(block);
         }
@@ -375,11 +426,20 @@ TEST(Shapes) {
         const int middle = Volume::kWide / 2 * kCellVoxels;
         for (int x = 0; x < 10; x++) {
             const Voxel lies = turned(Voxel{static_cast<std::uint8_t>(x), 4, 4}, turn);
-            CHECK(volume.solid(middle + lies.x, middle + lies.y, Volume::kDown + lies.z) == (x < kWide));
+            CHECK(volume.solid(middle + lies.x, middle + lies.y, lies.z) == (x < kWide));
         }
     }
     scene.things = {{1, 0, 0}};
     for (const long tick : {0L, 1L, 3L, 4L}) CHECK(count(tick).first == (tick % 4 == 0 ? 64 : 512));
+    // What is the same on two cells is there once, however high these are.
+    scene.things = {{1, 0, 0}, {1, 1, 0, 8}, {1, 2, 0, 9}};
+    scene.heights = {2, 1, 0};
+    scene.heights.at(1, 0) = 8;
+    count(0);
+    auto pile = [&](int x) { return &volume.pile({Volume::kWide / 2 + x, Volume::kWide / 2}); };
+    CHECK(pile(0) == pile(1) && pile(0) != pile(2) && volume.ground({Volume::kWide / 2 + 1, Volume::kWide / 2}) == 8);
+    const int beside = (Volume::kWide / 2 + 1) * kCellVoxels;
+    CHECK(volume.solid(beside, beside - kCellVoxels, 8) && !volume.solid(beside, beside - kCellVoxels, 7) && !volume.solid(beside, beside - kCellVoxels, 12));
 }
 
 // What an eye sees is where it looks: on its right hand is what is on the right of the
@@ -559,6 +619,79 @@ TEST(Alike) {
         return anew(pool.scene).at(0, 0)[0];
     };
     CHECK(under(true) * 10 < under(false) * 8);
+}
+
+// Where a cell is higher than those about it, they have as much light as if that much of the same
+// stood on theirs; and its own ground has as much as if all about were as high.
+TEST(Hilly) {
+    Dice dice;
+    enum : std::uint8_t { kFloor,
+                          kRock };
+    constexpr int kHigh = 24;
+    Scene scene;
+    scene.models = {Pool::made({{0, 32, 0, 12}}), Pool::made({{0, 32, 0, kHigh}})};
+    scene.opaque = Field{11, 11};
+    scene.light = {11, 11};
+    for (auto &light : scene.light.all()) light = {0.5F + static_cast<float>(dice.next(50)) / 100, 0.7F, 0.6F};
+    Cells<int> heights{11, 11, 0};
+    for (Point at : Area{1, 1, 9, 9}) heights.at(at) = dice.next(4) == 0 ? kHigh : 0;
+    heights.at(4, 4) = kHigh;
+    for (const Point at : {Point{3, 4}, Point{5, 7}}) {
+        heights.at(at) = 0;
+        scene.lamps.push_back(hung(scene.opaque, {at, 7, {255, 220, 180}}));
+    }
+    scene.eye = kOver;
+    // That land, as it is or with the rock of what is high standing on the ground; or all of it as high.
+    auto seen = [&](bool said, int all = 0) {
+        scene.things.clear();
+        scene.heights = said ? heights : Cells<int>{0, 0};
+        for (const Point at : Area{0, 0, 11, 11}) {
+            const int high = std::max(all, heights.at(at)), ground = said ? high : 0;
+            scene.things.push_back({kFloor, at.x, at.y, ground - kUnder});
+            if (high > 0) scene.things.push_back({kRock, at.x, at.y, said ? -kUnder : 0});
+            if (said) {
+                scene.heights.at(at) = high;
+                for (Placed &thing : scene.things | std::views::reverse | std::views::take(high > 0 ? 2 : 1)) thing.ground = ground;
+            }
+        }
+        scene.changes++;
+        return anew(scene);
+    };
+    const Sight even = seen(true, kHigh), stands = seen(false), land = seen(true);
+    Volume volume;
+    Crew crew;
+    volume.fill(scene, kOver.cell(), 0, crew);
+    const Point corner = volume.corner();
+    std::array<int, 3> many{};
+    eachPixel([&](int right, int down) {
+        const Place way = toward(kOver, right, down), from{kOver.x - corner.x * kCellVoxels, kOver.y - corner.y * kCellVoxels, kOver.z};
+        std::array<Volume::Ways, 3> eyes, ways;
+        for (std::size_t i = 0; i < 3; i++) std::tie(eyes[i], ways[i]) = std::pair{filled(from[i]), filled(way[i])};
+        volume.along(eyes, ways, filled(0), [&](std::size_t, const Volume::Hit &hit) {
+            if (hit.face != kTop) return true;
+            const bool low = hit.z < 0;
+            CHECK(land.at(right, down) == (low ? stands : even).at(right, down));
+            many[low ? 0 : 1]++;
+            many[2] += low && land.at(right, down)[0] < even.at(right, down)[0] ? 1 : 0;
+            return true;
+        });
+    });
+    CHECK(many[0] > 5000 && many[1] > 2000 && many[2] > 1000);
+
+    // The side of a hill is lit as that of what stands on the ground before it.
+    heights.fill(0);
+    heights.at(4, 4) = kHigh;
+    seen(true);
+    for (int quarter = 0; quarter < 4; quarter++) {
+        const Point way = ahead(quarter);
+        scene.lamps = {hung(scene.opaque, {Point{4, 4} - way - way, 7, {255, 255, 255}})};
+        auto side = [&](int turn) {
+            scene.eye = about(turn * kQuarter, 60, kHigh / 2);
+            scene.changes++;
+            return anew(scene).at(0, 0)[0];
+        };
+        CHECK(side(quarter) * 7 > side(quarter + 2) * 10);
+    }
 }
 
 // What stands on the ground has lit upper edges, all voxels right over which something else shows
@@ -891,14 +1024,16 @@ TEST(Kept) {
     scene.rings = {{5, 5, 1, 0, 24}, {3.25, 4, 0.7, 5, 30}};
     scene.lamps = {hung(scene.opaque, {{5, 2}, 6, {255, 200, 150}}), hung(scene.opaque, {{2, 7}, 4, {150, 200, 255}})};
     scene.eye = Eye{144, 20, 40, 1.25, -0.25, 1};
-    // All of it, so many cells on.
-    auto moved = [](Scene scene, Point by) {
-        for (Placed &thing : scene.things) std::tie(thing.x, thing.y) = std::pair{thing.x + by.x, thing.y + by.y};
+    // All of it, so many cells on and so many voxels higher.
+    auto moved = [](Scene scene, Point by, int up) {
+        for (Placed &thing : scene.things) std::tie(thing.x, thing.y, thing.z, thing.ground) = std::tuple{thing.x + by.x, thing.y + by.y, thing.z + up, up};
+        scene.heights = {by.x + 60, by.y + 60, up};
         for (Mark &mark : scene.marks) std::tie(mark.x, mark.y) = std::pair{mark.x + by.x, mark.y + by.y};
         for (Ring &ring : scene.rings) std::tie(ring.x, ring.y) = std::pair{ring.x + by.x, ring.y + by.y};
-        for (Lamp &lamp : scene.lamps) lamp = {{lamp.light.at + by, lamp.light.radius, lamp.light.color}, lamp.x + by.x * kCellVoxels, lamp.y + by.y * kCellVoxels};
+        for (Lamp &lamp : scene.lamps) lamp = {{lamp.light.at + by, lamp.light.radius, lamp.light.color}, lamp.x + by.x * kCellVoxels, lamp.y + by.y * kCellVoxels, lamp.z + up};
         scene.eye->x += by.x * kCellVoxels;
         scene.eye->y += by.y * kCellVoxels;
+        scene.eye->z += up;
         auto on = [&](const auto &cells) {
             std::decay_t<decltype(cells)> all{cells.width() + by.x, cells.height() + by.y};
             for (Point at : cells.area()) all.at(at + by) = cells.at(at);
@@ -942,7 +1077,7 @@ TEST(Kept) {
         CHECK(!kept.paint(scene, Sight::kWide, Sight::kHigh, i));
         CHECK(seen.pixels == anew(scene, i).pixels);
         // (Water is never quite even: that comes again after every other cell, both ways together.)
-        CHECK(seen.pixels == sight(elsewhere, moved(scene, {1 + i % 7, 91 - i % 7 - i / 2 * 2}), i).pixels);
+        CHECK(seen.pixels == sight(elsewhere, moved(scene, {33 + i % 7, 99 - i % 7 - i / 2 * 2}, (i * 7 % 30 - 10) * kBlockVoxels), i).pixels);
         all.insert(seen.pixels);
     }
     CHECK(all.size() == 60);
@@ -1003,28 +1138,38 @@ TEST(Bodies) {
             thing.dx = thing.dy = 0;
             if (i % 3 == 0) thing.x = 1 + dice.next(9);
         }
+        const std::vector<Placed> low = scene.things;
+        if (round % 2 == 1) raise(scene, dice);
         // (Something else may come to lie there.)
         for (const std::size_t lie : {scene.things.size() / 2, scene.things.size()}) {
             scene.piles.fill({});
-            for (std::size_t i = 0; i < lie; i++) scene.piles.at(scene.things[i].x, scene.things[i].y).push_back(scene.things[i]);
+            std::vector<Point> cells;
+            for (std::size_t i = 0; i < lie; i++) {
+                cells.emplace_back(low[i].x, low[i].y);
+                scene.piles.at(cells.back()).push_back(low[i]);
+            }
             const std::set<Where> all = voxels(scene, lie);
             for (int i = 0; i < 400; i++) {
                 const Where &near = *std::next(all.begin(), dice.next(static_cast<int>(all.size())));
                 const Where at{near[0] + 2 - dice.next(20), near[1] + 2 - dice.next(20), near[2] + 2 - dice.next(36)};
                 const int wide = 1 + dice.next(14), high = 1 + dice.next(30);
                 const bool fits = std::none_of(all.begin(), all.end(), [&](const Where &voxel) {
-                    return voxel[0] >= at[0] && voxel[0] < at[0] + wide && voxel[1] >= at[1] && voxel[1] < at[1] + wide && voxel[2] >= at[2] && voxel[2] < at[2] + high;
-                });
+                                      return voxel[0] >= at[0] && voxel[0] < at[0] + wide && voxel[1] >= at[1] && voxel[1] < at[1] + wide && voxel[2] >= at[2] && voxel[2] < at[2] + high;
+                                  }) &&
+                                  std::none_of(cells.begin(), cells.end(), [&](Point cell) {
+                                      return at[0] + wide > cell.x * kCellVoxels && at[0] < (cell.x + 1) * kCellVoxels && at[1] + wide > cell.y * kCellVoxels && at[1] < (cell.y + 1) * kCellVoxels && at[2] < scene.high(cell) - kEarth;
+                                  });
                 CHECK(ground.fits(scene, at, wide, high) == fits);
                 fitted += fits ? 1 : 0;
             }
             for (int i = 0; i < 100; i++) {
-                const Place from{dice.near(330), dice.near(330), dice.near(60) - 20};
+                const Place from{dice.near(330), dice.near(330), dice.near(round % 2 == 1 ? 160 : 60) - 20};
                 const Place way = someWay(dice, from, all);
                 const double far = 20 + dice.near(200);
                 const double free = ground.free(scene, from, along(from, way, far)) * far;
                 const Place at = along(from, way, free + 0.001);
-                CHECK(free < until(all, from, way) + 0.01 && (free >= far || all.contains({static_cast<int>(std::floor(at[0])), static_cast<int>(std::floor(at[1])), static_cast<int>(std::floor(at[2]))})));
+                const double earth = deep(scene, cells, from, way, kEarth).first;
+                CHECK(free < until(all, from, way) + 0.01 && free < earth + 0.01 && (free >= far || free > earth - 0.01 || all.contains({static_cast<int>(std::floor(at[0])), static_cast<int>(std::floor(at[1])), static_cast<int>(std::floor(at[2]))})));
                 stopped += free < far ? 1 : 0;
             }
         }

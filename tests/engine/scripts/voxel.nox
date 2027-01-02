@@ -30,7 +30,7 @@ voxel.lay(5, 5, [[cube]]);
 voxel.lay(6, 5, [[cube, -12]]);
 voxel.lay(9, 8, [[cube, -64, 0, -3, 1], [cube, 64]]);
 voxel.lay(9, 8, []);
-for wrong in [[10, 5, []], [5, -1, []], [5, 5, cube], [5, 5, [cube]], [5, 5, [[cube + 1]]], [5, 5, [[-1]]], [5, 5, [[]]], [5, 5, [[cube, 65]]], [5, 5, [[cube, 0, 0, 0, 1.5]]], [5, 5, [[cube, 0, 0, 0, -1]]], [5, 5, [[cube, 0, 0, 0, 0, 0]]], [5, 5, [[cube], ["x"]]]] {
+for wrong in [[10, 5, []], [5, -1, []], [5, 5, cube], [5, 5, [cube]], [5, 5, [[cube + 1]]], [5, 5, [[-1]]], [5, 5, [[]]], [5, 5, [[cube, 129]]], [5, 5, [[cube, 0, 0, 0, 1.5]]], [5, 5, [[cube, 0, 0, 0, -1]]], [5, 5, [[cube, 0, 0, 0, 0, 0]]], [5, 5, [[cube], ["x"]]]] {
   fails(fun() { voxel.lay(..wrong); });
 }
 voxel.sight(rl.field(10, 9));
@@ -173,6 +173,19 @@ voxel.look(0, 0, 20, 10, 2.5, 5, 14, 0, -0.1);
 meets(voxel.shown(5, 5), [10, 5]);
 meets(voxel.shown(5, 5, 15), [10, 3]);
 meets(voxel.under(10, 5), [5, 5]);
+// The ground of each cell may be higher, or lower, and with it all that is told of that cell.
+var hills = rl.field(10, 9);
+hills->set(5, 5, 12);
+voxel.heights(hills);
+meets(voxel.shown(5, 5, 3), [10, 3]);
+meets(voxel.under(10, 4), [5, 5]);
+fails(fun() { voxel.heights([12]); });
+for wrong in [6, 1 / 0, 1 << 30] {
+  hills->set(5, 5, wrong);
+  fails(fun() { voxel.heights(hills); });
+}
+voxel.heights(rl.field(10, 9));
+meets(voxel.shown(5, 5), [10, 5]);
 // (Of what is there only that which lies and moves is not told: it hides nothing.)
 voxel.look(0, 0, 20, 10, 2.5, 5, 14, 0, -0.1, 0.25);
 var found = [=];

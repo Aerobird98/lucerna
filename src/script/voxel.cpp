@@ -191,10 +191,31 @@ struct Script::Voxel {
         if (nox_has_error(vm)) return 0;
         Scene &scene = of(vm).scene_;
         scene.piles = {width, height};
+        scene.heights = {0, 0};
         scene.sight = Field{0, 0};
         scene.stirred.clear();
         of(vm).ground_ = {};
         return clear(vm, 0);
+    }
+
+    // voxel.heights(field): how many voxels up the ground of each cell of the level is, in
+    // whole blocks of 4, instead of 0. All that is said of a cell is told from there (what lies
+    // on it, its stain and mark, and where it is shown), and every other height from 0.
+    static int heights(NoxVM *vm, int) {
+        const Field *field = fieldArg(vm, 1);
+        if (nox_has_error(vm)) return 0;
+        Scene &scene = of(vm).scene_;
+        Cells<int> heights{field->width(), field->height()};
+        for (Point at : field->area()) {
+            const double high = field->at(at);
+            if (!(std::abs(high) <= kFar) || std::fmod(high, kBlockVoxels) != 0) {
+                return nox_error_argument(vm, 1, "%.14g at %d, %d is no height of whole blocks of %d voxels", high, at.x, at.y, kBlockVoxels);
+            }
+            heights.at(at) = static_cast<int>(high);
+        }
+        scene.heights = std::move(heights);
+        scene.changes++;
+        return 0;
     }
 
     // voxel.lay(x, y, models): these lie on a cell of the level, in place of all that did,
@@ -210,7 +231,7 @@ struct Script::Voxel {
             Placed &thing = all.emplace_back(Placed{-1, at->x, at->y});
             const bool read = itemsAt(vm, item, 1, thing.model, thing.z, thing.turn, thing.late, thing.rings);
             thing.turn &= 7;
-            return read && thing.model >= 0 && static_cast<std::size_t>(thing.model) < scene.models.size() && std::abs(thing.z) <= kMostHigh &&
+            return read && thing.model >= 0 && static_cast<std::size_t>(thing.model) < scene.models.size() && std::abs(thing.z) <= 2 * kMostHigh &&
                    std::abs(thing.late) <= kFar && thing.rings >= 0 && thing.rings <= 1;
         });
         if (!fine) return 0;
@@ -261,7 +282,7 @@ struct Script::Voxel {
         Placed thing{model, spot.cell.x, spot.cell.y};
         thing.dx = spot.beside.x;
         thing.dy = spot.beside.y;
-        if (given(vm, 4)) thing.z = within(vm, 4, kMostHigh);
+        if (given(vm, 4)) thing.z = within(vm, 4, kFar);
         thing.turn = turnArg(vm, 5);
         if (given(vm, 6)) {
             const std::string_view look = textArg(vm, 6);
@@ -370,7 +391,10 @@ struct Script::Voxel {
         Scene &scene = of(vm).scene_;
         scene.opaque = *opaque;
         scene.lamps.clear();
-        for (const Light &light : *lights) scene.lamps.push_back(hung(*opaque, light));
+        for (const Light &light : *lights) {
+            scene.lamps.push_back(hung(*opaque, light));
+            scene.lamps.back().z += scene.high(light.at);
+        }
         scene.changes++;
         return 0;
     }
@@ -577,6 +601,7 @@ const NoxFunction Script::kVoxel[] = {
     {"layer", Voxel::layer, 2, 3},
     {"ticks", Voxel::ticks, 1, 1},
     {"level", Voxel::level, 2, 2},
+    {"heights", Voxel::heights, 1, 1},
     {"lay", Voxel::lay, 3, 3},
     {"sight", Voxel::sight, 0, 1},
     {"clear", Voxel::clear, 0, 0},

@@ -25,6 +25,9 @@ constexpr double kBehind = 8;
 // The first of the blocks below a lamp.
 Spot below(const Lamp &lamp) { return {lamp.light.at.x * kCellBlocks, lamp.light.at.y * kCellBlocks}; }
 
+// The cell that the middle of so many blocks as a cell has is on.
+Point middle(const Spot &first) { return {rounds(first.first + kCellBlocks / 2, kCellBlocks), rounds(first.second + kCellBlocks / 2, kCellBlocks)}; }
+
 // The cells that these blocks are on, so many each way from the first.
 Area cells(int column, int row, int many) {
     const Point from{rounds(column, kCellBlocks), rounds(row, kCellBlocks)};
@@ -32,6 +35,11 @@ Area cells(int column, int row, int many) {
 }
 
 }  // namespace
+
+void Solid::add() {
+    sum = 0;
+    for (const Row &row : rows) sum = summed(sum, row);
+}
 
 bool isUnder(const Lamp &lamp, const Spot &first) {
     const auto [column, row] = below(lamp);
@@ -70,13 +78,15 @@ void Shades::fall(const Scene &scene, const std::vector<Lying> &all, const std::
     struct Stale {
         Kept *one;
         std::uint64_t about, light;
+        int ground;  // How many layers up that is.
     };
     std::vector<Stale> stale;
     for (const Spot &first : places) {
         Kept &kept = kept_[key(first)];
         if (std::exchange(kept.used, true)) continue;
         kept.first = first;
-        Stale now{&kept, 1, 1};
+        Stale now{&kept, 1, 1, scene.high(middle(first)) / kBlockVoxels};
+        now.about = mixed(now.about, static_cast<std::uint32_t>(now.ground));
         for (Point at : cells(first.first - kCellBlocks, first.second - kCellBlocks, 3 * kCellBlocks)) {
             now.about = mixed(now.about, level.pile(at).sum);
             for (const Cells<std::array<float, 3>> *field : {&scene.light, &level.known}) {
@@ -92,9 +102,9 @@ void Shades::fall(const Scene &scene, const std::vector<Lying> &all, const std::
     }
     std::erase_if(kept_, [](const auto &one) { return !one.second.used; });
     crew.share(static_cast<int>(stale.size()), [&](int i) {
-        const auto &[one, about, light] = stale[place(i)];
+        const auto &[one, about, light, ground] = stale[place(i)];
         Shade &shade = one->shade;
-        if (std::exchange(one->about, about) != about) cover(level, one->first, shade);
+        if (std::exchange(one->about, about) != about) cover(level, one->first, ground, shade);
         if (std::exchange(one->light, light) != light) shine(scene, level, one->first, shade);
         shade.sum = summed(summed(summed(0, shade.light), shade.open), shade.past);
         for (const Beam &beam : shade.beams) shade.sum = summed(shade.sum, beam.falls);
@@ -110,7 +120,7 @@ Shades::Level Shades::level(const Scene &scene, const std::vector<Lying> &all) {
     }
     Level level{all, std::vector<int>(all.size(), -1), {across + 1, down + 1}, {across, down}};
     for (const Placed &thing : scene.things) {
-        if (thing.z <= -kUnder && level.known.inside(thing.x, thing.y)) level.known.at(thing.x, thing.y) = {thing.look == Look::kMemory ? 1.0F : 0.0F, 1.0F, 0.0F};
+        if (thing.isGround() && level.known.inside(thing.x, thing.y)) level.known.at(thing.x, thing.y) = {thing.look == Look::kMemory ? 1.0F : 0.0F, 1.0F, 0.0F};
     }
     for (std::size_t i = 0; i < all.size(); i++) {
         const auto &[solid, first, layer] = all[i];
@@ -130,8 +140,8 @@ const Shades::Pile &Shades::Level::pile(Point at) const {
 
 // (The middle of it is on a cell that the lamp gets to.)
 bool Shades::Lit::gets(const Spot &first) const {
-    const Point middle{rounds(first.first + kCellBlocks / 2, kCellBlocks), rounds(first.second + kCellBlocks / 2, kCellBlocks)};
-    return cells.inside(middle) && cells.at(middle) != 0;
+    const Point cell = middle(first);
+    return cells.inside(cell) && cells.at(cell) != 0;
 }
 
 // Finds which cells the lamps get to: only for those that are new, as long as the same is
@@ -150,7 +160,7 @@ void Shades::light(const Scene &scene) {
             continue;
         }
         const auto &[at, radius, color] = lamp.light;
-        const std::uint64_t sum = summed(paired(at.x, at.y), std::array{lamp.x, lamp.y, radius});
+        const std::uint64_t sum = summed(paired(at.x, at.y), std::array{lamp.x, lamp.y, lamp.z, radius});
         lamps.push_back({lamp, fieldOfView(scene.opaque, at, static_cast<int>(std::ceil(radius))), mixed(sum, static_cast<std::uint64_t>(color.r << 16 | color.g << 8 | color.b))});
     }
     lamps_ = std::move(lamps);
@@ -159,22 +169,23 @@ void Shades::light(const Scene &scene) {
 // How much of the light from above comes down to each block: what is solid keeps it, and
 // with every layer the rest falls it spreads to all sides. So what is high has a wide soft
 // shade at its foot, and what is low a narrow one.
-void Shades::cover(const Level &level, const Spot &first, Shade &shade) {
+void Shades::cover(const Level &level, const Spot &first, int ground, Shade &shade) {
     // How full each block is, 64 for all of it, there and as many about it: that far what
     // stands beside them shades them too. (Around those is room for what reaches on to them.)
     constexpr int kRoom = 5 * kCellBlocks;
-    std::array<std::array<std::uint8_t, static_cast<std::size_t>(kRoom) * kRoom>, kLayers> full{};
+    std::array<std::array<std::uint8_t, static_cast<std::size_t>(kRoom) * kRoom>, kTallest> full;
     const int left = first.first - 2 * kCellBlocks;
     const int top = first.second - 2 * kCellBlocks;
     int high = 0;  // (Only so many layers have anything.)
     for (Point at : cells(left + 1, top + 1, 4 * kCellBlocks - 1)) {
         for (int i = level.pile(at).last; i >= 0; i = level.before[place(i)]) {
-            const auto &[solid, first, lift] = level.all[place(i)];
+            const auto &[solid, first, layer] = level.all[place(i)];
+            const int lift = layer - ground;
             const int column = first.first - left;
             const int row = first.second - top;
             if (std::min(column, row) < 1 || std::max(column, row) >= 4 * kCellBlocks) continue;
-            for (int layer = std::max(0, lift); layer < std::min(kLayers, lift + solid->layers); layer++) {
-                high = std::max(high, layer + 1);
+            for (int layer = std::max(0, lift); layer < std::min(kTallest, lift + solid->layers()); layer++) {
+                for (; high <= layer; high++) full[place(high)].fill(0);
                 for (int y = 0; y < kCellBlocks; y++) {
                     std::uint8_t *to = &full[place(layer)][place((row + y) * kRoom + column)];
                     const Solid::Row from = solid->rows[place((layer - lift) * kCellBlocks + y)];
@@ -204,7 +215,7 @@ void Shades::cover(const Level &level, const Spot &first, Shade &shade) {
         }
         for (std::size_t i = 1; i + 1 < kAll; i++) line[i] = static_cast<std::uint16_t>(past[i - 1] + 2 * past[i] + past[i + 1]);
         for (std::size_t i = kWide; i + kWide < kAll; i++) sky[i] = static_cast<std::uint16_t>(static_cast<std::uint16_t>(line[i - kWide] + 2 * line[i] + line[i + kWide]) >> 4);
-        for (int y = 0; y < kCellBlocks; y++) {
+        for (int y = 0; layer < kLayers && y < kCellBlocks; y++) {
             const std::uint8_t *over = &full[place(layer + 1)][place((2 * kCellBlocks + y) * kRoom + 2 * kCellBlocks)];
             for (int x = 0; x < kCellBlocks; x++) {
                 // Only what has air over it: a wall keeps its bricks.

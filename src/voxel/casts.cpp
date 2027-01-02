@@ -12,10 +12,10 @@ Casts::Casts(const std::vector<Lamp> &lamps, const std::vector<Caster> &all) {
     for (const Lamp &lamp : lamps) {
         std::vector<Before> &near = lamps_.emplace_back(lamp, std::vector<Before>{}).second;
         const double reach = (lamp.light.radius + 1) * kCellVoxels;
-        const Box around{{lamp.x - reach, lamp.y - reach, 0}, {lamp.x + reach, lamp.y + reach, kHangs}};
+        const Box around{{lamp.x - reach, lamp.y - reach, lamp.z - kHangs - reach}, {lamp.x + reach, lamp.y + reach, lamp.z}};
         for (const Caster &one : all) {
             if (isUnder(lamp, block(static_cast<int>(one.at[0]), static_cast<int>(one.at[1])))) continue;
-            if (const auto part = shades(*one.body, one.at, {lamp.x, lamp.y, kHangs}, around)) near.push_back({one, *part});
+            if (const auto part = shades(*one.body, one.at, {lamp.x, lamp.y, lamp.z}, around)) near.push_back({one, *part});
         }
     }
 }
@@ -26,14 +26,14 @@ std::vector<Before> Casts::before(const Lamp &lamp, const Box &box) const {
     if (found == lamps_.end()) return all;
     for (const auto &[one, near] : found->second) {
         if (!near.meets(box)) continue;
-        if (const auto part = shades(*one.body, one.at, {lamp.x, lamp.y, kHangs}, box)) all.push_back({one, *part});
+        if (const auto part = shades(*one.body, one.at, {lamp.x, lamp.y, lamp.z}, box)) all.push_back({one, *part});
     }
     return all;
 }
 
 bool Before::takes(const Lamp &lamp, const Place &from) const {
     const Place &at = one.at;
-    return part.meets({from, from}) && stops(*one.body, {from[0] - at[0], from[1] - at[1], from[2] - at[2]}, {lamp.x - at[0], lamp.y - at[1], kHangs - at[2]});
+    return part.meets({from, from}) && stops(*one.body, {from[0] - at[0], from[1] - at[1], from[2] - at[2]}, {lamp.x - at[0], lamp.y - at[1], lamp.z - at[2]});
 }
 
 Place Painter::Standing::place() const { return {static_cast<double>(thing->x * kCellVoxels + thing->dx), static_cast<double>(thing->y * kCellVoxels + thing->dy), static_cast<double>(thing->z)}; }
@@ -72,12 +72,12 @@ void Painter::cast(const Casts &casts, std::vector<Standing> &lit) {
             box.from[i] += one.sprite->body.from[i];
             box.to[i] += one.sprite->body.to[i] + kBefore;
         }
-        for (Place *end : {&box.from, &box.to}) (*end)[2] = std::max((*end)[2], kBefore);
+        for (Place *end : {&box.from, &box.to}) (*end)[2] = std::max((*end)[2], thing.ground + kBefore);
         for (const Beam &beam : shades_.at(block(thing)).beams) {
             const Lamp &lamp = beam.lamp;
             std::vector<Before> before = casts.before(lamp, box);
             // (Nothing on a cell takes light from someone or something there.)
-            if (thing.z > -kUnder) std::erase_if(before, [&](const Before &other) { return other.one.cell == Point{thing.x, thing.y}; });
+            if (!thing.isGround()) std::erase_if(before, [&](const Before &other) { return other.one.cell == Point{thing.x, thing.y}; });
             if (before.empty()) continue;
             std::uint64_t sum = mixed(mixed(one.told(), std::bit_cast<std::uint64_t>(lamp.x)), std::bit_cast<std::uint64_t>(lamp.y));
             for (const Before &other : before) sum = mixed(sum, other.one.key);
@@ -106,7 +106,7 @@ std::vector<bool> Painter::behind(const Standing &one, const Lamp &lamp, const s
             const bool asks = (facet.faces >> face & 1) != 0 && (face == 0 || (facet.faces & 1) == 0);
             for (std::size_t i = 0; asks && i < 3; i++) from[i] += (0.5 + kBefore) * kToward[face][i];
         }
-        from[2] = std::max(from[2], kBefore);
+        from[2] = std::max(from[2], one.thing->ground + kBefore);
         dark.push_back(std::any_of(before.begin(), before.end(), [&](const Before &other) { return other.takes(lamp, from); }));
     }
     return dark;

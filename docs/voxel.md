@@ -39,6 +39,7 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 | `voxel.layer(model, z, turn?)` | Where a model, turned as `put` says, has a voxel so high at rest, each as `[x, y]`. |
 | `voxel.ticks(model)` | How many ticks a model moves for until it begins again, 1 for one that does not. |
 | `voxel.level(width, height)` | A level of so many cells begins: nothing lies or stands on it yet, and all of it is in sight. |
+| `voxel.heights(heights)` | The ground of each cell is so many voxels up, by fours, for an [eye among them](#an-eye-among-the-voxels): all that is told of a cell is from there. |
 | `voxel.lay(x, y, models)` | These lie on a cell, in place of all that did, until others do: each `[model, z?, turn?, late?, rings?]`. |
 | `voxel.stain(model, x, y, turn?)` | The colours of a flat model lie on the ground that lies on a cell: on what is highest there, seen from above. |
 | `voxel.ground(x, y)` | How high a foot stands in the middle of a cell, or beside it: on the `firm` models that lie there, or at 0. |
@@ -97,7 +98,7 @@ The sides that look away from a lamp are darker too, and the rim of a voxel's to
 A lamp hangs 48 voxels over the middle of its cell, or before a wall that is open at one side.
 Whoever is right under it is lit from all about, as is the middle of the tile, and casts no shade in its light.
 Nor does anyone cast one on what is on the same cell.
-Light comes into the ground from right above, so water and pits have no dark sides.
+Light comes into the ground from right above, so water and pits have no dark sides, but hills do.
 What stands beside its cell is in the light and shade of where it is.
 
 ## Water
@@ -149,7 +150,6 @@ voxel.look(0, 0, screen.cols(), screen.rows(), ..behind, 50, hero.turn, -0.4, 1,
 
 A side of a voxel has one tone, however near it is, and it is the tone it has from afar.
 So the three grains of light are the same in both pictures.
-That tone is found once, and kept until something changes that it goes by.
 
 For every pixel a line goes out to the first voxel that it meets.
 So the time of a picture grows with its pixels, and hardly with what stands on the level.
@@ -157,7 +157,8 @@ On four cores of 2.1 GHz, 640 by 360 pixels take about 7 milliseconds, and 1280 
 Water takes twice as long: what it mirrors is found, too.
 That is what a `grain` is for: with 3, a window of 1920 by 1080 pixels is painted as 640 by 360.
 
-The eye sees 32 cells far each way, and from a cell under the ground to three over it.
+The eye sees 32 cells far each way, and on each what is from 64 voxels under its ground to 128 over it.
+Deeper there is but earth.
 Whoever builds a level for it puts what the other picture leaves out: all walls at their full height, and what is behind them.
 
 Three things are not as they are from afar:

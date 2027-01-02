@@ -9,6 +9,7 @@ namespace lucerna {
 
 std::uint32_t Ground::Pile::row(int y, int z) const {
     const int at = (z - foot) * kCellVoxels + y;
+    if (z < -kEarth) return rows.empty() ? 0 : ~0U;
     return at < 0 || at >= static_cast<int>(rows.size()) ? 0 : rows[place(at)];
 }
 
@@ -46,10 +47,11 @@ bool Ground::fits(const Scene &scene, const std::array<int, 3> &at, int wide, in
     for (int row = rounds(y, kCellVoxels); row * kCellVoxels < y + wide; row++) {
         for (int column = rounds(x, kCellVoxels); column * kCellVoxels < x + wide; column++) {
             const Pile &pile = this->pile(scene, {column, row});
+            const int foot = z - scene.high({column, row});
             const int left = std::max(0, x - column * kCellVoxels);
             const int right = std::min(kCellVoxels, x + wide - column * kCellVoxels);
             const std::uint32_t over = ~0U >> (kCellVoxels - (right - left)) << left;
-            for (int layer = z; layer < z + high; layer++) {
+            for (int layer = foot; layer < foot + high; layer++) {
                 for (int line = std::max(0, y - row * kCellVoxels); line < std::min(kCellVoxels, y + wide - row * kCellVoxels); line++) {
                     if ((pile.row(line, layer) & over) != 0) return false;
                 }
@@ -72,11 +74,15 @@ double Ground::free(const Scene &scene, const Place &from, const Place &to) {
         next[i] = way == 0 ? 2 : (at[i] + (way < 0 ? 0 : 1) - from[i]) / way;
     }
     Point cell;
+    int ground = 0;
     const Pile *pile = nullptr;
     for (double part = 0; part < 1;) {
         const Point on{rounds(at[0], kCellVoxels), rounds(at[1], kCellVoxels)};
-        if (pile == nullptr || on != cell) pile = &this->pile(scene, cell = on);
-        if ((pile->row(around(at[1], kCellVoxels), at[2]) >> around(at[0], kCellVoxels) & 1U) != 0) return part;
+        if (pile == nullptr || on != cell) {
+            pile = &this->pile(scene, cell = on);
+            ground = scene.high(cell);
+        }
+        if ((pile->row(around(at[1], kCellVoxels), at[2] - ground) >> around(at[0], kCellVoxels) & 1U) != 0) return part;
         const std::size_t nearest = next[0] <= next[1] && next[0] <= next[2] ? 0 : next[1] <= next[2] ? 1
                                                                                                       : 2;
         part = next[nearest];

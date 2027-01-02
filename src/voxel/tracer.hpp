@@ -32,8 +32,8 @@ class Tracer {
     Picture picture() const { return {width_, height_, 0, 0, width_, height_, pixels_.data()}; }
 
    private:
-    static constexpr int kTones = 18;  // So many bits has the number of a tone that is kept,
-    static constexpr int kAges = 7;    // and so many the age of the light on a cell.
+    static constexpr int kTones = 18;   // So many bits has the place where a tone is kept,
+    static constexpr int kColors = 24;  // and so many its colour.
     // The light on a cell, what stands there before each of the lamps that it is of, what the
     // water there keeps of it, and the sum of it all and of what is there and about it.
     struct Glow {
@@ -51,6 +51,7 @@ class Tracer {
     bool stir(const Scene &scene, long tick);
     std::uint32_t tone(const Volume::Hit &hit, bool raised) const;
     Tone fallen(const Volume::Hit &hit, const Paint &paint, const Tone &own, bool raised) const;
+    int over(const Volume::Hit &hit) const;
     bool dark(const Volume::Hit &hit, const Lamp &lamp, const std::vector<Before> &before, bool above) const;
     std::uint32_t known(const Volume::Hit &hit, bool raised = false);
     void raise(const std::array<float, 3> &from, Sights &sights) const;
@@ -58,8 +59,8 @@ class Tracer {
     Row seen(const std::array<float, 3> &from, const std::array<Volume::Ways, 3> &ways, float least);
 
     Volume volume_;
-    std::vector<Glow> glows_ = std::vector<Glow>(Volume::kCells);                    // Of every cell, by its slot,
-    std::vector<std::uint8_t> ages_ = std::vector<std::uint8_t>(Volume::kCells, 0);  // and which one it is, as they change.
+    std::vector<Glow> glows_ = std::vector<Glow>(Volume::kCells);                      // Of every cell, by its slot,
+    std::vector<std::uint32_t> ages_ = std::vector<std::uint32_t>(Volume::kCells, 0);  // and which one it is, as they change.
     Shades shades_;
     Color dark_;
     // The rings on the water, as they are now, and those that run over each cell, by its slot.
@@ -67,7 +68,7 @@ class Tracer {
     std::vector<std::vector<const Swell *>> stirs_ = std::vector<std::vector<const Swell *>>(Volume::kCells);
     int width_ = 0, height_ = 0;
     std::vector<std::uint32_t> pixels_;
-    // The tones found already, each with the side of the voxel it is of, and the age of the
+    // The tones found already, each with the side of the voxel that it is of and the age of the
     // light there.
     std::vector<std::atomic<std::uint64_t>> tones_ = std::vector<std::atomic<std::uint64_t>>(std::size_t{1} << kTones);
     std::uint64_t changes_ = ~std::uint64_t{0};

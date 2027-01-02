@@ -10,6 +10,12 @@
 
 namespace lucerna {
 
+namespace {
+
+constexpr double kNever = std::numeric_limits<double>::infinity();
+
+}  // namespace
+
 Lamp hung(const Field &opaque, const Light &light) {
     constexpr double kBefore = kCellVoxels / 2.0 + kBlockVoxels;
     Lamp lamp{light, (light.at.x + 0.5) * kCellVoxels, (light.at.y + 0.5) * kCellVoxels};
@@ -54,12 +60,17 @@ void Scene::gather() {
         const bool seen = !sight.inside(at) || sight.at(at) != 0;
         for (Placed thing : piles.at(at)) {
             if (!seen) thing.look = Look::kMemory;
+            thing.ground = high(at);
+            thing.z += thing.ground;
             things.push_back(thing);
             if (seen && thing.rings > 0) rings.push_back({static_cast<double>(at.x), static_cast<double>(at.y), thing.rings, thing.late, models[static_cast<std::size_t>(thing.model)].round()});
         }
     }
     lying = things.size();
-    things.insert(things.end(), put.begin(), put.end());
+    for (Placed thing : put) {
+        thing.ground = high({thing.x, thing.y});
+        things.push_back(thing);
+    }
     rings.insert(rings.end(), stirred.begin(), stirred.end());
 }
 
@@ -78,7 +89,7 @@ std::optional<Point> Scene::shown(int x, int y, int z) const {
     double across = ((x - eyeX) - (y - eyeY)) * zoom / 2;
     double down = ((x - eyeX) + (y - eyeY)) * zoom / 4 - z * zoom / (2 * kCellVoxels);
     if (eye) {
-        const Place off{(x + 0.5) * kCellVoxels - eye->x, (y + 0.5) * kCellVoxels - eye->y, z - eye->z};
+        const Place off{(x + 0.5) * kCellVoxels - eye->x, (y + 0.5) * kCellVoxels - eye->y, high({x, y}) + z - eye->z};
         auto far = [&](const Place &way) { return std::inner_product(off.begin(), off.end(), way.begin(), 0.0); };
         const auto [ahead, right, above] = eye->ways();
         if (far(ahead) <= 0) return std::nullopt;
@@ -94,10 +105,22 @@ std::optional<Point> Scene::shown(int x, int y, int z) const {
 std::optional<Point> Scene::under(int column, int row) const {
     if (!holds(column, row)) return std::nullopt;
     if (eye) {
+        // (The first cell on whose other side it is than on that of the one it comes from.)
         const Place way = toward(column, row);
-        const double far = -eye->z / way[2];
-        if (!(far > 0 && far < kFarthest * kCellVoxels)) return std::nullopt;
-        return Eye{eye->x + way[0] * far, eye->y + way[1] * far}.cell();
+        Point cell = eye->cell();
+        const bool under = eye->z < high(cell);
+        for (double far = 0; far < kFarthest * kCellVoxels;) {
+            auto side = [&](int at, double from, double way) { return ((at + (way > 0 ? 1 : 0)) * kCellVoxels - from) / way; };
+            const double toX = way[0] == 0 ? kNever : side(cell.x, eye->x, way[0]);
+            const double toY = way[1] == 0 ? kNever : side(cell.y, eye->y, way[1]);
+            const double to = std::min({toX, toY, static_cast<double>(kFarthest * kCellVoxels)});
+            for (const double end : {far, to}) {
+                if ((eye->z + way[2] * end < high(cell)) != under) return cell;
+            }
+            far = to;
+            (toX < toY ? cell.x : cell.y) += (toX < toY ? way[0] : way[1]) > 0 ? 1 : -1;
+        }
+        return std::nullopt;
     }
     double across = (column + 0.5 - left - width / 2.0) * 2 / zoom;
     double down = (row + 0.5 - top - height / 2.0) * 4 / zoom;
@@ -106,7 +129,6 @@ std::optional<Point> Scene::under(int column, int row) const {
 }
 
 std::vector<int> Scene::before(int column, int row) const {
-    constexpr double kNever = std::numeric_limits<double>::infinity();
     const Place from{eye->x, eye->y, eye->z};
     const Place way = toward(column, row);
     // How far on it comes into a box, if it does.
@@ -199,14 +221,14 @@ int Scene::ground(Point cell, Point beside) const {
                 const int x = left + voxel.x;
                 const int y = top + voxel.y;
                 if (x < 0 || y < 0 || x >= kFoot || y >= kFoot || through(model.paint(voxel.color).matter)) return;
-                int &high = tops[static_cast<std::size_t>(y) * kFoot + static_cast<std::size_t>(x)];
-                high = std::max(high, thing.z + voxel.z + 1);
+                int &tall = tops[static_cast<std::size_t>(y) * kFoot + static_cast<std::size_t>(x)];
+                tall = std::max(tall, high(at) + thing.z + voxel.z + 1);
             });
         }
     }
     const auto least = tops.begin() + kFoot * kFoot / 4 - 1;
     std::nth_element(tops.begin(), least, tops.end(), std::greater<>());
-    return *least == kNothing ? 0 : *least;
+    return *least == kNothing ? high(cell) : *least;
 }
 
 bool Scene::reaches(Point at) const {
