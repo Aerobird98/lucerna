@@ -88,11 +88,11 @@ fun place(world, waiting = []) {
     says = about,
     known = for line in [
       if where.comes != nil { texts.fill("sheet.comes", [depth = where.comes]) },
-      texts.get(if where.depth == where.depths { "sheet.last" } else if where.stairs { "sheet.stairs" } else { "sheet.noStairs" }),
+      if where.stairs != nil { texts.get(if where.depth == where.depths { "sheet.last" } else if where.stairs { "sheet.stairs" } else { "sheet.noStairs" }) },
       if where.branch { texts.fill("sheet.branch", [style = where.opens]) },
-      texts.get("sheet.candle.%(where.candle)"),
+      if where.candle != nil { texts.get("sheet.candle.%(where.candle)") },
       if #waiting > 0 { levels("sheet.waiting", waiting) },
-      texts.fill("sheet.traps", [count = where.traps])
+      if where.traps != nil { texts.fill("sheet.traps", [count = where.traps]) }
     ] if line != nil { line }
   ];
 }

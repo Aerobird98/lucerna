@@ -316,7 +316,8 @@ fun sheet(world, menu, at, waiting) {
     var where = wording.place(world, waiting);
     title = where.title;
     // (The row of air over the drawing is no empty one: no page begins with that.)
-    lines = [[" ", nil]] .. descent.rows(world, waiting) .. [["", nil], [where.about, palette.grey2], ["", nil]] .. for line in where.known { [line, palette.grey4] };
+    var drawn = descent.rows(world, waiting);
+    lines = (if #drawn > 0 { [[" ", nil]] .. drawn .. [["", nil]] } else { [] }) .. [[where.about, palette.grey2], ["", nil]] .. for line in where.known { [line, palette.grey4] };
   } else if who == "hero" {
     var hero = wording.fact(world, "self");
     title = texts.get("side.you");

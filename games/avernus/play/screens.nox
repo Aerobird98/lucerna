@@ -351,8 +351,9 @@ def SCREENS = [
   target = [list = false, command = fun(command) {
     var move = bindings.WAYS[command];
     if move != nil {
-      menu.x = math.clamp(menu.x + move[0], 0, now().width - 1);
-      menu.y = math.clamp(menu.y + move[1], 0, now().height - 1);
+      var to = eye.within(now(), menu.x + move[0], menu.y + move[1]);
+      menu.x = to.x;
+      menu.y = to.y;
       return;
     }
     match command {

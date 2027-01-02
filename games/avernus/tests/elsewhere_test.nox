@@ -8,6 +8,9 @@ import outputs.eye;
 import outputs.prose;
 import outputs.scenery;
 import outputs.tiles;
+import play.pointing;
+import play.screens;
+import play.session;
 import rl;
 import screen;
 import tests.scene;
@@ -142,6 +145,28 @@ fun testItIsToldTheSame() {
   for time in range(3) {
     told(games, "with no hero, after %(time)");
     go(games, 20, "with no hero");
+  }
+}
+
+// Who looks around there gets to all of its cells, and to none beside it.
+fun corners(kind) {
+  scene.desk();
+  var played = session.Session(kind);
+  played->begin(7);
+  screens.begin(played, [=], false);
+  played->offer();
+  var goes = fun(key) {
+    for _ in range(150) { screens.key(key); }
+    return from(played.game.level, screens.front().x, screens.front().y);
+  };
+  screens.show(pointing.look(played, played.game.hero.x, played.game.hero.y));
+  return for key in ["w", "a", "s", "d"] { goes(key) }[1:];
+}
+fun testAllOfItIsLookedOver() {
+  var wanted = [[0, 0], [0, 58], [118, 58]];
+  for kind in [play.Game, Moved] {
+    var found = corners(kind);
+    assert(same(found, wanted), "it gets to %(found)");
   }
 }
 

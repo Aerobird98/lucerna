@@ -8,7 +8,6 @@ import core.lights;
 import core.rules;
 
 def LIT = rules.senses.lit;  // How bright a cell must be to be seen from afar.
-def FAR = rules.senses.far;  // No one sees farther than this.
 def FIRE_LIGHT = 3;          // How far the light of a cell on fire shines.
 
 // Whether nothing blocks the sight from one cell to another.
@@ -156,7 +155,7 @@ fun look(game) {
     game->mention("message.gloom");
   }
   game.light = lighting(game);
-  game.view = rl.fov(game.level.opaque, hero.x, hero.y, FAR);
+  game.view = rl.fov(game.level.opaque, hero.x, hero.y, rules.senses.far);
   game.seen = seenBy(game, hero);
   game.level->see(game.seen);
   for item in game.items if game->shows(item.x, item.y) and not item.seen {

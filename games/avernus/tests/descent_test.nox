@@ -8,6 +8,7 @@ import outputs.palette;
 import outputs.prose;
 import outputs.saver;
 import outputs.ui;
+import outputs.wording;
 import play.screens;
 import play.session;
 import screen;
@@ -177,4 +178,18 @@ fun testWhoWaitsAhead() {
   assert(#table->unmourned() == 0, "one waits in a replay: %(table->unmourned())");
   table->adopt(play.unwatched(5, nil));
   assert(#table->unmourned() == 0, "one waits in a game that is not kept: %(table->unmourned())");
+}
+// A game may tell of a place with no way down, no candle and no traps: then none of them is on
+// its sheet.
+fun testWhatIsNotToldOfIsNotOnTheSheet() {
+  var game = scene.alone(3);
+  var [whole, world] = [scene.seen(game), scene.seen(game)];
+  for name in ["stairs", "candle", "traps"] { world.facts.place->remove(name); }
+  world.facts.descent = nil;
+  var said = for one in [whole, world] { wording.place(one) };
+  assert(same(for one in said { #one.known }, [3, 0]), "it says %(said)");
+  assert(#descent.rows(whole) > 0 and #descent.rows(world) == 0, "a way is drawn that is not told of");
+  scene.desk();
+  scene.settled(fun() { ui.sheet(world, [who = nil], [side = nil], []); });
+  assert(said[1].about->split(" ")[0] in scene.written(), "the sheet shows\n%(scene.written())");
 }
