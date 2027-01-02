@@ -4,12 +4,14 @@ import core.items;
 import core.level;
 import core.texts;
 import json;
+import math;
 import outputs.saver;
 import outputs.sights;
 import play.session;
 import play.sim;
 import store;
 import tests.scene;
+import turn;
 
 // A session with a game of a seed, and the hero having rested `turns`
 // times.
@@ -17,6 +19,16 @@ fun played(turns) {
   var table = session.Session();
   table->begin(7);
   for i in range(turns) { act(table, "rest"); }
+  return table;
+}
+
+// A session with a game that begins as the store says (saver.start), and no other in there.
+fun startedAs(start) {
+  saver.forget();
+  store.write("avernus.start", json.encode(start));
+  var table = session.Session();
+  table->begin(nil);
+  store.remove("avernus.start");
   return table;
 }
 
@@ -58,7 +70,28 @@ fun watch(table, control, at = nil) {
 
 fun state(game) {
   var hero = game.hero;
-  return "depth %(game.level.depth) round %(game.loop.rounds) at %(hero.x),%(hero.y) hp %(hero.hp) turns %(hero.turns)";
+  var lie = (for item in game.items { "%(item.key) %(item.x),%(item.y)" })->join("; ");
+  return "depth %(game.level.depth) round %(game.loop.rounds) at %(hero.x),%(hero.y) hp %(hero.hp) turns %(hero.turns) things %(lie)" .. if game->timed() { " tick %(game.loop.time)" } else { "" };
+}
+
+// By the clock: so many pictures of a game, each as long as it may come, or (`even`) a tick. The
+// hero explores, stands there for a while and goes on.
+def CLOCK = [seed = 7, round = 32];
+def PICTURES = [turn.TICK, 0.021, 2 * turn.TICK, 0.005, 0.09, turn.TICK];
+fun goes(table, pictures, even = false) {
+  for i in range(pictures) {
+    table->offer();
+    if i % 150 == 0 { table->send("explore", []); } else if i % 150 == 50 { table->send("stop", []); }
+    table->obey();
+    table->advance(if even { turn.TICK } else { PICTURES[i % #PICTURES] });
+  }
+}
+// The hero is told something, and the time goes by until it does it, to the tick.
+fun told(table, name, values = []) {
+  table->offer();
+  assert(table->send(name, values), "a command of the game is not open");
+  table->obey();
+  for table.game.hero.control->told() { table->advance(turn.TICK); }
 }
 
 fun testAGameBegunIsThePlayersToPlay() {
@@ -102,10 +135,7 @@ fun testAReplaySeeksToAnAction() {
 // Also in a replay of a game that was taken up again, where the levels
 // before it were never heard of.
 fun testAReplayGoesBackLevelByLevel() {
-  store.write("avernus.start", json.encode([seed = 7, items = ["descent"]]));
-  var table = session.Session();
-  table->begin(nil);
-  store.remove("avernus.start");
+  var table = startedAs([seed = 7, items = ["descent"]]);
   act(table, "rest");
   act(table, "use", [#table.game.hero.backpack - 1, nil]);
   for i in range(3) { act(table, "rest"); }
@@ -117,6 +147,68 @@ fun testAReplayGoesBackLevelByLevel() {
   later->watchReplay();
   var steps = for control in ["end", "levelBack", "levelBack", "levelBack", "levelOn"] { watch(later, control) };
   assert(same(steps, [5, 2, 0, 0, 2]), "%(steps)");
+}
+
+// By the clock what is watched is where the game was at every moment, and what the hero did
+// when it did nothing is a part of it.
+fun testAGameByTheClockIsWatchedAgainAsItWas() {
+  var table = startedAs(CLOCK);
+  goes(table, 400);
+  told(table, "rest");
+  var half = [at = table.game.next, was = state(table.game)];
+  goes(table, 400);
+  told(table, "rest");
+  var was = state(table.game);
+  assert(#(for noted in table.game.record if #noted == 1 { noted }) > 5, "no turn went by with nothing done: %(table.game.record)");
+  table->watchReplay();
+  for i in range(5000) if not table->replayDone() { table->advance(PICTURES[i % #PICTURES]); }
+  assert(state(table.game) == was, "played again it is %(state(table.game)) / %(was)");
+  assert(watch(table, "seek", half.at) == half.at and state(table.game) == half.was, "gone back in it is %(state(table.game)) / %(half.was)");
+  watch(table, "end");
+  assert(state(table.game) == was, "at its end it is %(state(table.game)) / %(was)");
+}
+
+// It goes as fast as the game did, or as many times as fast, and what is to be seen with it; and
+// from a moment on, a little before that.
+fun testAReplayByTheClockGoesAtItsPace() {
+  var table = startedAs(CLOCK);
+  goes(table, 800);
+  var ticks = for noted in table.game.record { noted[0] };
+  var seen = 0;
+  table.waited = fun(seconds) { seen += seconds; };
+  var second = fun() {
+    var from = table.game.loop.time;
+    seen = 0;
+    for i in range(60) { table->advance(turn.TICK); }
+    return [table.game.loop.time - from, math.round(60 * seen)];
+  };
+  table->watchReplay();
+  for [control, went] in [[nil, 60], ["faster", 120], ["slower", 60], ["slower", 30], ["pause", 0], ["pause", 30]] {
+    table->control(control);
+    var gone = second();
+    assert(same(gone, [went, went]), "%(control): %(gone) ticks go by in a second, and as many of what is to be seen");
+  }
+  for i in range(10) { table->control("faster"); }
+  table->watchReplay(#ticks - 10);
+  for i in range(100) if table->replaying().seek != nil { table->advance(turn.TICK); }
+  var before = (ticks[#ticks - 10] - table.game.loop.time) * turn.TICK / table->replaying().pace;
+  assert(0.5 < before < 1.5, "it goes on from %(before) seconds before the moment");
+}
+
+// Death by the clock may come long after the hero's last order: it is watched to that.
+fun testADeathByTheClockIsWatchedToItsEnd() {
+  var table = startedAs([seed = 8, depth = 9, round = 32]);
+  for i in range(3000) if not table.game->ended() { table->advance(turn.TICK); }
+  var was = state(table.game);
+  assert(table.game->ended(), "nothing comes of doing nothing: %(was)");
+  table->advance(1);
+  assert(state(table.game) == was, "the time goes on after it");
+  for how in [fun() { table->watchReplay(); }, fun() { table->watchPast(saver.past()[0]); }] {
+    how();
+    assert(not table.game->ended(), "it begins with its end");
+    watch(table, "end");
+    assert(table.game->ended() and state(table.game) == was, "%(state(table.game)) / %(was)");
+  }
 }
 
 fun testAStepBackIsTheGameBeforeTheLastAction() {
@@ -153,6 +245,44 @@ fun testAGameLeftIsGoneOnWithAtOnce() {
   later.game->save();
   var last = resumed();
   assert(#last.game.record == 5 and state(last.game) == state(later.game), "%(state(last.game)) / %(state(later.game))");
+}
+
+// By the clock too it is gone on with where it was left, to the tick, and goes on as it would
+// have; and where something flies, which no copy has, from its last action.
+fun testAGameByTheClockIsGoneOnWithWhereItWas() {
+  var table = startedAs(CLOCK .. [items = ["javelins"]]);
+  var on = fun(what) {
+    table->save();
+    var later = resumed();
+    assert(state(later.game) == state(table.game), "%(what): %(state(later.game)) / %(state(table.game))");
+    for one in [table, later] {
+      goes(one, 300, true);
+      told(one, "rest");
+    }
+    assert(state(later.game) == state(table.game), "%(what), it goes on otherwise: %(state(later.game)) / %(state(table.game))");
+  };
+  goes(table, 400);
+  for table.game.loop->resting() { table->advance(turn.TICK); }
+  on("as it stood");
+  var hero = table.game.hero;
+  var free = for [dx, dy] in level.SIDES if table.game.level->passable(hero.x + dx, hero.y + dy) { [hero.x + 3 * dx, hero.y + 3 * dy] };
+  told(table, "throw", [#hero.backpack - 1] .. free[0]);
+  assert(table.game.loop->resting(), "nothing flies");
+  assert(table.course->keep(table.game, 1000) == nil, "a copy is made of what flies");
+  on("as it threw");
+  assert(table.course->keep(table.game, 1000) != nil and table.course->keep(table.game, 1001) == nil, "none is made after that, or two are");
+}
+
+// An order that fails costs nothing, so a turn may go by in the same tick: what the store has is
+// whole ticks, whenever it was written.
+fun testAGameByTheClockIsKeptByWholeTicks() {
+  var table = startedAs(CLOCK);
+  var hero = table.game.hero;
+  for #table.game.record < 24 or hero.idle + hero.speed / CLOCK.round < turn.COST { table->advance(turn.TICK); }
+  told(table, "throw", [0, hero.x, hero.y]);
+  assert(same((for noted in table.game.record[24:] { #noted }), [5, 1]), "no turn goes by in that tick: %(table.game.record[24:])");
+  var later = resumed();
+  assert(#later.game.record == 26 and state(later.game) == state(table.game), "%(#later.game.record) actions, %(state(later.game)) / %(state(table.game))");
 }
 
 // A game left in an older version is played on, and saved, taken up, watched

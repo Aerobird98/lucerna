@@ -190,9 +190,10 @@ fun order(command, hero) {
 
 // The hero acts on orders: a key, or what the autopilot gives.
 // Where a hero's actions come from is its control: anything with
-// give(action), which takes an order from outside, and next(game, hero),
-// which gives the action to take now, or nil to wait. Keys, a pilot, a
-// tape or another machine: the hero and the turn loop do not know which.
+// give(action), which takes an order from outside, told(), whether that is
+// still to be done, and next(game, hero), which gives the action to take now,
+// or nil to wait. Keys, a pilot, a tape or another machine: the hero and the
+// turn loop do not know which.
 // This one is the player's. A game played again goes by its tape; else
 // the order given last (a key, a click, a button) comes first, then the
 // step of the autopilot.
@@ -200,6 +201,7 @@ class Played {
   var order = nil;
 
   fun give(self, action) { self.order = action; }
+  fun told(self) { self.order != nil }
 
   fun next(self, game, hero) {
     if game.replay != nil { return game->replayed(); }
@@ -242,6 +244,8 @@ class Hero is stats.Actor {
   fun ordered(self) { true }
   // An order from outside, for its control.
   fun command(self, action) { self.control->give(action); }
+  // By the clock a turn of it went by with none.
+  fun passes(self, game) { game->recorded(); }
   // An end to what it does by itself, but for the pilot that plays: a key
   // stops that one, death or the way out.
   fun halt(self) { if self.pilot != nil and not self.pilot.plays { self.pilot = nil; } }

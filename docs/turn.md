@@ -64,6 +64,7 @@ An action is any object with `perform(game, actor)`, which gives back one of the
 | `loop->waiting()` | Whether the loop waits for an actor's (the player's) next action, or has yet to begin. |
 | `loop->rest(seconds?)` | For an action, in the midst of it: waits until nothing holds the loop (see [The hold](#the-hold)). In real time it waits for so many seconds. |
 | `loop->acting()` | The actor whose action rests so, or nil. |
+| `loop->resting()` | Whether an action rests so. |
 | `loop->led()` | Whether any actor in the loop takes orders. |
 | `loop.onFail` | A `fun(actor, why)`, called when an action fails. |
 | `loop.onAct` | A `fun(actor)`, called after every turn spent: for what happens once a turn, such as healing. |
@@ -100,10 +101,16 @@ loop.waited = fun(seconds) { shown->update(seconds); };
 ## In real time
 
 ```
-var loop = turn.Clock(game, 0.5);   // a round lasts half a second
+var loop = turn.Clock(game, 30);   // a round lasts 30 ticks, half a second
+
+screen.run([
+  update = fun(seconds) { for tick in loop->ticks(seconds) { loop->update(tick); } },
+  draw = fun() { ... }
+]);
 ```
 
 A `turn.Clock` is the same loop by the clock, in which nobody waits for anybody.
+The time goes by in ticks, 60 a second, and each `update` is one of them.
 Every actor earns its energy bit by bit, as much in a round as in one of turns.
 It acts as soon as it has enough.
 So the same actors do the same things, each of which lasts as long as it costs, and none of them has to know.
@@ -113,18 +120,46 @@ So the same actors do the same things, each of which lasts as long as it costs, 
 - An actor that has no action, `nil`, goes on earning until it has one.
   With the energy of a second turn it lets the first go by, so what happens once a turn happens to it too.
 - What an action lets fly holds up that action alone: `rest(seconds)` goes on after so many seconds.
+  The others go on meanwhile, so what comes of it is for who is there by then.
 - `onRound` is called as often as the clock has gone round.
 
 | Name | What it does |
 | --- | --- |
-| `turn.Clock(game, round)` | A loop in real time, of which a round lasts so many seconds. |
+| `turn.Clock(game, round, time?)` | A loop in real time, of which a round lasts so many ticks. On a new level, `time` is that of the loop before it. |
+| `turn.TICK` | The seconds of a tick, 1/60. |
+| `loop->ticks(seconds)` | The ticks that go by in so many seconds: a list with the seconds of each. It is never longer than a round. |
+| `loop.time` | How many ticks have gone by. |
 | `loop->now(actor, action)` | An actor does an action at once, at no cost and whether it is its turn or not. Gives what came of it so far. |
+| `actor->passes(game)` | Called when a turn of an actor goes by in which it did nothing. |
 
 It is never held, and always `waiting()`: a player may do something at any moment.
+What is left of a picture's seconds after its ticks counts for the next one.
+The `ticks` of a `turn.Loop` are the seconds as they are, so the same `update` does for both.
+
+## The same game again
+
+A game of turns is the orders the player gave: given again, they make the same game.
+By the clock it is also when each was given.
+The same orders at the same ticks make the same game, however many pictures were shown.
+
+| Name | What it does |
+| --- | --- |
+| `loop->noted(order)` | An order, a list, as it is written down when it is carried out: by the clock with its tick before it. |
+| `loop->due(noted)` | What was written down as the order again, or nil while it is not the time for it. |
+
+```
+record->push(loop->noted(["walk", 1, 0]));   // as the hero does it
+var order = loop->due(record[next]);         // for its nextAction, in the game played again
+```
+
+An empty order written down is a tick alone: until then the time goes by.
+With one for each turn that `passes`, and one at the end, a record says how long a player did nothing.
+Save a record between two ticks, not in the midst of one: an order that failed and a turn that passes may share one.
 
 ## Snapshots
 
 Nox's `clone` and `serial` cannot copy the fiber the turns run in, nor functions.
+So no copy can be made while an action rests (`loop->resting()`).
 Before a snapshot, `loop->detach()` lets go of the fiber, `onFail`, `onAct`, `onRound`, `held` and `waited`; the loop then stands still.
 `loop->restart()` goes on from the actor whose turn it was (`loop.current`).
 Give the restarted loop its `onFail`, `onAct`, `onRound` and `place` again.

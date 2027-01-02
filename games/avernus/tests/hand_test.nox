@@ -327,6 +327,10 @@ fun testAHeldKeyStopsForWhoComesInSight() {
   assert(holds("goblin", -1, seen + 6) > 2, "it does not go on after that");
   assert(holds("crows", 1, 6) > 2, "it stops for crows");
   assert(holds("goblin", nil, 6) > 2, "it stops in the midst of a fight");
+  // By the clock nothing waits for the one who plays, nor the key.
+  played->adopt(scene.alone(9, false, 3, [round = 2]));
+  hero = played.game.hero;
+  assert(holds("goblin", 1, seen) > 2, "by the clock it stops");
   settings.set("view", nil);
 }
 

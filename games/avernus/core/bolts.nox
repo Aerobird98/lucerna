@@ -61,9 +61,10 @@ fun leaps(game, actor, bolt, struck) {
 
 // A blink takes its caster along its way, as far as that is free.
 fun blink(game, actor, path) {
-  if #path == 0 { return; }
+  var to = game->slide(path, fun(x, y) { if game->actorAt(x, y) != nil { "before" } });
+  if to == nil or not actor->alive() { return; }
   var from = [actor.x, actor.y];
-  game->shift(actor, ..path[-1], false);
+  game->shift(actor, ..to, false);
   game->happen("teleported", actor, [= from]);
   game->told(actor, "message.magic.blinks");
 }

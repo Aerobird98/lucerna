@@ -20,6 +20,7 @@ import inputs.bindings;
 import rl;
 import outputs.looks;
 import tests.scene;
+import turn;
 import languages.english;
 import languages.hungarian;
 import utf8;
@@ -340,35 +341,32 @@ fun testTheEndOfAGameLeadsOn() {
   assert(screens.front() == nil and played->state().watching and #played.game.replay == 1, "the game gone by is not watched: %(screens.front())");
 }
 
-// One that goes by the clock cannot be watched again, neither from its start nor from a
-// moment of its story.
-fun testTheEndOfAGameByTheClockOffersNoReplay() {
+// By the clock a game stands still under a screen, but for what the hero is told to do there, and
+// under none once it has ended or is only watched. By turns it waits for the hero anyway.
+fun testAGameByTheClockStandsStillUnderAScreen() {
   grid = [80, 34];
   arrange("keys", true);
-  var played = table();
-  begun(played, false);
-  played.game.start = [round = 0.5];
-  scene.story(played.game, 3);
-  over(played);
-  var keys = for one in widgets.targets() { one.key };
-  assert("n" in keys and "r" not in keys, "its end offers %(keys)");
-  press([(for key in keys if key->starts(ui.MOMENT) { key })[0]]);
-  screens.settle();
-  assert(screens.front().mode == "ending" and not played->state().watching, "it is watched again: %(screens.front())");
-}
-
-// Nor does the title, to which one may go out of it.
-fun testTheTitleOffersNoReplayOfAGameByTheClock() {
-  grid = [80, 34];
-  arrange("keys", true);
-  var played = table();
-  begun(played, false);
-  for start in [nil, [round = 0.5]] {
-    played.game.start = start;
-    press(["do:menu", "t", "r"]);
-    screens.draw(1, nil);
-    assert((texts.get("title.left") in scene.written()) == (start == nil), "%(start):%(scene.written())");
-    press(["escape", "c"]);
+  for round in [nil, 32] {
+    var played = session.Session();
+    played->adopt(scene.alone(3, false, 3, [= round]));
+    played.game->give(played.game.hero, items.Item("sword"));
+    begun(played, false);
+    assert(not screens.still(), "round %(round): it stands still with no screen over it");
+    press(["do:pack"]);
+    assert(screens.still() == (round != nil), "round %(round): the pack");
+    var many = #played.game.hero.backpack;
+    press(["enter", "d"]);
+    played->obey();
+    assert(not screens.still(), "round %(round): what is put down is not put down there");
+    for i in range(40) if not screens.still() { played->advance(turn.TICK); }
+    assert(#played.game.hero.backpack == many - 1 and screens.front().mode == "pack", "round %(round): %(screens.front())");
+    assert(screens.still() == (round != nil), "round %(round): the pack with one thing less");
+    played->watchReplay();
+    assert(not screens.still(), "round %(round): one that is watched");
+    played->adopt(scene.alone(3, false, 3, [= round]));
+    screens.show(nil);
+    over(played);
+    assert(screens.front().mode == "ending" and not screens.still(), "round %(round): its end");
   }
 }
 

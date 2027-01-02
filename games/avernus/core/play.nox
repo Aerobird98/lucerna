@@ -280,8 +280,8 @@ class Game {
     // Whoever held the old loop holds the new one (see play/session.nox).
     var old = self.loop;
     if old != nil { old->stop(); }
-    // (A game that begins with the seconds of a `round` goes by the clock.)
-    self.loop = if self.start != nil and self.start.round is "number" { turn.Clock(self, self.start.round) } else { turn.Loop(self) };
+    // (A game that begins with the ticks of a `round` goes by the clock.)
+    self.loop = if self.start != nil and self.start.round is "number" { turn.Clock(self, self.start.round, if old != nil { old.time } else { 0 }) } else { turn.Loop(self) };
     if old != nil {
       self.loop.held = old.held;
       self.loop.waited = old.waited;
@@ -569,11 +569,12 @@ class Game {
     return level.nearest(rl.dijkstra(cost, [[x, y]]), fits);
   }
 
-  // An item lies on a cell from now on.
+  // An item lies on a cell from now on: in a doorway it holds the door open.
   fun lay(self, item, x, y) {
     item.x = x;
     item.y = y;
     self.items->push(item);
+    self.level->unshut(x, y);
   }
 
   // And no more.
@@ -777,8 +778,10 @@ class Game {
   // vulnerability is always hit, and so is one off its guard
   // (stats.Actor.unguarded), several times as hard.
   // Whoever lives through a blow by hand gets what follows it (landed);
-  // through a thing, its weapon's runic and what the thing does.
+  // through a thing, its weapon's runic and what the thing does. The dead are
+  // struck no more (see flies).
   fun blow(self, attacker, target, how) {
+    if not target->alive() { return; }
     var open = target->unguarded();
     var odds = if how.sure or open or runics.exposed(target) { 1 } else { stats.odds(how.accuracy, target) };
     var thing = how.thing;
@@ -1032,8 +1035,9 @@ class Game {
     for [x, y] in open if not self->holds(x, y) { self.level->setTile(x, y, level.DOOR); }
   }
 
-  // What a bolt does to whoever it meets.
+  // What a bolt does to whoever it meets, if that one is still alive when it is there (see flies).
   fun strike(self, caster, victim, bolt) {
+    if not victim->alive() { return; }
     victim->hurt(self, 0, caster);  // It notices.
     if bolt.damage != nil { self->harm(caster, victim, bolt); }
     if bolt.shocks {
@@ -1184,7 +1188,8 @@ class Game {
   }
 
   // Something flies (the event `flies`), and is there: what comes of it comes
-  // after, also for whoever watches.
+  // after, also for whoever watches. By the clock the others go on meanwhile: whom it
+  // meets may be dead by then, and a door it flew through shut.
   fun flies(self, about) {
     self->happen("flies", nil, about);
     self.loop->rest(rules.pace.flight * #about.path);
@@ -1426,12 +1431,16 @@ class Game {
     return if killer.words != nil { texts.the(texts.name(killer)) } else { killer };
   }
 
-  // The next action to play again, or nil when there are no more; a
-  // replay that does not fit ends where it stops fitting, and that is
-  // told (`cut`).
+  // Whether it goes by the clock, and not by turns.
+  fun timed(self) { self.loop is turn.Clock }
+
+  // The next action to play again, or nil when there are no more, or by the
+  // clock it is not the time for it; a replay that does not fit ends where it
+  // stops fitting, and that is told (`cut`).
   fun replayed(self) {
-    if self.next >= #self.replay { return nil; }
-    var action = player.order(self.replay[self.next], self.hero);
+    var command = if self.next < #self.replay { self.loop->due(self.replay[self.next]) };
+    if command == nil { return nil; }
+    var action = player.order(command, self.hero);
     if action == nil {
       self.replay = self.replay[:self.next];
       self->happen("cut");
@@ -1439,14 +1448,16 @@ class Game {
     return action;
   }
 
-  // The hero is about to do an action, its own or one played again:
-  // that is told (`acts`, with the number of the action), and the action
-  // is one more of the game's.
-  fun recorded(self, action) {
+  // The hero is about to do an action, its own or one played again (or none, and
+  // by the clock a turn of it goes by): that is told (`acts`, with the number of
+  // the action), and the action is one more of the game's.
+  fun recorded(self, action = nil) {
     self->happen("acts", nil, [at = self.next]);
-    self.record->push(action->command(self.hero));
+    self->note(if action != nil { action->command(self.hero) } else { [] });
+  }
+  fun note(self, command) {
+    self.record->push(self.loop->noted(command));
     self.next += 1;
-    if self.replay == nil and #self.record % SAVE_EVERY == 0 { self->save(); }
   }
 
   // Whether the game has ended, won or lost, and whether none of its
@@ -1464,6 +1475,12 @@ class Game {
   // The game has ended, won or lost: it is no more a game to go on with,
   // and is to be kept to watch again (`ends`). Once, when it ends.
   fun finish(self) {
+    // (By the clock that may be a while after the hero's last action: its record says when. And
+    // then the time stands still.)
+    if self->timed() {
+      self->note([]);
+      self.loop->stop();
+    }
     var by = self->killedBy();
     self->happen("ends", nil, [what = if self.won { texts.line("message.archive.escaped") } else { texts.line("message.archive.died", [= where = route.where(self.level.stop), by]) }, turns = self.hero.turns]);
   }
@@ -1656,15 +1673,19 @@ class Game {
   // not (see autopilot.Fight).
   fun fight(self, monster) { self->leave(autopilot.Fight(monster, senses.visible(self))); }
 
-  // A frame of the game: the turns run for so many seconds, and the hero
-  // may act once if [ready]. (What the hero sees is the rules' to say,
-  // not the frame's: see look.)
+  // A frame of the game, or by the clock a tick: the turns run for so many
+  // seconds, and the hero may act once if [ready]. (What the hero sees is the
+  // rules' to say, not the frame's: see look.)
   fun step(self, seconds, ready) {
     var hero = self.hero;
     var pilot = hero.pilot;  // (Whatever stops it in this turn, it has made its step.)
     hero.clock += seconds;
     if ready { hero.ready = true; }
+    var noted = #self.record;
     var went = self.loop->update(seconds);
+    // (Here, for by the clock what is kept has to be whole ticks: a turn may go by in that of an
+    // order that failed.)
+    if self.replay == nil and #self.record \ SAVE_EVERY > noted \ SAVE_EVERY { self->save(); }
     // (What comes of an action in the midst of it is still to come.)
     if self.loop->acting() != nil { return; }
     if went and pilot != nil { pilot->arrive(self); }

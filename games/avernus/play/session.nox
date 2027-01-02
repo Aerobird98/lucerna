@@ -169,9 +169,6 @@ class Session {
     return self->take(restored, true);
   }
 
-  // Whether it can be played again from its actions: one that goes by the clock is more
-  // than those.
-  fun repeats(self) { self.game.start == nil or self.game.start.round == nil }
   // A game of the course played again from its start, to watch, at the
   // pace of the one watched so far.
   fun rewatch(self, seed, start, actions) {
@@ -185,7 +182,6 @@ class Session {
   // The game so far; or from a moment of it, after so many actions.
   fun watchReplay(self, at = nil) {
     var game = self.game;
-    if not self->repeats() { return game; }
     self->rewatch(game.seed, game.start, if self.replay != nil { game.replay } else { game.record });
     if at != nil { self->control("from", at); }
     return self.game;
@@ -311,11 +307,11 @@ class Session {
   fun shot(self, x, y, does, what = nil) { self.known->shot(self.game, x, y, does, what) }
   // The game is left: saved, and with it a copy of it as it stands, so that
   // it is gone on with at once (see resume). (Only one that waits for the
-  // hero can be copied.)
+  // hero can be copied, and in which nothing is in the air.)
   fun save(self) {
     var game = self.game;
     game->save();
-    if self.saved and self->mine() and game.loop->waiting() { saver.keep(game, game.next, game->snapshot()); }
+    if self.saved and self->mine() and game.loop->waiting() and not game.loop->resting() { saver.keep(game, game.next, game->snapshot()); }
   }
   // The game is looked at anew (its sight, after the grid changed), and
   // watched from now (what is in sight is news).
@@ -326,6 +322,9 @@ class Session {
   fun voice(self, line) { self.game->voice(line); }
   // Whether the game is the player's to play.
   fun mine(self) { self->own() and not self.game->ended() }
+  // Whether it goes on by the clock alone, with nothing more for the hero to do of what the
+  // player told it.
+  fun idle(self) { self->own() and self.game->timed() and not self.game.hero.control->told() }
   // The numbers to read (numbers.groups): of all games, and, if `mine`,
   // of the game at hand beside them.
   fun numbers(self, mine) {
@@ -427,8 +426,16 @@ class Session {
   fun advance(self, seconds) {
     if self.restoring { return self->restore(); }
     var acts = self.game.loop.acts;
-    if self.replay != nil { self.replay->advance(seconds); } else { self.game->step(seconds, true); }
-    self.calm = if self.game.loop.acts == acts { self.calm + seconds } else { 0 };
+    if self.replay != nil {
+      self.replay->advance(seconds);
+    } else {
+      for part in self.game.loop->ticks(seconds) { self.game->step(part, true); }
+    }
+    // (By the clock no turn waits for the sights, which go on with the time, nor the player
+    // until what came of the last was seen.)
+    var timed = self.game->timed();
+    if timed and self.waited != nil { self.waited(if self.replay != nil { self.replay->time(seconds) } else { seconds }); }
+    self.calm = if timed or self.game.loop.acts == acts { self.calm + seconds } else { 0 };
     self->teach();
     return false;
   }
@@ -445,7 +452,7 @@ class Session {
   // effect is over at once; then the player goes on.
   fun restore(self) {
     var game = self.game;
-    for i in range(RESTORE_STEPS) {
+    for i in range(RESTORE_STEPS * game.loop.round) {
       if game->caughtUp() { break; }
       game->step(10, true);
     }

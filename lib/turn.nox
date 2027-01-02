@@ -14,6 +14,8 @@ def NORMAL = 12;
 // How many free actions an actor may take one after the other: the next
 // one costs a turn, so that none can stop time for ever.
 def FREE = 8;
+// The seconds of a tick, where the turns go by the clock (Clock).
+def TICK = 1 / 60;
 
 // Everything an actor does is an action (the Command pattern): an object
 // with perform(game, actor) that gives back turn.succeed(), turn.fail(why)
@@ -31,6 +33,7 @@ fun free() { [ok = true, why = nil, instead = nil, free = true] }
 class Actor {
   var energy = 0;
   var speed = NORMAL;
+  var idle = 0;  // The energy it has earned by the clock since it might have acted.
 
   // The next action, or nil to wait (for the player's order).
   fun nextAction(self, game) { nil }
@@ -40,6 +43,8 @@ class Actor {
   // is asked again, at no cost, when an order cannot be carried out, and
   // the loop ends when the last of them is dead.
   fun ordered(self) { false }
+  // By the clock: a turn of its time goes by in which it did nothing.
+  fun passes(self, game) {}
 }
 
 // The loop, used so:
@@ -69,7 +74,8 @@ class Loop {
   var held;         // fun(): whether something asks the loop to wait.
   var waited;       // fun(seconds), called each update the loop waited.
   var rounds = 0;   // How many times that was: the time of the loop.
-  var acts = 0;     // How many actions were performed, whatever came of them.
+  var acts = 0;     // How many actions were performed, whatever came of them (by the clock also turns without one).
+  var round = 1;    // How many updates a round takes, where nobody is waited for.
   var current = 0;  // The actor whose turn it is.
   var frees = 0;    // Its free actions so far this turn (see FREE).
   var _fiber;
@@ -123,6 +129,17 @@ class Loop {
   }
   // Whose action is on its way, or nil: between two updates, one that rests.
   fun acting(self) { self._acting }
+  // Whether one rests. No copy can be made of the loop then.
+  fun resting(self) { self._acting != nil }
+
+  // For a record of the orders it was given, to have the same game again: an order as it is
+  // written down when it is given, and what is written down as the order, once it is the time
+  // for it. (That is when the loop waits for it, whenever that may be.)
+  fun noted(self, order) { order }
+  fun due(self, noted) { noted }
+
+  // The updates that so many seconds take, each as its own seconds: a single one.
+  fun ticks(self, seconds) { [seconds] }
 
   // Every frame: waits while the loop is held (and says so to `waited`,
   // with the time gone by), or else runs the turns until an actor waits
@@ -210,26 +227,32 @@ class Loop {
   }
 }
 
-// The same loop in real time: nobody waits for anybody. Every actor earns its energy by
-// the clock, as much in `round` seconds as it does in a round of turns, and acts as soon as
-// it has enough; the rounds go by the clock as well. So the same actions, of the same
-// actors, last as long as they cost, and none of them has to know.
+// The same loop in real time: nobody waits for anybody. The time goes by in ticks, of which
+// each is an `update` and so many are a round. At every tick all actors earn that part of what
+// they earn in a round of turns, and who has enough acts. So the same actions, of the same actors,
+// last as long as they cost, and none of them has to know.
 //
-//   var loop = turn.Clock(game, 0.5);
+//   var loop = turn.Clock(game, 30);
+//   screen.run([update = fun(seconds) { for tick in loop->ticks(seconds) { loop->update(tick); } }, ...]);
 //
-// One that takes orders and has none when it has earned a second turn lets the first go
-// by, so its time goes on as that of the others does. An order is carried out at once, and
-// the next not before that has taken its time, however long its actor had waited. What an
-// action lets fly (`rest`) holds up that action alone, so each runs in a fiber of its own.
+// An order is carried out at once, and the next not before that has taken its time, however long
+// its actor had waited. The time of one that has nothing to do goes on as that of the others does:
+// its turns go by as well (Actor.passes). What an action lets fly (`rest`) holds up that action
+// alone, so each runs in a fiber of its own.
+//
+// The same orders at the same ticks make the same game, however many ticks a picture had. So with
+// an order a record has its tick, and it may have a tick with no order: the time until then.
 class Clock is Loop {
-  var round;         // The seconds of a round.
-  var _gone = 0;     // How many of them have gone by of this one.
-  var _flying = [];  // The actions that rest: [actor, fiber, the seconds until it goes on].
+  var time = 0;      // How many ticks have gone by.
+  var _part = 0;     // What has gone by of the next, or is still to go by of the last.
+  var _flying = [];  // The actions that rest: [actor, fiber, the tick at which it goes on].
   var _rest = nil;   // What the action that goes on now says to that.
 
-  fun init(self, game, round) {
+  // (`time`: that of the loop before this one, on a new level.)
+  fun init(self, game, round, time = 0) {
     self.game = game;
     self.round = round;
+    self.time = time;
   }
   fun detach(self) {
     Loop.detach(self);
@@ -238,10 +261,26 @@ class Clock is Loop {
   fun restart(self) { self._acting = nil; }
   fun waiting(self) { true }
   fun acting(self) { nil }
+  fun resting(self) { #self._flying > 0 }
   fun rest(self, seconds = 0) {
     if self._acting == nil { return; }
     self._rest = seconds;
     yield;
+  }
+
+  fun noted(self, order) { [self.time] .. order }
+  fun due(self, noted) { if noted[0] <= self.time and #noted > 1 { noted[1:] } }
+
+  // (Seconds that are whole ticks but for the clock of the screen are taken for them, so that
+  // every picture has as many. And however long one takes, no more than a round goes by in it.)
+  fun ticks(self, seconds) {
+    var gone = seconds / TICK;
+    var whole = math.round(gone);
+    if whole > 0 and math.abs(gone - whole) < 0.1 { gone = whole; }
+    self._part = math.min(self._part + gone, self.round);
+    var many = math.floor(self._part + 0.1);
+    self._part -= many;
+    return for i in range(many) { TICK };
   }
 
   // An actor does something now, at no cost and whether it is its turn or not. Gives what
@@ -258,37 +297,57 @@ class Clock is Loop {
     self._rest = nil;
     way();
     self._acting = nil;
-    if not way->done() { self._flying->push([actor, way, self._rest or 0]); }
+    if not way->done() { self._flying->push([actor, way, self.time + math.max(1, math.ceil((self._rest or 0) / TICK))]); }
   }
 
-  // An actor earns its share, and has its turn if it is due one.
-  fun _turn(self, actor, earns) {
-    actor.energy = math.min(2 * COST, actor.energy + earns);
+  // An actor acts if it has earned a turn, and earns its part of the next. (What makes a copy of
+  // the game does so as it is asked to act or is told that its turn goes by: until then nothing
+  // has changed.)
+  fun _turn(self, actor) {
     var action = if actor.energy >= COST { actor->nextAction(self.game) };
-    if action == nil and actor.energy < 2 * COST { return; }
     if action != nil {
       var done = self->now(actor, action);
       // (As in turns: what is free costs nothing, nor an order that cannot be carried out.)
-      if done.free or (not done.ok and actor->ordered()) { return; }
-      // (Nobody saves up for two at once by waiting.)
-      actor.energy = math.min(COST + earns, actor.energy);
+      if not done.free and (done.ok or not actor->ordered()) {
+        actor.energy -= COST;
+        if self.onAct != nil { self.onAct(actor); }
+      }
     }
-    actor.energy -= COST;
-    if self.onAct != nil { self.onAct(actor); }
+    var earned = actor.speed / self.round;
+    if actor.energy < COST {
+      actor.energy += earned;
+    } else if actor.idle + earned < COST {
+      actor.idle += earned;
+    } else {
+      actor->passes(self.game);
+      self.acts += 1;
+      actor.idle += earned - COST;
+      if self.onAct != nil { self.onAct(actor); }
+    }
   }
 
-  fun update(self, seconds) {
+  // A tick goes by.
+  fun update(self, seconds = TICK) {
     var before = self.acts + self.rounds;
     var flying = self._flying;
     self._flying = [];
-    for [actor, way, left] in flying {
-      if left > seconds { self._flying->push([actor, way, left - seconds]); } else { self->_goes(actor, way); }
+    for [actor, way, until] in flying {
+      if until > self.time { self._flying->push([actor, way, until]); } else { self->_goes(actor, way); }
     }
-    for actor in self.actors[:] if actor->alive() and not self._stopped { self->_turn(actor, actor.speed * seconds / self.round); }
-    self.actors = for actor in self.actors if actor->alive() { actor };
-    self._gone += seconds;
-    for self._gone >= self.round and not self._stopped {
-      self._gone -= self.round;
+    for self.current < #self.actors and not self._stopped {
+      var actor = self.actors[self.current];
+      if actor->alive() {
+        self->_turn(actor);
+        self.current += 1;
+      } else {
+        self.actors->remove(self.current);
+        if actor->ordered() and not self->led() { self->stop(); }
+      }
+    }
+    if self._stopped { return self.acts + self.rounds != before; }
+    self.current = 0;
+    self.time += 1;
+    if self.time % self.round == 0 {
       self.rounds += 1;
       if self.onRound != nil { self.onRound(); }
     }
@@ -297,7 +356,7 @@ class Clock is Loop {
 }
 
 return [=
-  COST, NORMAL, FREE,
+  COST, NORMAL, FREE, TICK,
   succeed, fail, instead, free,
   Actor, Loop, Clock
 ];

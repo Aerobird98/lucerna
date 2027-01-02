@@ -2,6 +2,7 @@
 // the game played again from its actions, to watch (see session.nox).
 
 import math;
+import turn;
 import core.play;
 import core.rules;
 
@@ -17,25 +18,24 @@ class Course {
   var snapshots = [=];  // Copies of the game by action (see keep).
   var ears;             // Who hears the games made of it (Game.listen).
 
-  // Before every SNAPSHOT_EVERY-th action of the hero, a copy of the game
-  // (Game.snapshot), once: given when it is a new one. A replay goes back
-  // to the last one before where it goes, and a game is loaded from the
-  // last one (see Session.resume) instead of being played again from its
-  // start.
+  // Before an action of the hero, a copy of the game (Game.snapshot), if the
+  // last is SNAPSHOT_EVERY of them ago and it can be copied: given when it is a
+  // new one. A replay goes back to the last one before where it goes, and a game
+  // is loaded from the last one (see Session.resume) instead of being played again
+  // from its start.
   fun keep(self, game, at) {
-    if at == 0 or at % SNAPSHOT_EVERY != 0 or self.snapshots[at] != nil { return nil; }
+    if at - self->before(at) < SNAPSHOT_EVERY or game.loop->resting() { return nil; }
     self.snapshots[at] = game->snapshot();
     return self.snapshots[at];
   }
 
-  // The action of the last snapshot kept at or before an action, of the
-  // actions of the course, or 0.
-  fun before(self, actions, action) { math.max(0, ..for at in self.snapshots->keys() if at <= math.min(action, #actions) { at }) }
+  // The action of the last snapshot kept at or before an action, or 0.
+  fun before(self, action) { math.max(0, ..for at in self.snapshots->keys() if at <= action { at }) }
 
   // The game of a seed and its actions again, from the snapshot nearest
   // before an action, to go on from there by the actions.
   fun again(self, seed, start, actions, action) {
-    var at = self->before(actions, action);
+    var at = self->before(action);
     var game = if at > 0 { play.fromSnapshot(self.snapshots[at], actions, self.ears) } else { play.begun(seed, start, self.ears) };
     game.replay = actions;
     return game;
@@ -48,7 +48,8 @@ class Course {
 }
 
 // A game of a course watched again. It goes at its pace, stands still, or
-// runs to an action or the next level at once.
+// runs to an action or the next level at once. By the clock its pace is how fast
+// the time goes by, and else that of its actions.
 class Replay {
   var course;
   var game;                 // The game as it is watched: another after going back.
@@ -83,20 +84,25 @@ class Replay {
   fun seekTo(self, action) {
     var game = self.game;
     action = math.clamp(action, 0, #game.replay);
-    if action < game.next or self.course->before(game.replay, action) > game.next { self->show(self.course->again(game.seed, game.start, game.replay, action)); }
+    if action < game.next or self.course->before(action) > game.next { self->show(self.course->again(game.seed, game.start, game.replay, action)); }
     self->run(action);
   }
   // Goes on from a moment, a little before its action, to be seen as it comes.
   fun from(self, action) {
-    self->seekTo(action - math.ceil(LEAD / WATCH_STEPS[self.speed]));
+    var loop = self.game.loop;
+    var each = if self.game->timed() { loop.round * turn.TICK / self->fast() } else { WATCH_STEPS[self.speed] };
+    self->seekTo(action - math.ceil(LEAD / each));
     self.paused = false;
   }
   fun pause(self) {
     self.paused = not self.paused;
     self.game.hero.ready = false;
   }
-  // Faster (1) or slower (-1).
+  // Faster (1) or slower (-1); how fast it goes against the pace it begins with, and so how
+  // much time goes by in it, by the clock, in so many seconds.
   fun pace(self, by) { self.speed = math.clamp(self.speed + by, 0, #WATCH_STEPS - 1); }
+  fun fast(self) { WATCH_STEPS[WATCH_SPEED] / WATCH_STEPS[self.speed] }
+  fun time(self, seconds) { if self.paused { 0 } else { seconds * self->fast() } }
   // On to the next level.
   fun deeper(self) { self->run(#self.game.replay, true); }
   // To the start of this level, or of the one before when already there.
@@ -106,19 +112,22 @@ class Replay {
     self->seekTo(if game.next - here.next <= 1 and above != nil { above.next } else { here.next });
   }
 
-  // What its bar shows: how far it is, and how fast against the pace it
-  // begins with.
+  // What its bar shows: how far it is, and how fast.
   fun shows(self) {
     var game = self.game;
     return [
       all = #game.replay, next = game.next, seek = self.seek, seekLevel = self.seekLevel, seekFrom = self.seekFrom, paused = self.paused, depth = game.level.stop.home,
-      turns = game.hero.turns, pace = WATCH_STEPS[WATCH_SPEED] / WATCH_STEPS[self.speed]
+      turns = game.hero.turns, pace = self->fast()
     ];
   }
 
   // It goes on by so many seconds.
   fun advance(self, seconds) {
     if self.seek != nil { return self->catchUp(); }
+    if self.game->timed() {
+      for tick in self.game.loop->ticks(self->time(seconds)) if not self.game->caughtUp() { self.game->step(tick, true); }
+      return;
+    }
     self.clock += seconds;
     var ready = not self.paused and self.clock >= WATCH_STEPS[self.speed];
     if ready { self.clock = 0; }
@@ -133,7 +142,7 @@ class Replay {
     var from = game.level;
     var deep = fun() { self.seekLevel and game.level != from };
     var near = not self.seekLevel and self.seek - game.next <= SNAPSHOT_EVERY;
-    for i in range(if near { SNAPSHOT_EVERY + 1 } else { SEEK_STEPS }) {
+    for i in range((if near { SNAPSHOT_EVERY + 1 } else { SEEK_STEPS }) * game.loop.round) {
       if game.next >= self.seek or game->caughtUp() or deep() { break; }
       game->step(10, true);
     }
