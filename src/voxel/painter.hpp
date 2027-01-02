@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "../core/crew.hpp"
+#include "casts.hpp"
 #include "rays.hpp"
 #include "scene.hpp"
 #include "shades.hpp"
@@ -123,13 +124,9 @@ class Painter {
         // How high above the ground its foot is: upside down as far under the face of
         // the lowest water, a voxel under the ground, as its head is above that.
         int foot() const { return mirrored ? -2 - thing->z - sprite->tall : thing->z; }
-        // Where its cell begins as it stands, in voxels.
+        // Where its cell begins as it stands, in voxels; and the sum of it as it does.
         Place place() const;
-    };
-    // Who stands before a thing, and where on that its shade can be.
-    struct Before {
-        const Standing *one;
-        Box part;
+        std::uint64_t told() const;
     };
     struct Shown {
         const Placed *thing;
@@ -182,7 +179,8 @@ class Painter {
     void find(const Scene &scene, std::vector<Standing> &all);
     Sprite draw(const Scene &scene, const Standing &one) const;
     std::vector<Dot> raise(std::vector<Dot> &dots, int wide, int left, int above) const;
-    void cast(const Scene &scene, const std::vector<Standing> &all, std::vector<Standing> &lit);
+    static std::vector<Caster> casters(const Scene &scene, const std::vector<Standing> &all);
+    void cast(const Casts &casts, std::vector<Standing> &lit);
     static std::vector<bool> behind(const Standing &one, const Lamp &lamp, const std::vector<Before> &before);
     int falls(const Dot &dot, const Facet &facet, const Shown &one) const;
     void sink(const Scene &scene, const std::vector<Standing> &all);

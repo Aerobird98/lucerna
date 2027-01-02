@@ -962,6 +962,13 @@ TEST(Lamps) {
     high.x--;
     high.dx += kCellVoxels;
     CHECK(dims());
+    // The shade on a tile is its own, however it and those about it are turned.
+    lamps({{1, 2}});
+    const Pool::Pixels even = pool.shows(floor, {{Pool::kPost, 3, 4}});
+    for (Placed &thing : pool.scene.things) thing.turn = thing.y % 4;
+    pool.scene.changes++;
+    CHECK(pool.at(0) == even);
+    lamps({{1, 4}});
     const std::vector<Point> laid = casts(Pool::kPost, {{Pool::kBlock, 4, 4, -12}, {Pool::kPost, 4, 4, 12}});
     CHECK(std::any_of(laid.begin(), laid.end(), [](Point at) { return at.x > 9 && at.y > -24 && at.y < -4; }));
 

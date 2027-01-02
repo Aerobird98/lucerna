@@ -33,6 +33,16 @@ enum Matter : std::uint8_t { kSolid = 0,
                              kGlass = 2,
                              kCloud = 4 };
 
+// The sides of a voxel: the top, toward y and toward x, which are the three that are seen
+// from above; those that look away from them; and any of one on a rim, where light glints.
+enum Face : std::uint8_t { kTop = 0,
+                           kToY = 1,
+                           kToX = 2,
+                           kBottom = 3,
+                           kFromY = 4,
+                           kFromX = 5,
+                           kRimmed = 6 };
+
 struct Voxel {
     std::uint8_t x = 0, y = 0, z = 0;
     std::uint8_t color = 0;  // Its place in the model's palette.

@@ -32,7 +32,7 @@ std::uint32_t laid(std::uint32_t behind, std::uint32_t over, std::uint32_t share
 int Painter::falls(const Dot &dot, const Facet &facet, const Shown &one) const {
     // (Into the ground light comes from right over it. All faces of a voxel on a rim
     // are as bright.)
-    std::size_t face = (dot.matter & kRim) != 0 ? 3 : (dot.depth - 1) & 3;
+    std::size_t face = (dot.matter & kRim) != 0 ? kRimmed : (dot.depth - 1) & 3;
     if (facet.high + one.thing->z < 0) face = 0;
     // (And whoever stands on a cell is lit as its middle is.)
     const std::size_t spot = place(one.thing->z > -kUnder ? kFlat / 2 + kCellBlocks / 2 : facet.spot());
@@ -225,12 +225,18 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
     for (const Placed &pane : panes) all.push_back({&pane, 0});
     find(scene, all);
     if (changed || moved) {
-        std::vector<const Solid *> solid;
-        for (std::size_t i = 0; i < scene.things.size(); i++) solid.push_back(&all[i].sprite->solid);
-        shades_.fall(scene, solid, crew_);
+        std::vector<Lying> lying;
+        std::vector<Spot> places;
+        for (std::size_t i = 0; i < scene.things.size(); i++) {
+            const Placed &thing = scene.things[i];
+            if (thing.look != Look::kFelt) lying.push_back({&all[i].sprite->solid, block(thing), (thing.z + kUnder) / kBlockVoxels});
+            if (thing.look == Look::kLit) places.push_back(block(thing));
+        }
+        shades_.fall(scene, lying, places, crew_);
         sink(scene, all);
     }
-    cast(scene, all, all);
+    const Casts casts(scene.lamps, casters(scene, all));
+    cast(casts, all);
     changes_ = scene.changes;
     for (const Standing &one : all) farthest_ = std::min(farthest_, one.thing->x + one.thing->y);
     follow(width, height, left, top);
@@ -313,7 +319,7 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
         if (wet) images.push_back({&thing, one.frame, true});
     }
     find(scene, images);
-    cast(scene, all, images);
+    cast(casts, images);
     for (const Standing &one : images) show(one);
     // And rings run over it.
     swells_ = swells(scene);

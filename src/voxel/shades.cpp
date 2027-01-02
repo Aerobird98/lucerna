@@ -9,6 +9,19 @@ namespace lucerna {
 
 namespace {
 
+// The light that comes from above where nothing stands about, and how many
+// sixteenths of it the darkest corner has left.
+constexpr int kBright = 1024;
+constexpr int kDim = 4;
+// How much light is of no lamp, where one that is white gives 1 right under it; how
+// much of the light on a block, of 256, what no lamp gets to goes without, if all of
+// it is of lamps; how many times as much of theirs a rim gets; and how far behind a
+// lamp a side on its own cell is still lit.
+constexpr double kStray = 0.1;
+constexpr double kDeep = 128;
+constexpr double kGlint = 1.6;
+constexpr double kBehind = 8;
+
 // The first of the blocks below a lamp.
 Spot below(const Lamp &lamp) { return {lamp.light.at.x * kCellBlocks, lamp.light.at.y * kCellBlocks}; }
 
@@ -19,11 +32,6 @@ Area cells(int column, int row, int many) {
 }
 
 }  // namespace
-
-Spot block(const Placed &thing) {
-    auto nearest = [](int cell, int beside) { return (cell - 1) * kCellBlocks + (kCellVoxels + beside + kBlockVoxels / 2) / kBlockVoxels; };
-    return {nearest(thing.x, thing.dx), nearest(thing.y, thing.dy)};
-}
 
 bool isUnder(const Lamp &lamp, const Spot &first) {
     const auto [column, row] = below(lamp);
@@ -54,16 +62,8 @@ std::array<double, 3> between(const Cells<std::array<float, 3>> &field, const Sp
     return sum;
 }
 
-std::array<std::uint16_t, 3> stepped(const std::array<double, 3> &light) {
-    const double most = std::max({light[0], light[1], light[2]});
-    const double step = most > 0 ? std::round(most * 12) / 12 / most : 0;
-    std::array<std::uint16_t, 3> steps{};
-    for (std::size_t c = 0; c < 3; c++) steps[c] = static_cast<std::uint16_t>(std::clamp(std::round(light[c] * step * 256), 0.0, 1024.0));
-    return steps;
-}
-
-void Shades::fall(const Scene &scene, const std::vector<const Solid *> &solid, Crew &crew) {
-    const Level level = Shades::level(scene, solid);
+void Shades::fall(const Scene &scene, const std::vector<Lying> &all, const std::vector<Spot> &places, Crew &crew) {
+    const Level level = Shades::level(scene, all);
     light(scene);
     for (auto &[key, one] : kept_) one.used = false;
     // Only those of which anything is other are worked out again.
@@ -72,9 +72,7 @@ void Shades::fall(const Scene &scene, const std::vector<const Solid *> &solid, C
         std::uint64_t about, light;
     };
     std::vector<Stale> stale;
-    for (const Placed &thing : scene.things) {
-        if (thing.look != Look::kLit) continue;
-        const Spot first = block(thing);
+    for (const Spot &first : places) {
         Kept &kept = kept_[key(first)];
         if (std::exchange(kept.used, true)) continue;
         kept.first = first;
@@ -103,27 +101,23 @@ void Shades::fall(const Scene &scene, const std::vector<const Solid *> &solid, C
     });
 }
 
-Shades::Level Shades::level(const Scene &scene, const std::vector<const Solid *> &solid) {
+Shades::Level Shades::level(const Scene &scene, const std::vector<Lying> &all) {
     int across = 0;
     int down = 0;
-    for (const Placed &thing : scene.things) {
-        across = std::max(across, thing.x + 1);
-        down = std::max(down, thing.y + 1);
+    for (const auto &[solid, first, layer] : all) {
+        across = std::max(across, rounds(first.first, kCellBlocks) + 2);
+        down = std::max(down, rounds(first.second, kCellBlocks) + 2);
     }
-    Level level{{}, {across + 2, down + 2}, {across, down}};
-    for (std::size_t i = 0; i < scene.things.size(); i++) {
-        const Placed &thing = scene.things[i];
+    Level level{all, std::vector<int>(all.size(), -1), {across + 1, down + 1}, {across, down}};
+    for (const Placed &thing : scene.things) {
         if (thing.z <= -kUnder && level.known.inside(thing.x, thing.y)) level.known.at(thing.x, thing.y) = {thing.look == Look::kMemory ? 1.0F : 0.0F, 1.0F, 0.0F};
-        if (thing.look == Look::kFelt) continue;
-        const auto [column, row] = block(thing);
-        const int layer = (thing.z + kUnder) / kBlockVoxels;
-        const std::uint64_t sum = mixed(mixed(solid[i]->sum, paired(column, row)), static_cast<std::uint32_t>(layer));
-        const Area on = cells(column, row, kCellBlocks);
+    }
+    for (std::size_t i = 0; i < all.size(); i++) {
+        const auto &[solid, first, layer] = all[i];
+        const std::uint64_t sum = mixed(mixed(solid->sum, paired(first.first, first.second)), static_cast<std::uint32_t>(layer));
+        const Area on = cells(first.first, first.second, kCellBlocks);
         for (Point at : level.piles.part(on.x + 1, on.y + 1, on.width, on.height)) level.piles.at(at).sum = mixed(level.piles.at(at).sum, sum);
-        if (!level.piles.inside(on.x + 1, on.y + 1)) continue;
-        int &last = level.piles.at(on.x + 1, on.y + 1).last;
-        level.lying.push_back({solid[i], column, row, layer, last});
-        last = static_cast<int>(level.lying.size()) - 1;
+        if (level.piles.inside(on.x + 1, on.y + 1)) level.before[i] = std::exchange(level.piles.at(on.x + 1, on.y + 1).last, static_cast<int>(i));
     }
     return level;
 }
@@ -174,13 +168,15 @@ void Shades::cover(const Level &level, const Spot &first, Shade &shade) {
     const int top = first.second - 2 * kCellBlocks;
     int high = 0;  // (Only so many layers have anything.)
     for (Point at : cells(left + 1, top + 1, 4 * kCellBlocks - 1)) {
-        for (int i = level.pile(at).last; i >= 0; i = level.lying[place(i)].before) {
-            const auto &[solid, column, row, lift, before] = level.lying[place(i)];
-            if (std::min(column - left, row - top) < 1 || std::max(column - left, row - top) >= 4 * kCellBlocks) continue;
+        for (int i = level.pile(at).last; i >= 0; i = level.before[place(i)]) {
+            const auto &[solid, first, lift] = level.all[place(i)];
+            const int column = first.first - left;
+            const int row = first.second - top;
+            if (std::min(column, row) < 1 || std::max(column, row) >= 4 * kCellBlocks) continue;
             for (int layer = std::max(0, lift); layer < std::min(kLayers, lift + solid->layers); layer++) {
                 high = std::max(high, layer + 1);
                 for (int y = 0; y < kCellBlocks; y++) {
-                    std::uint8_t *to = &full[place(layer)][place((row - top + y) * kRoom + column - left)];
+                    std::uint8_t *to = &full[place(layer)][place((row + y) * kRoom + column)];
                     const Solid::Row from = solid->rows[place((layer - lift) * kCellBlocks + y)];
                     for (std::size_t x = 0; x < from.size(); x++) to[x] = static_cast<std::uint8_t>(std::min(64, to[x] + from[x]));
                 }
@@ -211,7 +207,9 @@ void Shades::cover(const Level &level, const Spot &first, Shade &shade) {
         for (int y = 0; y < kCellBlocks; y++) {
             const std::uint8_t *over = &full[place(layer + 1)][place((2 * kCellBlocks + y) * kRoom + 2 * kCellBlocks)];
             for (int x = 0; x < kCellBlocks; x++) {
-                shade.open[place((layer * kCellBlocks + y) * kCellBlocks + x)] = static_cast<std::uint8_t>(openness(sky[place((kCellBlocks + y) * kWide + kCellBlocks + x)], over[x]) * 16 - 1);
+                // Only what has air over it: a wall keeps its bricks.
+                const int open = over[x] < 24 ? kDim + ((16 - kDim) * sky[place((kCellBlocks + y) * kWide + kCellBlocks + x)] + kBright / 2) / kBright : 16;
+                shade.open[place((layer * kCellBlocks + y) * kCellBlocks + x)] = static_cast<std::uint8_t>(open * 16 - 1);
             }
         }
     }
@@ -221,14 +219,21 @@ void Shades::cover(const Level &level, const Spot &first, Shade &shade) {
 // of one to the next in steps. Sight ends softly: from the middle of a cell on, the ground
 // is more and more as it is in memory, if the next one is only that.
 //
-// And how much of that light comes from each lamp and gets to each face of a voxel: the
+// And how much of that light comes from each lamp and gets to each side of a voxel: the
 // less, the more aslant it falls on a side, and none to one that looks away from it; and
 // more than all of it to a rim, which glints.
 void Shades::shine(const Scene &scene, const Level &level, const Spot &first, Shade &shade) const {
     for (int spot = 0; spot < kFlat; spot++) {
         const std::array<double, 3> about = between(level.known, first, spot);
         shade.past[place(spot)] = static_cast<std::uint16_t>(about[1] > 0 ? std::min(256.0, std::round(512 * about[0] / about[1])) : 0);
-        shade.light[place(spot)] = stepped(between(scene.light, first, spot));
+        const std::array<double, 3> sum = between(scene.light, first, spot);
+        const double most = std::max({sum[0], sum[1], sum[2]});
+        // How bright it is goes in steps, so that the light too is on
+        // the grid; its hue does not, or the steps would be motley.
+        const double step = most > 0 ? std::round(most * 12) / 12 / most : 0;
+        for (std::size_t c = 0; c < 3; c++) {
+            shade.light[place(spot)][c] = static_cast<std::uint16_t>(std::clamp(std::round(sum[c] * step * 256), 0.0, 1024.0));
+        }
     }
 
     std::array<double, kFlat> all{};
@@ -264,8 +269,12 @@ void Shades::shine(const Scene &scene, const Level &level, const Spot &first, Sh
             const auto [dx, dy] = way(beam.lamp, spot);
             const double far = std::sqrt(dx * dx + dy * dy + kHangs * kHangs);
             const double part = kDeep * bright[i][at] / all[at];
-            const double shares[4] = {1, slant(dy, far, under), slant(dx, far, under), kGlint};
-            for (std::size_t face = 0; face < 4; face++) {
+            auto side = [&](double toward) {
+                if (under && toward > -kBehind) return 1.0;
+                return toward > 0 ? std::min(1.0, 0.3 + 1.1 * toward / far) : 0;
+            };
+            const double shares[kRimmed + 1] = {1, side(dy), side(dx), 0, side(-dy), side(-dx), kGlint};
+            for (std::size_t face = 0; face < std::size(shares); face++) {
                 beam.falls[face][at] = static_cast<std::uint16_t>(std::lround(part * shares[face]));
                 shade.falls[face][at] = static_cast<std::uint16_t>(shade.falls[face][at] + beam.falls[face][at] - beam.falls[0][at]);
             }

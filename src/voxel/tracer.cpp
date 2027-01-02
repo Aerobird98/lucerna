@@ -13,176 +13,50 @@ namespace lucerna {
 
 namespace {
 
-constexpr int kWay[6][3] = {{0, 0, 1}, {0, 1, 0}, {1, 0, 0}, {0, 0, -1}, {0, -1, 0}, {-1, 0, 0}};
 constexpr std::uint32_t kNothing = 0xff05050aU;
-
-std::uint64_t told(std::uint64_t sum, double value) { return mixed(sum, std::bit_cast<std::uint64_t>(value)); }
 
 }  // namespace
 
-// How open to the light from above the blocks of a cell are: what is solid keeps it, and
-// with every layer the rest falls it spreads to all sides.
-void Tracer::cover(Point cell, Glow &glow) const {
-    constexpr int kWide = 3 * kCellBlocks;
-    constexpr int kAll = kWide * kWide;
-    std::array<std::uint16_t, kAll> sky{}, past{}, line{};
-    std::array<std::uint8_t, kAll> over{};
-    sky.fill(kBright);
-    line.fill(4 * kBright);
-    glow.open.fill(255);
-    bool any = false;
-    for (int layer = kLayers - 1; layer-- > 0;) {
-        // (What is in the layer over this one.)
-        const int above = layer + 1;
-        for (Point at : Area{0, 0, 3, 3}) {
-            const Point beside = cell + at - Point{1, 1};
-            const Volume::Cube *cube = Volume::inside(beside) ? volume_.cube(beside.x, beside.y, above / kCellBlocks) : nullptr;
-            const bool empty = cube == nullptr || cube->empty();
-            any = any || !empty;
-            for (int y = 0; y < kCellBlocks; y++) {
-                std::uint8_t *row = over.data() + (at.y * kCellBlocks + y) * kWide + at.x * kCellBlocks;
-                const std::uint64_t *from = empty ? nullptr : cube->solid.data() + (above % kCellBlocks * kCellBlocks + y) * kCellBlocks;
-                for (int x = 0; x < kCellBlocks; x++) row[x] = empty ? 0 : static_cast<std::uint8_t>(std::popcount(from[x]));
-            }
-        }
-        if (!any) continue;
-        for (std::size_t i = 0; i < kAll; i++) past[i] = static_cast<std::uint16_t>(sky[i] * (64 - over[i]) >> 6);
-        for (std::size_t i = 1; i + 1 < kAll; i++) line[i] = static_cast<std::uint16_t>(past[i - 1] + 2 * past[i] + past[i + 1]);
-        for (std::size_t i = kWide; i + kWide < kAll; i++) sky[i] = static_cast<std::uint16_t>((line[i - kWide] + 2 * line[i] + line[i + kWide]) >> 4);
-        for (int spot = 0; spot < kFlat; spot++) {
-            const std::size_t at = place((kCellBlocks + spot / kCellBlocks) * kWide + kCellBlocks + spot % kCellBlocks);
-            glow.open[place(layer * kFlat + spot)] = static_cast<std::uint8_t>(openness(sky[at], over[at]) * 16 - 1);
-        }
-    }
-}
-
-// The light on a cell of the window, and how much of it each lamp gives to each side of a voxel
-// there.
-void Tracer::shine(const Scene &scene, const std::vector<Lit> &lamps, Point cell, Glow &glow) const {
-    const Point own = cell + volume_.corner();
-    const std::pair<int, int> first{own.x * kCellBlocks, own.y * kCellBlocks};
-    const Place corner{static_cast<double>(own.x) * kCellVoxels, static_cast<double>(own.y) * kCellVoxels, 0};
-    const Box all{corner, {corner[0] + kCellVoxels, corner[1] + kCellVoxels, Volume::kStories * kCellVoxels}};
-    for (int spot = 0; spot < kFlat; spot++) glow.light[place(spot)] = stepped(between(scene.light, first, spot));
-    auto way = [&](double x, double y, int spot) {
-        const int column = first.first + spot % kCellBlocks, row = first.second + spot / kCellBlocks;
-        return std::pair{x - (column + 0.5) * kBlockVoxels, y - (row + 0.5) * kBlockVoxels};
-    };
-    std::array<double, kFlat> sum{};
-    sum.fill(kStray);
-    std::vector<std::array<double, kFlat>> bright;
-    glow.beams.clear();
-    for (const auto &[lamp, cells, before, key] : lamps) {
-        if (!cells->inside(own) || cells->at(own) == 0) continue;
-        const double full = brightness(lamp->light.color.r, lamp->light.color.g, lamp->light.color.b) / 255.0;
-        Beam &beam = glow.beams.emplace_back(Beam{lamp->x, lamp->y, {}, {}});
-        for (const Before &other : before) {
-            if (!other.part.meets(all)) continue;
-            const std::optional<Box> part = shades(*other.one.body, other.one.at, {lamp->x, lamp->y, Volume::kDown + kHangs}, all);
-            if (part) beam.before.push_back({other.one, *part});
-        }
-        std::array<double, kFlat> &from = bright.emplace_back();
-        for (int spot = 0; spot < kFlat; spot++) {
-            const auto [dx, dy] = way(lamp->x, lamp->y, spot);
-            from[place(spot)] = full * lamp->light.strength(std::sqrt(dx * dx + dy * dy) / kCellVoxels);
-            sum[place(spot)] += from[place(spot)];
-        }
-    }
-    for (auto &face : glow.falls) face.fill(256);
-    for (std::size_t i = 0; i < glow.beams.size(); i++) {
-        Beam &beam = glow.beams[i];
-        for (int spot = 0; spot < kFlat; spot++) {
-            const std::size_t at = place(spot);
-            const auto [dx, dy] = way(beam.x, beam.y, spot);
-            // (What is right under it is lit from all about, but not what looks away.)
-            const bool under = std::max(std::abs(dx), std::abs(dy)) <= kCellVoxels / 2.0;
-            const double far = std::sqrt(dx * dx + dy * dy + kHangs * kHangs);
-            const double part = kDeep * bright[i][at] / sum[at];
-            const double shares[kEdge + 1] = {1, slant(dy, far, under), slant(dx, far, under), 0, slant(-dy, far, under), slant(-dx, far, under), kGlint};
-            for (std::size_t face = 0; face < std::size(shares); face++) {
-                beam.falls[face][at] = static_cast<std::uint16_t>(std::lround(part * shares[face]));
-                glow.falls[face][at] = static_cast<std::uint16_t>(glow.falls[face][at] + beam.falls[face][at] - beam.falls[0][at]);
-            }
-        }
-    }
-}
-
-// The lamps that give any light in the window, each with what stands in that.
-std::vector<Tracer::Lit> Tracer::lamps(const Scene &scene) {
-    if (!std::ranges::equal(opaque_.all(), scene.opaque.all())) {
-        opaque_ = scene.opaque;
-        views_.clear();
-    }
-    for (View &view : views_) view.used = false;
-    const Point corner = volume_.corner();
-    std::vector<std::size_t> which;
-    std::vector<Lit> lamps;
-    for (const Lamp &lamp : scene.lamps) {
-        const int reach = static_cast<int>(std::ceil(lamp.light.radius));
-        const Point at = lamp.light.at;
-        if (!Area{corner.x - reach, corner.y - reach, Volume::kWide + 2 * reach, Volume::kWide + 2 * reach}.has(at)) continue;
-        auto view = std::find_if(views_.begin(), views_.end(), [&](const View &one) { return one.at == at && one.reach == reach; });
-        if (view == views_.end()) view = views_.insert(view, View{at, reach, fieldOfView(scene.opaque, at, reach), true});
-        view->used = true;
-        which.push_back(static_cast<std::size_t>(view - views_.begin()));
-        Lit &lit = lamps.emplace_back(Lit{&lamp, nullptr, {}, 0});
-        lit.key = told(told(told(1, lamp.x), lamp.y), lamp.light.radius);
-        lit.key = mixed(lit.key, static_cast<std::uint64_t>(lamp.light.color.r << 16 | lamp.light.color.g << 8 | lamp.light.color.b));
-        const double most = (lamp.light.radius + 1) * kCellVoxels;
-        const Box around{{lamp.x - most, lamp.y - most, 0}, {lamp.x + most, lamp.y + most, Volume::kDown + kHangs}};
-        for (const Volume::Caster &one : volume_.casters()) {
-            // (Not whoever is right under it.)
-            if (std::max(std::abs(one.at[0] + kCellVoxels / 2.0 - lamp.x), std::abs(one.at[1] + kCellVoxels / 2.0 - lamp.y)) <= kCellVoxels / 2.0) continue;
-            if (const std::optional<Box> part = shades(*one.body, one.at, {lamp.x, lamp.y, Volume::kDown + kHangs}, around)) lit.before.push_back({one, *part});
-        }
-    }
-    for (std::size_t i = 0; i < lamps.size(); i++) lamps[i].cells = &views_[which[i]].cells;
-    return lamps;
-}
-
-// The light on all cells of the window: on each found again only if anything else is there or
-// about it, or another light falls there.
+// The light on all cells of the window that anything is on. Where that is another, or
+// anything is there or about it or stands before a lamp, its tones are to be found again.
 void Tracer::glow(const Scene &scene) {
-    const std::vector<Lit> lamps = this->lamps(scene);
     const Point corner = volume_.corner();
+    std::vector<Lying> lying;
+    std::vector<Spot> places;
+    for (Point cell : Area{0, 0, Volume::kWide, Volume::kWide}) {
+        const Volume::Pile &pile = volume_.pile(cell);
+        if (pile.empty()) continue;
+        places.emplace_back((cell.x + corner.x) * kCellBlocks, (cell.y + corner.y) * kCellBlocks);
+        lying.push_back({&pile.solid, places.back(), 0});
+    }
+    shades_.fall(scene, lying, places, crew_);
+
+    const Casts casts(scene.lamps, volume_.casters());
     std::atomic<bool> old = scene.dark != std::exchange(dark_, scene.dark);
-    auto light = [&](Point at) {
-        if (!scene.light.inside(at)) return std::uint64_t{0};
-        const std::array<float, 3> &value = scene.light.at(at);
-        return mixed(paired(std::bit_cast<int>(value[0]), std::bit_cast<int>(value[1])), std::bit_cast<std::uint32_t>(value[2]));
-    };
     crew_.share(Volume::kWide, [&](int row) {
         for (int column = 0; column < Volume::kWide; column++) {
             const Point cell{column, row};
+            if (volume_.pile(cell).empty()) continue;
             const Point own = cell + corner;
-            bool any = false;
-            for (int story = 0; story < Volume::kStories; story++) any = any || !volume_.cube(column, row, story)->empty();
-            if (!any) continue;
-            const std::uint64_t about = volume_.about(cell);
-            std::uint64_t key = about;
-            for (Point at : Area{own.x - 1, own.y - 1, 3, 3}) key = mixed(key, light(at));
-            const Box all{{static_cast<double>(own.x) * kCellVoxels, static_cast<double>(own.y) * kCellVoxels, 0},
-                          {(own.x + 1.0) * kCellVoxels, (own.y + 1.0) * kCellVoxels, Volume::kStories * kCellVoxels}};
-            for (const Lit &lit : lamps) {
-                if (!lit.cells->inside(own) || lit.cells->at(own) == 0) continue;
-                key = mixed(key, lit.key);
-                for (const Before &other : lit.before) {
-                    if (other.part.meets(all)) key = mixed(key, other.one.key);
-                }
-            }
+            const Place from{static_cast<double>(own.x) * kCellVoxels, static_cast<double>(own.y) * kCellVoxels, 0};
+            const Box all{from, {from[0] + kCellVoxels, from[1] + kCellVoxels, Volume::kStories * kCellVoxels}};
             const std::size_t slot = volume_.slot(cell);
             Glow &glow = glows_[slot];
-            if (std::exchange(glow.key, key) == key) continue;
-            if (std::exchange(glow.about, about) != about) cover(cell, glow);
-            shine(scene, lamps, cell, glow);
+            glow.shade = &shades_.at({own.x * kCellBlocks, own.y * kCellBlocks});
+            glow.before.clear();
+            std::uint64_t sum = mixed(volume_.about(cell), glow.shade->sum);
+            for (const Beam &beam : glow.shade->beams) {
+                sum = summed(sum, std::array{beam.lamp.x, beam.lamp.y});
+                glow.before.push_back(casts.before(beam.lamp, all));
+                for (const Before &other : glow.before.back()) sum = mixed(sum, other.one.key);
+            }
             // (Ages go round: then no tone may be left of the last time.)
-            if (++ages_[slot] == 0) {
+            if (std::exchange(glow.sum, sum) != sum && ++ages_[slot] == 0) {
                 ages_[slot] = 1;
                 old = true;
             }
         }
     });
-    std::erase_if(views_, [](const View &view) { return !view.used; });
     if (!old) return;
     for (auto &tone : tones_) tone.store(0, std::memory_order_relaxed);
 }
@@ -190,40 +64,41 @@ void Tracer::glow(const Scene &scene) {
 // Whether something stands between a voxel and a lamp: from right over it, or before the
 // side that is seen if nothing is seen of its top, and what is under the ground from
 // right over that, where its light comes in.
-bool Tracer::dark(const Volume::Hit &hit, const Beam &beam, bool above) const {
-    if (beam.before.empty()) return false;
-    const int *way = kWay[above ? 0 : hit.face];
+bool Tracer::dark(const Volume::Hit &hit, const Lamp &lamp, const std::vector<Before> &before, bool above) const {
+    const int *way = kToward[above ? kTop : hit.face];
     const Point corner = volume_.corner();
-    Place from{corner.x * kCellVoxels + hit.x + 0.5, corner.y * kCellVoxels + hit.y + 0.5, hit.z + 0.5};
+    const int high = hit.z - Volume::kDown;
+    Place from{corner.x * kCellVoxels + hit.x + 0.5, corner.y * kCellVoxels + hit.y + 0.5, high + 0.5};
     for (std::size_t i = 0; i < 3; i++) from[i] += (0.5 + kBefore) * way[i];
-    from[2] = std::max(from[2], Volume::kDown + kBefore);
-    return std::any_of(beam.before.begin(), beam.before.end(), [&](const Before &other) {
-        if (!other.part.meets({from, from})) return false;
+    from[2] = std::max(from[2], kBefore);
+    return std::any_of(before.begin(), before.end(), [&](const Before &other) {
         // (Nothing takes light from what it is a part of, or is in.)
         const Body &body = *other.one.body;
-        const Place &cell = other.one.at;
-        const Place at{from[0] - cell[0], from[1] - cell[1], from[2] - cell[2]};
-        if (hit.z >= Volume::kDown && at[0] >= body.from[0] && at[0] <= body.to[0] && at[1] >= body.from[1] && at[1] <= body.to[1] && at[2] - 1 <= body.to[2]) return false;
-        return stops(body, at, {beam.x - cell[0], beam.y - cell[1], Volume::kDown + kHangs - cell[2]});
+        const Place at{from[0] - other.one.at[0], from[1] - other.one.at[1], from[2] - other.one.at[2]};
+        if (high >= 0 && at[0] >= body.from[0] && at[0] <= body.to[0] && at[1] >= body.from[1] && at[1] <= body.to[1] && at[2] - 1 <= body.to[2]) return false;
+        return other.takes(lamp, from);
     });
 }
 
 // A side of a voxel in the light that falls on it.
 Tone Tracer::fallen(const Volume::Hit &hit, const Paint &paint) const {
     const Glow &glow = glows_[volume_.slot({hit.x >> 5, hit.y >> 5})];
+    const Shade &shade = *glow.shade;
     const std::size_t spot = place((hit.y >> 2 & 7) * kCellBlocks + (hit.x >> 2 & 7));
     // (Into the ground light comes from right over it. All sides of a voxel at an edge glint,
     // as does the bevel of a stone, whichever way the lamp is.)
     const bool above = !volume_.solid(hit.x, hit.y, hit.z + 1);
     const bool edge = above && hit.face != kBottom && !(volume_.solid(hit.x + 1, hit.y, hit.z) && volume_.solid(hit.x - 1, hit.y, hit.z) && volume_.solid(hit.x, hit.y + 1, hit.z) && volume_.solid(hit.x, hit.y - 1, hit.z));
-    const std::size_t face = hit.z < Volume::kDown ? 0 : edge ? kEdge
-                                                              : hit.face;
-    int falls = glow.falls[face][spot];
-    for (const Beam &beam : glow.beams) {
-        const int own = beam.falls[face][spot];
-        if (own > 0 && dark(hit, beam, above)) falls -= own;
+    const std::size_t face = hit.z < Volume::kDown ? kTop : edge ? kRimmed
+                                                                 : hit.face;
+    int falls = shade.falls[face][spot];
+    for (std::size_t i = 0; i < shade.beams.size(); i++) {
+        const int own = shade.beams[i].falls[face][spot];
+        if (own > 0 && dark(hit, shade.beams[i].lamp, glow.before[i], above)) falls -= own;
     }
-    return lit({paint.r, paint.g, paint.b}, paint.matter, hit.face, {glow.light[spot], falls, rounds(hit.z - Volume::kDown, kBlockVoxels), glow.open[place(hit.z / kBlockVoxels * kFlat) + spot]});
+    const int high = rounds(hit.z - Volume::kDown, kBlockVoxels);
+    const int layer = std::clamp(high + kUnder / kBlockVoxels, 0, kLayers - 1);
+    return lit({paint.r, paint.g, paint.b}, paint.matter, hit.face, {shade.light[spot], falls, high, shade.open[place(layer * kFlat) + spot]});
 }
 
 // The colour a side of a voxel shows in: by how the thing looks that it is of, what it is

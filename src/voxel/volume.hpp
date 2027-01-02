@@ -13,19 +13,11 @@
 #include <vector>
 
 #include "../core/crew.hpp"
-#include "rays.hpp"
+#include "casts.hpp"
 #include "scene.hpp"
+#include "shades.hpp"
 
 namespace lucerna {
-
-// The sides of a voxel: the top, toward y and toward x, as the three that are seen
-// from above, and then those that look away from them.
-enum Face : std::uint8_t { kTop = 0,
-                           kToY = 1,
-                           kToX = 2,
-                           kBottom = 3,
-                           kFromY = 4,
-                           kFromX = 5 };
 
 // How a thing looks (Look) is told by the bits from this one on of the matter of its voxels.
 inline constexpr int kLookShift = 4;
@@ -58,8 +50,13 @@ class Volume {
     };
     struct Pile {
         std::array<std::unique_ptr<Cube>, kStories> cubes;  // None where there is but air.
+        Solid solid;                                        // How much of it keeps the light from above.
         std::uint64_t key = 0;
         std::uint64_t used = 0;  // By which change it last was.
+
+        bool empty() const {
+            return std::ranges::all_of(cubes, [](const auto &cube) { return cube == nullptr; });
+        }
     };
     // Where a line meets something: the voxel, from the corner and the lowest layer, the side
     // of it that it comes through, and how far off that is.
@@ -69,14 +66,6 @@ class Volume {
         float far = 0;
         const Cube *cube = nullptr;
         int block = 0, bit = 0;
-    };
-
-    // A thing that casts a shade: its body, where its cell begins (from the corner of the
-    // level and the lowest layer), and the key of both.
-    struct Caster {
-        const Body *body;
-        Place at;
-        std::uint64_t key;
     };
 
     // All that stands in a scene at a tick is there, about the `middle`, a cell of the level.
@@ -94,6 +83,7 @@ class Volume {
     // Of all that lies on a cell and about it: another for anything else.
     std::uint64_t about(Point cell) const { return about_[slot(cell)]; }
     const std::vector<Caster> &casters() const { return casters_; }
+    const Pile &pile(Point cell) const { return *piles_[static_cast<std::size_t>(cell.y) * kWide + static_cast<std::size_t>(cell.x)]; }
     const Cube *cube(int x, int y, int story) const { return cubes_[(static_cast<std::size_t>(story) * kWide + static_cast<std::size_t>(y)) * kWide + static_cast<std::size_t>(x)]; }
     // Whether a voxel is solid.
     bool solid(int x, int y, int z) const;

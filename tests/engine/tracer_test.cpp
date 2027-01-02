@@ -316,15 +316,17 @@ TEST(Alike) {
     for (auto &light : pool.scene.light.all()) light = {0.5F + static_cast<float>(dice.next(50)) / 100, 0.5F + static_cast<float>(dice.next(50)) / 100, 0.5F + static_cast<float>(dice.next(50)) / 100};
     pool.scene.models[Pool::kPost].casts = true;
     pool.scene.models[Pool::kTable].casts = true;
-    // What stands there: on which cell, from which voxel of that on, how wide and how high.
+    // What stands there: on which cell, from which voxel of that on, how wide and how high. (One
+    // that is only felt takes no light from anything.)
     struct Stands {
         int model;
         Point cell;
         int from, wide, high;
+        Look look = Look::kLit;
     };
-    const std::array<Stands, 3> all{{{Pool::kPost, {3, 4}, 14, 4, 24}, {Pool::kTable, {4, 6}, 10, 12, 12}, {Pool::kBlock, {5, 3}, 0, kCellVoxels, 24}}};
+    const std::array<Stands, 5> all{{{Pool::kPost, {3, 4}, 14, 4, 24}, {Pool::kTable, {4, 6}, 10, 12, 12}, {Pool::kBlock, {5, 3}, 0, kCellVoxels, 24}, {Pool::kPost, {5, 5}, 14, 4, 24, Look::kFelt}, {Pool::kBlock, {3, 2}, 0, kCellVoxels, 24, Look::kFelt}}};
     std::vector<Placed> things;
-    for (const Stands &one : all) things.push_back({one.model, one.cell.x, one.cell.y});
+    for (const Stands &one : all) things.push_back({one.model, one.cell.x, one.cell.y, 0, 0, 0, one.look});
     for (const Point at : {Point{1, 4}, Point{6, 6}, Point{3, 4}}) pool.scene.lamps.push_back(hung(pool.scene.opaque, {at, 7, {255, 220, 180}}));
     const Pool::Pixels afar = pool.shows({Pool::kFloor}, things);
     // From right over the middle x goes up and y to the right.
@@ -333,7 +335,7 @@ TEST(Alike) {
     pool.scene.eye = Eye{kMiddle, kMiddle, kHeight, 0, -kQuarter, 2 * std::atan(0.25)};
     const Sight seen = anew(pool.scene);
     std::set<int> tones;
-    std::array<int, 4> many{};
+    std::array<int, 6> many{};
     for (int i = 0; i < Sight::kWide * Sight::kHigh; i++) {
         const int right = i % Sight::kWide - Sight::kWide / 2, down = i / Sight::kWide - Sight::kHigh / 2;
         // The voxel in which the line of this pixel is at a height.
@@ -352,7 +354,7 @@ TEST(Alike) {
             if (Area{first.x + 1, first.y + 1, std::min(one.wide, kCellVoxels - 1) - 1, std::min(one.wide, kCellVoxels - 1) - 1}.has(top)) which = j + 1;
             hidden = hidden || (std::abs(ground.x - ground.y - first.x + first.y) < one.wide + 8 && ground.x < first.x + one.wide + 8 && ground.y < first.y + one.wide + 8);
         }
-        if (which == 0 && hidden) continue;
+        if (which == 0 ? hidden : all.at(which - 1).look == Look::kFelt) continue;
         const int high = which == 0 ? 0 : all.at(which - 1).high;
         const Point voxel = at(high);
         const Point shows{2 * (voxel.x - voxel.y), voxel.x + voxel.y - 9 * kCellVoxels - 2 * high};

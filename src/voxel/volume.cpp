@@ -145,7 +145,8 @@ bool Volume::fill(const Scene &scene, Point middle, long tick, Crew &crew) {
         std::uint64_t key = mixed(mixed(0, paired(thing.model + 1, frames[i])), paired(thing.z, thing.turn * 4 + static_cast<int>(thing.look)));
         key = told(mixed(key, paired(thing.stain, thing.stainTurn)), thing.tint);
         if (model.casts && thing.look != Look::kFelt && inside({thing.x - corner.x, thing.y - corner.y})) {
-            casters_.push_back({&shape(model, thing.model, frames[i], thing.turn).body, {static_cast<double>(thing.x * kCellVoxels + thing.dx), static_cast<double>(thing.y * kCellVoxels + thing.dy), static_cast<double>(thing.z + kDown)}, mixed(mixed(key, paired(thing.x, thing.y)), paired(thing.dx, thing.dy))});
+            const Place at{static_cast<double>(thing.x * kCellVoxels + thing.dx), static_cast<double>(thing.y * kCellVoxels + thing.dy), static_cast<double>(thing.z)};
+            casters_.push_back({&shape(model, thing.model, frames[i], thing.turn).body, {thing.x, thing.y}, at, mixed(mixed(key, paired(thing.x, thing.y)), paired(thing.dx, thing.dy))});
         }
         each(thing, [&](Point cell, std::size_t index) {
             keys[index] = mixed(mixed(keys[index], key), paired((thing.x - corner.x - cell.x) * kCellVoxels + thing.dx, (thing.y - corner.y - cell.y) * kCellVoxels + thing.dy));
@@ -186,8 +187,8 @@ bool Volume::fill(const Scene &scene, Point middle, long tick, Crew &crew) {
         // The colours, as they come to lie over one another, and then those that are left.
         std::array<std::vector<Paint>, kStories> paints;
         for (const Lying &lies : one.all) {
-            put(lies, one.cell, *one.pile);
             const Placed &thing = *lies.thing;
+            if (thing.look != Look::kFelt) put(lies, one.cell, *one.pile);
             const Model &model = scene.models[place(thing.model)];
             const Shape &shape = shapes_.at(static_cast<std::uint64_t>(thing.model) << 20 | static_cast<std::uint64_t>(lies.frame) << 3 | static_cast<std::uint64_t>(thing.turn));
             for (const Voxel &voxel : shape.voxels) {
@@ -214,6 +215,19 @@ bool Volume::fill(const Scene &scene, Point middle, long tick, Crew &crew) {
                 for (std::uint64_t left = cube.shown[block]; left != 0; left &= left - 1) cube.paints.push_back(paints[story][block * 64 + place(std::countr_zero(left))]);
             }
         }
+        // And how much of it keeps the light, from as far under the ground as that is asked for.
+        Solid &solid = one.pile->solid;
+        for (int layer = 0; layer < kLayers; layer++) {
+            const int own = layer + (kDown - kUnder) / kBlockVoxels;
+            const Cube *cube = one.pile->cubes[place(own / kCellBlocks)].get();
+            if (cube == nullptr) continue;
+            solid.layers = layer + 1;
+            for (int spot = 0; spot < kFlat; spot++) {
+                const std::uint64_t block = cube->solid[place(own % kCellBlocks * kFlat + spot)];
+                solid.rows[place(layer * kCellBlocks + spot / kCellBlocks)][place(spot % kCellBlocks)] = static_cast<std::uint8_t>(std::popcount(block));
+            }
+        }
+        solid.sum = summed(0, solid.rows);
     });
     if (changed) {
         for (std::size_t i = 0; i < cubes_.size(); i++) {
