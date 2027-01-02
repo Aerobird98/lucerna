@@ -48,7 +48,9 @@ fun digest(text) {
 // The layers of cells are fields of `rl`, which the engine can read with
 // no copy made.
 class World {
-  var width, height;
+  var width, height;  // So many cells it has each way,
+  var x = 0;          // from this one on.
+  var y = 0;
   var names = [""];    // A name by its number; 0 is nothing.
   var numbers = [=];   // And its number by the name.
   var layers = [=];    // Fields of cells by name, in the order they were made.
@@ -61,6 +63,11 @@ class World {
   var sent = [];       // Those sent and not yet taken.
   var holding = [=];   // Who asks the game to wait, by name.
   var kept = [=];      // What readers made of the state, by name: [changes, what].
+
+  fun init(self, width = 0, height = 0) {
+    self.width = width;
+    self.height = height;
+  }
 
   // -- Names. A cell of a layer holds a number, so every name a game
   // puts in a layer has one, from the first time it is used on.
@@ -78,7 +85,7 @@ class World {
   // holds names by their numbers (see put and at), or numbers of the
   // game's own, such as how much light falls on a cell.
   fun layer(self, name) {
-    if self.layers[name] == nil { self.layers[name] = rl.field(self.width, self.height); }
+    if self.layers[name] == nil { self.layers[name] = rl.field(self.width, self.height, 0, self.x, self.y); }
     return self.layers[name];
   }
   // A layer given whole: a field of the world's size, the world's own from
@@ -90,15 +97,26 @@ class World {
     var field = self.layers[layer];
     return if field != nil { self->name(field->get(x, y)) };
   }
+  // Whether it has a cell.
+  fun has(self, x, y) { self.x <= x < self.x + self.width and self.y <= y < self.y + self.height }
   // A thing on a cell: plain data with at least x and y.
   fun add(self, thing) { self.things->push(thing); }
   // The things on a cell.
   fun on(self, x, y) { for thing in self.things if thing.x == x and thing.y == y { thing } }
   // The state begins anew: the layers are empty and there are no things;
   // the facts stay until they are set again. Whoever fills the world
-  // calls this first, and a reader sees by `changes` that it did.
-  fun renew(self) {
-    for name, field in self.layers { field->fill(0); }
+  // calls this first, and a reader sees by `changes` that it did. It may
+  // be of other cells from then on.
+  fun renew(self, width = self.width, height = self.height, x = self.x, y = self.y) {
+    if same([self.width, self.height, self.x, self.y], [width, height, x, y]) {
+      for name, field in self.layers { field->fill(0); }
+    } else {
+      self.layers = [=];
+      self.width = width;
+      self.height = height;
+      self.x = x;
+      self.y = y;
+    }
     self.things = [];
     self.changes += 1;
   }
@@ -166,10 +184,10 @@ class World {
   fun data(self) {
     var layers = [=];
     for name, field in self.layers {
-      layers[name] = for y in range(self.height) { for x in range(self.width) { field->get(x, y) } };
+      layers[name] = for y in range(self.y, self.y + self.height) { for x in range(self.x, self.x + self.width) { field->get(x, y) } };
     }
     return [=
-      width = self.width, height = self.height, names = self.names, layers, things = self.things, facts = self.facts,
+      width = self.width, height = self.height, x = self.x, y = self.y, names = self.names, layers, things = self.things, facts = self.facts,
       changes = self.changes, events = self.events, commands = self.commands, sent = self.sent, holding = self.holding
     ];
   }

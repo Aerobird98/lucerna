@@ -131,7 +131,7 @@ fun seenBy(game, one) {
 fun oversee(game) {
   var map = game.level;
   game.light = lighting(game);
-  game.seen = rl.field(map.width, map.height, 0);
+  game.seen = map.tiles->blank();
   game.view = game.seen;
   for one in game.monsters if one->alive() and not one.asleep { game.seen->fill(1, seenBy(game, one), 1); }
   map->see(game.seen);

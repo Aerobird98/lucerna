@@ -795,7 +795,7 @@ fun testWhoIsHurledDoesNotWalk() {
   var way = poses.facing(rat);
   moments.goes(31);
   poses.strikes(bear, 5, 7);
-  assert(happens.happens(percept.Percept(9, 9).world, "hurled", [who = rat, by = bear]));
+  assert(happens.happens(percept.Percept().world, "hurled", [who = rat, by = bear]));
   rat.x = 7;
   moments.goes(31.01);
   poses.sees([rat, bear]);
@@ -941,7 +941,7 @@ fun testARunIsEven() {
 fun testLightOnItsWayStaysAsItIs() {
   var g = scene.alone(6);
   var x = g.hero.x;
-  var eye = scene.eye(g);
+  var eye = percept.Percept();
   var light = beside.light(eye->update(g));
   var fields = light.fields->values() .. [light.stops];
   var were = for field in fields { field->copy() };
@@ -976,7 +976,7 @@ fun testBlowsInARowAreOneMotion() {
 // in those of the strike; then the figure stands again.
 fun testStepsAndBlowsAreMadeInPoses() {
   var g = play.unwatched(3, nil);
-  var known = scene.eye(g);
+  var known = percept.Percept();
   g->look();
   var world = known->update(g);
   var hero = oneOf(world, "hero");
@@ -1274,7 +1274,7 @@ fun row(keys) {
     for tile, kind in level.TILES if kind.key == key or (mark != nil and mark.on[0] == tile) { g.level->setTile(hero.x + 1 + i, hero.y, tile); }
     if mark != nil { g.level.marks[g.level->index(hero.x + 1 + i, hero.y)] = key; }
   }
-  var eye = scene.eye(g);
+  var eye = percept.Percept();
   var shows = fun(time) {
     g->look();
     voxels.draw(eye->update(g), 10, 0, 60, 34, time);
@@ -1384,7 +1384,7 @@ fun testWhoGoesStaysOnTheGround() {
 fun testTheLevelLiesWhereverTheEyeGoes() {
   var g = scene.alone(24);
   g.level.remembered->fill(1);
-  var knows = scene.eye(g);
+  var knows = percept.Percept();
   var shows = fun(time) { voxels.draw(knows->update(g), 0, 0, 60, 34, time); };
   moments.forget();
   shows(0);

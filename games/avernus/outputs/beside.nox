@@ -48,8 +48,8 @@ fun keysOf(world, tile, decor) {
 fun dampOf(world, tile) {
   var wet = [];
   for key in WET { wet ..= tile->cells(world->number(key)); }
-  var steps = rl.dijkstra(rl.field(world.width, world.height, 1), wet);
-  var damp = rl.field(world.width, world.height);
+  var steps = rl.dijkstra(tile->blank(1), wet);
+  var damp = tile->blank();
   for i in range(DAMP + 1) { damp->fill(1, steps, i); }
   return damp;
 }
@@ -86,10 +86,12 @@ fun left(world, things) {
 // two. Gives the cells on which something else may lie than before (none of another world or
 // for the other eye: there all does).
 fun begin(world, things, within = false) {
-  var before = if whose == world and among == within { was };
+  var tile = world->layer("tile");
+  var before = if whose == world and among == within and was.tile.width == tile.width and was.tile.height == tile.height { was };
+  // (Of a land without an end other cells may be near now, and nothing was known of them.)
+  for _, field in before or [=] { field->slide(tile.x, tile.y); }
   among = within;
   var copy = fun(name) { world->layer(name)->copy() };
-  var tile = world->layer("tile");
   var decor = world->layer("decor");
   // (What is known changes seldom, next to what stands on it.)
   var stands = before != nil and #tile->changed(before.tile) == 0 and #decor->changed(before.decor) == 0;

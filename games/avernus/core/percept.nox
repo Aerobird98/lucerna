@@ -297,8 +297,8 @@ class Percept {
   var met;                             // The creatures the hero has known of on this level, each known again: see number.
   var where;                           // The level they were met on.
 
-  fun init(self, width, height) {
-    self.world = world.World(width, height);
+  fun init(self) {
+    self.world = world.World();
     for kind, tile in level.TILES {
       self.tiles[kind] = self.world->number(tile.key);
       if level.opaque(kind) { self.solid[kind] = 1; }
@@ -506,7 +506,8 @@ class Percept {
 
   // What is known, made anew: each part of it a method below.
   fun fill(self, game) {
-    self.world->renew();
+    var map = game.level;
+    self.world->renew(map.width, map.height, map.x, map.y);
     self->cells(game);
     self->things(game);
     self->told(game);

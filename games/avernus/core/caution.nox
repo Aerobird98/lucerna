@@ -74,7 +74,7 @@ fun harms(map, actor, turns = 0) {
   var alight = for i, there in map.fire { map->cell(i) };
   if actor->under("burning") { for tile in level.MEADOW { for [x, y] in map.tiles->cells(tile) { alight->push([x, y, 1]); } } }
   if #alight == 0 { return found; }
-  var when = rl.field(map.width, map.height, NEVER);
+  var when = map.tiles->blank(NEVER);
   when->fill(TINDER, map.tiles);
   for i, there in map.gas if elements.volatile(there) { when->set(..map->cell(i), 1); }
   when = rl.dijkstra(when, alight);
@@ -161,8 +161,8 @@ fun near(game, hero, x, y) {
   var from = rl.dijkstra(cost, [[hero.x, hero.y]]);
   var best = nil;
   var least = [(x - hero.x) ** 2 + (y - hero.y) ** 2, 0];
-  for cy in range(map.height) {
-    for cx in range(map.width) {
+  for cy in range(map.y, map.y + map.height) {
+    for cx in range(map.x, map.x + map.width) {
       var steps = from->get(cx, cy);
       if steps == nil or steps == math.inf or map.knownCost->get(cx, cy) == 0 { continue; }
       var far = (x - cx) ** 2 + (y - cy) ** 2;

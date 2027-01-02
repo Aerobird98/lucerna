@@ -255,8 +255,8 @@ fun nearest(from, fits, most = math.inf) {
   var [ax, ay] = starts[0];
   var best = nil;
   var least = 0;
-  for y in range(from.height) {
-    for x in range(from.width) {
+  for y in range(from.y, from.y + from.height) {
+    for x in range(from.x, from.x + from.width) {
       var steps = from->get(x, y);
       var straight = (x - ax) ** 2 + (y - ay) ** 2;
       if (steps < most or (steps == most and straight < least)) and fits(x, y) {
@@ -321,8 +321,11 @@ def FLOWN = byTile(fun(tile) { if hollow(tile) { 1 } else { math.min(WALKED[tile
 def OPAQUE = byTile(fun(tile) { if opaque(tile) { 1 } else { 0 } });
 
 class Level {
-  var stop;                  // Where on the way down it is (route.stop), and
-  var depth, width, height;  // how deep that is.
+  var stop;           // Where on the way down it is (route.stop), and
+  var depth;          // how deep that is.
+  var width, height;  // So many cells it has each way,
+  var x = 0;          // from this one on.
+  var y = 0;
   var tiles, cost, opaque, remembered;
   var knownCost;  // The cost of walking as far as the hero knows.
   var swum;       // The cost for one that swims: deep water is a way too.
@@ -371,22 +374,24 @@ class Level {
   var gloomy = false;
 
   // Rock from side to side, until it is dug (architect.nox).
-  fun init(self, stop, width, height, mood) {
+  fun init(self, stop, width, height, mood, x = 0, y = 0) {
     self.stop = stop;
     self.depth = stop.depth;
+    self.x = x;
+    self.y = y;
     self.width = width;
     self.height = height;
     self.mood = mood;
-    for of in ["cost", "swum", "flown", "opaque", "remembered", "unknown", "scent", "claimed", "inRoom", "dark", "firelight"] { self[of] = rl.field(width, height); }
+    for of in ["cost", "swum", "flown", "opaque", "remembered", "unknown", "scent", "claimed", "inRoom", "dark", "firelight"] { self[of] = rl.field(width, height, 0, x, y); }
     // What is not seen yet is taken for floor, so that one may go to see it,
     // or at whom it sees there. (A walk to a cell keeps off it: caution.way.)
-    self.knownCost = rl.field(width, height, 1);
+    self.knownCost = self.cost->blank(1);
   }
 
   // The index a cell is kept by in what only some cells have (gas, fire,
   // traps, marks, stains), and the cell of an index.
   fun index(self, x, y) { y * self.width + x }
-  fun cell(self, i) { [i % self.width, i \ self.width] }
+  fun cell(self, i) { [self.x + (i - self.x) % self.width, (i - self.x) \ self.width] }
 
   // The tiles and the rooms dug, and the fields as they have them.
   fun dug(self, tiles, rooms) {
@@ -598,7 +603,7 @@ class Level {
     if actor.breed.lives == nil { self->costOf(actor, price) } else { self->lived(self.swum->copy()->times(price), actor.breed.lives) }
   }
   // What it costs one that keeps to a tile: nothing else is open to it.
-  fun only(self, tile) { self->lived(rl.field(self.width, self.height), tile) }
+  fun only(self, tile) { self->lived(self.cost->blank(), tile) }
   // A cost with a way through a tile that is lived in, but for thin rocks.
   fun lived(self, cost, tile) {
     cost->fill(1, self.tiles, tile);
@@ -643,7 +648,7 @@ class Level {
   // Magic mapping: remembers every cell that is not within the rock, and gives those
   // that were not known. (They are still to be seen: see explore of autopilot.nox.)
   fun reveal(self) {
-    var cells = for at in self.flown->changed(rl.field(self.width, self.height), 1) if not self->known(..at) { at };
+    var cells = for at in self.flown->changed(self.flown->blank(), 1) if not self->known(..at) { at };
     for at in cells {
       self->remember(..at);
       self.unknown->set(..at, 1);

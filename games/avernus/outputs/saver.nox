@@ -7,7 +7,6 @@
 // see actions.nox), and a late copy of it to load from.
 
 import core.play;
-import rl;
 import store;
 import serial;
 import math;
@@ -114,7 +113,7 @@ fun carried(kept) {
     game.log = log.Log();
     var map = game.level;
     if map.firelight == nil {
-      map.firelight = rl.field(map.width, map.height);
+      map.firelight = map.tiles->blank();
       map.flames = for light in map.lights if light[3] == lights.TILES.torch { light };
     }
     game->look();
@@ -126,7 +125,7 @@ fun carried(kept) {
     game.start = [copy = serial.encode(game, play.KNOWN)];
     if game->timed() { game.start.round = game.loop.round; }
     var tried = play.unwatched(game.seed, game.start);
-    var shown = percept.Percept(rules.levels.width, rules.levels.height);
+    var shown = percept.Percept();
     for i in range(TRIED * game.loop.round) {
       shown->update(tried);
       tried->playOn();

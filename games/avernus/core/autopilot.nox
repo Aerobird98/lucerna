@@ -416,7 +416,7 @@ fun missing(game) {
 // The walls a hidden door must be in: those beside what a map shows and no way leads
 // to at all, from where the hero stands. (No door opens onto deep water or a chasm.)
 fun veils(map, here) {
-  var open = rl.field(map.width, map.height, 1);
+  var open = map.tiles->blank(1);
   for tile in level.ROCK { for at in knownOf(map, tile) { open->set(..at, 0); } }
   var walls = [];
   for at in level.reach(open, here)->cells(math.inf) if map->known(..at) and not level.hollow(map->tile(..at)) { walls ..= for wall in level.sides(..at) if open->get(..wall) == 0 { wall }; }
@@ -445,8 +445,8 @@ fun hiding(game, cost, spots, most) {
   var from = rl.dijkstra(cost, spots);
   var goal = nil;
   var apart = rules.pilot.apart;
-  for y in range(map.height) {
-    for x in range(map.width) {
+  for y in range(map.y, map.y + map.height) {
+    for x in range(map.x, map.x + map.width) {
       var far = from->get(x, y);
       if far != math.inf and far > apart and safe(x, y) {
         apart = far;

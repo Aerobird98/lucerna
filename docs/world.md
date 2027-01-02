@@ -39,8 +39,9 @@ A reader does its work again only when `changes` has moved (the Dirty Flag patte
 
 | Name | What it is |
 | --- | --- |
-| `world.World(width, height)` | A world of that many cells, with nothing in it. |
-| `w.width`, `w.height` | Its size. |
+| `world.World(width?, height?)` | A world of that many cells, with nothing in it. Left out, `renew` tells how many. |
+| `w.width`, `w.height`, `w.x`, `w.y` | How many cells it has each way, and the first of them: 0, 0 until `renew` says otherwise. |
+| `w->has(x, y)` | Whether it has a cell. |
 | `w->layer(name)` | The layer of that name: a field of `rl`, one number a cell, made (all 0) when first asked for. |
 | `w->lay(name, field)` | A layer given whole: a field of the world's size, the world's own from then on. |
 | `w->put(layer, x, y, name)` | Puts a name on a cell of a layer; `nil` takes it off. |
@@ -49,7 +50,7 @@ A reader does its work again only when `changes` has moved (the Dirty Flag patte
 | `w.things` | The things, in the order they were added. |
 | `w->on(x, y)` | The things on a cell. |
 | `w.facts` | Whatever else there is to know, by name. The game sets them as it likes. |
-| `w->renew()` | The state begins anew: every layer is 0 and there are no things. The facts stay. Adds 1 to `changes`. |
+| `w->renew(width?, height?, x?, y?)` | The state begins anew: every layer is 0 and there are no things. The facts stay. Adds 1 to `changes`. |
 | `w.changes` | How many times the state began anew. |
 | `w->read(name, make)` | What a reader makes of the state (`make(w)`), made once and kept under the name until the state begins anew. |
 
@@ -58,6 +59,9 @@ A name put on a cell is kept as its number, so the engine can read a layer with 
 Whoever needs a layer for longer than until `renew` takes a copy (`w->layer("light")->copy()`).
 A layer may also hold numbers of the game's own, such as how much light falls on a cell.
 Set them on the field itself (`w->layer("light")->set(x, y, 7)`).
+
+A world is of other cells once `renew` is told so: so many, from `x`, `y` on.
+So a land without an end is told as what is near, and a cell keeps its numbers wherever that begins.
 
 | Name | What it is |
 | --- | --- |

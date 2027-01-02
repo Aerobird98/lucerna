@@ -7,6 +7,7 @@ import outputs.ui;
 import outputs.wording;
 import core.items;
 import core.numbers;
+import core.percept;
 import core.texts;
 import math;
 import screen;
@@ -286,7 +287,7 @@ fun testAimingSaysWhyAShotDoesNotGetThere() {
   hero.slots = ["lunge"];
   scene.put(g, "rat", hero.x + 2, hero.y);
   g->look();
-  var eye = scene.eye(g);
+  var eye = percept.Percept();
   var world = eye->update(g);
   var told = fun(dx, does = "throw", what = 0) { ui.aiming(world, [= does, what], eye->shot(g, hero.x + dx, hero.y, does, what), "There.") };
   // (At one that does not know of the hero it is sure to land.)

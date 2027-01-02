@@ -8,7 +8,7 @@ var moved = nil;  // Where to, if it is: [world, home, x, y, lent].
 
 // Where it looks by itself: at the hero, or at the middle of a world that has
 // none.
-fun home(world) { world.facts.hero or [x = world.width \ 2, y = world.height \ 2] }
+fun home(world) { world.facts.hero or [x = world.x + world.width \ 2, y = world.y + world.height \ 2] }
 
 // Whether it is moved. Once the hero is elsewhere it is back.
 fun away(world) {
@@ -25,7 +25,7 @@ fun moves(world, x, y, lent = false) {
 fun slides(world, view, dx, dy) {
   var from = view.centre(world);
   var [across, down] = view.way(dx, dy);
-  moves(world, math.clamp(from.x - across, 0, world.width - 1), math.clamp(from.y - down, 0, world.height - 1));
+  moves(world, math.clamp(from.x - across, world.x, world.x + world.width - 1), math.clamp(from.y - down, world.y, world.y + world.height - 1));
 }
 
 // A cursor on the level is followed, a cell a frame, until it is `seen` (a

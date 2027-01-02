@@ -59,6 +59,27 @@ fun testRenewEmptiesTheStateAndCountsOn() {
   assert(w->number("wall") == 1, "a name lost its number");
 }
 
+// It is told which cells it has, if others than it had, with its state.
+fun testAWorldIsOfOtherCells() {
+  var w = world.World();
+  assert(not w->has(0, 0), "a world of no cells has one");
+  w->renew(3, 2, -4, 7);
+  assert(w->has(-4, 7) and w->has(-2, 8) and not w->has(-5, 7) and not w->has(-1, 7) and not w->has(-4, 6) and not w->has(-4, 9), "its cells are not those told");
+  w->put("tiles", -2, 8, "wall");
+  assert(w->at("tiles", -2, 8) == "wall" and same(w->layer("tiles")->cells(), [[-2, 8]]));
+  var data = w->data();
+  assert(data.x == -4 and data.y == 7 and same(data.layers.tiles, [[0, 0, 0], [0, 0, 1]]), "the whole of it is not by its cells: %(data.layers.tiles)");
+  for other in [[3, 2, -4, 8], [3, 2, -5, 8], [3, 4, -5, 8], [4, 4, -5, 8]] {
+    w->layer("tiles")->fill(1);
+    w->renew(..other);
+    var tiles = w->layer("tiles");
+    assert(same([w.width, w.height, w.x, w.y], other) and same([tiles.width, tiles.height, tiles.x, tiles.y], other) and #tiles->cells() == 0, "not of %(other)");
+  }
+  var tiles = w->layer("tiles");
+  w->renew();
+  assert(w->layer("tiles") == tiles and w.x == -5 and w.changes == 6, "one of the same cells is made anew");
+}
+
 fun testEventsAreDeliveredOnceInOrderToEveryListener() {
   var w = world.World(3, 2);
   var first = [];

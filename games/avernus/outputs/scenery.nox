@@ -80,13 +80,18 @@ fun begin(world) {
 // whoever has come to another cell is on the way there. Whether anything of it shows other
 // than before.
 fun goes(world, time, among = false) {
-  if made[0] != world or within != among {
+  if made[0] != world or within != among or stale.width != world.width or stale.height != world.height {
     within = among;
     made = [world, nil];
     styles = nil;
-    stale = rl.field(world.width, world.height, 1);
+    stale = rl.field(world.width, world.height, 1, world.x, world.y);
     moments.forget();
-    voxel.level(world.width, world.height);
+    voxel.level(world.width, world.height, world.x, world.y);
+  } else if stale.x != world.x or stale.y != world.y {
+    // (Of a land without an end other cells are near now.)
+    styles = nil;
+    stale->slide(world.x, world.y);
+    voxel.slide(world.x, world.y);
   }
   var changed = moments.goes(time);
   if made[1] != world.changes {
@@ -149,7 +154,7 @@ fun onLevel(world, x, y) {
   var at = for [cx, cy, id] in voxel.seen(x, y) { if id == nil { [x = cx, y = cy] } else { whose[id] } };
   var ground = voxel.under(x, y);
   if ground != nil { at->push([x = ground[0], y = ground[1]]); }
-  return for one in at if one != nil and one.kind != "hero" and 0 <= one.x < world.width and 0 <= one.y < world.height { [x = one.x, y = one.y] };
+  return for one in at if one != nil and one.kind != "hero" and world->has(one.x, one.y) { [x = one.x, y = one.y] };
 }
 
 return [= goes, lay, stand, onLevel];

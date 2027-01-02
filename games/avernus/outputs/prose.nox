@@ -274,8 +274,8 @@ class Prose {
       var steps = far(x - hero.x, y - hero.y);
       if nearest[path] == nil or steps < nearest[path].steps { nearest[path] = [= x, y, key = path, name = texts.line(path), steps]; }
     };
-    for y in range(w.height) {
-      for x in range(w.width) {
+    for y in range(w.y, w.y + w.height) {
+      for x in range(w.x, w.x + w.width) {
         var key = w->name(tile->get(x, y));
         if key == nil { continue; }
         var sees = seen->get(x, y) == 1;
@@ -345,7 +345,7 @@ class Prose {
     if room != nil and not (cave and self->airy()) { return note(texts.fill(if self->airy() { "prose.open" } else { "prose.room" }, [wide = room.wide, tall = room.tall, count = #room.exits])); }
     var tile = w->layer("tile");
     for key, crossing in [deep = "stones", chasm = "bridge"] if w->name(tile->get(hero.x, hero.y)) in [key, crossing] {
-      var pool = rl.field(w.width, w.height, 0);
+      var pool = tile->blank();
       for name in [key, crossing] { pool->fill(1, tile, w->number(name)); }
       var ways = rl.dijkstra(pool, [[hero.x, hero.y]]);
       var cells = for cell in pool->cells(1) if ways->get(..cell) != math.inf { cell };

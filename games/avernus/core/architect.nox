@@ -332,7 +332,7 @@ fun hide(map, dice) {
 // that is no bare floor or rock (doorways, the stairs), with the cells
 // beside it, and a lair with its walls; but it may lie right beside what it lies `by`.
 fun dry(map, pool) {
-  var kept = rl.field(map.width, map.height, 1);
+  var kept = map.tiles->blank(1);
   kept->fill([(level.WALL) = 0, (level.FLOOR) = 0], map.tiles);
   for [x, y] in kept->cells(1) if map->tile(x, y) != pool.by { for at in level.sides(x, y) { kept->set(..at, 1); } }
   kept->set(..map.start, 1);
@@ -576,7 +576,7 @@ fun weather(map, taken) {
 // Grass grows tall in clumps, here and there in a meadow: where enough of its
 // seeds fell about a cell. So it is low along every edge, and in a corridor.
 fun ripen(map, dice) {
-  var seeds = rl.field(map.width, map.height, 0);
+  var seeds = map.tiles->blank();
   var grass = map.tiles->cells(level.GRASS);
   for at in grass if dice->chance(TALL.seeds) { seeds->set(..at, 1); }
   for at in grass if seeds->count(..at, TALL.reach, 1) >= TALL.many { map->setTile(..at, level.TALL); }
