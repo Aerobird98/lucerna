@@ -117,26 +117,30 @@ fun testAMonsterIsFoughtFromItsSheet() {
   assert(screens.front() == nil and sent(played)->join() == "fight", "it is not fought");
 }
 
-// While a monster's sheet is open the view goes to where it stands, if that is off
-// the screen, and it is back once the sheet is gone.
-fun testASheetShowsWhereItsMonsterIs() {
+// While a monster's sheet is open, or it is aimed at, the view goes to where it stands,
+// if that is not seen, and it is back once the screen is gone.
+fun testTheViewGoesToWhatAScreenIsAbout() {
   var played = cleared();
   var hero = played.game.hero;
   var rat = scene.put(played.game, "rat", hero.x + 5, hero.y);
   anew(played);
   var world = played->now();
-  screens.show(nil);
-  screens.draw(0, nil);
-  eye.slides(world, tiles, -60, 0);
-  screens.draw(0, nil);
-  var before = tiles.shown(world, rat.x, rat.y);
-  screens.show([mode = "sheet", who = 0]);
-  for frame in range(80) { screens.draw(frame / 60, nil); }
-  var at = tiles.shown(world, rat.x, rat.y);
-  screens.show(nil);
-  screens.draw(2, nil);
-  assert(before == nil and at != nil and widgets.areaAt(..at) == nil, "the rat was at %(before) and is at %(at)");
-  assert(not eye.away(world), "the view is not back at the hero");
+  for name, [screen, aims] in [sheet = [[mode = "sheet", who = 0], false], aiming = [pointing.look(played, rat.x, rat.y), true]] {
+    screens.show(nil);
+    screens.draw(0, nil);
+    eye.slides(world, tiles, -60, 0);
+    screens.draw(0, nil);
+    assert(screens.sought() == nil and not screens.aims() and not screens.seen(rat.x, rat.y), "%(name): the rat is seen before");
+    screens.show(screen);
+    for frame in range(80) { screens.draw(frame / 60, nil); }
+    var cell = screens.sought();
+    var at = tiles.shown(world, rat.x, rat.y);
+    assert(screens.aims() == aims and cell.x == rat.x and cell.y == rat.y, "%(name): %(cell) is sought");
+    assert(screens.seen(rat.x, rat.y) and widgets.areaAt(..at) == nil, "%(name): the rat is at %(at)");
+    screens.show(nil);
+    screens.draw(2, nil);
+    assert(not eye.away(world), "%(name): the view is not back at the hero");
+  }
 }
 
 // Those in sight are one list wherever they are listed or gone through: those

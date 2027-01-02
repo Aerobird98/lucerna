@@ -75,6 +75,8 @@ fun whose() {
   var foes = wording.foes(now());
   return if menu.who < #foes { foes[menu.who] };
 }
+// The cell of the level that the view goes to, if it is not seen: the one aimed at, or that one's.
+fun sought() { if aims() { menu } else { whose() } }
 // Whether a press is the replay's: while a game is watched again, to its end
 // and with that before it, but not with any other screen over it.
 fun watches() { current->state().watching and (menu == nil or ended()) }
@@ -909,7 +911,7 @@ fun draw(time, simulation) {
   var state = current->state();
   // (By what was drawn last: the camera may have moved under a still one.)
   var pointer = pointed();
-  eye.follows(now(), views.now(), if aims() { menu } else { whose() }, seen, lower);
+  eye.follows(now(), views.now(), sought(), seen, lower);
   screen.clear();
   var world = heard();
   lately.begin(time);
@@ -1018,4 +1020,4 @@ fun hover(x, y) {
 // moves again.
 fun unpoint() { mouse = nil; }
 
-return [= begin, update, front, show, level, still, heard, titled, settle, playing, key, click, hold, drag, dragging, pointed, slide, hover, unpoint, draw, monkey];
+return [= begin, update, front, show, level, still, heard, titled, settle, playing, aims, sought, seen, key, click, hold, drag, dragging, pointed, slide, hover, unpoint, draw, monkey];
