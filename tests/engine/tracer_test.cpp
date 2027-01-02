@@ -6,15 +6,19 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <filesystem>
 #include <limits>
 #include <numbers>
 #include <optional>
 #include <set>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "core/cells.hpp"
 #include "core/crew.hpp"
+#include "core/grid.hpp"
+#include "script/script.hpp"
 #include "test.hpp"
 #include "voxel/ground.hpp"
 #include "voxel/rays.hpp"
@@ -517,21 +521,27 @@ TEST(Kept) {
     CHECK(ground(kept, dark) < least && ground(kept, lit) > least);
 }
 
-// A body fits where no voxel of what is settled is in its way, and a line goes on until it is
-// in one.
+// A body fits where no voxel of what lies on the level is in its way, and a line goes on until
+// it is in one. What is put there besides is in nobody's.
 TEST(Bodies) {
     Dice dice;
-    Ground ground;
     int fitted = 0;
     int stopped = 0;
     for (int round = 0; round < 8; round++) {
+        Ground ground;
         Scene scene = strewn(dice);
-        scene.set = static_cast<std::uint64_t>(round / 2);
-        for (const std::size_t settled : {scene.things.size() / 2, scene.things.size()}) {
-            scene.settled = settled;
-            scene.changes++;
-            ground.lay(scene);
-            const std::set<Where> all = voxels(scene, settled);
+        scene.put = scene.things;
+        scene.piles = {10, 10};
+        for (std::size_t i = 0; i < scene.things.size(); i++) {
+            Placed &thing = scene.things[i];
+            thing.dx = thing.dy = 0;
+            if (i % 3 == 0) thing.x = 1 + dice.next(9);
+        }
+        // (Something else may come to lie there.)
+        for (const std::size_t lie : {scene.things.size() / 2, scene.things.size()}) {
+            scene.piles.fill({});
+            for (std::size_t i = 0; i < lie; i++) scene.piles.at(scene.things[i].x, scene.things[i].y).push_back(scene.things[i]);
+            const std::set<Where> all = voxels(scene, lie);
             for (int i = 0; i < 400; i++) {
                 const Where &near = *std::next(all.begin(), dice.next(static_cast<int>(all.size())));
                 const Where at{near[0] + 2 - dice.next(20), near[1] + 2 - dice.next(20), near[2] + 2 - dice.next(36)};
@@ -539,14 +549,14 @@ TEST(Bodies) {
                 const bool fits = std::none_of(all.begin(), all.end(), [&](const Where &voxel) {
                     return voxel[0] >= at[0] && voxel[0] < at[0] + wide && voxel[1] >= at[1] && voxel[1] < at[1] + wide && voxel[2] >= at[2] && voxel[2] < at[2] + high;
                 });
-                CHECK(ground.fits(at[0], at[1], at[2], wide, high) == fits);
+                CHECK(ground.fits(scene, at, wide, high) == fits);
                 fitted += fits ? 1 : 0;
             }
             for (int i = 0; i < 100; i++) {
                 const Place from{dice.near(330), dice.near(330), dice.near(60) - 20};
                 const Place way = someWay(dice, from, all);
                 const double far = 20 + dice.near(200);
-                const double free = ground.free(from, along(from, way, far)) * far;
+                const double free = ground.free(scene, from, along(from, way, far)) * far;
                 const Place at = along(from, way, free + 0.001);
                 CHECK(free < until(all, from, way) + 0.01 && (free >= far || all.contains({static_cast<int>(std::floor(at[0])), static_cast<int>(std::floor(at[1])), static_cast<int>(std::floor(at[2]))})));
                 stopped += free < far ? 1 : 0;
@@ -557,12 +567,43 @@ TEST(Bodies) {
 
     // What moves is in nobody's way, and what is closed in on all sides is.
     std::string error;
+    Ground ground;
     Scene scene;
     scene.models = {Model::read(voxFile(kCellVoxels, {0}, 2), error).value_or(Model::pane()), shell(false)};
-    scene.things = {{0, 1, 1}, {1, 2, 2}};
-    scene.settled = 2;
-    scene.changes = 1;
-    scene.set = 99;
-    ground.lay(scene);
-    CHECK(ground.fits(32, 32, 0, 1, 1) && !ground.fits(64 + 5, 64 + 5, 5, 1, 1) && ground.fits(64 + 10, 64, 0, 1, 1));
+    scene.piles = {3, 3};
+    scene.piles.at({1, 1}) = {{0, 1, 1}};
+    scene.piles.at({2, 2}) = {{1, 2, 2}};
+    CHECK(ground.fits(scene, {32, 32, 0}, 1, 1) && !ground.fits(scene, {64 + 5, 64 + 5, 5}, 1, 1) && ground.fits(scene, {64 + 10, 64, 0}, 1, 1));
+}
+
+// A script asks for cells and for parts of them, of a body by its middle.
+TEST(BodiesOfAScript) {
+    const std::string main = R"(
+import voxel;
+var post = voxel.model("post.vox");
+voxel.level(9, 9);
+voxel.lay(4, 4, [[post, 2]]);
+var fits = fun(x, y, z) { voxel.fits(4 + x / 32, 4 + y / 32, z, 4, 6) };
+assert(not fits(0, 0, 2) and not fits(3, -3, 2) and not fits(-3, 3, 2) and fits(4, 0, 2) and fits(-4, 0, 2) and fits(0, 4, 2) and fits(0, -4, 2));
+assert(not fits(0, 0, 25) and fits(0, 0, 26) and not fits(0, 0, -3) and fits(0, 0, -4));
+var near = fun(one, other) { assert(-0.001 < one - other < 0.001, one); };
+near(voxel.free(3, 4, 5, 5, 4, 5), 30 / 64);
+near(voxel.free(4, 5, 5, 4, 3, 5), 30 / 64);
+near(voxel.free(4, 4, 46, 4, 4, 6), 20 / 40);
+assert(voxel.free(3, 4, 5, 5, 4.5, 5) == 1);
+// Another level begins with nothing in the way.
+voxel.level(9, 9);
+assert(fits(0, 0, 2) and voxel.free(3, 4, 5, 5, 4, 5) == 1);
+)";
+    Grid grid;
+    Script script(grid);
+    script.setEcho(false);
+    std::vector<std::uint32_t> post;
+    for (std::uint32_t i = 0; i < 4 * 4 * 24; i++) post.push_back((14 + i % 4) | (14 + i / 4 % 4) << 8 | i / 16 << 16);
+    script.setReader([&](const std::filesystem::path &path, std::string &out) {
+        out = path == "main.nox" ? main : voxFile(kCellVoxels, post, 1);
+        return true;
+    });
+    script.load("main.nox");
+    CHECK(script.error().empty());
 }

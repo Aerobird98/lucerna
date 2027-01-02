@@ -8,10 +8,9 @@ import outputs.moments;
 import rl;
 
 var passing = [];  // What shows: `since` when, for how many `seconds`, after what `wait`, and what draws it, a fun(the seconds gone, over).
-var dark = [=];    // When what is kept from sight comes to be seen: by [what, x, y] as text.
+var dark = [=];    // What is kept from sight, by [what, x, y] as text: the cell, and until when.
 var last = false;  // Whether anything showed when the picture was last made.
-var stirred = [];  // The rings on the water that run once, as voxel.rings is told them,
-var falling = [];  // and those that what falls into it makes again and again.
+var stirred = [];  // The rings on the water, as voxel.rings is told them.
 def RUNS = 16;     // So many ticks the strongest runs at the most,
 def AT_ONCE = 4;   // and those that begin with fewer between them are one.
 def FEET = 7;      // So many voxels out it begins about who makes it, and shows at once.
@@ -57,7 +56,7 @@ fun flies(flight, [fromX, fromY], [toX, toY], seconds) {
 }
 // A cell stays dark for so many seconds, or no more than the `blood` or `fire` on it does.
 fun hides(x, y, seconds, what = "cell") {
-  dark["%(what) %(x),%(y)"] = moments.now() + seconds;
+  dark["%(what) %(x),%(y)"] = [x, y, moments.now() + seconds];
   shows(0, seconds, fun(time, over) {});
 }
 // What goes in one body (forms.stream) goes along a path from a cell, and `takes` so many
@@ -81,14 +80,15 @@ fun streams(stream, [fromX, fromY], path, takes, how) {
     }
   });
 }
-// How many are dark now.
+// The cells on which anything is now.
 fun hiding() {
   var now = moments.now();
-  var cells = 0;
-  for cell, until in dark if until > now { cells += 1; }
-  return cells;
+  return for what, [x, y, until] in dark if until > now { [x, y] };
 }
-fun hidden(x, y, what = "cell") { #dark > 0 and (dark["%(what) %(x),%(y)"] or 0) > moments.now() }
+fun hidden(x, y, what = "cell") {
+  var kept = dark["%(what) %(x),%(y)"];
+  return kept != nil and kept[2] > moments.now();
+}
 
 // A ring runs out on the water from who or what comes to a cell `wait` seconds
 // from now. Of those that begin there at once only the strongest does.
@@ -98,11 +98,9 @@ fun stirs(x, y, strength, wait) {
     one[2] = math.max(one[2], strength);
     return;
   }
-  stirred->push([x, y, strength, late, 0, FEET]);
+  stirred->push([x, y, strength, late, FEET]);
 }
-// These run from now on, each time something falls into the water.
-fun falls(rings) { falling = rings; }
-fun rings() { falling .. stirred }
+fun rings() { stirred }
 
 // What is over is gone. Whether anything shows other than before. (The rings run
 // by themselves.)
@@ -129,4 +127,4 @@ fun forget() {
 }
 moments.keeps(goes, forget);
 
-return [= plays, rises, flies, streams, hides, hidden, hiding, stirs, falls, rings, put];
+return [= plays, rises, flies, streams, hides, hidden, hiding, stirs, rings, put];

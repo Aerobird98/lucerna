@@ -1,21 +1,27 @@
 # The voxel module
 
 A picture of a level built of small cubes, under the grid.
-The script says which models stand on which cell and in what light; the engine paints them and moves what moves.
+The script says which models lie and stand on which cell and in what light; the engine paints them and moves what moves.
 It shows them from afar, or as an eye among them sees them.
 The grid stays on top: a cell with a glyph or a background colour hides the picture, one left clear shows it.
 
 ```
 import voxel;
 
+var floor = voxel.model("voxels/floor.vox");
 var wall = voxel.model("voxels/wall.vox");
 var rat = voxel.model("voxels/rat.vox");
 
-// When the level has changed:
-voxel.clear();
+// When a level begins, and then only where it changes:
+voxel.level(40, 30);
+voxel.lay(3, 4, [[floor, -12], [wall]]);
+
+// When the light has changed:
 voxel.light(rl.light(opaque, lamps), "#7e8ab0");
 voxel.lamps(opaque, lamps);
-voxel.put(wall, 3, 4);
+
+// When anyone has moved:
+voxel.clear();
 voxel.put(rat, 5, 4, 0, 1);
 
 // Every frame:
@@ -31,26 +37,28 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 | `voxel.fitted(model, other, turn?)` | The number of a model that is only what of a model lies where another, turned as `put` says, has a voxel at rest. |
 | `voxel.atop(model, other, turn?)` | The number of a model that is a model raised, or let down, until it stands right on another, turned as `put` says. |
 | `voxel.layer(model, z, turn?)` | Where a model, turned as `put` says, has a voxel so high at rest, each as `[x, y]`. |
-| `voxel.ground(x, y)` | How high a foot stands in the middle of a cell, or beside it: on the `firm` models put so far, or at 0. |
-| `voxel.clear(count?)` | No model stands anywhere any more, or only the first `count` that were put. |
-| `voxel.count()` | How many models stand on the level now. |
 | `voxel.ticks(model)` | How many ticks a model moves for until it begins again, 1 for one that does not. |
+| `voxel.level(width, height)` | A level of so many cells begins: nothing lies or stands on it yet, and all of it is in sight. |
+| `voxel.lay(x, y, models)` | These lie on a cell, in place of all that did, until others do: each `[model, z?, turn?, late?, rings?]`. |
+| `voxel.stain(model, x, y, turn?)` | The colours of a flat model lie on the ground that lies on a cell: on what is highest there, seen from above. |
+| `voxel.ground(x, y)` | How high a foot stands in the middle of a cell, or beside it: on the `firm` models that lie there, or at 0. |
+| `voxel.sight(field?)` | What lies on a cell that is 0 in this [field](rl.md) is out of sight, a `"memory"`. Left out, all is in sight. |
 | `voxel.put(model, x, y, z?, turn?, look?, late?, still?)` | Stands a model on a cell of the level, its foot `z` voxels above the ground, turned by `turn` quarters from x to y. |
-| `voxel.stain(model, x, y, turn?)` | The colours of a flat model lie on what was put on the cell so far: on what is highest there, seen from above. |
+| `voxel.clear()` | Nothing that was put stands there any more. What lies stays. |
+| `voxel.count()` | How many models were put. |
 | `voxel.light(light, dark?)` | The light on the cells, as [`rl.light`](rl.md) gives it, and the colour `dark` everything has where none falls. |
 | `voxel.lamps(opaque, lights)` | The lamps that light is of, and what stops them, as `rl.light` takes both: things have bright and dark sides, rims and shades. |
 | `voxel.water(kinds, colours, reach?)` | The colour that the water on each cell lets through: that which the map `colours` has for its number in a field. |
-| `voxel.rings(rings)` | These rings run out on the water, in place of those that did: each is `[x, y, strength, late?, every?, from?]`. |
+| `voxel.rings(rings)` | These rings run out on the water, in place of those that did: each is `[x, y, strength, late?, from?]`. |
 | `voxel.show(left, top, width, height, x, y, wide)` | Shows the picture in this part of the grid, with the cell `x`, `y` in its middle (or a voxel beside it, by a fraction). |
 | `voxel.look(left, top, width, height, x, y, z, turn, up, high?, grain?)` | Shows it there as an eye among the voxels sees it, near and far (see [An eye among the voxels](#an-eye-among-the-voxels)). |
 | `voxel.mark(x, y, colour)` | The ground of a cell takes a colour, or a pane of dark glass does where there is none, until `show` is called again. |
 | `voxel.shown(x, y)` | The `[column, row]` of the grid over the middle of a cell of the level, `nil` outside the picture. |
 | `voxel.under(column, row)` | The cell of the level under one of the grid, `nil` outside the picture. |
-| `voxel.seen(column, row)` | What shows in a cell of the grid, the most first, as `[x, y, before]`: its cell, and how many models were put before it. |
-| `voxel.cells(field)` | The cells that are not 0 in a [field](rl.md) of the level and of which anything can be in the picture, each as `[x, y]`. |
-| `voxel.settle()` | All that was put so far is in the way of a body from now on, and what comes after it is not (see [Bodies](#bodies)). |
-| `voxel.fits(x, y, z, wide, high)` | Whether a body so many voxels wide and high has room in the middle of a cell, or beside it, its foot `z` voxels up. |
-| `voxel.free(x, y, z, toX, toY, toZ)` | How much of the way from one place to another is free, until something settled is in it: 1 for all of it. |
+| `voxel.seen(column, row)` | What shows in a cell of the grid, the most first, as `[x, y, before]`: its cell, and how many were put before it (`nil`: it lies). |
+| `voxel.cells(field)` | The cells that are not 0 in a field of the level and of which anything can be in the picture, each as `[x, y]`. |
+| `voxel.fits(x, y, z, wide, high)` | Whether a [body](#bodies) so many voxels wide and high has room in the middle of a cell, or beside it, its foot `z` voxels up. |
+| `voxel.free(x, y, z, toX, toY, toZ)` | How much of the way from one place to another is free, until something that lies there is in it: 1 for all of it. |
 
 A cell is 32 voxels wide.
 A fraction of `x` or `y` stands a model so far beside its cell: at `5.25` it is 8 voxels on.
@@ -62,12 +70,13 @@ A model shows in one of these looks:
 
 - `"lit"`, the one it has if none is said: in the light that falls on it.
 - `"memory"`: dim, in the hue of the `dark` with a third of its own, no light on it, and still.
+  So shows all that lies out of sight.
 - `"felt"`: a figure of violet light that shows through all before it, for what is known to be there and not seen.
 - `"struck"`: blazing pale in any light, for the moment something hits it.
 - A colour, `"#rrggbb"`: lit, and tinted in it, each part as bright as it is.
 
 What stands on the ground stands out from it: its upper edges are lit, and a thin film of shade is around it.
-What is put at a `z` of -12, as deep as a cell reaches, is the ground itself and does not.
+What is at a `z` of -12, as deep as a cell reaches, is the ground itself and does not.
 Toward a cell whose ground is only a memory that of a lit one goes over into its own, so sight ends softly.
 Deeper than that is what lies far below, as the rock of a chasm does: it takes no mark.
 
@@ -104,7 +113,8 @@ Where one lies over another on that cell, it is on the highest that has a bed.
 
 The image in the water falls into rows as it passes, and pale dashes show where it is.
 Its `strength`, 1 at the most, tells how far it runs, how fast and how bright.
-It begins at the tick `late`, `from` voxels out, and if `every` is not 0 again after so many ticks.
+It begins at the tick `late`, `from` voxels out.
+What lies on a cell in sight makes one of the strength `rings` each time its round begins, as a drop does that falls there.
 
 ## What moves, and the eye
 
@@ -118,11 +128,10 @@ What stands up shows over the ground behind it.
 So a click on a figure is on that ground for `voxel.under`, and on the figure for `voxel.seen`.
 
 Only the parts of the picture where something changed or moved are painted anew.
-So a big level costs no more than a small one, if only `voxel.cells` are put, after `show` has said where the picture is.
-They are those of which something is in it once the eye has moved by a cell, too.
+What lies on a cell stays there, so as someone moves only what stands on the level has to be put again.
 
-What moves can be put again alone.
-Put the ground first and keep `voxel.count()`: `voxel.clear` with that number takes away only what came after it.
+A big level costs no more than a small one, if a cell is laid only once it can be seen.
+`voxel.cells` tells which can, after `show` has said where the picture is: now, or once the eye has moved by a cell.
 
 ## An eye among the voxels
 
@@ -155,19 +164,15 @@ No cell of the grid is over one of the level then: `voxel.shown` and `under` are
 ## Bodies
 
 Whoever moves by voxels and not by cells asks what is in the way.
-That is all that was put before `voxel.settle`, but for what moves, such as grass and water.
+That is all that lies on the level, but for what moves, such as grass and water.
 
 ```
-voxel.clear();
-...                               // the floors, the walls, the furniture
-voxel.settle();
-...                               // the creatures
 if voxel.fits(x, y, voxel.ground(x, y), 12, 24) { ... }
 ```
 
 A body is as deep as it is wide, and does not turn.
 `voxel.free` is for a line, such as that from a figure to the eye behind it: where it ends, the eye has to come nearer.
-All the cells of a level are from 0 on, and nothing is in the way outside of it.
+What is put on the level is in nobody's way, and nothing is outside of it.
 
 ## The models
 
@@ -181,4 +186,4 @@ It is at most 32 by 32 voxels, a cell of the level, and 64 high, and has at most
 - Glass and clouds (`_glass`, `_media`) are seen through.
 
 Only the voxels that can be seen have to be in the file: what they close in is solid.
-A model that reaches under the ground, such as a floor, is put at a `z` below 0.
+A model that reaches under the ground, such as a floor, is laid at a `z` below 0.

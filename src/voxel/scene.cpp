@@ -30,6 +30,27 @@ void Scene::renew() {
     *this = std::move(fresh);
 }
 
+Point Eye::cell() const { return {static_cast<int>(std::floor(x / kCellVoxels)), static_cast<int>(std::floor(y / kCellVoxels))}; }
+
+void Scene::gather() {
+    std::array<double, 6> now{static_cast<double>(changes), eyeX, eyeY, zoom, static_cast<double>(width), static_cast<double>(height)};
+    if (eye) now = {static_cast<double>(changes), static_cast<double>(eye->cell().x), static_cast<double>(eye->cell().y)};
+    if (std::exchange(gathered_, now) == now) return;
+    things.clear();
+    rings.clear();
+    for (Point at : reached(piles)) {
+        const bool seen = !sight.inside(at) || sight.at(at) != 0;
+        for (Placed thing : piles.at(at)) {
+            if (!seen) thing.look = Look::kMemory;
+            things.push_back(thing);
+            if (seen && thing.rings > 0) rings.push_back({static_cast<double>(at.x), static_cast<double>(at.y), thing.rings, thing.late, models[static_cast<std::size_t>(thing.model)].round()});
+        }
+    }
+    lying = things.size();
+    things.insert(things.end(), put.begin(), put.end());
+    rings.insert(rings.end(), stirred.begin(), stirred.end());
+}
+
 std::optional<Point> Scene::shown(int x, int y) const {
     double across = (x - eyeX) - (y - eyeY);
     double down = (x - eyeX) + (y - eyeY);
@@ -99,30 +120,37 @@ int Scene::ground(Point cell, Point beside) const {
     std::array<int, kFoot * kFoot> tops{};
     tops.fill(kNothing);
     constexpr int kFrom = (kCellVoxels - kFoot) / 2;
-    for (const Placed &thing : things) {
-        const Model &model = models[static_cast<std::size_t>(thing.model)];
-        const int left = (thing.x - cell.x) * kCellVoxels + thing.dx - beside.x - kFrom;
-        const int top = (thing.y - cell.y) * kCellVoxels + thing.dy - beside.y - kFrom;
-        if (!model.firm || left <= -kCellVoxels || left >= kFoot || top <= -kCellVoxels || top >= kFoot) continue;
-        model.each(model.frameAt(0), thing.turn, [&](const Voxel &voxel) {
-            const int x = left + voxel.x;
-            const int y = top + voxel.y;
-            if (x < 0 || y < 0 || x >= kFoot || y >= kFoot || through(model.paint(voxel.color).matter)) return;
-            int &high = tops[static_cast<std::size_t>(y) * kFoot + static_cast<std::size_t>(x)];
-            high = std::max(high, thing.z + voxel.z + 1);
-        });
+    for (Point at : piles.about(cell, 1)) {
+        const int left = (at.x - cell.x) * kCellVoxels - beside.x - kFrom;
+        const int top = (at.y - cell.y) * kCellVoxels - beside.y - kFrom;
+        if (left <= -kCellVoxels || left >= kFoot || top <= -kCellVoxels || top >= kFoot) continue;
+        for (const Placed &thing : piles.at(at)) {
+            const Model &model = models[static_cast<std::size_t>(thing.model)];
+            if (!model.firm) continue;
+            model.each(model.frameAt(0), thing.turn, [&](const Voxel &voxel) {
+                const int x = left + voxel.x;
+                const int y = top + voxel.y;
+                if (x < 0 || y < 0 || x >= kFoot || y >= kFoot || through(model.paint(voxel.color).matter)) return;
+                int &high = tops[static_cast<std::size_t>(y) * kFoot + static_cast<std::size_t>(x)];
+                high = std::max(high, thing.z + voxel.z + 1);
+            });
+        }
     }
     const auto least = tops.begin() + kFoot * kFoot / 4 - 1;
     std::nth_element(tops.begin(), least, tops.end(), std::greater<>());
     return *least == kNothing ? 0 : *least;
 }
 
-bool Scene::reaches(int x, int y) const {
+bool Scene::reaches(Point at) const {
+    if (eye) {
+        const Point off = at - eye->cell();
+        return std::max(std::abs(off.x), std::abs(off.y)) <= kFarthest;
+    }
     // A cell is two halves wide and one high, and what stands on it one
     // or two of those high, or deep.
     double half = zoom / 2;
-    double across = ((x - eyeX) - (y - eyeY)) * half;
-    double down = ((x - eyeX) + (y - eyeY) - 1) * half / 2;
+    double across = ((at.x - eyeX) - (at.y - eyeY)) * half;
+    double down = ((at.x - eyeX) + (at.y - eyeY) - 1) * half / 2;
     // (Moved by a cell both ways, the eye goes two of the halves across, or one
     // down.)
     return std::abs(across) <= width / 2.0 + 3 * half && std::abs(down) <= height / 2.0 + 3 * half;

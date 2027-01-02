@@ -2,92 +2,64 @@
 
 #include <algorithm>
 #include <cmath>
-#include <utility>
-#include <vector>
 
 #include "parts.hpp"
 
 namespace lucerna {
 
-void Ground::lay(const Scene &scene) {
-    if (scene.set != set_) {
-        known_.clear();
-        laid_ = 0;
-        set_ = scene.set;
-        changes_ = ~scene.changes;
-    }
-    if (std::exchange(changes_, scene.changes) == scene.changes) return;
-    std::uint64_t all = 1;
-    int wide = 0;
-    int high = 0;
-    std::vector<const Placed *> rests;
-    for (std::size_t i = 0; i < std::min(scene.settled, scene.things.size()); i++) {
-        const Placed &thing = scene.things[i];
-        if (scene.models[place(thing.model)].moves()) continue;
-        rests.push_back(&thing);
-        all = mixed(mixed(mixed(all, paired(thing.model, thing.turn)), paired(thing.x, thing.y)), paired(thing.z, thing.dx * kCellVoxels * 2 + thing.dy));
-        wide = std::max(wide, thing.x + 2);
-        high = std::max(high, thing.y + 2);
-    }
-    if (std::exchange(laid_, all) == all) return;
+std::uint32_t Ground::Pile::row(int y, int z) const {
+    const int at = (z - foot) * kCellVoxels + y;
+    return at < 0 || at >= static_cast<int>(rows.size()) ? 0 : rows[place(at)];
+}
 
-    // What lies on every cell, or reaches on to it.
-    Cells<std::vector<const Placed *>> lying{wide, high};
-    for (const Placed *thing : rests) {
-        const int left = thing->x + (thing->dx < 0 ? -1 : 0);
-        const int top = thing->y + (thing->dy < 0 ? -1 : 0);
-        for (Point at : lying.part(left, top, thing->dx == 0 ? 1 : 2, thing->dy == 0 ? 1 : 2)) lying.at(at).push_back(thing);
+const Ground::Pile &Ground::pile(const Scene &scene, Point cell) {
+    static const Pile kAir;
+    if (!scene.piles.inside(cell)) return kAir;
+    const std::vector<Placed> &things = scene.piles.at(cell);
+    std::uint64_t key = 0;
+    for (const Placed &thing : things) key = mixed(mixed(key, paired(thing.model, thing.turn)), static_cast<std::uint32_t>(thing.z));
+    const auto [found, missing] = known_.try_emplace(key);
+    Pile &pile = found->second;
+    if (!missing) return pile;
+    // From the lowest to the highest that there can be, and then only from the first to the last
+    // that anything is in.
+    Rows all(static_cast<std::size_t>(3 * kMostHigh) * kCellVoxels, 0);
+    for (const Placed &thing : things) {
+        const Model &model = scene.models[place(thing.model)];
+        if (model.moves()) continue;
+        // (What it closes in is as much in the way.)
+        Rows open = model.places(thing.turn);
+        for (std::uint32_t &row : open) row = ~row;
+        const Rows air = aired(open);
+        for (std::size_t i = 0; i < air.size(); i++) all[place((thing.z + kMostHigh) * kCellVoxels) + i] |= ~air[i];
     }
-    cells_ = {wide, high, nullptr};
-    for (Point cell : cells_.area()) {
-        const std::vector<const Placed *> &things = lying.at(cell);
-        if (things.empty()) continue;
-        std::uint64_t key = 1;
-        auto left = [&](const Placed &thing) { return (thing.x - cell.x) * kCellVoxels + thing.dx; };
-        auto top = [&](const Placed &thing) { return (thing.y - cell.y) * kCellVoxels + thing.dy; };
-        for (const Placed *thing : things) key = mixed(mixed(mixed(key, paired(thing->model, thing->turn)), paired(left(*thing), top(*thing))), static_cast<std::uint32_t>(thing->z));
-        std::unique_ptr<Rows> &rows = known_[key];
-        if (!rows) {
-            rows = std::make_unique<Rows>(place(kAll * kCellVoxels), 0U);
-            for (const Placed *thing : things) {
-                const Model &model = scene.models[place(thing->model)];
-                // (What they close in is as much in the way.)
-                Rows open = model.places(thing->turn);
-                for (std::uint32_t &one : open) one = ~one;
-                const Rows air = aired(open);
-                for (int i = 0; i < static_cast<int>(air.size()); i++) {
-                    const int y = top(*thing) + i % kCellVoxels;
-                    const int z = thing->z + kDown + i / kCellVoxels;
-                    if (y < 0 || y >= kCellVoxels || z < 0 || z >= kAll) continue;
-                    const std::uint32_t solid = ~air[place(i)];
-                    (*rows)[place(z * kCellVoxels + y)] |= left(*thing) >= 0 ? solid << left(*thing) : solid >> -left(*thing);
+    auto full = [](std::uint32_t row) { return row != 0; };
+    const auto first = std::find_if(all.begin(), all.end(), full) - all.begin();
+    const auto last = std::find_if(all.rbegin(), all.rend() - first, full).base();
+    pile.foot = static_cast<int>(first / kCellVoxels) - kMostHigh;
+    pile.rows.assign(all.begin() + first / kCellVoxels * kCellVoxels, last);
+    return pile;
+}
+
+bool Ground::fits(const Scene &scene, const std::array<int, 3> &at, int wide, int high) {
+    const auto [x, y, z] = at;
+    for (int row = rounds(y, kCellVoxels); row * kCellVoxels < y + wide; row++) {
+        for (int column = rounds(x, kCellVoxels); column * kCellVoxels < x + wide; column++) {
+            const Pile &pile = this->pile(scene, {column, row});
+            const int left = std::max(0, x - column * kCellVoxels);
+            const int right = std::min(kCellVoxels, x + wide - column * kCellVoxels);
+            const std::uint32_t over = ~0U >> (kCellVoxels - (right - left)) << left;
+            for (int layer = z; layer < z + high; layer++) {
+                for (int line = std::max(0, y - row * kCellVoxels); line < std::min(kCellVoxels, y + wide - row * kCellVoxels); line++) {
+                    if ((pile.row(line, layer) & over) != 0) return false;
                 }
             }
-        }
-        cells_.at(cell) = rows.get();
-    }
-}
-
-// A row of a cell along x, as bits: what of it is in the way.
-std::uint32_t Ground::row(int cellX, int y, int z) const {
-    const Point cell{cellX, rounds(y, kCellVoxels)};
-    if (z < -kDown || z >= kAll - kDown || !cells_.inside(cell) || cells_.at(cell) == nullptr) return 0;
-    return (*cells_.at(cell))[place((z + kDown) * kCellVoxels + around(y, kCellVoxels))];
-}
-
-bool Ground::fits(int x, int y, int z, int wide, int high) const {
-    for (int cell = rounds(x, kCellVoxels); cell * kCellVoxels < x + wide; cell++) {
-        const int first = std::max(0, x - cell * kCellVoxels);
-        const int last = std::min(kCellVoxels, x + wide - cell * kCellVoxels);
-        const std::uint32_t over = ~0U >> (kCellVoxels - (last - first)) << first;
-        for (int i = 0; i < wide * high; i++) {
-            if ((row(cell, y + i % wide, z + i / wide) & over) != 0) return false;
         }
     }
     return true;
 }
 
-double Ground::free(const Place &from, const Place &to) const {
+double Ground::free(const Scene &scene, const Place &from, const Place &to) {
     std::array<int, 3> at{};
     std::array<double, 3> next{}, each{};
     std::array<int, 3> by{};
@@ -99,13 +71,17 @@ double Ground::free(const Place &from, const Place &to) const {
         each[i] = way == 0 ? 2 : std::abs(1 / way);
         next[i] = way == 0 ? 2 : (at[i] + (way < 0 ? 0 : 1) - from[i]) / way;
     }
+    Point cell;
+    const Pile *pile = nullptr;
     for (double part = 0; part < 1;) {
-        if ((row(rounds(at[0], kCellVoxels), at[1], at[2]) >> around(at[0], kCellVoxels) & 1U) != 0) return part;
-        const std::size_t on = next[0] <= next[1] && next[0] <= next[2] ? 0 : next[1] <= next[2] ? 1
-                                                                                                 : 2;
-        part = next[on];
-        next[on] += each[on];
-        at[on] += by[on];
+        const Point on{rounds(at[0], kCellVoxels), rounds(at[1], kCellVoxels)};
+        if (pile == nullptr || on != cell) pile = &this->pile(scene, cell = on);
+        if ((pile->row(around(at[1], kCellVoxels), at[2]) >> around(at[0], kCellVoxels) & 1U) != 0) return part;
+        const std::size_t nearest = next[0] <= next[1] && next[0] <= next[2] ? 0 : next[1] <= next[2] ? 1
+                                                                                                      : 2;
+        part = next[nearest];
+        next[nearest] += each[nearest];
+        at[nearest] += by[nearest];
     }
     return 1;
 }

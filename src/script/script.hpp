@@ -158,8 +158,11 @@ class Script {
     const ScreenConfig &config() const { return config_; }
     // The animated tiles, as screen.animate set them.
     const Animations &animations() const { return animations_; }
-    // What the voxel module put under the grid, where the grid is open.
-    const Scene &scene() const { return scene_; }
+    // What the voxel module put under the grid, where the grid is open: all that can show there.
+    const Scene &scene() {
+        scene_.gather();
+        return scene_;
+    }
     // The characters drawn with the glyph of another, as screen.letter set
     // them.
     const std::unordered_map<char32_t, char32_t> &letters() const { return letters_; }
@@ -426,7 +429,7 @@ class Script {
     std::function<void(const char *)> printer_;
     LineEditor editor_;                  // How a line is typed at a terminal: see setLineEditor.
     Scene scene_;                        // What the voxel view shows,
-    Ground ground_;                      // what of it is in the way of a body,
+    Ground ground_;                      // what of its level is in the way of a body,
     std::map<std::string, int> models_;  // and the numbers of its models by their files, or by what they are a part of.
     LineSource source_;                  // The lines of a run played again: see setLineSource.
     LineTap tap_;                        // Who is told the lines typed: see setLineTap.

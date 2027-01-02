@@ -27,7 +27,7 @@ class Volume {
    public:
     // It is a window on the level, so many cells wide each way: what is beyond is too far off
     // to be seen. All places are from the corner of that.
-    static constexpr int kWide = 64;
+    static constexpr int kWide = 2 * kFarthest;
     static constexpr int kCells = kWide * kWide;
     // How many voxels under the ground it begins, and a cell of it is as high as wide:
     // so many of those one over another are a pile, all that is on a cell of the level.

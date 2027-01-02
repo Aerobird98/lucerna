@@ -4,6 +4,11 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.304.0 (2027-01-02)
+
+- After a jump in a replay the voxel view shows all that is known, where the edge of it was missing until the next step.
+- A step takes about a third less time to get ready there.
+
 ## 0.303.1 (2027-01-01)
 
 - A lit candle and a scroll of magic mapping show the middle of wide lakes and chasms too, where they left a hole in the map.

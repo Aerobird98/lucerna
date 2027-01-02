@@ -16,6 +16,9 @@ namespace lucerna {
 
 // Argument [arg], which must be a field: null with the error raised.
 Field *fieldArg(NoxVM *vm, int arg);
+// Arguments 1 and 2, the width and the height of one to make, of so many cells a side at
+// the least.
+Point sizeArg(NoxVM *vm, int least = 1);
 
 // Argument [arg], which must be a light as rl.light gives it: how much red,
 // green and blue there is on every cell, three fields of one size; nothing

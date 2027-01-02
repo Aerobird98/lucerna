@@ -1,7 +1,11 @@
-// What stands in the scene of the engine's voxel module for a world: the level, all who
+// What is in the scene of the engine's voxel module for a world: the level, all who
 // and what is on it, and the light it is in. From where it is seen is for a view to say
-// (voxels.nox), which has this filled and then looks at it.
+// (voxels.nox), which has this filled and looks at it.
+//
+// A cell is laid anew only when the world has changed there, and those on the level stand
+// anew then and when one changes its pose (the Dirty Flag pattern).
 
+import rl;
 import voxel;
 import outputs.beside;
 import outputs.figures;
@@ -12,14 +16,14 @@ import outputs.passing;
 import outputs.poses;
 import outputs.wounds;
 
-def UNDER = -12;  // A tile's model reaches this deep under the ground.
-def RUNS = 2;     // How many cells the water of a style runs into the next one's.
+def RUNS = 2;  // How many cells the water of a style runs into the next one's.
 
-var shown = nil;     // The world that it was last of,
-var known = nil;     // and how often that had changed.
-var within = false;  // Whether the eye is among the walls of the level, or over them (see lay).
-var laid = 0;        // How many models the level took,
-var whose = [];      // and whose each of those after them is, nil for no one's.
+var within = false;  // Whether the eye is among the walls of the level, or over them,
+var made = [nil];    // what that was last laid of, its world first (see goes),
+var hidden = [];     // on which cells something was kept from sight then,
+var styles = nil;    // and in which styles they were built, as far as that was known.
+var stale = nil;     // 1 for each cell on which something else may lie than is laid there.
+var whose = [];      // Whose each of the models is that were put on it, nil for no one's.
 var shines = nil;    // The light that it is told to be in (see beside.light), until that is there.
 
 // Whoever or whatever is on the level is put there.
@@ -34,48 +38,82 @@ fun shine() {
   shines = nil;
 }
 
-// The level laid anew: the light on it and those of its `cells` that are known. The eye
-// is over them, or `among` them (see beside.begin): that sees all of them as they are, as it is
-// the eye and no memory of the hero's that says what is before it.
-fun lay(world, cells, among = false) {
-  voxel.clear();
-  within = among;
+// All that lies on a cell, as voxel.lay is told it: what that is built of, and what burns
+// or drifts over it.
+fun lies(world, x, y) {
+  if passing.hidden(x, y) { return []; }
+  var pile = beside.lies(world, x, y);
+  var over = fun([model, turn], late) { pile->push([model, beside.lift(world, x, y), turn, late]); };
+  var fire = world->layer("fire");
+  var gas = world->at("gas", x, y);
+  if fire->get(x, y) == 1 and not passing.hidden(x, y, "fire") {
+    var burns = 0;
+    for [dx, dy] in forms.SIDES { burns += fire->get(x + dx, y + dy) or 0; }
+    over(if burns > 2 { forms.blaze(x, y) } else { forms.fire(x, y) }, x * 5 + y * 3);
+  } else if gas != nil {
+    over(forms.gas(gas, world->layer("volume")->get(x, y), x, y), x * 3 + y);
+  }
+  return pile;
+}
+
+// The level is to be shown as it is now: the light on it, what of it is in sight, and where
+// something else may lie. (An eye among its walls sees all as it is: no memory of the hero's
+// says what is before it.)
+fun begin(world) {
   // (Light that is still on its way is late by one step, and no more.)
   if shines != nil { shine(); }
   shines = beside.light(world);
-  var waters = [=];
-  for style, colour in forms.WATERS { waters[world->number(style)] = colour; }
-  voxel.water(world->layer("style"), waters, RUNS);
-  var seen = world->layer("seen");
+  voxel.sight(if within { nil } else { world->layer("seen") });
+  var style = world->layer("style");
+  if styles == nil or #style->changed(styles) > 0 {
+    var waters = [=];
+    for name, colour in forms.WATERS { waters[world->number(name)] = colour; }
+    voxel.water(style, waters, RUNS);
+    styles = style->copy();
+  }
+  var hides = passing.hiding();
+  for at in beside.begin(world, world.things .. wounds.gone(), within) .. hidden .. hides { stale->set(..at, 1); }
+  hidden = hides;
+}
+
+// The world is seen `time` seconds from the first, by an eye over it or `among` its walls:
+// whoever has come to another cell is on the way there. Whether anything of it shows other
+// than before.
+fun goes(world, time, among = false) {
+  if made[0] != world or within != among {
+    within = among;
+    made = [world, nil];
+    styles = nil;
+    stale = rl.field(world.width, world.height, 1);
+    moments.forget();
+    voxel.level(world.width, world.height);
+  }
+  var changed = moments.goes(time);
+  if made[1] != world.changes {
+    for one in poses.sees(world.things) if not forms.has(one, "floating") { happens.comes(world, one.x, one.y, poses.arrives(one)); }
+  }
+  var now = [world, world.changes, #wounds.gone(), passing.hiding(), #beside.left(world, world.things)];
+  if same(now, made) { return changed; }
+  begin(world);
+  made = now;
+  return true;
+}
+
+// What lies where something else may is laid, but only on those cells that are `near`, a
+// fun(field) which gives them: however much is known, it costs the same. Gives on how many.
+fun lay(world, near) {
+  var cells = near(stale);
   var blood = world->layer("blood");
-  var fire = world->layer("fire");
-  var volume = world->layer("volume");
-  beside.begin(world, world.things .. wounds.gone(), among);
-  var falls = [];
-  for [x, y] in cells if not passing.hidden(x, y) {
-    var sees = among or seen->get(x, y) == 1;
-    for one in beside.lies(world, x, y) {
-      voxel.put(one[0], x, y, UNDER - one[3], one[1], if sees { "lit" } else { "memory" }, one[2]);
-      if sees and #one > 4 and one[4] != nil { falls->push([x, y, one[4], one[2], voxel.ticks(one[0])]); }
-    }
-    if not sees { continue; }
+  for [x, y] in cells {
+    stale->set(x, y, 0);
+    voxel.lay(x, y, lies(world, x, y));
     // (Blood lies on whatever the tile is.)
     if blood->get(x, y) == 1 and not passing.hidden(x, y, "blood") {
       var [model, turn] = forms.blood(x, y);
       voxel.stain(model, x, y, turn);
     }
-    if fire->get(x, y) == 1 and not passing.hidden(x, y, "fire") {
-      var burns = 0;
-      for [dx, dy] in forms.SIDES { burns += fire->get(x + dx, y + dy) or 0; }
-      var [model, turn] = if burns > 2 { forms.blaze(x, y) } else { forms.fire(x, y) };
-      voxel.put(model, x, y, beside.lift(world, x, y), turn, "lit", x * 5 + y * 3);
-    } else if world->at("gas", x, y) != nil {
-      var [model, turn] = forms.gas(world->at("gas", x, y), volume->get(x, y), x, y);
-      voxel.put(model, x, y, beside.lift(world, x, y), turn, "lit", x * 3 + y);
-    }
   }
-  passing.falls(falls);
-  laid = voxel.count();
+  return #cells;
 }
 // The cells that someone is seen to stand on. (Who floats is over them.)
 fun trodden(world) {
@@ -91,9 +129,9 @@ fun trodden(world) {
 // hero, `own`.)
 fun stand(world, own = false) {
   if shines != nil and not poses.brings(world) { shine(); }
-  voxel.clear(laid);
+  voxel.clear();
   whose = [];
-  var are = fun(one) { for #whose < voxel.count() - laid { whose->push(one); } };
+  var are = fun(one) { for #whose < voxel.count() { whose->push(one); } };
   var under = trodden(world);
   for one in world.things .. wounds.gone() if not (one.kind == "item" and under[one.y * world.width + one.x]) and not (own and one.kind == "hero") {
     thing(world, one);
@@ -104,23 +142,7 @@ fun stand(world, own = false) {
   voxel.rings(passing.rings());
 }
 
-// The world is seen `time` seconds from the first: whoever has come to another cell is
-// on the way there. Whether anything of it shows other than before.
-fun goes(world, time) {
-  if shown != world {
-    shown = world;
-    known = nil;
-    moments.forget();
-  }
-  var changed = moments.goes(time);
-  if known != world.changes {
-    known = world.changes;
-    for one in poses.sees(world.things) if not forms.has(one, "floating") { happens.comes(world, one.x, one.y, poses.arrives(one)); }
-  }
-  return changed;
-}
-
-// Whose the model of a number is (voxel.seen), nil for what is of the level or of no one.
-fun of(id) { if id >= laid { whose[id - laid] } }
+// Whose the model of a number is (voxel.seen), nil for no one's.
+fun of(id) { whose[id] }
 
 return [= goes, lay, stand, of];
