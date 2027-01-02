@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.305.1 (2027-01-02)
+
+- No game begins with the line any more that it is one to try things out, as every one in real time did.
+
 ## 0.305.0 (2027-01-02)
 
 - A new game can go in real time, chosen as it begins: the creatures go on while you think, and wait only under a screen.
