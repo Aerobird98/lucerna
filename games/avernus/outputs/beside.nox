@@ -10,7 +10,8 @@ import outputs.poses;
 import rl;
 import voxel;
 
-def DAMP = 4;  // How many steps from deep water or from grass it is damp (WET).
+def UNDER = -12;  // A tile's model reaches this deep under the ground.
+def DAMP = 4;     // How many steps from deep water or from grass it is damp (WET).
 def WET = ["deep", "grass", "tallGrass"];
 def CLEAR = 4;  // How many voxels someone broad keeps from the rim of a pool.
 // What is on a cell besides, as forms.low is told it: the more it counts the
@@ -24,16 +25,13 @@ def DOORS = ["door", "openDoor", "locked"];
 def CORNERS = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
 // How far from a cell what is known counts for what is built on it, by how the
 // walls and doors beside it are cut: those by what the walls beside them hide.
-// Who is in a door, or behind it, counts for the walls too; and what is but
-// ground goes by the cells right beside it.
+// What is but ground goes by the cells right beside it.
 def REACH = 3;
-def BEHIND = 2;
 
-// What lies on a cell is worked out once, and again only when something that
+// What lies on a cell stays there, and is worked out again only when something that
 // counts for it has changed (the Dirty Flag pattern).
 var whose = nil;  // The world that was last laid,
-var was = [=];    // what is asked of it, as fields (see begin),
-var piles = [=];  // and what lies on each cell that was asked for.
+var was = [=];    // and what is asked of it, as fields (see begin).
 
 // The key of what is known on every cell, by its number in the world: the
 // tile, or the decor on it.
@@ -82,9 +80,11 @@ fun left(world, things) {
   return cells;
 }
 
-// A level is to be laid anew, with these `things` on it.
+// A level is to be laid as it is now, with these `things` on it. Gives the cells on which
+// something else may lie than before (none of another world: there all does).
 fun begin(world, things) {
   var before = if whose == world { was };
+  var copy = fun(name) { world->layer(name)->copy() };
   var tile = world->layer("tile");
   var decor = world->layer("decor");
   // (What is known changes seldom, next to what stands on it.)
@@ -92,17 +92,27 @@ fun begin(world, things) {
   var stays = if before == nil { [] } else { left(world, things) };
   whose = world;
   was = [
-    tile = tile->copy(), decor = decor->copy(), trap = world->layer("trap")->copy(), on = standing(world, things),
-    keys = if stands { before.keys } else { keysOf(world, tile, decor) }, damp = if stands { before.damp } else { dampOf(world, tile) }
+    tile = tile->copy(), decor = decor->copy(), trap = copy("trap"), blood = copy("blood"), fire = copy("fire"), gas = copy("gas"), volume = copy("volume"),
+    on = standing(world, things), keys = if stands { before.keys } else { keysOf(world, tile, decor) }, damp = if stands { before.damp } else { dampOf(world, tile) }
   ];
   was.key = if #stays > 0 { was.keys->copy() } else { was.keys };
   for at in stays { for field in ["key", "on"] { was[field]->set(..at, before[field]->get(..at)); } }
-  if before == nil { piles = [=]; return; }
-  var other = was.on->changed(before.on, 1) .. was.trap->changed(before.trap) .. was.damp->changed(before.damp) .. was.key->changed(before.key, 1);
-  for at in was.key->changed(before.key, REACH) if not forms.about(known(world, ..at)).ground { other->push(at); }
-  for at in was.on->changed(before.on, BEHIND) if forms.kin(known(world, ..at)) == "wall" { other->push(at); }
-  for [x, y] in other { piles[y * world.width + x] = nil; }
+  if before == nil { return []; }
+  var other = [];
+  // (Some count on their own cell alone, the others on those beside it too.)
+  for reach, names in [["on", "trap", "blood", "gas", "volume", "damp"], ["key", "fire"]] {
+    for name in names { other ..= was[name]->changed(before[name], reach); }
+  }
+  for at in was.key->changed(before.key, REACH) if known(world, ..at) != nil and not forms.about(known(world, ..at)).ground { other->push(at); }
+  for [x, y] in was.on->changed(before.on, 1) if known(world, x, y) in DOORS {
+    for [dx, dy] in [[0, 0]] .. AROUND { other->push([x + dx, y + dy]); }
+  }
+  return other;
 }
+
+// A `form` ([model, turn]) as voxel.lay is told it: it moves so much later than others, is
+// so much deeper than other ground, and makes such `rings` on the water, if any.
+fun piled([model, turn], late = 0, deeper = 0, rings = nil) { [model, UNDER - deeper, turn, late, rings] }
 
 // Whether open ground is known on a cell, and whether it joins a wall.
 fun open(world, x, y) {
@@ -280,7 +290,7 @@ fun nooks(world, lies, faces, x, y) { corners(world, faces, fun(atX, atY) { ends
 fun edged(pieces, sides, faces, style) {
   var lines = [];
   for side in faces { for piece in if side in sides { [] } else { pieces } { lines->push(forms.brink(piece, side, style)); } }
-  return for one in pieces .. lines { one .. [0, 0] };
+  return for one in pieces .. lines { piled(one) };
 }
 // The bay of a wall, nil for none: it takes two cells, so both have to show such
 // a face at that side, as far as is known. What stands in one is as deep as the
@@ -321,10 +331,10 @@ fun wall(world, key, x, y) {
   var pile = edged(forms.pieced(form, others), sides, faces, made);
   if key == "torch" {
     var late = forms.chance(x, y, "late") % 64;
-    if lies { pile->push(forms.upon("lowtorch", forms.tile("lowtorch", nil, x, y, made), form) .. [late, 0]); }
+    if lies { pile->push(piled(forms.upon("lowtorch", forms.tile("lowtorch", nil, x, y, made), form), late)); }
     // (Those at a corner lie as in a mirror, and do not burn as one. As long as no
     // ground before it is known, it burns toward the eye.)
-    for side in if lies { [] } else if #fronts == 0 { [0, 1] } else { fronts } { pile->push([forms.tile(key, nil, x, y, made)[0], side * 4, late + side, 0]); }
+    for side in if lies { [] } else if #fronts == 0 { [0, 1] } else { fronts } { pile->push(piled([forms.tile(key, nil, x, y, made)[0], side * 4], late + side)); }
   }
   return pile;
 }
@@ -342,7 +352,7 @@ fun door(world, key, x, y) {
   var form = if #sides > 1 { [way("passage"), turn] } else { [way("doorway"), if back { (turn + 2) % 4 } else { turn }] };
   var others = for corner in nooks(world, lies, faces, x, y) { [corner, [way("passage"), turn]] };
   var held = forms.tile(if lies { forms.low(key, "someone") } else { key }, nil, x, y, made);
-  return edged(forms.pieced(form, others), sides, faces, made) .. [[held[0], turn, 0, 0]];
+  return edged(forms.pieced(form, others), sides, faces, made) .. [piled([held[0], turn])];
 }
 
 // The corners of a cell about which the ground is "low" or "high", if it is a
@@ -374,12 +384,12 @@ fun heap(world, pile, key, x, y, late, covered = false) {
   var ground = heaves(world, key, x, y);
   var laid = fun(what, nook = false) { if #sides > 0 or forms.about(key).leads { forms.sided(what, sides, x, y, nil, ground.low, nook) } else { alone(world, what, x, y) } };
   var own = laid(key);
-  for one in forms.pieced(own, for corner in round { [corner, laid(key, true)] }) { pile->push(one .. [if lies { late } else { 0 }, forms.sunk(key)]); }
-  if #ground.high > 0 { pile->push(forms.sided(forms.about(key).heaves, [], x, y, nil, ground.high) .. [late, forms.sunk(key)]); }
+  for one in forms.pieced(own, for corner in round { [corner, laid(key, true)] }) { pile->push(piled(one, if lies { late } else { 0 }, forms.sunk(key))); }
+  if #ground.high > 0 { pile->push(piled(forms.sided(forms.about(key).heaves, [], x, y, nil, ground.high), late, forms.sunk(key))); }
   // (Laid the same way, as it is as many and in as many ways.)
-  if pool and #sides < 4 { pile->push(laid(forms.about(key).flows) .. [0, 0]); }
+  if pool and #sides < 4 { pile->push(piled(laid(forms.about(key).flows))); }
   if covered { return; }
-  for what in forms.borne(key, x, y, style(world, x, y)) { pile->push(forms.upon(what, alone(world, what, x, y), own) .. [late, forms.sunk(what), forms.about(what).rings]); }
+  for what in forms.borne(key, x, y, style(world, x, y)) { pile->push(piled(forms.upon(what, alone(world, what, x, y), own), late, forms.sunk(what), forms.about(what).rings)); }
 }
 
 // Whether there is land on a cell, at which a water beside it runs out.
@@ -406,9 +416,11 @@ fun bounds(world, x, y, side) {
   return "sill";
 }
 
-// Works out all that lies on a cell.
-fun heaped(world, x, y) {
+// All that lies on a cell, from the ground up, as voxel.lay is told it, and nothing where
+// nothing is known. Of two voxels in one place the later shows.
+fun lies(world, x, y) {
   var key = known(world, x, y);
+  if key == nil { return []; }
   if key in forms.WALLS { return wall(world, key, x, y); }
   if key in DOORS { return door(world, key, x, y); }
   // (A gust crosses the level; all else has a time of its own.)
@@ -417,32 +429,23 @@ fun heaped(world, x, y) {
   heap(world, pile, key, x, y, late);
   var ground = if forms.about(key).ground { key } else { under(world, key, x, y) };
   if forms.kin(ground) == "water" {
-    for one in shallows(world, ground, x, y) { pile->push(one .. [late, 0]); }
+    for one in shallows(world, ground, x, y) { pile->push(piled(one, late)); }
   } else if ground == "chasm" {
     // (Only the rock at the sides away from the eye shows a face to it.)
     for side in [2, 3] {
       var beside = known(world, x + forms.SIDES[side][0], y + forms.SIDES[side][1]);
-      if beside != nil and forms.kin(beside) != "chasm" { pile->push(forms.cliff(side, x, y) .. [0, forms.sunk("cliff")]); }
+      if beside != nil and forms.kin(beside) != "chasm" { pile->push(piled(forms.cliff(side, x, y), 0, forms.sunk("cliff"))); }
     }
   } else if ground == "floor" {
     for side in range(4) {
       var beside = bounds(world, x, y, side);
       var gathers = if beside != nil and not (forms.about(key).bare and beside != "sill") { forms.edge(beside, was.damp->get(x, y) == 1, side, x, y, style(world, x, y)) };
-      if gathers != nil { pile->push(gathers .. [late, 0]); }
+      if gathers != nil { pile->push(piled(gathers, late)); }
     }
   }
   var over = world->name(was.decor->get(x, y));
-  if over != nil and forms.about(over).hangs { pile->push(alone(world, over, x, y) .. [late, 0]); }
+  if over != nil and forms.about(over).hangs { pile->push(piled(alone(world, over, x, y), late)); }
   return pile;
-}
-// All that lies on a cell, from the ground up: [model, turn, how much later it
-// moves, how much deeper than other ground it is] of each, and of what a tile
-// bears how strong the rings are it makes, or nil. Of two voxels in one place the
-// later shows.
-fun lies(world, x, y) {
-  var place = y * world.width + x;
-  if piles[place] == nil { piles[place] = heaped(world, x, y); }
-  return piles[place];
 }
 
 // The light in a world, all that the engine has to be told of it, to be kept: a layer

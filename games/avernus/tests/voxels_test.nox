@@ -8,6 +8,7 @@ import rl;
 import play.pointing;
 import play.screens;
 import play.session;
+import outputs.eye as gaze;
 import outputs.figures;
 import outputs.forms;
 import outputs.sights;
@@ -492,9 +493,12 @@ fun testWhoFallsIsSeenToGoDown() {
   }
 }
 
-// One that dies on the ground flies apart there to its four sides, once.
+// One that dies on the ground flies apart there to its four sides, once; and the grass it
+// was in stands up again when it is gone, with nothing else changed.
 fun testWhoDiesFliesApartOnce() {
-  var made = row(["floor"]);
+  var made = row(["grass"]);
+  var lies = fun() { beside.lies(made.world, made.hero.x + 1, made.hero.y) };
+  var grows = lies();
   scene.put(made.game, "rat", made.hero.x + 1, made.hero.y, true);
   made.shows(5);
   made.shows(6);
@@ -507,6 +511,9 @@ fun testWhoDiesFliesApartOnce() {
     most = math.max(most, voxel.count() - models);
   }
   assert(most == 4, "%(most) sprays show");
+  assert(not same(lies(), grows), "the grass stands up over it");
+  voxels.draw(made.world, 10, 0, 60, 34, 8);
+  assert(#wounds.gone() == 0 and same(lies(), grows), "the grass stays down");
 }
 
 // One that flees trembles where it stands.
@@ -1202,7 +1209,7 @@ fun testNothingShutsOnWhoGoesOn() {
       if key == "door" { made.game.level->setTile(x, y, if to == x { level.OPEN_DOOR } else { level.DOOR }); }
       made.shows(time);
     };
-    var lies = fun() { (for one in beside.lies(made.world, x, y) { "%(one[0]) %(one[1])" })->join(", ") };
+    var lies = fun() { "%(beside.lies(made.world, x, y))" };
     goes(x - 1, 5);
     var shut = lies();
     goes(x, 10);
@@ -1230,7 +1237,7 @@ fun feet(made, kind, time) {
 fun rests(world, x, y, high) {
   var under = [=];
   for one in beside.lies(world, x, y) {
-    for [cx, cy] in voxel.layer(one[0], high + 11 + one[3], one[1]) if math.min(cx, cy) >= 12 and math.max(cx, cy) < 20 { under[cy * 32 + cx] = true; }
+    for [cx, cy] in voxel.layer(one[0], high - 1 - one[1], one[2]) if math.min(cx, cy) >= 12 and math.max(cx, cy) < 20 { under[cy * 32 + cx] = true; }
   }
   return #under >= 16;
 }
@@ -1282,6 +1289,48 @@ fun testWhoGoesStaysOnTheGround() {
       assert(heights->join(" ") == ways[i], "%(key), out of it: %(back), by %(heights->join(" "))");
     }
   }
+}
+
+// Wherever the eye goes the level lies as it is now: where it glides after one who leaps,
+// and where nothing of it was in the picture as it changed.
+fun testTheLevelLiesWhereverTheEyeGoes() {
+  var g = scene.alone(24);
+  g.level.remembered->fill(1);
+  var knows = scene.eye(g);
+  var shows = fun(time) { voxels.draw(knows->update(g), 0, 0, 60, 34, time); };
+  moments.forget();
+  shows(0);
+  g.hero.x += 14;
+  g->look();
+  for part in range(5) { shows(5 + part / 4 * poses.SLIDE); }
+  var inside = for at in knows.world->layer("tile")->cells() if voxel.shown(..at) != nil { at };
+  var bare = for at in inside if #voxel.seen(..voxel.shown(..at)) == 0 { at };
+  assert(#inside > 100 and #bare == 0, "of %(#inside) cells in the picture nothing lies on %(#bare): %(bare)");
+  // (An altar is higher than the floor: what lies there is told by its height.)
+  var far = [g.hero.x - 30, g.hero.y];
+  assert(voxel.shown(..far) == nil and voxel.ground(..far) == 0);
+  for tile, kind in level.TILES if kind.key == "altar" { g.level->setTile(..far, tile); }
+  g->look();
+  knows->update(g)->add([kind = "item", key = "dagger", category = "weapon", count = 1, x = far[0], y = far[1]]);
+  shows(10);
+  for voxel.shown(..far) == nil {
+    gaze.slides(knows.world, voxels, 8, 4);
+    shows(10);
+  }
+  assert(voxel.ground(..far) == HIGH.altar, "what was there before still lies there, %(voxel.ground(..far)) high");
+  // As long as nothing changes nothing is laid, nor put, again; and if it all is, no other
+  // place is found for the dagger on the altar.
+  var sees = fun() {
+    var [column, row] = voxel.shown(..far);
+    return for up in range(5) { voxel.seen(column, row - up) };
+  };
+  var seen = sees();
+  voxel.clear();
+  shows(10);
+  assert(voxel.count() == 0, "%(voxel.count()) are put for nothing");
+  knows.world.changes += 1;
+  shows(10);
+  assert(voxel.count() > 0 and same(sees(), seen), "%(sees()) show, and %(seen) did");
 }
 
 // What lies under someone is not seen, as it would stick out of them: from half way
@@ -1401,7 +1450,7 @@ fun testAJetOfFlameIsOneFlame() {
   passing.streams(forms.stream("jet", 4, 0), [3, 3], [[4, 3], [5, 3], [6, 3], [7, 3]], 0.1, happens.STREAMS.flames[1]);
   var at = fun(time) {
     moments.goes(60 + time);
-    voxel.clear(0);
+    voxel.clear();
     passing.put(fun(x, y) { 0 });
     return "%(voxel.count())%(if passing.hidden(5, 3, "fire") { " dark" } else { "" })";
   };
@@ -1426,19 +1475,57 @@ fun testAStrokeOfLightningIsOne() {
 }
 
 // What is taken up goes up over the head of whoever comes for it in the time that takes,
-// and rises on from there. (An altar of 22 voxels is lifted here, as its top is ground.)
+// and rises on from there.
 fun testWhatIsTakenUpGoesUpAsOneComes() {
   moments.forget();
   moments.goes(50);
-  passing.rises([forms.tile("altar", nil, 3, 3)[0], 0], 3, 3, 20, 6, 0.3, 0.15);
+  var altar = forms.tile("altar", nil, 3, 3)[0];
+  passing.rises([altar, 0], 3, 3, 20, 6, 0.3, 0.15);
+  // (A row of the grid is a voxel high here, and its top the first in which it shows.)
+  voxel.level(8, 8);
+  voxel.show(0, 0, 20, 160, 3, 3, 64);
+  var top = fun() { (for row in range(160) if #voxel.seen(10, row) > 0 { row })[0] };
+  voxel.put(altar, 3, 3);
+  var still = top();
   var high = fun(time) {
     moments.goes(51 + time);
-    voxel.clear(0);
+    voxel.clear();
     passing.put(fun(x, y) { 1 });
-    return voxel.ground(3, 3) - 22;
+    return if voxel.count() > 0 { still - top() } else { "gone" };
   };
   var heights = for time in [0, 0.075, 0.15, 0.3, 0.44, 0.46] { high(time) };
-  assert(heights->join(" ") == "1 11 21 24 27 -22", heights->join(" "));
+  assert(heights->join(" ") == "1 11 21 24 27 gone", heights->join(" "));
+}
+
+// In how many rows of the grid, from the middle of a cell on up, something shows that is
+// there.
+fun rows(x, y) {
+  var [midX, midY] = voxel.shown(x, y);
+  var high = 0;
+  for up in range(20) {
+    for aside in range(-4, 5) { for one in voxel.seen(midX + aside, midY - up) if same(one[: 2], [x, y]) { high = up + 1; } }
+  }
+  return high;
+}
+
+// What is kept from sight shows when that is over, and not before: all of a cell, or but
+// the fire on it.
+fun testWhatIsHiddenShowsLater() {
+  var made = row([]);
+  var x = made.hero.x + 2;
+  var y = made.hero.y;
+  var high = fun(time) {
+    voxels.draw(made.world, 10, 0, 60, 34, time);
+    return rows(x, y);
+  };
+  var bare = high(9);
+  made.world->layer("fire")->set(x, y, 1);
+  made.world.changes += 1;
+  var burns = high(10);
+  passing.hides(x, y, 1);
+  passing.hides(x, y, 2, "fire");
+  var heights = for time in [10, 10.9, 11.1, 11.9, 12.1] { high(time) };
+  assert(burns > bare and same(heights, [0, 0, bare, bare, burns]), "%(heights) rows high, %(burns) as it burns");
 }
 
 // What is in the air over a pool is as high over its water as over a lake's: a
@@ -1451,27 +1538,16 @@ fun testTheAirOverAPoolIsHigher() {
   var pools = for key in level.DECOR->keys() if forms.kin(key) == "basin" { key };
   for key in pools { assert(forms.lift(key) == face(key) - face("water"), "%(key) lifts by %(forms.lift(key))"); }
   settings.set("zoom", 2);
-  // How far up over a cell something shows that does not without what is done. (A
-  // gas is seen through, but for its spores.)
-  var high = fun(key, does) {
+  // How high it is over such a cell, once that is done. (A gas is seen through, but for
+  // its spores.)
+  var high = fun(key, does = nil) {
     var made = row([key]);
     var x = made.hero.x + 1;
     var y = made.hero.y;
-    var shows = fun() {
-      made.world.changes += 1;
-      voxels.draw(made.world, 10, 0, 60, 34, 0.1);
-      var [midX, midY] = voxel.shown(x, y);
-      var all = [];
-      for up in range(20) {
-        for aside in range(-4, 5) {
-          for [cx, cy, id] in voxel.seen(midX + aside, midY - up) if cx == x and cy == y { all->push([up, id]); }
-        }
-      }
-      return all;
-    };
-    var bare = for one in shows() { one[1] };
-    does(made, x, y);
-    return (for one in shows() if one[1] not in bare { one[0] })[-1];
+    if does != nil { does(made, x, y); }
+    made.world.changes += 1;
+    voxels.draw(made.world, 10, 0, 60, 34, 0.1);
+    return rows(x, y);
   };
   for what, does in [
     gas = fun(made, x, y) {
@@ -1486,6 +1562,7 @@ fun testTheAirOverAPoolIsHigher() {
     // (Fifteen voxels are two rows here.)
     var higher = high("topbasin", does) - high("water", does);
     assert(higher == 2, "%(what) is %(higher) rows higher over the highest pool");
+    assert(high("topbasin", does) > high("topbasin"), "%(what) does not show");
   }
   settings.set("zoom", nil);
 }
@@ -1514,9 +1591,8 @@ fun testWhoComesIntoWaterStirsIt() {
       assert(#rings() == 0, "%(key): %(rings()) of one who floats: %(floats)");
       continue;
     }
-    var late = passing.rings()[0][3];
-    var from = passing.rings()[0][5];
-    assert(rings()->join() == "%(hero.x) %(hero.y) %(strength) %(late) 0 %(from)", "%(key): %(rings())");
+    var [late, from] = passing.rings()[0][3 :];
+    assert(rings()->join() == "%(hero.x) %(hero.y) %(strength) %(late) %(from)", "%(key): %(rings())");
     for at in voxel.layer(forms.figure("hero", "idle"), 0) { assert(math.max(math.abs(at[0] - 15.5), math.abs(at[1] - 15.5)) < from, "a foot is at %(at)"); }
     var after = late * moments.TICK - time - poses.SLIDE;
     assert(-0.001 < after < moments.TICK, "%(key): the ring runs %(after) after the step");
@@ -1571,27 +1647,6 @@ fun testOfRingsAtOnceTheStrongestRuns() {
   passing.stirs(hero.x, hero.y, 1, 0);
   moments.forget();
   assert(strengths() == "", strengths());
-}
-
-// Drops fall into water here and there, and each makes a ring as its round
-// begins, again and again; none where the water is only remembered, and none
-// from one who stood in it when it was first seen.
-fun testDropsStirTheWater() {
-  var made = row([]);
-  for at in rl.around(made.hero.x, made.hero.y, 5) { made.game.level->setTile(..at, level.WATER); }
-  moments.forget();
-  made.shows(10);
-  var falls = [];
-  for [x, y] in made.world->layer("seen")->cells() {
-    for one in beside.lies(made.world, x, y) if #one > 4 and one[4] != nil {
-      falls->push([x, y, forms.about("drop").rings, one[2], voxel.ticks(one[0])]->join(" "));
-    }
-  }
-  assert(#falls > 4 and falls->join() == rings()->join(), "%(#falls) drops, %(#rings()) rings");
-  made.world->layer("seen")->fill(0);
-  made.world.changes += 1;
-  voxels.draw(made.world, 10, 0, 60, 34, 20);
-  assert(#rings() == 0, "%(rings()) where nothing is seen");
 }
 
 // In the tile view too, each shows for a moment and lets the turns go on;

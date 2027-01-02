@@ -18,9 +18,8 @@
 
 namespace lucerna {
 
-// The blocks of a cell, from 12 voxels under the ground to 52 over it.
+// The blocks of a cell, from those of the ground itself on up.
 inline constexpr int kLayers = kMostHigh / kBlockVoxels;
-inline constexpr int kUnder = 12;
 inline constexpr int kFlat = kCellBlocks * kCellBlocks;
 
 // The first of the blocks a thing stands on, as many from the level's corner both ways.

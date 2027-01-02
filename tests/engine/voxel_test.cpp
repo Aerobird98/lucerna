@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
 #include <fstream>
 #include <functional>
 #include <map>
@@ -16,6 +17,7 @@
 
 #include "core/cells.hpp"
 #include "core/grid.hpp"
+#include "script/script.hpp"
 #include "test.hpp"
 #include "voxel/model.hpp"
 #include "voxel/painter.hpp"
@@ -539,11 +541,11 @@ TEST(Voxels) {
             std::optional<Point> at = scene.shown(x, y);
             if (!at) continue;
             found++;
-            CHECK(scene.reaches(x, y));
+            CHECK(scene.reaches({x, y}));
             CHECK((scene.under(at->x, at->y) == Point{x, y}));
         }
     }
-    CHECK(found > 20 && !scene.reaches(200, 0) && !scene.shown(200, 0) && !scene.under(20, 0));
+    CHECK(found > 20 && !scene.reaches({200, 0}) && !scene.shown(200, 0) && !scene.under(20, 0));
 
     // What shows in a cell of the grid is what the picture there is not the same
     // without, first that of which the most does. (There can be the shade at the
@@ -725,8 +727,13 @@ TEST(Ground) {
            kStep,
            kGrass };
     scene.models[kGrass].firm = false;
+    auto lay = [&](const std::vector<Placed> &all) {
+        scene.piles = {7, 7};
+        for (const Placed &thing : all) scene.piles.at({thing.x, thing.y}).push_back(thing);
+    };
+    lay({});
     CHECK(scene.ground({4, 4}, {0, 0}) == 0);
-    scene.things = {{kFloor, 4, 4, -12}, {kGrass, 4, 4, -12}, {kBed, 5, 4, -12}, {kWater, 5, 4, -12}, {kFloor, 4, 5, -12}, {kStep, 4, 5, -12}};
+    lay({{kFloor, 4, 4, -12}, {kGrass, 4, 4, -12}, {kBed, 5, 4, -12}, {kWater, 5, 4, -12}, {kFloor, 4, 5, -12}, {kStep, 4, 5, -12}});
     // One is on the floor and not on the grass, and on the bed of the water and not
     // on its face; with nothing firm there it is as on a floor.
     CHECK(scene.ground({4, 4}, {0, 0}) == 0 && scene.ground({5, 4}, {0, 0}) == -5 && scene.ground({6, 4}, {0, 0}) == 0);
@@ -735,19 +742,148 @@ TEST(Ground) {
     CHECK(scene.ground({5, 4}, {-14, 0}) == 0 && scene.ground({5, 4}, {-13, 0}) == -5);
     // So it is on a step, however that is turned, or as in a mirror.
     for (int turn = 0; turn < 8; turn++) {
-        scene.things.back().turn = turn;
+        scene.piles.at({4, 5}).back().turn = turn;
         const std::array<Point, 4> ways{{{1, 0}, {0, 1}, {-1, 0}, {0, -1}}};
         const Point way = ways[static_cast<std::size_t>(turn < 4 ? turn : (turn + 1) % 4)];
         CHECK(scene.ground({4, 5}, {way.x * 2, way.y * 2}) == 4 && scene.ground({4, 5}, {way.x, way.y}) == 0);
         CHECK(scene.ground({4, 5}, {-way.x * 12, -way.y * 12}) == 0);
     }
-    // One that stands beside its cell is ground there, over what lies lower, and a part
-    // is only where it is.
-    scene.things = {{kFloor, 4, 4, 3, 0, 0, Look::kLit, -1, 16, 0}, {kFloor, 4, 4, -12}, {kFloor, 5, 4, -12}};
-    CHECK(scene.ground({4, 4}, {0, 0}) == 15 && scene.ground({5, 4}, {0, 0}) == 15 && scene.ground({4, 4}, {-3, 0}) == 0);
+    // What lies higher is the ground, whatever is under it, and a part is only where it
+    // is. (What is but put there is none.)
+    lay({{kFloor, 4, 4, 3}, {kFloor, 4, 4, -12}});
+    scene.put = {{kFloor, 4, 4, 9}};
+    CHECK(scene.ground({4, 4}, {0, 0}) == 15 && scene.ground({6, 6}, {0, 0}) == 0 && scene.ground({7, 7}, {0, 0}) == 0);
     scene.models.push_back(scene.models[kFloor].part(quarters(1)));
-    scene.things = {{5, 4, 4}};
+    lay({{5, 4, 4}});
     CHECK(scene.ground({4, 4}, {0, 0}) == 12 && scene.ground({4, 4}, {-3, -3}) == 0);
+}
+
+// All that can be in the picture is gathered: first what lies on the cells in reach, row by
+// row and as it lies there, then what was put. What lies out of sight is a memory, and makes
+// no rings.
+TEST(Gathered) {
+    std::string error;
+    Scene scene;
+    scene.models = {*Model::read(voxFile(1, {0}, 1), error), *Model::read(voxFile(1, {0}, 3), error)};
+    scene.width = 12;
+    scene.height = 6;
+    scene.piles = {60, 50};
+    for (Point at : scene.piles.area()) scene.piles.at(at) = {{0, at.x, at.y, -12}, {1, at.x, at.y, 2, 5, at.x}};
+    scene.piles.at({1, 1}).clear();
+    scene.piles.at({2, 1}).back().rings = 0.5;
+    scene.piles.at({0, 2}).back().rings = 0.75;
+    scene.put = {{1, 40, 40}, {0, 1, 1}};
+    scene.stirred = {{3, 4, 1}};
+    // All of them, each with its place, and the rings with theirs.
+    using Row = std::vector<double>;
+    auto gathered = [&](int changes) {
+        scene.changes += static_cast<std::uint64_t>(changes);
+        scene.gather();
+        std::vector<Row> all;
+        for (const Placed &thing : scene.things) all.push_back({1.0 * thing.model, 1.0 * thing.x, 1.0 * thing.y, 1.0 * thing.z, thing.look == Look::kMemory ? 1.0 : 0.0});
+        for (const Ring &ring : scene.rings) all.push_back({ring.x, ring.y, ring.strength, static_cast<double>(ring.late), static_cast<double>(ring.every)});
+        CHECK(scene.lying > 20 && scene.lying + scene.put.size() == scene.things.size());
+        return all;
+    };
+    auto should = [&](const std::function<bool(Point)> &seen) {
+        std::vector<Row> all, rings;
+        for (Point at : scene.piles.area()) {
+            if (!scene.reaches(at)) continue;
+            for (const Placed &thing : scene.piles.at(at)) {
+                all.push_back({1.0 * thing.model, 1.0 * at.x, 1.0 * at.y, 1.0 * thing.z, seen(at) ? 0.0 : 1.0});
+                if (thing.rings > 0 && seen(at)) rings.push_back({1.0 * at.x, 1.0 * at.y, thing.rings, 1.0 * at.x, 1.0 * scene.models[1].round()});
+            }
+        }
+        all.insert(all.end(), {{1, 40, 40, 0, 0}, {0, 1, 1, 0, 0}});
+        all.insert(all.end(), rings.begin(), rings.end());
+        all.push_back({3, 4, 1, 0, 0});
+        return all;
+    };
+    CHECK(gathered(1) == should([](Point) { return true; }) && scene.rings.size() == 3);
+    scene.sight = Field{60, 50, 1};
+    scene.sight.at({2, 1}) = 0;
+    CHECK(gathered(1) == should([](Point at) { return at != Point{2, 1}; }) && scene.rings.size() == 2);
+    // The eye may be anywhere, and off the level; and it is enough that it, or the picture, is
+    // another.
+    for (Point eye : {Point{30, 20}, Point{59, 49}, Point{-3, -3}, Point{20, 20}}) {
+        scene.eyeX = eye.x;
+        scene.eyeY = eye.y;
+        CHECK(gathered(1) == should([](Point at) { return at != Point{2, 1}; }));
+    }
+    for (const std::function<void()> &other : std::vector<std::function<void()>>{[&] { scene.eyeX++; }, [&] { scene.eyeY++; }, [&] { scene.zoom = 3; }, [&] { scene.width += 9; }, [&] { scene.height += 9; }}) {
+        const std::size_t many = scene.things.size();
+        other();
+        CHECK(gathered(0) == should([](Point) { return true; }));
+        CHECK(scene.zoom == 4 || scene.things.size() > many);
+    }
+}
+
+// What a script lays on a level, puts there and stirs is in the scene that the picture is
+// made of as soon as it says so, until the next level begins.
+TEST(LevelOfAScript) {
+    const std::string main = R"(
+import rl;
+import screen;
+import voxel;
+screen.open([cols = 40, rows = 20]);
+var cube = voxel.model("cube.vox");
+var does = [
+  begins = fun() {
+    voxel.level(9, 9);
+    voxel.show(0, 0, 40, 20, 4, 4, 4);
+  },
+  lays = fun() {
+    voxel.lay(4, 4, [[cube, -12, 5, 3, 0.5], [cube, 0, 1]]);
+    voxel.stain(cube, 4, 4, 6);
+  },
+  hides = fun() { voxel.sight(rl.field(9, 9)); },
+  changes = fun() { voxel.lay(4, 4, [[cube]]); },
+  puts = fun() {
+    voxel.put(cube, 5, 4);
+    voxel.rings([[4, 4, 1, 2, 7]]);
+  },
+  clears = fun() { voxel.clear(); }
+];
+screen.run([key = fun(name) { does[name](); }]);
+)";
+    Grid grid;
+    Script script(grid);
+    script.setEcho(false);
+    script.setReader([&](const std::filesystem::path &path, std::string &out) {
+        out = path == "main.nox" ? main : voxFile(1, {0}, 3);
+        return true;
+    });
+    script.load("main.nox");
+    // All of it once that is done, each in a line.
+    auto after = [&](const std::string &name) {
+        script.key(name);
+        const Scene &scene = script.scene();
+        std::ostringstream said;
+        for (std::size_t i = 0; i < scene.things.size(); i++) {
+            const Placed &one = scene.things[i];
+            said << (i < scene.lying ? "lies " : "stands ") << one.x << " " << one.y << " " << one.z << ", turn " << one.turn << ", late " << one.late;
+            said << ", stain " << one.stain << " " << one.stainTurn << (one.look == Look::kMemory ? ", a memory\n" : "\n");
+        }
+        for (const Ring &ring : scene.rings) {
+            said << "ring " << ring.x << " " << ring.y << " " << ring.strength << ", late " << ring.late << ", every " << ring.every << ", from " << ring.from << "\n";
+        }
+        return script.failed() ? script.error() : said.str();
+    };
+    CHECK(after("begins").empty());
+    const std::string round = std::to_string(script.scene().models[0].round());
+    CHECK(after("lays") ==
+          "lies 4 4 -12, turn 5, late 3, stain 0 6\nlies 4 4 0, turn 1, late 0, stain -1 0\n"
+          "ring 4 4 0.5, late 3, every " +
+              round + ", from 0\n");
+    CHECK(after("hides") == "lies 4 4 -12, turn 5, late 3, stain 0 6, a memory\nlies 4 4 0, turn 1, late 0, stain -1 0, a memory\n");
+    CHECK(after("changes") == "lies 4 4 0, turn 0, late 0, stain -1 0, a memory\n");
+    CHECK(after("puts") ==
+          "lies 4 4 0, turn 0, late 0, stain -1 0, a memory\nstands 5 4 0, turn 0, late 0, stain -1 0\n"
+          "ring 4 4 1, late 2, every 0, from 7\n");
+    CHECK(after("clears") == "lies 4 4 0, turn 0, late 0, stain -1 0, a memory\nring 4 4 1, late 2, every 0, from 7\n");
+    after("puts");
+    CHECK(after("begins").empty());
+    CHECK(after("changes") == "lies 4 4 0, turn 0, late 0, stain -1 0\n");
 }
 
 // What is only felt shows through all that is before it: a wall, and the water it is in.

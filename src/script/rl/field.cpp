@@ -128,6 +128,8 @@ int fieldChanged(NoxVM *vm, int) {
         return nox_error_argument(vm, 2, "a field of %d by %d cells was none of %d by %d", field->width(), field->height(),
                                   before->width(), before->height());
     }
+    // (Most often there is none, which is soon told.)
+    if (std::ranges::equal(field->all(), before->all())) return pushPoints(vm, {});
     Cells<char> found(field->width(), field->height());
     for (Point at : field->area()) {
         if (field->at(at) == before->at(at)) continue;
