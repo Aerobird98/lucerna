@@ -62,6 +62,8 @@ import voxel;
 def WALLS = ["wall", "secretDoor", "torch", "hole"];
 // The styles that have light enough for what grows on a water and along it.
 def GREEN = ["halls", "ruin"];
+// The styles whose walls stand as they were built.
+def WHOLE = ["halls", "crypt", "cave"];
 def HERB = [on = "sward", ways = 4, grows = true];
 def SHED = [on = "sward", ways = 8];
 def LOOSE = [ways = 8];
@@ -74,6 +76,9 @@ def COURSE = 32;  // How many voxels a wall stands over the floor.
 def TILES = [
   floor = [ground = true, built = true, runs = 6, many = 4, ways = 8, bears = [chip = 1]], chip = [built = true, ways = 8], stairs = [ground = true], branch = [ground = true, built = true, faces = "eye"],
   wall = [built = true, kin = "wall", ways = 8], dampwall = [built = true, ways = 8], lowwall = [built = true, ways = 8], nook = [built = true], lownook = [built = true], secretDoor = [kin = "wall"],
+  // (For an eye among them: what goes on over one, where it has not fallen in, and a
+  // door whose arch is in that.)
+  overwall = [built = true, only = WHOLE, ways = 8], overnook = [built = true, only = WHOLE], overdoorway = [built = true], overpassage = [built = true], highdoorway = [built = true], highpassage = [built = true], highdoor = [built = true], highopenDoor = [built = true],
   // (The pale line along the top of one, alone: see brink.)
   brink = [built = true],
   // (A torch stands in a niche of a wall, a door hangs in a doorway, the bricks
@@ -340,15 +345,15 @@ fun sided(kind, open, x, y, style = nil, corners = [], nook = false) {
         break;
       }
     }
-    return lay("%(named(kind, x, y, style))-%(name)", if kind == "wall" { form.many } else { about(kind).many or 1 }, turns, x, y, about(kind));
+    return lay("%(named(kind, x, y, style))-%(name)", if kind in ["wall", "overwall"] { form.many } else { about(kind).many or 1 }, turns, x, y, about(kind));
   }
 }
 
 // The quarters of a `form` at some `corners` of its cell.
 fun quarters([piece, turn], corners) { [voxel.part(piece, for corner in corners { cornerAt(corner, turn) }), turn] }
-// How a wall is, cut `low` or not, at a `corner` where open ground touches it and
-// no side of it does.
-fun nook(corner, low, style) { [model("tiles/%(home(if low { "lownook" } else { "nook" }, style))"), corner] }
+// How a wall is at a `corner` where open ground touches it and no side of it does:
+// of that `kind`, for one cut low or what goes on over it is another.
+fun nook(kind, corner, style) { [model("tiles/%(home(kind, style))"), corner] }
 // A `form` that is another at some corners of its cell: `others` are a corner and
 // the form there of each.
 fun pieced(form, others) {

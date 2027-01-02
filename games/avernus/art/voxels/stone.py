@@ -146,6 +146,7 @@ PLACE = {
     "-y": lambda u, d: (u, d),
 }
 ENDS = {"+x": ("-y", "+y"), "-x": ("-y", "+y"), "+y": ("-x", "+x"), "-y": ("-x", "+x")}  # what a side runs between
+OVER = ("halls", "crypt", "cave")  # the styles whose walls an eye among them sees go on, as high again: those of a ruin have fallen in
 BH, BL = 8, 16  # a brick's height and length
 FOOT, BACK = 4, 8  # how high the bench is along the walls of a crypt, and how far behind its brink they stand
 
@@ -158,9 +159,15 @@ def ordinal(k):
 # stone begins there, how light it is and of which family. (The engine lights the level in blocks of four voxels, and what has air
 # over it is in the shade of what stands about. So what shall be seen as it is painted lies no deeper than 2, or from 4 to 6, and
 # what shall be dark is painted dark.)
-def relief(face):
-    """All that a face tells, as three arrays."""
-    return [np.array([[face(u, z)[i] for z in range(N)] for u in range(N)]) for i in range(3)]
+def light(z):
+    """How much of the light there is so high on a wall: the more the higher, and over where the walls end for an eye above them the
+    less again."""
+    return min(max(0, z), 2 * N - z) / N
+
+
+def relief(face, over):
+    """All that a face tells, as three arrays, from so high over the floor."""
+    return [np.array([[face(u, over + z)[i] for z in range(N)] for u in range(N)]) for i in range(3)]
 
 
 def behind(deep, nook):
@@ -171,17 +178,17 @@ def behind(deep, nook):
     return np.max(far, 0) if nook else np.min([np.full((N, N, N), N), *far], 0)
 
 
-def hew(t, faces, nook, low):
+def hew(t, faces, nook, low, over):
     """What its faces leave of a wall. Its top is quiet, but its brink lies in the light and draws the room; so does every ledge
     under that, the lower the less."""
-    told, fam, high = {k: relief(face) for k, face in faces.items()}, WALLS[t.ctx.style], 6 if low else N
+    told, fam, high = {k: relief(face, over) for k, face in faces.items()}, WALLS[t.ctx.style], 6 if low else N
     far = behind({k: deep for k, (deep, *_) in told.items()}, nook)
     far[:, :, high - 1] -= low  # (The brink of a low one is worn.)
     far[:, :, high:] = -1
-    for x, y, z in np.ndindex(N, N, 2):
+    for x, y, z in np.ndindex(N, N, 0 if over else 2):
         t.put(x, y, G - 1 - z, 1.0, fam, 0)  # what the ground before its foot shows
     for x, y, z in np.argwhere(far >= 0):
-        tone, hue = 1.0 + 1.1 * z / N, fam
+        tone, hue = 1.0 + 1.1 * light(over + z), fam
         for k, (deep, tones, hues) in told.items():
             u = y if "x" in k else x
             if SIDES[k](x, y) - deep[u, z] <= far[x, y, z]:
@@ -189,26 +196,26 @@ def hew(t, faces, nook, low):
         if z == high - 1:
             tone = (3.0 if far[x, y, z] < 3 else 1.6) * (0.9 if low else 1)
         elif far[x, y, z + 1] < 0:
-            tone = 1.7 + 1.2 * z / N + 0.5 * (far[x, y, z] < 2)
+            tone = 1.7 + 1.2 * light(over + z) + 0.5 * (far[x, y, z] < 2)
         t.put(x, y, G + z, tone, hue, 0)
 
 
-def tops(t):
-    """Whatever a wall ends in is quiet. Its rim over open ground lies in the light and draws the room, and the rim of what has
-    broken out of it is a little lighter than the rest."""
+def tops(t, low=G + BH):
+    """Whatever a wall ends in is quiet, but for what is as `low` as its foot. Its rim over open ground lies in the light and draws
+    the room, and the rim of what has broken out of it is a little lighter than the rest."""
     high = np.where(t.occ.any(2), H - 1 - t.occ[:, :, ::-1].argmax(2), 0)
-    for x, y in np.argwhere(high >= G + 8):
+    for x, y in np.argwhere(high >= low):
         broken = high[max(0, x - 1) : x + 2, max(0, y - 1) : y + 2].min() < high[x, y] - 1
         tone = 3.0 if t.rim[x, y] else 2.1 if broken else 1.6
         t.put(x, y, high[x, y], tone, WALLS[t.ctx.style], 0)
 
 
-def bricks(t):
+def bricks(t, over):
     """Bricks 8 high and 16 long in a running bond, each with its own tone, the joints a tone darker; one capstone a tile."""
     seed, fam = t.seed, WALLS[t.ctx.style]
-    for x, y, zz in np.ndindex(N, N, N + 2):
-        zz -= 2
-        row = (zz + 8) // BH
+    for x, y, zz in np.ndindex(N, N, N if over else N + 2):
+        zz -= 0 if over else 2
+        row = (zz + over + 8) // BH
         along = (x if min(y, N - 1 - y) <= min(x, N - 1 - x) else y) + (BL // 2 if row % 2 else 0)
         if zz == N - 1:
             if edge(x, y):
@@ -220,12 +227,12 @@ def bricks(t):
         half = h(j + seed * 3, row, 32) < -0.38  # this brick is cut in two
         joint = zz >= 0 and (zz % BH == BH - 1 or along % BL == 0)
         brick = (j - (1 if long_ else 0) + seed * 3 + (50 if half and along % 8 > 4 else 0), row)
-        tone = 1.0 + h(brick[0], brick[1], 3) * 0.7 + 1.3 * max(0, zz) / N
+        tone = 1.0 + h(brick[0], brick[1], 3) * 0.7 + 1.3 * light(zz + over)
         lit = zz >= 0 and zz % BH == BH - 2  # a brick's upper edge
         t.put(x, y, G + zz, tone - 0.6 if joint else tone + 0.4 * lit, fam, 0)
 
 
-def set_back(seed, k, pier, plain, ruined):
+def set_back(seed, k, pier, plain, ruined, over):
     """How deep a side of bricks begins at each place: a foot that stands out, a body set back two voxels and a cap that hangs over
     it by one, with a buttress or half a pillar here and there. A corner that juts out (`pier`: at which ends) keeps its full stone.
     In a ruin the courses have fallen in from the top, in steps."""
@@ -236,12 +243,12 @@ def set_back(seed, k, pier, plain, ruined):
     # Where courses have fallen, and how many in the middle.
     breach, lost = int((h(seed, ks, 85) + 0.5) * 4), (0, 3, 2, 1, 3, 0)[seed % 7] if ruined and not plain else 0
     for u, zz in np.ndindex(N, N):
-        row = (zz + 8) // BH
+        row = (zz + over + 8) // BH
         b = h((u + (BL // 2 if row % 2 else 0)) // BL + seed * 3, row, 7)
-        inset = 0 if zz < 4 else 1 if zz < 6 or zz >= 28 else 2 - (b > 0.45)
-        if butt is not None and butt <= u < butt + 6:  # stepped back upward
+        inset = 1 if zz >= 28 else 2 - (b > 0.45) if zz >= 6 or over else 0 if zz < 4 else 1
+        if butt is not None and butt <= u < butt + 6 and not over:  # stepped back upward
             inset = min(inset, 0 if zz < 14 else 1 if zz < 19 else 2 if zz < 22 else 9)
-        if pillar is not None and pillar <= u < pillar + 6:
+        if pillar is not None and pillar <= u < pillar + 6 and not over:
             inset = 0 if zz < 4 or 24 <= zz < 28 else 1 if (zz < 6 or u in (pillar, pillar + 5)) else 0
         if (pier[0] and u < 6) or (pier[1] and u >= N - 6):
             inset = 0 if zz < 28 else inset
@@ -255,14 +262,14 @@ def set_back(seed, k, pier, plain, ruined):
 def tombs(seed, k):
     """The wall of a crypt, behind the bench at its foot: rows of big stones, quiet, under a cornice."""
     r = lambda *at: h(13 * (seed + 9 * ordinal(k)) + at[0], at[1] + 5, 77) + 0.5
-    joints = [[8 + int(12 * r(i, 1)), *([25 + int(4 * r(i, 2))] if r(i, 3) > 0.6 else [])] for i in range(3)]
+    joints = [[8 + int(12 * r(i, 1)), *([25 + int(4 * r(i, 2))] if r(i, 3) > 0.6 else [])] for i in range(7)]
 
     def face(u, z):
-        if not FOOT <= z < N - FOOT:
+        if z < FOOT or z % N >= N - FOOT:
             return (0, 1.15, WALLS["crypt"]) if z < FOOT else (BACK - 1, 2.1, WALLS["crypt"])
         row, up = divmod(z - FOOT, 8)
         own = r(row, 40 + sum(u >= joint for joint in joints[row])) - 0.5
-        tone = 1.25 + 0.7 * z / N - (0.45 if u in joints[row] or up == 0 else -0.28 * own - 0.25 * (up == 7))
+        tone = 1.25 + 0.7 * light(z) - (0.45 if u in joints[row] or up == 0 else -0.28 * own - 0.25 * (up == 7))
         return BACK, tone, WALLS["crypt"]
 
     return face
@@ -284,13 +291,13 @@ def strata(seed, feet):
 
 def beds(seed, k):
     """The rock about a cave: each bed a step back over the one under it."""
-    feet = 11, 15, 26
+    feet = 11, 15, 26, N, N + 13, N + 25
     at = strata(seed * 7 + ordinal(k), feet)
 
     def face(u, z):
         bed, wave, own = at(u, z)
-        tone = 0.95 + 1.05 * z / N + 0.45 * (bed == 1) + 0.3 * own - 0.4 * (z in feet)
-        return max(0, (1, 4, 6, 9)[bed] + wave), tone, WALLS["cave"]
+        tone = 0.95 + 1.05 * light(z) + 0.45 * (bed == 1) + 0.3 * own - 0.4 * (z in feet)
+        return max(0, (1, 4, 6, 9, 11, 13, 14)[bed] + wave), tone, WALLS["cave"]
 
     return face
 
@@ -299,11 +306,12 @@ def beds(seed, k):
 HEWN = {"crypt": tombs, "cave": beds}
 
 
-def wall(t, ctx, plain=False, low=False):
+def wall(t, ctx, plain=False, low=False, over=0):
     """A wall by the sides at which it looks on open ground; or a nook, which that touches only at the corner "+x+y". `plain`: built
     for a doorway or to be cut low, whole on top, with no pillar and nothing in it or on it. `low`: the rock of a cave is not cut,
-    it lies low."""
-    rock(t)
+    it lies low. `over`: what goes on from so high over the floor, for an eye among the walls."""
+    if not over:
+        rock(t)
     t.ctx, nook = ctx, "+x+y" in ctx.nb
     open_ = ["+x", "+y"] if nook else ctx.open()
     t.rim = behind({k: np.zeros((N, N)) for k in open_}, nook)[:, :, 0] < 4
@@ -311,15 +319,15 @@ def wall(t, ctx, plain=False, low=False):
         faces = {k: HEWN[ctx.style](t.seed, k) for k in open_}
         if nook:  # It goes on as the walls beside it end.
             faces = {k: lambda u, z, face=face: face(N - 1, z) for k, face in faces.items()}
-        hew(t, faces, nook, low)
+        hew(t, faces, nook, low, over)
     else:
         ruined, plain = ctx.style == "ruin", plain or nook
         piers = {k: [end in open_ and not nook for end in ENDS[k]] for k in open_}
-        bricks(t)
-        t.occ[:, :, G:] &= behind({k: set_back(t.seed, k, piers[k], plain, ruined) for k in open_}, nook) >= 0
+        bricks(t, over)
+        t.occ[:, :, G:] &= behind({k: set_back(t.seed, k, piers[k], plain, ruined, over) for k in open_}, nook) >= 0
         if ruined:
             tops(t)
-    for k in open_ if not (plain or low or nook) else ():
+    for k in open_ if not (plain or low or nook or over) else ():
         age(t, k, ctx.damp + 0.4 * (ctx.side(k) in ("water", "grass")))
     return t
 

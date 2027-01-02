@@ -299,10 +299,14 @@ fun edged(pieces, sides, faces, style) {
   for side in faces { for piece in if side in sides { [] } else { pieces } { lines->push(forms.brink(piece, side, style)); } }
   return for one in pieces .. lines { piled(one) };
 }
-// What stands on a wall, or over a door, for an eye among them: another course of it.
+// The `pieces` of what goes on over a wall or a door, for an eye among them.
+fun over(pieces) { for one in pieces { piled(one, 0, -forms.COURSE) } }
+// That of a wall: another course, where it has not fallen in.
 fun course(world, x, y) {
-  if not among { return []; }
-  return [piled(forms.sided("wall", brinks(world, true, x, y), x, y, style(world, x, y)), 0, -forms.COURSE)];
+  var made = style(world, x, y);
+  if not among or made not in forms.about("overwall").only { return []; }
+  var faces = brinks(world, true, x, y);
+  return over(forms.pieced(forms.sided("overwall", faces, x, y, made), for corner in nooks(world, true, faces, x, y) { [corner, forms.nook("overnook", corner, made)] }));
 }
 // The bay of a wall, nil for none: it takes two cells, so both have to show such
 // a face at that side, as far as is known. What stands in one is as deep as the
@@ -329,7 +333,7 @@ fun wall(world, key, x, y) {
   var made = if gnawed { forms.about(key).only[0] } else { style(world, x, y) };
   var kind = if gnawed { key } else if key == "torch" and not lies { "niche" } else if not lies and #faces > 0 and was.damp->get(x, y) == 1 { "dampwall" } else { "wall" };
   if lies { kind = "low%(kind)"; }
-  var others = for corner in nooks(world, lies, faces, x, y) { [corner, forms.nook(corner, lies, made)] };
+  var others = for corner in nooks(world, lies, faces, x, y) { [corner, forms.nook(if lies { "lownook" } else { "nook" }, corner, made)] };
   var form = bay(world, x, y);
   var sides = if form == nil { faces } else { fronts };
   if form == nil {
@@ -352,19 +356,19 @@ fun wall(world, key, x, y) {
 }
 // A door, in a wall that is cut low as it is and has a face at both sides of it,
 // or at the one that is known; of the other it has as much then as a wall beside
-// it shows there.
+// it shows there. For an eye among the walls its arch is in what goes on over them.
 fun door(world, key, x, y) {
   var turn = across(world, x, y);
   var made = style(world, x, y);
   var lies = cutLow(world, x, y);
   var faces = brinks(world, lies, x, y);
   var sides = brinks(world, true, x, y);
-  var way = fun(kind) { forms.tile(if lies { "low%(kind)" } else { kind }, nil, x, y, made)[0] };
+  var cut = if lies { "low" } else if among { "high" } else { "" };
+  var part = fun(kind) { forms.tile(kind, nil, x, y, made)[0] };
   var back = #sides == 1 and sides[0] != forms.sideOf(1, turn);
-  var form = if #sides > 1 { [way("passage"), turn] } else { [way("doorway"), if back { (turn + 2) % 4 } else { turn }] };
-  var others = for corner in nooks(world, lies, faces, x, y) { [corner, [way("passage"), turn]] };
-  var held = forms.tile(if lies { forms.low(key, "someone") } else { key }, nil, x, y, made);
-  return course(world, x, y) .. edged(forms.pieced(form, others), sides, faces, made) .. [piled([held[0], turn])];
+  var [way, toward] = if #sides > 1 { ["passage", turn] } else { ["doorway", if back { (turn + 2) % 4 } else { turn }] };
+  var around = fun(cut) { forms.pieced([part("%(cut)%(way)"), toward], for corner in nooks(world, lies, faces, x, y) { [corner, [part("%(cut)passage"), turn]] }) };
+  return (if among { over(around("over")) } else { [] }) .. edged(around(cut), sides, faces, made) .. [piled([part("%(cut)%(key)"), turn])];
 }
 
 // The corners of a cell about which the ground is "low" or "high", if it is a

@@ -211,7 +211,7 @@ def lying(s):
 # runs out at (and about a corner of the land), and what goes on where more of it lies beside: how many walls of a kind, and the
 # sides.
 FORMS = dict(none=(1, ""), one=(6, "+x"), two=(3, "+x+y"), across=(1, "+x-x"), three=(1, "+x-x+y"), all=(1, "+x-x+y-y"))
-IN_WALLS = ("doorway", "passage", "lowdoorway", "lowpassage")
+IN_WALLS = [cut + name for cut in ("", "low", "high", "over") for name in ("doorway", "passage")]
 # And the corners about which something lies where four tiles of a kind meet, by the same names.
 CORNERS = dict(one=["+x+y"], two=["+x+y", "-x+y"], across=["+x+y", "-x-y"], three=["+x+y", "-x+y", "-x-y"], all=["+x+y", "-x+y", "-x-y", "+x-y"])
 
@@ -245,12 +245,15 @@ def house(add, style):
         at = parted(open_, "floor", "wall")
         for i, seed in enumerate(SEEDS[:many]):
             put("wall-%s%d" % (name, i + 1), tiles.wall, seed, at, 0.3)
+            if style in stone.OVER:
+                put("overwall-%s%d" % (name, i + 1), tiles.over_wall, seed, at)
         if many and open_:
             put("dampwall-%s1" % name, tiles.wall, 5, at, 0.9)
         if many:
             put("niche-%s1" % name, tiles.TILES["niche"], 0, at)
         put("lowwall-%s1" % name, tiles.low_wall, 0, at)
-    for name, build in (("nook", tiles.wall), ("lownook", tiles.low_wall)):
+    over = [("overnook", tiles.over_wall)] if style in stone.OVER else []
+    for name, build in [("nook", tiles.wall), ("lownook", tiles.low_wall), *over]:
         put(name, build, 0, {**all_round("wall"), "+x+y": "floor"})
     put("brink", lambda s: stone.brink(tiles.Tile(s), tiles.CTX))
     for (name, (many, open_)), low in itertools.product(FORMS.items() if style == "cave" else (), (False, True)):
@@ -258,10 +261,11 @@ def house(add, style):
             put("%shole-%s1" % ("low" * low, name), lambda s, low=low: lairs.hole(s, low), 0, parted(open_, "floor", "wall"))
     for name in IN_WALLS:  # in a wall that runs along x, and is full at the back where nothing is known behind it
         put(name, tiles.TILES[name], 0, parted("+y-y" if name.endswith("passage") else "+y", "floor", "wall"))
-    for cut, low in (("", False), ("low", True)):
-        put(cut + "door", doors.DOORS[style](False, low))
-        put(cut + "openDoor", doors.DOORS[style](True, low))
-        put(cut + "torch", lamps.ALONE if low else lamps.IN_NICHE, ticks=ROUND)
+    for cut, how in doors.CUTS.items():
+        put(cut + "door", doors.DOORS[style](False, **how))
+        put(cut + "openDoor", doors.DOORS[style](True, **how))
+    put("torch", lamps.IN_NICHE, ticks=ROUND)
+    put("lowtorch", lamps.ALONE, ticks=ROUND)
     for i in range(4):
         add("edges/%s/bricks%d" % (style, i + 1), 1, lambda t, s=2 * i + 1: edge("wall", s, style))
         add("edges/%s/sill%d" % (style, i + 1), 1, lambda t, s=i: edge("other", s, style))
@@ -324,8 +328,8 @@ def ground(add):
             if about != "all" and all(at[one[:2]] == at[one[2:]] == "more" for one in corners):
                 pools = {**at, **dict.fromkeys(corners, "pool")}
                 add("tiles/mud-%s-%s%d" % (name, about, i + 1), 1, lambda t, s=i, at=pools: built(tiles.TILES["mud"], s, at))
-    for cut, low in (("", False), ("low", True)):
-        add("tiles/%slocked" % cut, 1, lambda t, low=low: built(doors.BARRED(False, low)))
+    for cut, how in doors.CUTS.items():
+        add("tiles/%slocked" % cut, 1, lambda t, how=how: built(doors.BARRED(False, **how)))
     for step, name in enumerate(grotto.BASINS):
         for (form, at), i in itertools.product(GOES.items(), range(2)):
             for part, ticks in (("", 1), ("flow", ROUND * (form not in ("all", "nook")))):

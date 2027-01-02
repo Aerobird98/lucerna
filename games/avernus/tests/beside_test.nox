@@ -72,10 +72,12 @@ fun nooks(place, x, y, name) {
 }
 // Whether a form lies on a cell, turned as it says.
 fun lays(place, form, x, y) { #(for one in pile(place, x, y) if same(one, form) { one }) > 0 }
+// Some sides of a cell, each a bit of a number.
+fun some(bits) { for side in range(4) if bits >> side & 1 == 1 { side } }
 // The sides at which a plain wall has a face of its own, high or cut low.
 fun faces(place, x, y, style = nil) {
   for bits in range(16) {
-    var sides = for side in range(4) if bits >> side & 1 == 1 { side };
+    var sides = some(bits);
     for kind in ["wall", "lowwall"] if lays(place, forms.sided(kind, sides, x, y, style), x, y) { return sides->join(" "); }
   }
   return "of another kind";
@@ -93,7 +95,7 @@ fun testWhatGoesOnHasAModel() {
   assert(#kinds > 5, "%(kinds)");
   for key in kinds {
     for bits in range(if forms.about(key).leads { 0 } else { 1 }, 16) {
-      var sides = for side in range(4) if bits \ [1, 2, 4, 8][side] % 2 == 1 { side };
+      var sides = some(bits);
       if key == "web" and (0 in sides or 1 in sides) { continue; }
       for x in range(4) { assert(forms.sided(key, sides, x, 0) != nil, "%(key) at %(sides)"); }
     }
@@ -708,7 +710,8 @@ fun testATorchBurnsAtEverySideOfItsWall() {
 
 // Where two walls as high as each other meet, the top of the one goes on in that
 // of the other all along the side between them, whatever lies about them and
-// whatever is in one: there the eye follows the pale line from wall to wall.
+// whatever is in one: there the eye follows the pale line from wall to wall. So does
+// that of what goes on over them for an eye among them.
 fun testTheTopsOfWallsMeet() {
   // (In every three by three cells those about the one in the middle, which is of
   // a `kind`, are open or not, in all the ways there are; then once more with
@@ -758,12 +761,13 @@ fun testTheTopsOfWallsMeet() {
   var pairs = 0;
   for style in architect.STYLES->keys() {
     for kind in ["#", "T", "+"] .. if style == "cave" { ["o"] } else { [] } {
-      for known in [true, false] {
+      for [known, over] in [[true, false], [false, false], [true, true], [false, true]] {
         var rows = for y in range(WIDE) { (for x in range(WIDE) { laid(kind, known, x, y) })->join("") };
         var place = styled(rows, style);
+        beside.begin(place, [], over);
         var tops = [=];
         for y in range(WIDE) {
-          for x in range(WIDE) if rows[y][x] not in [".", "~", " "] { tops[y * WIDE + x] = top(pile(place, x, y)); }
+          for x in range(WIDE) if rows[y][x] not in [".", "~", " "] { tops[y * WIDE + x] = top(for one in beside.lies(place, x, y) if (one[1] > 0) == over { [one[0], one[2]] }); }
         }
         for at, own in tops {
           for side, next in [if at % WIDE + 1 < WIDE { tops[at + 1] }, tops[at + WIDE]] if next != nil and own[4] == next[4] {
@@ -774,7 +778,7 @@ fun testTheTopsOfWallsMeet() {
       }
     }
   }
-  assert(pairs > 24000, "%(pairs)");
+  assert(pairs > 42000, "%(pairs)");
 }
 
 // A rock that stands free lies on its ground, as any other thing does: a boulder
@@ -987,35 +991,40 @@ fun testTheGroundComesFirst() {
   assert(beside.lies(place, 1, 2)[0][0] == forms.tile("chasm", nil, 1, 2)[0] and #beside.lies(place, 1, 2) > 1);
 }
 
-// For an eye that is among the walls and not over them each is two courses high, also where a door
-// is, and none is cut low before what is behind it; and a torch hangs on the side where it is.
+// For an eye that is among the walls and not over them none is cut low before what is behind it,
+// and another course goes on over each, with its faces where that has them: but not in a ruin, whose
+// walls have fallen in. A torch hangs on the side where it is, and a door is higher than one course.
 fun testFromAmongThemEveryWallIsHigh() {
-  var place = drawn([
+  var rows = [
     "######",
     "#....#",
     "##+#T#",
     "#....#",
     "#T####"
-  ]);
-  var over = fun() {
-    var cells = [];
-    for y in range(place.height) {
-      for x in range(place.width) { for one in beside.lies(place, x, y) if one[1] > 0 { cells->push("%(x) %(y)"); } }
-    }
-    return cells;
-  };
+  ];
+  // The cells on which something lies over the first course.
+  var high = fun(place) { for at in place->layer("tile")->cells() if true in (for one in beside.lies(place, ..at) { one[1] > 0 }) { at } };
   // Whether a wall is cut low: with faces at any of its sides.
-  var cut = fun(x, y) { true in (for bits in range(16) { lays(place, forms.sided("lowwall", for side in range(4) if bits >> side & 1 == 1 { side }, x, y), x, y) }) };
-  assert(#over() == 0 and cut(3, 2) and cut(3, 4), "from over them the wall in front is high");
-  beside.begin(place, [], true);
-  var high = over();
-  assert(#high == 22 and "2 2" in high and "4 2" in high and "1 4" in high and "1 1" not in high, "%(#high): %(high)");
-  for x in range(6) { assert(not cut(x, 2) and not cut(x, 4), "the wall at %(x) is low"); }
-  assert(faces(place, 3, 2) == "1 3", "it has faces at %(faces(place, 3, 2))");
-  // (The way a torch looks is that of its flame.)
-  var flames = fun(x, y) { (for one in beside.lies(place, x, y) if one[0] == forms.tile("torch", nil, x, y)[0] { one[2] }) };
-  assert(same(flames(1, 4), [3]) and same(flames(4, 2), [1, 3]), "torches look to %(flames(1, 4)) and %(flames(4, 2))");
-  // And what was asked of them from there is not kept for an eye that is over them.
-  beside.begin(place, []);
-  assert(#over() == 0 and cut(3, 2));
+  var cut = fun(place, x, y) { true in (for bits in range(16) { lays(place, forms.sided("lowwall", some(bits), x, y, place->at("style", x, y)), x, y) }) };
+  for style in architect.STYLES->keys() {
+    var place = styled(rows, style);
+    assert(#high(place) == 0 and cut(place, 3, 2) and cut(place, 3, 4), "from over them the wall in front is high in the %(style)");
+    beside.begin(place, [], true);
+    var built = for at in place->layer("tile")->cells() if rows[at[1]][at[0]] != "." { at };
+    assert(same(high(place), if style == "ruin" { [[2, 2]] } else { built }), "in the %(style) something goes on over %(high(place))");
+    for name in ["overpassage", "highpassage", "highdoor"] { assert(turn(place, 2, 2, "tiles/%(style)/%(name)") == 0, "the door has no %(name) in the %(style)"); }
+    for [x, y] in built {
+      assert(not cut(place, x, y), "the wall at %(x) %(y) is low");
+      var open = for i, [dx, dy] in forms.SIDES if 0 <= x + dx < 6 and 0 <= y + dy < 5 and rows[y + dy][x + dx] == "." { i };
+      if style == "ruin" or rows[y][x] == "+" { continue; }
+      if #open > 0 { assert(lays(place, forms.sided("overwall", open, x, y, style), x, y), "over the wall at %(x) %(y) none with faces at %(open)"); }
+    }
+    if style != "ruin" { assert(nooks(place, 0, 0, "tiles/%(style)/overnook") == "0" and nooks(place, 0, 2, "tiles/%(style)/overnook") == "0 3"); }
+    // (The way a torch looks is that of its flame.)
+    var flames = fun(x, y) { (for one in beside.lies(place, x, y) if one[0] == forms.tile("torch", nil, x, y, style)[0] { one[2] }) };
+    assert(same(flames(1, 4), [3]) and same(flames(4, 2), [1, 3]), "torches look to %(flames(1, 4)) and %(flames(4, 2))");
+    // And what was asked of them from there is not kept for an eye that is over them.
+    beside.begin(place, []);
+    assert(#high(place) == 0 and cut(place, 3, 2));
+  }
 }

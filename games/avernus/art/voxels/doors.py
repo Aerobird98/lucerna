@@ -4,26 +4,29 @@ import math
 
 import numpy as np
 
-from tiles import G, IRON, WOOD, Tile
+from tiles import G, H, HIGH, IRON, SPRING, WOOD, Tile
 
 
-def hung(face, cap, deep=2, two=False):
+def hung(face, cap, deep=2, two=False, plain=SPRING):
     """What shuts a doorway, near the face of it the camera sees (it never sees the other one). `face(u, z)` tells of a place of it how
     far it stands out, its tone and its family, or None for a gap; it goes in as `deep`. Shut, or swung back: as one along the side of
     the passage that the camera looks on, or as `two` leaves along both. In a wall cut low, or with someone in it, so much of it stands
-    that one sees which it is, with a `cap` on top."""
+    that one sees which it is, with a `cap` on top. An eye among the walls sees a `high` one, from both sides: it is drawn out where it
+    is `plain`, hangs in the middle, and is so thick that both its faces are in the light."""
 
-    def made(open_=False, low=False):
+    def made(open_=False, low=False, high=False):
         def f(seed=0):
-            t = Tile(seed)
-            for u, z in itertools.product(range(-10, 11), range(27)):
-                got = face(u, z) if z <= 16 or (u + 0.5) ** 2 + (z - 16) ** 2 <= 10.5**2 else None
+            spring = HIGH if high else SPRING
+            t = Tile(seed, max(H, G + spring + 11))
+            for u, z in itertools.product(range(-10, 11), range(spring + 11)):
+                within = z <= spring or (u + 0.5) ** 2 + (z - spring) ** 2 <= 10.5**2
+                got = face(u, max(min(z, plain), z - spring + SPRING)) if within else None
                 if not got or (two and open_ and u == 0):
                     continue
                 out, tone, fam = got
-                for d in range(-1, 1) if two and open_ else range(-deep, out + 1):
+                for d in range(-1, 1) if two and open_ else range(-deep - high, out + 1):
                     if not open_:
-                        x, y = 16 + u, 25 + d
+                        x, y = 16 + u, (17 if high else 25) + d
                     elif two:
                         x, y = (6 + d if u < 0 else 25 - d), 16 + abs(u)
                     else:
@@ -110,10 +113,11 @@ def boards(u, z):
     return 0, (1.75, 2.0, 1.6, 1.95, 1.7)[k] - 0.7 * (p % 4 < 1) + 0.02 * q, "drift"
 
 
+CUTS = {"": {}, "low": dict(low=True), "high": dict(high=True)}  # how a door is made, and what that is named
 BARRED = hung(iron, (2.4, IRON), 0, True)
 DOORS = {
     "halls": hung(oak, (2.4, WOOD), 0, True),
     "crypt": hung(slab, (2.7, "grave")),
-    "cave": hung(logs, (2.8, WOOD)),
-    "ruin": hung(boards, (2.7, "drift")),
+    "cave": hung(logs, (2.8, WOOD), plain=13),
+    "ruin": hung(boards, (2.7, "drift"), plain=14),
 }

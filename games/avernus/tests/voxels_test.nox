@@ -81,6 +81,8 @@ fun testEveryTileHasAModel() {
   }
   assert(#named > 20, "%(named)");
   shows("tile", named .. ["drop", "lowtorch", "doorway", "passage", "lowdoorway", "lowpassage", "brink"]);
+  // (What only an eye among the walls sees.)
+  shows("tile", for kind in ["doorway", "passage", "door", "openDoor", "locked"] { "high%(kind)" } .. ["overdoorway", "overpassage"]);
   every("side of a chasm", [2, 3], fun(side) { around(fun(x, y) { assert(forms.sideOf(0, forms.cliff(side, x, y)[1]) == side); }); });
   shows("decor", for key in level.DECOR->keys() if key not in forms.WALLS { key });
   every("trap", terrain.TRAPS->keys(), fun(key) { forms.tile("trap", key, 0, 0); });
@@ -194,21 +196,63 @@ fun own(those) { (for name, all in OWN if #all == #those and #(for one in all if
 
 // A wall has a model whichever of its sides are open, also with something in it,
 // and a bridge whichever it leads to, turned so that the sides of the model are
-// those.
+// those; and all there are of each are shown.
 fun testEveryWallAndBridgeHasAModel() {
   // (What is in a wall is there at a side; but a torch burns before the unknown.)
-  for kind, from in [wall = 0, lowwall = 0, dampwall = 1, niche = 0, hole = 1, lowhole = 1, bridge = 0] {
+  for kind, from in [wall = 0, lowwall = 0, overwall = 0, dampwall = 1, niche = 0, hole = 1, lowhole = 1, bridge = 0] {
     var about = forms.about(kind);
     for style in about.only or architect.STYLES->keys() {
+      var shown = [=];
       every("%(kind) in the %(style)", for bits in range(from, 16) { some(bits) }, fun(open) {
         around(fun(x, y) {
           var [model, turn] = forms.sided(kind, open, x, y, style);
           var known = own(for side in range(4) if forms.sideOf(side, turn) in open { side });
           var name = "voxels/tiles/%(if about.built { "%(style)/" } else { "" })%(kind)-%(known)";
-          var many = if kind == "wall" { [one = 6, two = 3][known] or 1 } else { about.many or 1 };
-          assert(model in for i in range(many) { voxel.model("%(name)%(i + 1).vox") }, "it is turned by %(turn)");
+          var many = if kind in ["wall", "overwall"] { [one = 6, two = 3][known] or 1 } else { about.many or 1 };
+          var all = for i in range(many) { voxel.model("%(name)%(i + 1).vox") };
+          assert(model in all, "it is turned by %(turn)");
+          shown[name] = (for other in shown[name] or all if other != model { other });
         });
       });
+      for name, left in shown { assert(#left == 0, "%(#left) of %(name) are never shown"); }
+    }
+  }
+}
+
+// For an eye among the walls a doorway goes on in what is over them: as wide all the way that who
+// goes through is high, and then an arch. Its door fills that, and hangs in the middle, for it is
+// seen from both sides: each of them lies in a block of four voxels that is at least half full, or
+// the shade of the level would lie on it.
+fun testADoorwayGoesOnOverItsWall() {
+  def FLOOR = 12;  // So many voxels of a model are under it,
+  def HIGH = 29;   // and so high is a hero who walks.
+  for style in architect.STYLES->keys() {
+    // Where a part has voxels so high over the floor.
+    var layer = fun(name, z) { voxel.layer(voxel.model("voxels/tiles/%(style)/%(name).vox"), FLOOR + z) };
+    for name in ["doorway", "passage"] {
+      // How far it is open from its middle on, at each height until it closes.
+      var wide = [];
+      for z in range(1, 2 * forms.COURSE) {
+        var taken = for [x, _] in layer(if z < forms.COURSE { "high%(name)" } else { "over%(name)" }, z % forms.COURSE) if x >= 16 { x };
+        if 16 in taken { break; }
+        wide->push(math.min(..taken, 32) - 16);
+      }
+      assert(#wide > forms.COURSE and wide[0] == wide[HIGH - 1], "the %(name) in the %(style) is open %(wide)");
+      for i in range(1, #wide) { assert(wide[i] <= wide[i - 1], "it grows wider at %(i): %(wide)"); }
+      var top = 0;
+      for z in range(1, 64 - FLOOR) {
+        var thick = [=];
+        for [x, y] in layer("highdoor", z) { thick[x] = (thick[x] or []) .. [y]; }
+        for x, all in thick {
+          assert(z <= #wide and 16 - wide[z - 1] <= x < 16 + wide[z - 1], "the door in the %(style) goes into its wall at %(x) %(z)");
+          // (A model holds only what can be seen: what lies between its faces is solid.)
+          var [front, back] = [math.min(..all), math.max(..all)];
+          assert(12 <= front < back < 20, "the door in the %(style) hangs at %(all)");
+          assert(front % 4 < 3 and back % 4 > 0, "the door in the %(style) is thin at %(x) %(z): %(all)");
+          top = z;
+        }
+      }
+      assert(#wide - top < 4, "there is a gap of %(#wide - top) over the door in the %(style)");
     }
   }
 }
