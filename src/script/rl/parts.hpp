@@ -3,6 +3,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdlib>
 #include <span>
 #include <utility>
@@ -49,6 +50,9 @@ inline void setField(NoxVM *vm, const char *name, Field field) {
 Field *toField(NoxVM *vm, int index);
 // Argument [arg], which must be a generator: null with the error raised.
 Rng *rngArg(NoxVM *vm, int arg);
+// Argument [arg], which says by a number or a string what comes by chance: always the same for the
+// same one.
+std::uint64_t seedArg(NoxVM *vm, int arg);
 
 // The methods and the fields of the two (field.cpp, rng.cpp).
 struct Method {

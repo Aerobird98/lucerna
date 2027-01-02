@@ -1,10 +1,13 @@
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <limits>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "../../core/noise.hpp"
 #include "../args.hpp"
 #include "parts.hpp"
 
@@ -33,12 +36,16 @@ int fieldSet(NoxVM *vm, int) {
     return 0;
 }
 
-// field->fill(value): every cell; field->fill(value, other, held): those
-// where the other field, which may be this one, holds a value; and
-// field->fill(values, other): those for whose number in the other field a map
-// of numbers has another, which each of them gets.
+// field->fill(value): every cell; field->fill(other): those that another field has too, each
+// with what that holds; field->fill(value, other, held): those where the other, which may be
+// this one, holds a value; and field->fill(values, other): those for whose number in the other
+// a map of numbers has another, which each of them gets.
 int fieldFill(NoxVM *vm, int argc) {
     Field *field = fieldArg(vm, 1);
+    if (const Field *other = argc == 2 ? toField(vm, 2) : nullptr) {
+        if (!nox_has_error(vm)) field->fill(*other, [](double there) { return std::optional(there); });
+        return 0;
+    }
     if (argc == 3 && nox_is_map(vm, 2)) {
         Field *other = fieldArg(vm, 3);
         if (nox_has_error(vm)) return 0;
@@ -70,6 +77,21 @@ int fieldTimes(NoxVM *vm, int) {
     for (double &value : field->all()) {
         if (std::isfinite(value)) value *= factor;
     }
+    nox_push_value(vm, 1);
+    return 1;
+}
+
+// field->noise(seed, size, most = 1): to every number comes another by chance, from -most to most,
+// that runs softly from cell to cell, over squares so many cells wide. It goes by the seed (as
+// rl.rng has it) and the cell alone. The field itself is the result.
+int fieldNoise(NoxVM *vm, int) {
+    Field *field = fieldArg(vm, 1);
+    const std::uint64_t seed = seedArg(vm, 2);
+    const double size = nox_check_number(vm, 3);
+    const double most = nox_opt_number(vm, 4, 1);
+    if (!(size >= 1)) nox_error_argument(vm, 3, "%.14g is no size of 1 or more", size);
+    if (nox_has_error(vm)) return 0;
+    for (Point at : field->area()) field->at(at) += most * noise(seed, at.x / size, at.y / size);
     nox_push_value(vm, 1);
     return 1;
 }
@@ -114,11 +136,11 @@ int pushCells(NoxVM *vm, Area area, Is is) {
 // value, or if it is left out anything but 0: all, or those of a rectangle.
 int fieldCells(NoxVM *vm, int) {
     Field *field = fieldArg(vm, 1);
+    if (nox_has_error(vm)) return 0;
     bool any = !given(vm, 2);
     double value = nox_opt_number(vm, 2, 0);
-    const Area all = field != nullptr ? field->area() : Area{};
-    int x = nox_opt_integer(vm, 3, all.x);
-    int y = nox_opt_integer(vm, 4, all.y);
+    int x = nox_opt_integer(vm, 3, field->area().x);
+    int y = nox_opt_integer(vm, 4, field->area().y);
     int width = nox_opt_integer(vm, 5, kMaxCells);
     int height = nox_opt_integer(vm, 6, kMaxCells);
     if (nox_has_error(vm)) return 0;
@@ -247,6 +269,7 @@ void setFieldMethods(NoxVM *vm) {
         {"set", fieldSet, 4, 4},
         {"fill", fieldFill, 2, 4},
         {"times", fieldTimes, 2, 2},
+        {"noise", fieldNoise, 3, 4},
         {"copy", fieldCopy, 1, 1},
         {"blank", fieldBlank, 1, 2},
         {"slide", fieldSlide, 3, 4},

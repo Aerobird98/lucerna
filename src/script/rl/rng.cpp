@@ -150,15 +150,8 @@ int rngRestore(NoxVM *vm, int) {
 // rl.rng(seed): a number or a string; left out, a seed nobody can guess
 // (Script::entropy: the same again when a recorded run is played again).
 int newRng(NoxVM *vm, int) {
-    std::uint64_t seed = 0;
-    if (!given(vm, 1)) {
-        seed = Script::of(vm).entropy();
-    } else if (nox_is_string(vm, 1)) {
-        seed = kHashStart;
-        for (char c : textAt(vm, 1)) seed = hashed(seed, static_cast<unsigned char>(c));
-    } else {
-        seed = static_cast<std::uint64_t>(wholeArg(vm, 1));
-    }
+    const std::uint64_t seed = given(vm, 1) ? seedArg(vm, 1) : Script::of(vm).entropy();
+    if (nox_has_error(vm)) return 0;
     push(vm, Rng(seed));
     return 1;
 }
@@ -177,6 +170,13 @@ void setRngMethods(NoxVM *vm) {
         {"load", rngLoad, 1, 1},
     };
     setMethods(vm, kRngTag, rngMethods);
+}
+
+std::uint64_t seedArg(NoxVM *vm, int arg) {
+    if (!nox_is_string(vm, arg)) return static_cast<std::uint64_t>(wholeArg(vm, arg));
+    std::uint64_t seed = kHashStart;
+    for (char c : textAt(vm, arg)) seed = hashed(seed, static_cast<unsigned char>(c));
+    return seed;
 }
 
 Rng *push(NoxVM *vm, Rng rng) { return pushOwned(vm, kRngTag, rng); }

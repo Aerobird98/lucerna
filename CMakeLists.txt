@@ -73,7 +73,7 @@ add_subdirectory(extern/nox EXCLUDE_FROM_ALL)
 # The core: the grid and what goes with it. Knows nothing of SDL or Nox.
 find_package(Threads REQUIRED)
 add_library(lucerna_core STATIC src/core/core.cpp src/core/animation.cpp src/core/crew.cpp src/core/disk.cpp src/core/overdraw.cpp
-    src/core/pad.cpp src/core/pointer.cpp src/core/rng.cpp src/core/sight.cpp src/core/ways.cpp src/core/dungeon.cpp)
+    src/core/noise.cpp src/core/pad.cpp src/core/pointer.cpp src/core/rng.cpp src/core/sight.cpp src/core/ways.cpp src/core/dungeon.cpp)
 target_include_directories(lucerna_core PUBLIC src)
 target_link_libraries(lucerna_core PUBLIC Threads::Threads)
 target_compile_options(lucerna_core PRIVATE ${LUCERNA_WARNINGS})

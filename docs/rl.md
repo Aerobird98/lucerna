@@ -58,7 +58,12 @@ Give it the step before, and one goes straight on.
 
 `f->fill(value)` sets every cell, and `f->fill(value, other, held)` those where the field `other` holds `held`: `cost->fill(1, known, 0)` opens what is not known.
 `f->fill(values, other)` sets those for whose number in `other` the map `values` has one: `cost->fill([(WATER) = 3, (MUD) = 2], tiles)`.
+`f->fill(other)` takes over what another field holds, on the cells that both have.
 `f->times(factor)` makes every number so many times what it was, except infinite ones, and gives the field.
+
+`f->noise(seed, size, most)` adds a number by chance to every one, from `-most` to `most` (1 if left out), and gives the field.
+It runs softly from cell to cell, over squares of `size` cells: hills, or where a wood ends.
+It goes by the seed and the cell alone, so all parts of an endless map fit together.
 
 A field has `f.width` by `f.height` cells, and the first is `f.x`, `f.y`: 0, 0 unless it was made to begin elsewhere.
 `f->copy()` gives another like it, and `f->blank(value)` one of the same cells with that number in all (0 if left out).

@@ -12,6 +12,7 @@
 #include "core/cells.hpp"
 #include "core/color.hpp"
 #include "core/dungeon.hpp"
+#include "core/noise.hpp"
 #include "core/rng.hpp"
 #include "core/sight.hpp"
 #include "core/ways.hpp"
@@ -75,6 +76,36 @@ TEST(Slides) {
         }
         CHECK(told.size() == 63 && std::ranges::all_of(told, [&](const auto &one) { return map.at(one.first.first, one.first.second) == one.second; }));
     }
+}
+
+// Noise runs softly over a plane without an end: at a corner of its grid it is 0, over an edge of
+// that it goes on as it was, and everywhere it is the same again, but not for another seed.
+TEST(Noise) {
+    double most = 0, steepest = 0, sum = 0, squares = 0;
+    int alike = 0, many = 0;
+    constexpr double kStep = 1.0 / 16;
+    for (Point at : Area{-160, -160, 320, 320}) {
+        const double x = at.x * kStep, y = at.y * kStep;
+        const double here = noise(7, x, y);
+        CHECK(here == noise(7, x, y));
+        if (at.x % 16 == 0 && at.y % 16 == 0) CHECK(here == 0);
+        most = std::max(most, std::abs(here));
+        steepest = std::max({steepest, std::abs(noise(7, x + kStep, y) - here), std::abs(noise(7, x, y + kStep) - here)});
+        sum += here;
+        squares += here * here;
+        alike += here == noise(8, x, y) ? 1 : 0;
+        many++;
+    }
+    CHECK(most > 0.5 && most <= 1 && steepest < 2.5 * kStep);
+    CHECK(std::abs(sum / many) < 0.02 && std::abs(std::sqrt(squares / many) - 0.17) < 0.02);
+    CHECK(alike == 400);  // (The corners alone.)
+    // No square is as another one, in no direction, and far off it is as near by.
+    for (Point other : {Point{1, 0}, Point{0, 1}, Point{1, 1}, Point{-1, 0}, Point{0, -1}, Point{1 << 20, 0}, Point{0, -(1 << 20)}}) {
+        CHECK(std::abs(noise(7, 0.5, 0.5) - noise(7, 0.5 + other.x, 0.5 + other.y)) > 1e-3);
+        CHECK(noise(7, 0.25 + other.x, 0.75 + other.y) != noise(7, 0.75 + other.y, 0.25 + other.x));
+    }
+    // On every system these are the numbers.
+    CHECK(noise(7, 0.5, 0.25) == -0.037562438133818432 && noise(1ULL << 63, -1234567.875, 7654321.125) == 0.017535064050163592);
 }
 
 // Whether every open cell of a level is reached from its first room, by
