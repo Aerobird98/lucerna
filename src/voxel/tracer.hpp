@@ -33,7 +33,7 @@ class Tracer {
     Picture picture() const { return {width_, height_, 0, 0, width_, height_, pixels_.data()}; }
 
    private:
-    static constexpr int kTones = 18;   // So many bits has the place where a tone is kept,
+    static constexpr int kTones = 20;   // So many bits has the place where a tone is kept,
     static constexpr int kColors = 24;  // and so many its colour.
     // The light on a cell, what stands there before each of the lamps that it is of, what the
     // water there keeps of it, and the sum of it all and of what is there and about it.

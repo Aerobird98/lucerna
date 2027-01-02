@@ -26,10 +26,10 @@ constexpr double kBack = 0.25;
 // As bright are the moon and a lamp, where the sun is 1, and this much light is there at night
 // without any of them.
 constexpr double kMoonlight = 3e-6;
-constexpr double kLamplight = 1e-5;
+constexpr double kLamplight = 3e-5;
 constexpr Hue kAirglow{5e-8, 7e-8, 1e-7};
 // An eye gets used to the light but for so much of it: it sees that the night is dark.
-constexpr double kUsed = 0.8;
+constexpr double kUsed = 0.74;
 // How bright the sky and the ground show then, and how flat.
 constexpr double kSky = 1.3, kSkyFlat = 1.7;
 constexpr double kGround = 1.05, kGroundFlat = 2.2;
@@ -42,8 +42,8 @@ constexpr double kLean = 0.5;
 constexpr double kHalf = 520;
 // How bright the sun, the moon and what is dark on that show, and the fainter half of the stars;
 // how many of these there are; and how wide the sun and the moon are from the middle to the edge.
-constexpr std::array<double, 3> kBodies{30, 1e-4, 4e-5};
-constexpr double kStar = 2.5e-6;
+constexpr std::array<double, 3> kBodies{30, 2.2e-4, 9e-5};
+constexpr double kStar = 5.5e-6;
 constexpr int kStars = 1500;
 constexpr double kDisc = 1.0 / 16;
 // The seas of the moon, each a round: how far it is to the right and up, and how wide, where the moon is 1.
