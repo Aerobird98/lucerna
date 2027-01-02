@@ -4,11 +4,13 @@
 #include <cmath>
 #include <cstdint>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
 #include <sstream>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -1207,6 +1209,74 @@ TEST(Lamps) {
     // Its light fades out a cell beyond its radius.
     const Light light{{0, 0}, 3, {}};
     CHECK(light.strength(0) == 1 && light.strength(2) == 0.75 && light.strength(3) > 0.4 && light.strength(4) == 0 && light.strength(9) == 0);
+}
+
+// What is kept of the light from picture to picture is as if it were all found anew,
+// whatever one thing of all it goes by changes.
+TEST(Kept) {
+    Pool pool;
+    Scene &scene = pool.scene;
+    std::uint32_t state = 5;
+    auto dice = [&](int sides) {
+        state = state * 1664525 + 1013904223;
+        return static_cast<int>((state >> 8) % static_cast<std::uint32_t>(sides));
+    };
+    const int wall = static_cast<int>(scene.models.size());
+    scene.models.push_back(Pool::made({{0, 32, 0, 50}}));
+    scene.models[Pool::kPost].casts = scene.models[Pool::kTable].casts = true;
+    const std::vector<int> floor{Pool::kFloor};
+    std::vector<Placed> strewn;
+    for (int i = 0; i < 16; i++) strewn.push_back({std::array<int, 4>{Pool::kPost, Pool::kBlock, Pool::kTable, wall}[static_cast<std::size_t>(i % 4)], dice(9), dice(9), 0, 0, 0, Look::kLit, -1, dice(32) - 16, dice(32) - 16});
+    pool.shows(floor, strewn);
+    scene.light = {9, 9, {0.6F, 0.6F, 0.6F}};
+    scene.opaque = Field{9, 9};
+    scene.lamps = {hung(scene.opaque, {{3, 4}, 5, {255, 200, 150}}), hung(scene.opaque, {{6, 2}, 4, {150, 200, 255}})};
+    auto one = [&]() -> Placed & { return scene.things[static_cast<std::size_t>(dice(static_cast<int>(strewn.size())))]; };
+    auto ground = [&]() -> Placed & { return scene.things[strewn.size() + static_cast<std::size_t>(dice(81))]; };
+    auto lamp = [&]() -> Lamp & { return scene.lamps[static_cast<std::size_t>(dice(2))]; };
+    double another = 1;
+    const std::vector<std::function<void()>> changes{
+        [&] { one().z = dice(30) - 12; },
+        [&] { one().dx = dice(32) - 16; },
+        [&] { one().y = dice(9); },
+        [&] { std::swap(one().model, one().model); },
+        [&] { one().look = static_cast<Look>(dice(4)); },
+        [&] { ground().look = static_cast<Look>(dice(2)); },
+        [&] { scene.light.at(dice(9), dice(9)) = {0.2F * static_cast<float>(dice(6)), 0.5F, 1}; },
+        [&] { lamp().light.color.g = static_cast<std::uint8_t>(100 + dice(150)); },
+        [&] { lamp().light.radius = 2 + dice(9) / 2.0; },
+        [&] { lamp() = hung(scene.opaque, {{dice(9), dice(9)}, 5, {255, 200, 150}}); },
+        [&] { std::swap(scene.opaque.at(dice(9), dice(9)), another); },
+    };
+    for (std::size_t i = 0; i < 20 * changes.size(); i++) {
+        changes[i % changes.size()]();
+        scene.changes++;
+        CHECK(pool.at(0) == pool.anew(0));
+    }
+
+    // The soft shade is the same wherever on their cells all things are.
+    scene.light = {0, 0};
+    scene.lamps.clear();
+    auto beside = [&](int by) {
+        pool.shows(floor, strewn);
+        for (Placed &thing : scene.things) std::tie(thing.dx, thing.dy) = std::pair{thing.dx + by, thing.dy + by};
+        scene.eyeX = scene.eyeY = 4 + by / static_cast<double>(kCellVoxels);
+        scene.changes++;
+        return pool.at(0);
+    };
+    const Pool::Pixels middle = beside(0);
+    for (int by = -kCellVoxels / 2; by < kCellVoxels / 2; by += kBlockVoxels) CHECK(beside(by) == middle);
+    // Ground goes over into a memory only beside ground that is one.
+    scene.eyeX = scene.eyeY = 4;
+    pool.shows(floor);
+    scene.things.push_back({Pool::kPost, 4, 4});
+    auto stands = [&](Look look) {
+        scene.things.back().look = look;
+        scene.changes++;
+        return pool.at(0);
+    };
+    const Pool::Pixels lit = stands(Look::kLit);
+    for (const Point at : Pool::other(lit, stands(Look::kMemory))) CHECK(std::abs(at.x) < 12);
 }
 
 // Light goes straight from a lamp to a voxel, but for what stands in its way; and
