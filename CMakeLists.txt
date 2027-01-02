@@ -260,6 +260,7 @@ if(LUCERNA_BUILD_TESTS)
         # The checks a program built with no window runs too come first in
         # each part; those of the window are left out of it (LUCERNA_TEXT_ONLY).
         add_test(NAME check_avernus COMMAND lucerna check ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus)
+        add_test(NAME check_based COMMAND lucerna check ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/based)
         if(NOT LUCERNA_TEXT_ONLY)
             # Opens the window with no display and runs a few frames.
             add_test(NAME smoke_avernus COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus/main.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)

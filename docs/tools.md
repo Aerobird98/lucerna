@@ -27,6 +27,8 @@ A module imported only for what it does when it runs, not for its value, is name
 
 The scripts of the game's `tools` folder count as users.
 Their own mistakes are not reported, as they are pieces put into another script.
+What its [base](package.md) exports is not reported either: that is another game's.
+
 A module that only returns a table (no variable, no function, such as `outputs/palette.nox`) counts as used as a whole.
 So does one that a script hands on as a value.
 A test that walks a whole module does not count as using all of it.

@@ -64,8 +64,8 @@ TEST(Pack) {
         }
         std::filesystem::remove_all(folder);
     }
-    // One built on another holds what that one has too, but for what it has itself; and
-    // so on, if that is built on a third.
+    // One built on another holds what that one has too, by the name of its folder where it
+    // has the same itself; and so on, if that is built on a third.
     {
         const std::filesystem::path all = std::filesystem::temp_directory_path() / "lucerna_base_test";
         std::filesystem::remove_all(all);
@@ -91,13 +91,14 @@ TEST(Pack) {
         if (whole) {
             std::vector<std::string> names = whole->names();
             std::sort(names.begin(), names.end());
-            CHECK(names == std::vector<std::string>({"main.nox", "more/deep.nox", "package.txt", "rules.nox", "words.nox"}));
+            CHECK(names == std::vector<std::string>({"main.nox", "more/deep.nox", "other/main.nox", "other/words.nox", "package.txt", "rules.nox", "third/main.nox", "third/rules.nox", "words.nox"}));
             auto text = [&](const char *name) {
                 std::string out;
                 whole->read(name, out);
                 return out;
             };
             CHECK(text("main.nox") == "own" && text("words.nox") == "own" && text("rules.nox") == "other" && text("more/deep.nox") == "third");
+            CHECK(text("other/main.nox") == "other" && text("other/words.nox") == "other" && text("third/rules.nox") == "third");
             CHECK(whole->info().name == "own" && whole->info().base.empty());
         }
         write("own/package.txt", "name: own\nbase: ../none\n");

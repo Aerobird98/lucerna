@@ -80,7 +80,7 @@ int pack(int argc, char **argv) {
     if (argc == 4) {
         out = argv[3];
     } else {
-        out = std::filesystem::absolute(folder / "").parent_path().filename();
+        out = folderName(folder);
         out += kPackageExtension;
     }
     std::string bytes;
@@ -157,8 +157,8 @@ int check(int argc, char **argv) {
         tools = filesIn(source.folder / "tools");
         std::erase_if(tools, [](const std::filesystem::path &file) { return file.extension() != ".nox"; });
     }
-    // What it finds is written as it is found.
-    return script.check(source.main, tests, tools) ? 0 : 1;
+    // What it finds is written as it is found. (What is not in its folder is its base's.)
+    return script.check(source.main, tests, tools, [](const std::string &file) { return std::filesystem::exists(file); }) ? 0 : 1;
 }
 
 // lucerna [game] --text: the game in words. No window is opened: the

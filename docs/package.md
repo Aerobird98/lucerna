@@ -67,6 +67,24 @@ base: ../avernus
 
 Whatever file this game has none of is then that of its base, and that one may have a base of its own.
 So `import core.rules;` reads the `core/rules.nox` of the base until the game has a `core/rules.nox` itself, and then every script reads that.
+
+What a game has a file of its own for still goes by the name of the base's folder.
+So that file may take up the one it stands for, and change only what it likes:
+
+```nox
+// core/percept.nox
+import avernus.core.percept;
+
+class Percept is percept.Percept {
+  fun place(self, game) {
+    percept.Percept.place(self, game);
+    self.world.facts.place.title = "Somewhere";  // No one knows how deep it is.
+  }
+}
+
+return [= Percept];
+```
+
 `lucerna pack` puts the files of both into one package, which has no base any more.
 
 The game's own files (see [the store module](store.md)) are not in the package.

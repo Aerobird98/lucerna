@@ -196,8 +196,12 @@ bool packFiles(const std::vector<std::pair<std::string, std::string>> &files, st
     return true;
 }
 
-// Adds the files of a game's folder that a package of it holds, by name, but those
-// that are there already; package.txt goes into `info` instead.
+std::filesystem::path folderName(const std::filesystem::path &folder) {
+    return std::filesystem::absolute(folder / ".").lexically_normal().parent_path().filename();
+}
+
+// The files of a game's folder that a package of it holds, by name, and those of its base;
+// package.txt goes into `info` instead.
 static bool collect(const std::filesystem::path &folder, std::map<std::string, std::string> &files, PackageInfo &info, std::string &error) {
     std::error_code failed;
     auto walk = std::filesystem::recursive_directory_iterator(folder, failed);
@@ -215,7 +219,6 @@ static bool collect(const std::filesystem::path &folder, std::map<std::string, s
         if (!it->is_regular_file()) continue;
         if (isTest(it->path())) continue;
         std::string name = it->path().lexically_relative(folder).generic_string();
-        if (files.contains(name)) continue;
         std::string bytes;
         if (!readWhole(it->path(), bytes)) {
             error = "cannot read " + it->path().string();
@@ -227,8 +230,19 @@ static bool collect(const std::filesystem::path &folder, std::map<std::string, s
             files.emplace(std::move(name), std::move(bytes));
         }
     }
-    if (failed) error = "cannot read the folder " + folder.string();
-    return !failed;
+    if (failed) {
+        error = "cannot read the folder " + folder.string();
+        return false;
+    }
+    if (info.base.empty()) return true;
+    const std::filesystem::path base = folder / pathOf(info.base);
+    std::map<std::string, std::string> under;
+    PackageInfo of;
+    if (!collect(base, under, of, error)) return false;
+    std::map<std::string, std::string> rest;
+    for (auto &[name, bytes] : under) rest.emplace(files.contains(name) ? (folderName(base) / name).generic_string() : name, std::move(bytes));
+    files.merge(rest);
+    return true;
 }
 
 bool packFolder(const std::filesystem::path &folder, const std::string &engine, std::string &out,
@@ -241,19 +255,9 @@ bool packFolder(const std::filesystem::path &folder, const std::string &engine, 
     std::map<std::string, std::string> all;
     PackageInfo info;
     if (!collect(folder, all, info, error)) return false;
-    PackageInfo own;
-    for (std::filesystem::path base = folder; !(own.base.empty() ? info.base : own.base).empty();) {
-        base /= own.base.empty() ? info.base : own.base;
-        own = {};
-        if (!collect(base, all, own, error)) return false;
-        if (own.base.empty()) break;
-    }
     std::vector<std::pair<std::string, std::string>> files(all.begin(), all.end());
     // With no name of its own, the folder's (if that can be a name).
-    if (info.name.empty()) {
-        std::string named = std::filesystem::absolute(folder / "").parent_path().filename().string();
-        info.name = parseInfo("name: " + named).name;
-    }
+    if (info.name.empty()) info.name = parseInfo("name: " + folderName(folder).string()).name;
     info.engine = engine;
     files.insert(files.begin(), {"package.txt", infoText(info)});
     return packFiles(files, out, error);

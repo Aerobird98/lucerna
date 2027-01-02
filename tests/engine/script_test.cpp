@@ -127,6 +127,7 @@ TEST(ReloadAndCheck) {
     // somewhere as a value may be read anyhow.
     CHECK(!script.check("use.nox", {"kit_test.nox"}));
     CHECK(script.error() == "kit:4: Module 'kit' exports 'c', which no script uses.\n");
+    CHECK(script.check("use.nox", {}, {}, [](const std::string &file) { return file != "kit.nox"; }));
     CHECK(script.check("loose.nox"));
     // A mistake in a module is told once, however many scripts import it.
     CHECK(!script.check("typed.nox", {"typed.nox", "typed.nox"}));

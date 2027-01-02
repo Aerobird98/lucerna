@@ -31,8 +31,15 @@ Reader folderReader(const std::filesystem::path &folder) {
     const std::filesystem::path base = folder / pathOf(parseInfo(text).base);
     return [folder, base, own, rest = folderReader(base)](const std::string &file, std::string &out) {
         if (own(file, out)) return true;
-        const std::filesystem::path within = pathOf(file).lexically_relative(folder);
-        return !within.empty() && *within.begin() != ".." && rest(textOf((base / within).generic_u8string()), out);
+        std::filesystem::path within = pathOf(file).lexically_relative(folder);
+        if (within.empty() || *within.begin() == "..") return false;
+        // What the game has in the stead of this one goes by the name of the base.
+        const std::filesystem::path name = folderName(base);
+        if (*within.begin() == name) {
+            const std::filesystem::path stead = within.lexically_relative(name);
+            if (own(textOf((folder / stead).generic_u8string()), out)) within = stead;
+        }
+        return rest(textOf((base / within).generic_u8string()), out);
     };
 }
 
@@ -174,7 +181,7 @@ bool lookForSource(const Options &options, bool named, Source &source, std::stri
     }
     source.read = folderReader(main.parent_path());
     source.main = main;
-    source.name = std::filesystem::absolute(main).parent_path().filename().string();
+    source.name = folderName(main.parent_path()).string();
     source.folder = std::filesystem::absolute(main).parent_path();
     return true;
 }

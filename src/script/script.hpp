@@ -96,11 +96,11 @@ class Script {
     // Looks for mistakes in the main script, the [tests] beside it and
     // every module they import, running none of them, with the engine's
     // modules there as when it runs (nox_check); and for what a module of
-    // the game exports that no script uses. The [tools] are pieces of
-    // scripts that use the game's modules too: what they use counts, their mistakes are not told. True
-    // if there was nothing to report; error() has what there was.
-    bool check(const std::filesystem::path &main, const std::vector<std::filesystem::path> &tests = {},
-               const std::vector<std::filesystem::path> &tools = {});
+    // the game exports that no script uses, if its file is the game's [own].
+    // The [tools] are pieces of scripts that use the game's modules too: what
+    // they use counts, their mistakes are not told. True if there was nothing
+    // to report; error() has what there was.
+    bool check(const std::filesystem::path &main, const std::vector<std::filesystem::path> &tests = {}, const std::vector<std::filesystem::path> &tools = {}, const std::function<bool(const std::string &)> &own = [](const std::string &) { return true; });
 
     // The callbacks given to screen.run. Each does nothing once the script
     // has failed, and returns false when this call made it fail.
