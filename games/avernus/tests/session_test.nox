@@ -383,7 +383,7 @@ fun testAGameIsSavedNowAndThen() {
 fun testAGameOfAnOlderVersionIsPlayedOn() {
   var table = played(5);
   table->save();
-  scene.aged(saver.SINCE);
+  scene.aged(rules.saves.since);
   var later = resumed();
   assert(#later.game.record == 0 and state(later.game) == state(table.game), "%(state(later.game)) / %(state(table.game))");
   assert(scene.said(later.game)->join(" ") == "message.game.back message.game.carried", "it is not told: %(scene.said(later.game))");
@@ -411,7 +411,7 @@ fun testAGameOfAnOlderVersionIsPlayedOn() {
 fun testAGameOfAnOlderVersionGivenUpCounts() {
   var table = played(5);
   table->save();
-  scene.aged(saver.SINCE);
+  scene.aged(rules.saves.since);
   var before = saver.record();
   resumed()->leaveBehind();
   assert(saver.record().left == (before.left or 0) + 1, "it does not count");

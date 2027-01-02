@@ -19,12 +19,6 @@ import core.route;
 import core.percept;
 import core.rules;
 
-def VERSION = play.VERSION;
-// The oldest version whose games go on in this one (see carried). What they
-// hold keeps its meaning: a tile its number, and a field that comes to hold
-// something else gets another name. A change that cannot do so moves this on,
-// and a game of the new oldest version goes into tests/saves/older.
-def SINCE = "0.233.0";
 // The files:
 //   avernus.save      the game being played: [version, seed, start, actions]
 //   avernus.snapshot  a copy of it at a late action
@@ -45,7 +39,7 @@ def TRIED = rules.pace.tried;      // Actions a game of another version is tried
 
 // A game as its file has it, if this version can play it.
 fun playable(kept) {
-  kept is "map" and kept.version == VERSION and kept.seed != nil and kept.actions is "list"
+  kept is "map" and kept.version == rules.saves.version and kept.seed != nil and kept.actions is "list"
 }
 
 // How a game to try things out begins, or nil: a file "avernus.start" in
@@ -65,7 +59,7 @@ fun snapshot(saved) {
   var text = store.read(SNAPSHOT);
   if text == nil { return nil; }
   var kept = nil;
-  try { kept = serial.decode(text, play.KNOWN, saved.version != VERSION); } else e { return nil; }
+  try { kept = serial.decode(text, play.KNOWN, saved.version != rules.saves.version); } else e { return nil; }
   if kept is not "map" or kept.version != saved.version or kept.seed != saved.seed or kept.at is not "number" or kept.at > #saved.actions or kept.game is not play.Game {
     return nil;
   }
@@ -76,7 +70,7 @@ fun snapshot(saved) {
 // and how deep: so it counts among all games while it waits, and when it
 // is given up unplayed.
 fun save(game) {
-  files.write(SAVE, [version = VERSION, seed = game.seed, start = game.start, actions = game.record, tally = game.tally, depth = game.level.stop.home]);
+  files.write(SAVE, [version = rules.saves.version, seed = game.seed, start = game.start, actions = game.record, tally = game.tally, depth = game.level.stop.home]);
 }
 
 // A version as a number, to tell the older of two.
@@ -101,7 +95,7 @@ fun branch(game) {
 // not do the same any more. It is tried first, where nobody sees it.
 fun carried(kept) {
   try {
-    if number(kept.version) < number(SINCE) { return false; }
+    if number(kept.version) < number(rules.saves.since) { return false; }
     var game = snapshot(kept).game;
     game.start = nil;
     game.next = 0;
@@ -159,7 +153,7 @@ fun listed(name) {
 // The games gone by that this version can play again, newest first: each
 // [id, version, what, turns], its actions in a file of its own.
 fun past() {
-  return for one in listed(GAMES) if one is "map" and one.version == VERSION and one.id is "number" { one };
+  return for one in listed(GAMES) if one is "map" and one.version == rules.saves.version and one.id is "number" { one };
 }
 
 // One of them as its file has it, or nil if the file is lost.
@@ -174,11 +168,11 @@ fun archive(seed, start, actions, what, turns) {
   var list = past();
   var all = listed(GAMES);
   var id = math.max(1, ..for one in list { one.id + 1 });
-  if not files.write(GAME .. id, [= version = VERSION, seed, start, actions]) { return; }
-  var kept = [[= id, version = VERSION, what, turns]] .. list[:KEPT - 1];
+  if not files.write(GAME .. id, [= version = rules.saves.version, seed, start, actions]) { return; }
+  var kept = [[= id, version = rules.saves.version, what, turns]] .. list[:KEPT - 1];
   for one in list[KEPT - 1:] { store.remove(GAME .. one.id); }
   // A file of another version is of no use to anyone.
-  for one in all if one is "map" and one.id is "number" and one.version != VERSION { store.remove(GAME .. one.id); }
+  for one in all if one is "map" and one.id is "number" and one.version != rules.saves.version { store.remove(GAME .. one.id); }
   files.write(GAMES, kept);
 }
 
@@ -254,7 +248,7 @@ fun left(kept) { ended(kept.depth, kept.tally, "left"); }
 
 // A copy of a game before its action `at` (Game.snapshot), to load the
 // saved game from.
-fun keep(game, at, copy) { store.write(SNAPSHOT, serial.encode([= version = VERSION, seed = game.seed, at, game = copy], play.KNOWN)); }
+fun keep(game, at, copy) { store.write(SNAPSHOT, serial.encode([= version = rules.saves.version, seed = game.seed, at, game = copy], play.KNOWN)); }
 
 // What the saver does at each event it keeps something of. The game
 // itself says when it is to be saved (`saves`) and has ended (`ends`).
@@ -283,4 +277,4 @@ fun heard(game, what, actor, about) {
   if KEEPS[what] != nil { KEEPS[what](game, about); }
 }
 
-return [= SINCE, start, saved, snapshot, forget, past, gone, archive, deeds, record, mourned, waiting, left, heard, keep];
+return [= start, saved, snapshot, forget, past, gone, archive, deeds, record, mourned, waiting, left, heard, keep];

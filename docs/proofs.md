@@ -124,7 +124,7 @@ A game may keep saved games in the folder `saves` of its tests, one folder each,
 `ctest` starts the game from a fresh copy of each (`save_avernus_older`) and plays 400 frames.
 A game saved by an older version, or broken, must be taken up or turned down, never fail.
 
-In Avernus `older` is of the oldest version whose games go on (`SINCE` in `outputs/saver.nox`).
+In Avernus `older` is of the oldest version whose games go on (`saves` in `core/rules.nox`).
 A game played in words (`text_avernus_older`) checks that this one does.
 Another is of a version before that, written by hand, and one is broken.
 `unwatched` holds no game, but asks for two that [play by themselves](../games/avernus/docs/measuring.md).

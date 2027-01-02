@@ -21,15 +21,15 @@ fun played(seed, actions) {
 // it has; any other is of no use, and so is a file that holds none.
 fun testACopyGoesWithItsGameAlone() {
   var game = played(3, 30);
-  var saved = [version = play.VERSION, seed = game.seed, actions = game.record];
+  var saved = [version = rules.saves.version, seed = game.seed, actions = game.record];
   saver.keep(game, game.next, game->snapshot());
   var kept = saver.snapshot(saved);
   assert(kept != nil and kept.at == game.next and kept.game.hero.turns == game.hero.turns, "the copy is not the game's");
-  assert(saver.snapshot([version = play.VERSION, seed = game.seed + 1, actions = game.record]) == nil, "the copy of another game is taken");
-  assert(saver.snapshot([version = play.VERSION, seed = game.seed, actions = game.record[:10]]) == nil, "the copy is of an action the game has not come to");
-  scene.aged(play.VERSION, [den = "lair"]);
+  assert(saver.snapshot([version = rules.saves.version, seed = game.seed + 1, actions = game.record]) == nil, "the copy of another game is taken");
+  assert(saver.snapshot([version = rules.saves.version, seed = game.seed, actions = game.record[:10]]) == nil, "the copy is of an action the game has not come to");
+  scene.aged(rules.saves.version, [den = "lair"]);
   assert(saver.snapshot(saved) == nil, "a copy whose things have other fields is taken for one of this version");
-  scene.aged(saver.SINCE, [lair = "den"]);
+  scene.aged(rules.saves.since, [lair = "den"]);
   assert(saver.snapshot(saved) == nil, "the copy of another version is taken");
   store.write("avernus.snapshot", "no copy");
   assert(saver.snapshot(saved) == nil, "what is no copy is taken for one");
@@ -51,9 +51,9 @@ fun testAGameOfAnOlderVersionGoesOn() {
   var hung = game.items[0];
   game.level->setTile(hung.x, hung.y, level.CHASM);
   var glows = #game.level.lights - #game.level.flames;
-  leftIn(saver.SINCE, game, [seeps = "vents", den = "lair", lamps = "candles", branches = "roads", flames = "blazes", firelight = "warmth", laid = "sown", fed = "sated"]);
+  leftIn(rules.saves.since, game, [seeps = "vents", den = "lair", lamps = "candles", branches = "roads", flames = "blazes", firelight = "warmth", laid = "sown", fed = "sated"]);
   var saved = saver.saved();
-  assert(saved and saved.version == play.VERSION and #saved.actions == 0, "it is of no use: %(saved)");
+  assert(saved and saved.version == rules.saves.version and #saved.actions == 0, "it is of no use: %(saved)");
   assert(same(saved.tally, game.tally) and saved.depth == game.level.depth, "it does not count as it did");
   var on = play.begun(saved.seed, saved.start, []);
   assert(on.hero.turns == game.hero.turns and on.hero.x == game.hero.x and on.hero.y == game.hero.y and on.hero.hp == game.hero.hp, "the hero is not as it was left");
@@ -66,7 +66,7 @@ fun testAGameOfAnOlderVersionGoesOn() {
   for one in on.monsters { assert(one.den != nil and one.fed == false, "a monster has no den, or was fed: %(one.fed)"); }
   for item in on.items { assert(on.level->tile(item.x, item.y) != level.CHASM, "%(item.key) hangs over a chasm"); }
   // The next version takes it over too, and keeps no copy in the copy.
-  leftIn(saver.SINCE, on);
+  leftIn(rules.saves.since, on);
   assert("\"copy\"" not in saver.saved().start.copy, "the first copy is in the second");
 }
 
@@ -75,7 +75,7 @@ fun testAnOlderGameByTheClockGoesOnByIt() {
   var game = play.Game(3, [round = 32], [saver.heard]);
   for game.next < 30 { game->playOn(); }
   for game.loop->resting() { game->step(1, false); }
-  leftIn(saver.SINCE, game);
+  leftIn(rules.saves.since, game);
   var saved = saver.saved();
   var on = play.begun(saved.seed, saved.start, []);
   assert(on->timed() and on.loop.round == 32 and on.loop.time == game.loop.time, "it goes on by %(saved.start.round)");
@@ -92,9 +92,9 @@ fun testAGameNotToGoOnWith() {
     assert(saver.saved() == false, "gone on with, though %(why)");
   };
   refused("0.232.9", [=], "it is of a version too old");
-  refused(saver.SINCE, ["core.log.Log" = "core.log.Lost"], "a thing of it is no more");
-  refused(saver.SINCE, [scent = "lost"], "its next turns fail");
-  refused(saver.SINCE, [quarters = "lost"], "it cannot be shown");
+  refused(rules.saves.since, ["core.log.Log" = "core.log.Lost"], "a thing of it is no more");
+  refused(rules.saves.since, [scent = "lost"], "its next turns fail");
+  refused(rules.saves.since, [quarters = "lost"], "it cannot be shown");
 }
 
 // A game won is one more of those won, is saved no more, and can be watched.
